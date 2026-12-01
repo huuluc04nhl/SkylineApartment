@@ -67,6 +67,7 @@ import BillingAiAssistantDrawer from './BillingAiAssistantDrawer';
 import InvoiceExplanationModal, { InvoiceExplanationData } from './InvoiceExplanationModal';
 import CostForecastCard from './CostForecastCard';
 import SmartPaymentReminderBanner from './SmartPaymentReminderBanner';
+import type { FinanceContext } from './financeBillingTypes';
 
 export const VNPAY_NCB_TEST_CARD = {
   bank: 'NCB',
@@ -77,7 +78,7 @@ export const VNPAY_NCB_TEST_CARD = {
 };
 
 
-export default function FinanceAnalyticsTabView({ ctx }: { ctx: any }) {
+export default function FinanceAnalyticsTabView({ ctx }: { ctx: FinanceContext }) {
   const { t, isEn, currentUser, aptCode, SKYLINE_BANK_INFO, generateVietQrUrl, bills, setBills, selectedBillId, setSelectedBillId, cycleMode, setCycleMode, selectedQuarterId, setSelectedQuarterId, showVietQrModal, setShowVietQrModal, showAiAssistant, setShowAiAssistant, showExplainModal, setShowExplainModal, explainData, setExplainData, isExplaining, setIsExplaining, isRedirectingVnpay, setIsRedirectingVnpay, copiedField, setCopiedField, redirectBanner, setRedirectBanner, paymentSuccessToast, setPaymentSuccessToast, isExportingInvoicePdf, setIsExportingInvoicePdf, activeTab, setActiveTab, analyticsCategory, setAnalyticsCategory, residentName, residentPhone, triggerPaymentSuccessToast, handleExportInvoicePdf, handleExplainBill, copyToClipboard, refreshBills, currentBill, billAmountFormatted, handleConfirmVietQrPaid, handleOpenVnpaySandbox, getItemIcon, getItemName, sortedBills, newestBillsFirst, quarters, currentQuarter, totalSpendAll, avgMonthlySpend, paidCount, onTimeRate, allDetails, electricityDetails, waterDetails, mgmtDetails, parkingDetails, internetDetails, serviceDetails, facilityDetails, sumCategory, totalElec, totalWater, totalMgmt, totalParking, totalInternet, totalLivingServices, totalFacility, totalKwh, totalM3, categoryStats, highestCategory, maxBillAmount, handleExportExpenseCsv, billingResource } = ctx;
   return (
     <>
@@ -186,7 +187,7 @@ export default function FinanceAnalyticsTabView({ ctx }: { ctx: any }) {
                 >
                   Tất Cả ({categoryStats.length})
                 </button>
-                {categoryStats.map((cat: any) => (
+                {categoryStats.map((cat) => (
                   <button
                     key={cat.id}
                     onClick={() => setAnalyticsCategory(cat.id)}
@@ -209,7 +210,7 @@ export default function FinanceAnalyticsTabView({ ctx }: { ctx: any }) {
                 <span className="font-mono text-gray-300">100% ({totalSpendAll.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'})</span>
               </div>
               <div className="w-full h-3.5 bg-[#0D1117] rounded-none overflow-hidden flex border border-[#2D3748]">
-                {categoryStats.map((cat: any) => {
+                {categoryStats.map((cat) => {
                   if (cat.percent <= 0) return null;
                   return (
                     <div
@@ -222,7 +223,7 @@ export default function FinanceAnalyticsTabView({ ctx }: { ctx: any }) {
                 })}
               </div>
               <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-gray-400">
-                {categoryStats.map((cat: any) => (
+                {categoryStats.map((cat) => (
                   <div key={cat.id} className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: cat.color }} />
                     <span>{cat.name}:</span>
@@ -235,8 +236,8 @@ export default function FinanceAnalyticsTabView({ ctx }: { ctx: any }) {
             {/* Grid of Category Detail Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-2">
               {categoryStats
-                .filter((cat: any) => analyticsCategory === 'ALL' || analyticsCategory === cat.id)
-                .map((cat: any) => {
+                .filter((cat) => analyticsCategory === 'ALL' || analyticsCategory === cat.id)
+                .map((cat) => {
                   const Icon = cat.icon;
                   return (
                     <div 
@@ -304,16 +305,16 @@ export default function FinanceAnalyticsTabView({ ctx }: { ctx: any }) {
 
             {/* Monthly Cards Visual Comparison */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
-              {sortedBills.map((b: any, index: number) => {
+              {sortedBills.map((b, index: number) => {
                 const prev = index > 0 ? sortedBills[index - 1] : null;
                 const diffAmount = prev ? b.total_amount - prev.total_amount : 0;
                 const diffPercent = prev ? Math.round((diffAmount / prev.total_amount) * 100) : 0;
 
                 // Sub-totals inside this bill
-                const elecLine = b.details.find((d: any) => d.service_type === 'Electricity')?.total_line_amount || 0;
-                const waterLine = b.details.find((d: any) => d.service_type === 'Water')?.total_line_amount || 0;
-                const fixedLine = b.details.filter((d: any) => ['Management_Fee', 'Parking', 'Internet'].includes(d.service_type)).reduce((s: number, d: any) => s + d.total_line_amount, 0);
-                const serviceLine = b.details.filter((d: any) => !['Electricity', 'Water', 'Management_Fee', 'Parking', 'Internet'].includes(d.service_type)).reduce((s: number, d: any) => s + d.total_line_amount, 0);
+                const elecLine = b.details.find((d) => d.service_type === 'Electricity')?.total_line_amount || 0;
+                const waterLine = b.details.find((d) => d.service_type === 'Water')?.total_line_amount || 0;
+                const fixedLine = b.details.filter((d) => ['Management_Fee', 'Parking', 'Internet'].includes(d.service_type)).reduce((s: number, d) => s + d.total_line_amount, 0);
+                const serviceLine = b.details.filter((d) => !['Electricity', 'Water', 'Management_Fee', 'Parking', 'Internet'].includes(d.service_type)).reduce((s: number, d) => s + d.total_line_amount, 0);
 
                 return (
                   <div 
@@ -442,7 +443,7 @@ export default function FinanceAnalyticsTabView({ ctx }: { ctx: any }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#222B35]">
-                  {categoryStats.map((cat: any) => {
+                  {categoryStats.map((cat) => {
                     const Icon = cat.icon;
                     return (
                       <tr key={cat.id} className="hover:bg-[#161B22]/50 transition-colors">

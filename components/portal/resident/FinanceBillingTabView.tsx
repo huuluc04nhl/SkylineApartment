@@ -67,6 +67,7 @@ import BillingAiAssistantDrawer from './BillingAiAssistantDrawer';
 import InvoiceExplanationModal, { InvoiceExplanationData } from './InvoiceExplanationModal';
 import CostForecastCard from './CostForecastCard';
 import SmartPaymentReminderBanner from './SmartPaymentReminderBanner';
+import type { FinanceContext } from './financeBillingTypes';
 
 export const VNPAY_NCB_TEST_CARD = {
   bank: 'NCB',
@@ -77,7 +78,7 @@ export const VNPAY_NCB_TEST_CARD = {
 };
 
 
-export default function FinanceBillingTabView({ ctx }: { ctx: any }) {
+export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) {
   const { t, isEn, currentUser, aptCode, SKYLINE_BANK_INFO, generateVietQrUrl, bills, setBills, selectedBillId, setSelectedBillId, cycleMode, setCycleMode, selectedQuarterId, setSelectedQuarterId, showVietQrModal, setShowVietQrModal, showAiAssistant, setShowAiAssistant, showExplainModal, setShowExplainModal, explainData, setExplainData, isExplaining, setIsExplaining, isRedirectingVnpay, setIsRedirectingVnpay, copiedField, setCopiedField, redirectBanner, setRedirectBanner, paymentSuccessToast, setPaymentSuccessToast, isExportingInvoicePdf, setIsExportingInvoicePdf, activeTab, setActiveTab, analyticsCategory, setAnalyticsCategory, residentName, residentPhone, triggerPaymentSuccessToast, handleExportInvoicePdf, handleExplainBill, copyToClipboard, refreshBills, currentBill, billAmountFormatted, handleConfirmVietQrPaid, handleOpenVnpaySandbox, getItemIcon, getItemName, sortedBills, newestBillsFirst, quarters, currentQuarter, totalSpendAll, avgMonthlySpend, paidCount, onTimeRate, allDetails, electricityDetails, waterDetails, mgmtDetails, parkingDetails, internetDetails, serviceDetails, facilityDetails, sumCategory, totalElec, totalWater, totalMgmt, totalParking, totalInternet, totalLivingServices, totalFacility, totalKwh, totalM3, categoryStats, highestCategory, maxBillAmount, handleExportExpenseCsv, billingResource } = ctx;
   return (
     <>
@@ -86,7 +87,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: any }) {
 
           {/* A4: Nhắc Hạn Thanh Toán Thông Minh Trong Giao Diện */}
           <SmartPaymentReminderBanner
-            bill={currentBill}
+            bill={currentBill ?? null}
             onPayVnpay={handleOpenVnpaySandbox}
             onPayVietQr={() => setShowVietQrModal(true)}
           />
@@ -144,7 +145,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: any }) {
         {/* Dynamic Pills based on cycleMode */}
         {cycleMode === 'MONTH' ? (
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-            {newestBillsFirst.map((b: any) => (
+            {newestBillsFirst.map((b) => (
               <button
                 key={b.id}
                 onClick={() => setSelectedBillId(b.id)}
@@ -167,7 +168,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: any }) {
           </div>
         ) : (
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-            {quarters.map((q: any) => (
+            {quarters.map((q) => (
               <button
                 key={q.id}
                 onClick={() => setSelectedQuarterId(q.id)}
@@ -277,7 +278,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: any }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#222B35]">
-                  {currentQuarter.months.map((m: any, idx: number) => (
+                  {currentQuarter.months.map((m, idx: number) => (
                     <tr key={idx} className="hover:bg-[#1A222D] transition-colors">
                       <td className="py-3.5 px-4 font-bold text-white flex items-center gap-2">
                         <Calendar className="w-3.5 h-3.5 text-[#C5A880]" />
@@ -295,7 +296,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: any }) {
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-gray-300 font-mono text-[11px]">
-                        {m.paidDate ? `${t('Đã nộp:')} ${m.paidDate} (${m.method})` : m.dueDate ? `${t('Hạn nộp:')} ${m.dueDate}` : (m as any).note || '-'}
+                        {m.paidDate ? `${t('Đã nộp:')} ${m.paidDate} (${m.method})` : m.dueDate ? `${t('Hạn nộp:')} ${m.dueDate}` : m.note || '-'}
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono font-bold text-white">
                         {m.amount.toLocaleString('vi-VN')} đ
@@ -447,7 +448,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: any }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#222B35]">
-                  {currentBill.details.map((item: any) => {
+                  {currentBill.details.map((item) => {
                     const isService = !['Electricity', 'Water', 'Management_Fee', 'Parking', 'Internet'].includes(item.service_type);
                     return (
                       <tr key={item.id} className="hover:bg-[#1A222D] transition-colors">
