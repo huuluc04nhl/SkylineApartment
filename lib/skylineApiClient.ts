@@ -403,6 +403,14 @@ export async function skylineEnrollFaceId(payload: {
     right: string;
     smile: string;
   };
+  descriptor?: number[];
+  descriptorsByAngle?: {
+    front?: number[];
+    left?: number[];
+    right?: number[];
+    smile?: number[];
+  };
+  faceScore?: number;
 }): Promise<{ success: boolean; message: string; profile?: EnrolledFaceProfile; status?: string }> {
   const res = await fetch('/api/user/face-enroll', {
     method: 'POST',

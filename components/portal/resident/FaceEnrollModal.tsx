@@ -122,7 +122,7 @@ export default function FaceEnrollModal({
   const { t } = useLanguage();
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
   const [isReviewMode, setIsReviewMode] = useState<boolean>(false);
-  const [biometricAnalysis, setBiometricAnalysis] = useState<Biometric4AngleAnalysisResult | null>(null);
+  const [biometricAnalysis, setBiometricAnalysis] = useState<Biometric4AngleAnalysisResult | DeepBiometricVerificationResult | null>(null);
 
   // 4 Biometric Samples
   const [samples, setSamples] = useState<{
@@ -223,12 +223,13 @@ export default function FaceEnrollModal({
       } else {
         throw new Error('Trình duyệt không hỗ trợ kết nối thiết bị MediaDevices.');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Camera connection error:', err);
       let msg = 'Không thể truy cập camera. Vui lòng cấp quyền truy cập webcam trong cài đặt trình duyệt.';
-      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+      const errName = err instanceof Error ? err.name : '';
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
         msg = 'Bạn đã từ chối quyền camera. Vui lòng bấm vào biểu tượng khóa trên thanh địa chỉ để cấp quyền.';
-      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+      } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
         msg = 'Không tìm thấy thiết bị camera trên máy tính của bạn.';
       }
       setCameraError(msg);
@@ -357,14 +358,19 @@ export default function FaceEnrollModal({
         // Đã đủ 4 góc -> Thẩm định chuyên sâu bằng Deep Computer Vision
         if (newSamples.front && newSamples.left && newSamples.right && newSamples.smile) {
           try {
-            const deepRes = await verifyAndAnalyzeBiometricSamples(newSamples as any);
+            const deepRes = await verifyAndAnalyzeBiometricSamples({
+              front: newSamples.front,
+              left: newSamples.left,
+              right: newSamples.right,
+              smile: newSamples.smile,
+            });
             if (!deepRes.valid) {
               setErrorMessage(deepRes.error || 'Ảnh chụp chưa rõ. Bạn vui lòng thực hiện lại các bước nhé.');
               stepLockedRef.current = false;
               setStepLocked(false);
               return;
             }
-            setBiometricAnalysis(deepRes as any);
+            setBiometricAnalysis(deepRes);
           } catch (e) {
             console.warn('Biometric analysis fallback:', e);
           }
@@ -588,9 +594,9 @@ export default function FaceEnrollModal({
       const normalizedSamples = await normalizeBiometricSamplesToBase64(samples);
 
       // Thẩm định bằng mạng học sâu Computer Vision thực thụ (Kiểm tra từng góc, độ sâu, danh tính)
-      let finalAnalysis: any = null;
+      let finalAnalysis: DeepBiometricVerificationResult | null = null;
       try {
-        finalAnalysis = await verifyAndAnalyzeBiometricSamples(normalizedSamples as any);
+        finalAnalysis = await verifyAndAnalyzeBiometricSamples(normalizedSamples);
       } catch (err) {
         console.warn('Verify samples error, using fallback:', err);
       }
@@ -620,10 +626,13 @@ export default function FaceEnrollModal({
         descriptor: verifiedDescriptor,
         descriptorsByAngle: finalAnalysis?.descriptorsByAngle,
         faceScore: verifiedScore,
-      } as any);
+      });
 
       const isPendingOwner = isFamilyMemberSelfEnroll || (submittedByRole === 'TENANT');
-      const targetStatus: 'PENDING_OWNER' | 'PENDING' = (res as any)?.status || (isPendingOwner ? 'PENDING_OWNER' : 'PENDING');
+      const targetStatus: 'PENDING_OWNER' | 'PENDING' =
+        res?.status === 'PENDING_OWNER' || res?.status === 'PENDING'
+          ? res.status
+          : (isPendingOwner ? 'PENDING_OWNER' : 'PENDING');
 
       const fullProfile: EnrolledFaceProfile = {
         userId,
@@ -652,9 +661,9 @@ export default function FaceEnrollModal({
       setTimeout(() => {
         onClose();
       }, 1900);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Enroll error:', err);
-      setErrorMessage(err?.message || 'Lỗi khi gửi dữ liệu FaceID. Vui lòng thử lại.');
+      setErrorMessage(err instanceof Error ? err.message : 'Lỗi khi gửi dữ liệu FaceID. Vui lòng thử lại.');
     } finally {
       setIsSubmitting(false);
     }
@@ -1127,8 +1136,8 @@ export default function FaceEnrollModal({
                   </button>
                 </div>
                 <div className="text-[9.5px] text-emerald-400">
-                  {t('Độ chi tiết:')} {(biometricAnalysis?.details as any)?.frontCloserSim || biometricAnalysis?.details?.frontSmileSim || biometricAnalysis?.faceScore || t('Đạt chuẩn', 'Standard Passed')}
-                  {typeof (biometricAnalysis?.details as any)?.frontCloserSim === 'number' || typeof biometricAnalysis?.details?.frontSmileSim === 'number' ? '%' : ''}
+                  {t('Độ chi tiết:')} {(biometricAnalysis?.details as { frontCloserSim?: number; frontSmileSim?: number } | undefined)?.frontCloserSim || (biometricAnalysis?.details as { frontCloserSim?: number; frontSmileSim?: number } | undefined)?.frontSmileSim || biometricAnalysis?.faceScore || t('Đạt chuẩn', 'Standard Passed')}
+                  {typeof (biometricAnalysis?.details as { frontCloserSim?: number; frontSmileSim?: number } | undefined)?.frontCloserSim === 'number' || typeof (biometricAnalysis?.details as { frontCloserSim?: number; frontSmileSim?: number } | undefined)?.frontSmileSim === 'number' ? '%' : ''}
                 </div>
               </div>
             </div>
