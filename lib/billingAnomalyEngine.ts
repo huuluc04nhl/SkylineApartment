@@ -61,20 +61,36 @@ export function calculateZScores(values: number[]): number[] {
 /**
  * Quét toàn diện danh sách hóa đơn và phát hiện bất thường theo quy tắc chuẩn
  */
-function getBillAptCode(b: any): string {
+export interface AnomalyBillDetail {
+  id?: string;
+  service_type?: string;
+  unit_price?: number | null;
+  usage?: number | null;
+}
+
+export interface AnomalyBillInput {
+  id: string;
+  apartment_code?: string | null;
+  apt_code?: string | null;
+  billing_month?: string | null;
+  details?: AnomalyBillDetail[];
+  bill_details?: AnomalyBillDetail[];
+}
+
+function getBillAptCode(b: AnomalyBillInput): string {
   return String(b?.apartment_code || b?.apt_code || '').trim();
 }
 
-function getBillMonth(b: any): string {
+function getBillMonth(b: AnomalyBillInput): string {
   return String(b?.billing_month || '').trim();
 }
 
 export function detectBillingAnomalies(
-  targetBills: any[],
-  allHistoricalBills: any[] = targetBills
+  targetBills: AnomalyBillInput[],
+  allHistoricalBills: AnomalyBillInput[] = targetBills
 ): BillingAnomaly[] {
   const anomalies: BillingAnomaly[] = [];
-  const seenBillsMap = new Map<string, any[]>();
+  const seenBillsMap = new Map<string, AnomalyBillInput[]>();
 
   // 1. Kiểm tra TRÙNG HÓA ĐƠN (Duplicate Bills)
   targetBills.forEach(b => {
@@ -111,7 +127,7 @@ export function detectBillingAnomalies(
   });
 
   // Gom lịch sử tiêu thụ điện nước theo từng căn để tính toán chuỗi thời gian
-  const aptHistoryMap = new Map<string, any[]>();
+  const aptHistoryMap = new Map<string, AnomalyBillInput[]>();
   allHistoricalBills.forEach(b => {
     const code = getBillAptCode(b).toUpperCase();
     if (!code) return;
@@ -126,7 +142,7 @@ export function detectBillingAnomalies(
     const month = getBillMonth(bill);
     if (!aptCode) return;
 
-    const details: any[] = bill.details || bill.bill_details || [];
+    const details: AnomalyBillDetail[] = bill.details || bill.bill_details || [];
     const aptHistory = (aptHistoryMap.get(aptCode.toUpperCase()) || [])
       .filter(h => h.id !== bill.id); // loại trừ kỳ hiện tại
 
@@ -191,11 +207,11 @@ export function detectBillingAnomalies(
 
     // Lấy chuỗi lịch sử kỳ trước của cùng căn hộ
     const pastElecUsages = aptHistory
-      .map(h => (h.details || h.bill_details || []).find((d: any) => d.service_type === 'Electricity')?.usage)
+      .map(h => (h.details || h.bill_details || []).find((d) => d.service_type === 'Electricity')?.usage)
       .filter((u): u is number => typeof u === 'number' && u > 0);
 
     const pastWaterUsages = aptHistory
-      .map(h => (h.details || h.bill_details || []).find((d: any) => d.service_type === 'Water')?.usage)
+      .map(h => (h.details || h.bill_details || []).find((d) => d.service_type === 'Water')?.usage)
       .filter((u): u is number => typeof u === 'number' && u > 0);
 
     // 1) ĐIỆN
