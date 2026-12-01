@@ -13,7 +13,11 @@
 | `npx tsc --noEmit` | Toàn bộ TypeScript (`app/`, `components/`, `lib/`, `tests/`) | **PASS** (exit 0) | Không có lỗi kiểu dữ liệu |
 | `npm test` (`vitest run`) | 18 file test (55 test cases): unit, integration API & Supabase RLS | **PASS** (55/55) | Bao gồm `tests/rls/rls_isolation.test.ts` (`bills`, `card_token_uses`, `facility_access_logs`, `face_enrollments`), `visitor-qr-fixes.test.ts`, `access-and-facility-verify.test.ts`, `getClientIp.test.ts` |
 | `npm run build` | Next.js 14.2.35 production build (35 static pages + dynamic API routes) | **PASS** (exit 0) | Build hoàn chỉnh với `NEXT_PUBLIC_DEMO_MODE=false` |
-| `npm run test:e2e` | Playwright E2E (`tests/e2e/skyline-flows.spec.ts`) với Supabase local | **Chưa chạy tại local** (đã cấu hình job `e2e` trên CI) | Máy local chưa cài Docker/Podman (`docker: command not found`) nên không khởi động được Supabase local và chưa thể chụp ảnh vào `docs/screenshots/`. |
+| `npm run test:e2e` | Playwright E2E (`tests/e2e/skyline-flows.spec.ts`) với Supabase local | **PASS (8/8)** trên CI Run `46713718682` (job `e2e`, 4m10s) | Máy local chưa cài Docker nên E2E chạy trên GitHub Actions (Node 22 + `supabase start` + `supabase db reset`); đã tải đủ 8 ảnh PNG từ artifact `playwright-e2e-artifacts` vào `docs/screenshots/`. |
+
+### Chi tiết các job CI đã chạy (GitHub Actions Run `46713718682`, commit `d0af82d`)
+- **Job `verify`** (ID `142882273050`, **PASS** trong `2m56s`): chạy `check:encoding`, `lint`, `tsc --noEmit`, `npm test` (`55/55`), `tests/rls/rls_isolation.test.ts` (`4/4`) và `npm run build`.
+- **Job `e2e`** (ID `142884379929`, **PASS** trong `4m10s`): chạy `supabase start`, `supabase db reset`, `migrate-auth-users.ts`, `npm run test:e2e` (`8/8` kịch bản Chromium) và upload artifact `playwright-e2e-artifacts`.
 
 ---
 
@@ -21,14 +25,14 @@
 
 | STT | Luồng kiểm thử | Vai trò tham gia | Kỳ vọng | Trạng thái | Ảnh chụp màn hình |
 |---:|---|---|---|---|---|
-| 1 | Đăng nhập qua UI & vào cổng cư dân `/portal` | `OWNER` | Đăng nhập thành công, chuyển hướng `/portal`, hiển thị thông tin căn hộ | Chưa chạy (chờ CI / local có Docker) | `docs/screenshots/01-owner-login.png` |
-| 2 | Tạo phiếu sự cố -> Điều phối -> Xử lý hoàn tất | `OWNER` -> `ADMIN` -> `TECHNICIAN` | `OWNER` tạo ticket (`Open`), `ADMIN` gán `KTV-01` (`Assigned`), `TECHNICIAN` xử lý (`Resolved`) | Chưa chạy (chờ CI / local có Docker) | `docs/screenshots/02-ticket-lifecycle.png` |
-| 3 | Xem hóa đơn & thanh toán cổng VNPay sandbox | `OWNER` | Tải danh sách hóa đơn `/api/billing`, tạo URL thanh toán `/api/billing/vnpay-create`, mở cổng sandbox | Chưa chạy (chờ CI / local có Docker) | `docs/screenshots/03-billing-vnpay-sandbox.png` |
-| 4 | Tạo thẻ khách thăm & lễ tân check-in | `OWNER` -> `RECEPTIONIST` | `OWNER` tạo `visitor_pass`, `RECEPTIONIST` check-in hợp lệ qua `/api/visitor` | Chưa chạy (chờ CI / local có Docker) | `docs/screenshots/04-visitor-checkin.png` |
-| 5 | Bỏ phiếu biểu quyết 1 lần & chặn lần 2 | `OWNER` | Lần 1 trả `200`, lần 2 trên cùng `topic_id` + `apartment_code` bị chặn (`400`/`409`) nhờ `UNIQUE (topic_id, apartment_code)` | Chưa chạy (chờ CI / local có Docker) | `docs/screenshots/05-voting-double-block.png` |
-| 6 | Hồ sơ cá nhân & e-KYC cư dân | `OWNER` | Mở `/portal?tab=resident-profile`, chuyển sang tab `e-KYC`, hiển thị trạng thái hồ sơ & thẻ cư dân | Chưa chạy (chờ CI / local có Docker) | `docs/screenshots/06-profile-ekyc.png` |
-| 7 | Quản lý bãi xe thông minh `SmartParking` | `ADMIN` | Mở `/portal?tab=admin-parking`, hiển thị sơ đồ phân khu và danh sách phương tiện | Chưa chạy (chờ CI / local có Docker) | `docs/screenshots/07-smart-parking.png` |
-| 8 | Đổi ngôn ngữ giao diện `VI <-> EN` | `OWNER` | Bấm chuyển sang `English` trên `LanguageSwitcher`, giao diện cập nhật tiếng Anh, rồi chuyển lại `VI` | Chưa chạy (chờ CI / local có Docker) | `docs/screenshots/08-language-switch.png` |
+| 1 | Đăng nhập qua UI & vào cổng cư dân `/portal` | `OWNER` | Đăng nhập thành công, chuyển hướng `/portal`, hiển thị thông tin căn hộ | **PASS** (CI Run `46713718682`) | `docs/screenshots/01-owner-login.png` |
+| 2 | Tạo phiếu sự cố -> Điều phối -> Xử lý hoàn tất | `OWNER` -> `ADMIN` -> `TECHNICIAN` | `OWNER` tạo ticket (`Open`), `ADMIN` gán `KTV-01` (`Assigned`), `TECHNICIAN` xử lý (`Resolved`) | **PASS** (CI Run `46713718682`) | `docs/screenshots/02-ticket-lifecycle.png` |
+| 3 | Xem hóa đơn & thanh toán cổng VNPay sandbox | `OWNER` | Tải danh sách hóa đơn `/api/billing`, tạo URL thanh toán `/api/billing/vnpay-create`, mở cổng sandbox | **PASS** (CI Run `46713718682`) | `docs/screenshots/03-billing-vnpay-sandbox.png` |
+| 4 | Tạo thẻ khách thăm & lễ tân check-in | `OWNER` -> `RECEPTIONIST` | `OWNER` tạo `visitor_pass`, `RECEPTIONIST` check-in hợp lệ qua `/api/visitor` | **PASS** (CI Run `46713718682`) | `docs/screenshots/04-visitor-checkin.png` |
+| 5 | Bỏ phiếu biểu quyết 1 lần & chặn lần 2 | `OWNER` | Lần 1 trả `200`, lần 2 trên cùng `topic_id` + `apartment_code` bị chặn (`400`/`409`) nhờ `UNIQUE (topic_id, apartment_code)` | **PASS** (CI Run `46713718682`) | `docs/screenshots/05-voting-double-block.png` |
+| 6 | Hồ sơ cá nhân & e-KYC cư dân | `OWNER` | Mở `/portal?tab=resident-profile`, chuyển sang tab `e-KYC`, hiển thị trạng thái hồ sơ & thẻ cư dân | **PASS** (CI Run `46713718682`) | `docs/screenshots/06-profile-ekyc.png` |
+| 7 | Quản lý bãi xe thông minh `SmartParking` | `ADMIN` | Mở `/portal?tab=admin-parking`, hiển thị sơ đồ phân khu và danh sách phương tiện | **PASS** (CI Run `46713718682`) | `docs/screenshots/07-smart-parking.png` |
+| 8 | Đổi ngôn ngữ giao diện `VI <-> EN` | `OWNER` | Bấm chuyển sang `English` trên `LanguageSwitcher`, giao diện cập nhật tiếng Anh, rồi chuyển lại `VI` | **PASS** (CI Run `46713718682`) | `docs/screenshots/08-language-switch.png` |
 
 ### Hướng dẫn chạy E2E trên máy có Docker + Supabase local
 ```bash
@@ -69,4 +73,5 @@ Sau khi chạy `npm audit fix` (không dùng `--force`):
 2. **SMS OTP phụ thuộc nhà cung cấp:** Đăng nhập OTP qua số điện thoại phụ thuộc cấu hình SMS Provider trên Supabase Auth; nếu chưa cấu hình provider, Supabase trả lỗi khi gửi OTP.
 3. **OCR đồng hồ điện/nước & CCCD phụ thuộc `GEMINI_API_KEY`:** Khi thiếu key hoặc API Gemini lỗi/quá hạn mức, hệ thống trả `503` yêu cầu nhập thủ công thay vì sinh dữ liệu giả.
 4. **Cổng thanh toán `/portal/vnpay-gateway`:** Chỉ phục vụ mô phỏng sandbox ở môi trường non-production; production bắt buộc dùng cấu hình VNPay thật (`VNP_TMN_CODE`, `VNP_HASH_SECRET`, `VNP_URL`).
-5. **Môi trường Supabase local:** Cần Docker Desktop hoặc Podman để chạy `npx supabase start` và bộ test Playwright E2E.
+5. **Môi trường Supabase local:** Cần Docker Desktop hoặc Podman để chạy `npx supabase start` và bộ test Playwright E2E tại máy local (hiện đã chạy và xác nhận xanh trên CI job `e2e`).
+6. **Content-Security-Policy (CSP) đang ở chế độ `Report-Only`:** Trong `next.config.js`, header `Content-Security-Policy-Report-Only` đang được bật cho mọi route (`/:path*`) để theo dõi và tránh chặn nhầm tài nguyên của Next.js / Supabase / VNPay / Gemini trước khi chuyển sang chế độ enforce (`Content-Security-Policy`).
