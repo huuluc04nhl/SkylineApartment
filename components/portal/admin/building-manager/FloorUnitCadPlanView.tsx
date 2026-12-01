@@ -209,7 +209,7 @@ export default function FloorUnitCadPlanView({
                         </strong>
                         {activeUnit.status === 'OCCUPIED' && (activeUnit.owner?.phone) && (
                           <span className="text-gray-400 ml-1 font-mono">
-                            ({activeUnit.owner?.phone || '0364967082'})
+                            ({activeUnit.owner?.phone || '—'})
                           </span>
                         )}
                       </div>

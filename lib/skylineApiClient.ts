@@ -90,7 +90,7 @@ export interface SkylineLoginResponse {
  * 1. Login API (POST /api/user/login)
  */
 export async function skylineLogin(
-  username: string, 
+  username: string,
   password?: string,
   isOtpAuth?: boolean
 ): Promise<SkylineLoginResponse> {
@@ -162,7 +162,7 @@ export async function skylineUpdateInfo(info: Partial<SkylineUserInfo>): Promise
  * 4. Update Password API (POST /api/user/updatePass)
  */
 export async function skylineUpdatePassword(
-  oldPass: string, 
+  oldPass: string,
   newPass: string,
   options?: {
     confirmPass?: string;
@@ -173,8 +173,8 @@ export async function skylineUpdatePassword(
   const res = await fetch('/api/user/updatePass', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ 
-      old_password: oldPass, 
+    body: JSON.stringify({
+      old_password: oldPass,
       password: newPass,
       confirm_password: options?.confirmPass || newPass,
       target_user_id: options?.targetUserId,

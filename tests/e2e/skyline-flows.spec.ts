@@ -5,19 +5,19 @@ const SCREENSHOT_DIR = path.resolve(process.cwd(), 'docs/screenshots');
 
 const ACCOUNTS = {
   OWNER: {
-    email: process.env.E2E_OWNER_EMAIL || 'huuluc04@gmail.com',
+    email: process.env.E2E_OWNER_EMAIL || 'owner.ch06@skyline.example.com',
     password: process.env.E2E_OWNER_PASSWORD || process.env.E2E_DEFAULT_PASSWORD || '',
   },
   ADMIN: {
-    email: process.env.E2E_ADMIN_EMAIL || 'admin@skyline.vn',
+    email: process.env.E2E_ADMIN_EMAIL || 'admin.demo@skyline.example.com',
     password: process.env.E2E_ADMIN_PASSWORD || process.env.E2E_DEFAULT_PASSWORD || '',
   },
   TECHNICIAN: {
-    email: process.env.E2E_TECH_EMAIL || 'tech.skyline@gmail.com',
+    email: process.env.E2E_TECH_EMAIL || 'tech01.demo@skyline.example.com',
     password: process.env.E2E_TECH_PASSWORD || process.env.E2E_DEFAULT_PASSWORD || '',
   },
   RECEPTIONIST: {
-    email: process.env.E2E_RECEPTION_EMAIL || 'reception.skyline@gmail.com',
+    email: process.env.E2E_RECEPTION_EMAIL || 'reception01.demo@skyline.example.com',
     password: process.env.E2E_RECEPTION_PASSWORD || process.env.E2E_DEFAULT_PASSWORD || '',
   },
 };

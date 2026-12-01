@@ -818,7 +818,7 @@ export async function runDualSideCccdOcr(
 
   let fallbackUser: any = null;
   try {
-    fallbackUser = getUserStore('huuluc04@gmail.com') || null;
+    fallbackUser = getUserStore('owner.ch06@skyline.example.com') || null;
   } catch {}
 
   const fallbackResult: OcrCccdResult = {

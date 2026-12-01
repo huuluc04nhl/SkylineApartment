@@ -274,7 +274,7 @@ describe('e-KYC -> FaceID atomic status sync flow', () => {
     // 3. ADMIN approves -> face_enrollments.status = 'APPROVED'
     mockRequireAuth.mockResolvedValueOnce({
       ok: true,
-      session: { authUserId: 'admin-1', role: 'ADMIN', apartment_code: null, email: 'admin@skyline.vn', profile: {} },
+      session: { authUserId: 'admin-1', role: 'ADMIN', apartment_code: null, email: 'admin.demo@skyline.example.com', profile: {} },
     });
     const approveRes = await ekycPost(
       new Request('http://localhost/api/ekyc', {
@@ -299,7 +299,7 @@ describe('e-KYC -> FaceID atomic status sync flow', () => {
     // 5. ADMIN revokes -> face-login fails again (401)
     mockRequireAuth.mockResolvedValueOnce({
       ok: true,
-      session: { authUserId: 'admin-1', role: 'ADMIN', apartment_code: null, email: 'admin@skyline.vn', profile: {} },
+      session: { authUserId: 'admin-1', role: 'ADMIN', apartment_code: null, email: 'admin.demo@skyline.example.com', profile: {} },
     });
     const revokeRes = await ekycPost(
       new Request('http://localhost/api/ekyc', {

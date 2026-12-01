@@ -504,7 +504,7 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
                   <span>{t('Đăng Nhập Cư Dân & Quản Lý')}</span>
                 </button>
                 <a
-                  href="tel:0364967082"
+                  href={`tel:${(process.env.NEXT_PUBLIC_HOTLINE || '19008899').replace(/\s+/g, '')}`}
                   className={`px-3 py-2.5 border rounded-none text-xs font-mono transition-colors flex items-center gap-1.5 ${
                     isDark 
                       ? 'border-[#2A374A] hover:border-[#C5A880] text-gray-300 hover:text-white' 
@@ -513,7 +513,7 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
                   title={t('Hotline VinHomes Manager')}
                 >
                   <Phone className="w-3.5 h-3.5 text-[#C5A880]" />
-                  <span>0364 967 082</span>
+                  <span>{process.env.NEXT_PUBLIC_HOTLINE || '1900 8899'}</span>
                 </a>
               </div>
             ) : (
@@ -1064,7 +1064,7 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
                   </button>
 
                   <a
-                    href="tel:0364967082"
+                    href={`tel:${(process.env.NEXT_PUBLIC_HOTLINE || '19008899').replace(/\s+/g, '')}`}
                     className={`w-full py-2.5 border text-xs font-semibold tracking-wider uppercase rounded-none transition-all flex items-center justify-center gap-2 cursor-pointer ${
                       isDark
                         ? 'bg-[#121824] hover:bg-[#1A2232] border-[#2A374A] hover:border-[#C5A880]/60 text-gray-300 hover:text-white'
@@ -1072,7 +1072,7 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
                     }`}
                   >
                     <Phone className="w-3.5 h-3.5 text-[#C5A880]" />
-                    <span>{t('Hotline VinHomes Manager: 0364 967 082')}</span>
+                    <span>{t('Hotline VinHomes Manager')}: {process.env.NEXT_PUBLIC_HOTLINE || '1900 8899'}</span>
                   </a>
 
                   <div className={`p-2.5 border rounded-none text-[11px] leading-relaxed flex items-start gap-2 ${

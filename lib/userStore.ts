@@ -130,7 +130,7 @@ export function apartmentMemberRecordToMember(m: ApartmentMemberRecord): Apartme
     apartmentCode: m.apartment_code,
     tower: 'The Tropical',
     sponsorName: 'Trần Hữu Lực',
-    sponsorPhone: '0364967082',
+    sponsorPhone: '0900000007',
     residenceType: 'Thường trú cùng chủ hộ',
     temporaryResidenceStatus: 'Đã Đăng Ký Tạm Trú'
   };

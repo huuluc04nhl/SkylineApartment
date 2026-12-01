@@ -726,7 +726,7 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
                 type="text"
                 value={account}
                 onChange={(e) => setAccount(e.target.value)}
-                placeholder={t('Nhập email tài khoản (VD: huuluc04@gmail.com)...')}
+                placeholder={t('Nhập email tài khoản (VD: resident@example.com)...')}
                 className="w-full bg-[#161B22] border border-[#2D3748] p-2.5 text-white text-xs font-mono rounded-none focus:outline-none focus:border-[#C5A880] transition-colors"
                 required
               />

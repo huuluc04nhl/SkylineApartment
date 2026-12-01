@@ -4,21 +4,21 @@ import { useResidentApartment } from '@/lib/hooks/useResidentApartment';
 import MissingApartmentNotice from '@/components/portal/resident/MissingApartmentNotice';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Users, 
-  UserPlus, 
-  Trash2, 
-  ShieldCheck, 
-  CheckCircle2, 
-  AlertCircle, 
-  RefreshCw, 
-  X, 
-  CreditCard, 
-  Car, 
-  Phone, 
-  ScanFace, 
-  User, 
-  Sparkles, 
+import {
+  Users,
+  UserPlus,
+  Trash2,
+  ShieldCheck,
+  CheckCircle2,
+  AlertCircle,
+  RefreshCw,
+  X,
+  CreditCard,
+  Car,
+  Phone,
+  ScanFace,
+  User,
+  Sparkles,
   Lock,
   Search,
   Check,
@@ -42,18 +42,18 @@ import {
   Filter
 } from 'lucide-react';
 import { User as UserType } from '@/lib/dataStore';
-import { 
-  skylineGetFamilyMembers, 
-  skylineAddFamilyMember, 
+import {
+  skylineGetFamilyMembers,
+  skylineAddFamilyMember,
   skylineUpdateFamilyMember,
-  skylineRemoveFamilyMember, 
+  skylineRemoveFamilyMember,
   skylineSearchFamilyAccount,
-  skylineConfirmFamilyFaceIdByOwner 
+  skylineConfirmFamilyFaceIdByOwner
 } from '@/lib/skylineApiClient';
-import { 
-  getEkycForUser, 
-  submitEkycRequest, 
-  EkycRequest 
+import {
+  getEkycForUser,
+  submitEkycRequest,
+  EkycRequest
 } from '@/lib/ekycStore';
 import { validateCccdCard, verifyFaceWithCccd } from '@/lib/ekycValidator';
 import CccdOcrScannerModal from './CccdOcrScannerModal';
@@ -66,13 +66,13 @@ import { useAsyncResource } from '@/lib/hooks/useAsyncResource';
 import { ResourceSkeleton, ResourceError, ResourceEmpty } from '@/components/ui/ResourceState';
 import ConfirmDeleteModal from '@/components/portal/shared/ConfirmDeleteModal';
 import { clearApartmentMembers } from '@/lib/userStore';
-import { 
-  cleanPhoneNumber, 
-  isValidPhoneNumber, 
-  getPhoneValidationError, 
-  cleanCccdNumber, 
-  isValidCccdNumber, 
-  getCccdValidationError 
+import {
+  cleanPhoneNumber,
+  isValidPhoneNumber,
+  getPhoneValidationError,
+  cleanCccdNumber,
+  isValidCccdNumber,
+  getCccdValidationError
 } from '@/lib/validationUtils';
 
 import FamilyMemberList from './FamilyMemberList';
@@ -140,7 +140,7 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
   const { t, isEn } = useLanguage();
   const { aptCode, missing: missingApartment } = useResidentApartment(currentUser);
   const isOwner = currentUser.role === 'OWNER';
-  const ownerName = currentUser.full_name || (currentUser as UserType & { fullname?: string })?.fullname || 'Trần Hữu Lực';
+  const ownerName = currentUser.full_name || (currentUser as UserType & { fullname?: string })?.fullname || 'Chủ hộ';
 
   const [members, setMembers] = useState<FamilyMemberItem[]>([]);
   const [bqlAccounts, setBqlAccounts] = useState<BqlEligibleAccount[]>([]);
@@ -685,8 +685,8 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
         setSearchResult(null);
         setSelectedAccount(null);
         setSearchNotFound(
-          res.message || (isEn 
-            ? `No registered family account matching "${query}" on the system.` 
+          res.message || (isEn
+            ? `No registered family account matching "${query}" on the system.`
             : `Không tìm thấy tài khoản người thân nào khớp với "${query}" trên hệ thống.`)
         );
       }
@@ -923,10 +923,10 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
               type="button"
               onClick={() => {
                 setfaceEnrollTarget({
-                  id: currentUser.id || 'usr-120',
-                  fullName: currentUser.full_name || 'Trần Hữu Lực',
+                  id: currentUser.id || '',
+                  fullName: currentUser.full_name || 'Chủ hộ',
                   phone: currentUser.phone || '',
-                  email: currentUser.email || 'huuluc04@gmail.com',
+                  email: currentUser.email || '',
                   role: 'Family',
                   relationship: 'Chủ Hộ (Chủ Sở Hữu)',
                 });
@@ -985,11 +985,10 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
         </div>
 
         {/* Highlighted Pending Owner Stat Card */}
-        <div className={`p-3.5 rounded-none transition-all ${
-          totalPendingOwner > 0
-            ? 'bg-amber-950/40 border-2 border-amber-500 animate-pulse'
-            : 'bg-[#121820] border border-[#222B35]'
-        }`}>
+        <div className={`p-3.5 rounded-none transition-all ${totalPendingOwner > 0
+          ? 'bg-amber-950/40 border-2 border-amber-500 animate-pulse'
+          : 'bg-[#121820] border border-[#222B35]'
+          }`}>
           <div className="text-[10px] uppercase tracking-wider text-amber-300 font-bold flex items-center justify-between">
             <span>{t('Chờ Duyệt', 'Pending Review')}</span>
             <Clock className="w-3.5 h-3.5 text-amber-400" />
@@ -1157,8 +1156,8 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
         onClose={() => setIsClearDataConfirmOpen(false)}
         onConfirm={executeClearLocalData}
         title={isEn ? 'Clear Cache & Sync Family' : 'Đồng Bộ & Dọn Dẹp Bộ Nhớ Tạm'}
-        message={isEn 
-          ? 'Clear temporary client memory and synchronize family member profiles fresh from the server store?' 
+        message={isEn
+          ? 'Clear temporary client memory and synchronize family member profiles fresh from the server store?'
           : 'Xác nhận dọn dẹp bộ nhớ tạm và đồng bộ lại danh sách hồ sơ thành viên gia đình trực tiếp từ máy chủ?'
         }
         itemCode={aptCode}

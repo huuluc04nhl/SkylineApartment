@@ -57,6 +57,9 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, message: 'Chưa đăng nhập' }, { status: 401 });
     }
     const localUser = session.profile;
+    if (!localUser) {
+      return NextResponse.json({ success: false, message: 'Không tìm thấy hồ sơ người dùng.' }, { status: 404 });
+    }
     const url = new URL(req.url);
     const paramApt = url.searchParams.get('apartment') || url.searchParams.get('aptCode');
     const rawApt = (paramApt || localUser?.apartment_code || '').trim();
@@ -182,13 +185,13 @@ export async function GET(req: Request) {
       });
 
     const owner = {
-      id: localUser?.id || 'user-owner-1',
+      id: localUser.id || '',
       fullName: ownerName,
-      phone: localUser?.phone || '0364967082',
-      email: localUser?.email || 'huuluc04@gmail.com',
-      idCard: localUser?.id_number || localUser?.id_card_no || '067204000961',
-      licensePlate: localUser?.license_plate || '51K-988.24',
-      avatarUrl: localUser?.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(ownerName)}&background=1C2533&color=C5A880`,
+      phone: localUser.phone || '',
+      email: localUser.email || '',
+      idCard: localUser.id_number || localUser.id_card_no || '',
+      licensePlate: localUser.license_plate || '',
+      avatarUrl: localUser.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(ownerName)}&background=1C2533&color=C5A880`,
       role: 'OWNER',
       relationship: 'Chủ Hộ (Chủ Sở Hữu)',
       faceStatus: 'Đã Kích Hoạt FaceID',

@@ -68,9 +68,9 @@ npx tsx scripts/migrate-auth-users.ts
 
 | Vai trò | Email | SĐT (có thể dùng thay Email) | Căn hộ |
 | :--- | :--- | :--- | :--- |
-| `ADMIN` | `admin@skyline.vn` | `0901888999` | — |
-| `TECHNICIAN` | `tech.skyline@gmail.com` | `0909888777` | — |
-| `OWNER` | `huuluc04@gmail.com` | `0364967082` | `CH-06` |
+| `ADMIN` | `admin.demo@skyline.example.com` | `0900000001` | — |
+| `TECHNICIAN` | `tech01.demo@skyline.example.com` | `0900000002` | — |
+| `OWNER` | `owner.ch06@skyline.example.com` | `0900000007` | `CH-06` |
 | `TENANT` | `nguyenhuunhut1309@gmail.com` | `0917795211` | `CH-06` |
 | `RECEPTIONIST` | `reception.skyline@gmail.com` | `0901234567` | — |
 

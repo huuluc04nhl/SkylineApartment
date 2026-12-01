@@ -70,13 +70,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       let usernameToSubmit = roleOrUsername;
       const pwdToSubmit = password;
       if (roleOrUsername === 'ADMIN') {
-        usernameToSubmit = 'admin@skyline.vn';
+        usernameToSubmit = 'admin.demo@skyline.example.com';
       } else if (roleOrUsername === 'TECHNICIAN') {
-        usernameToSubmit = '0901888998';
+        usernameToSubmit = 'tech01.demo@skyline.example.com';
       } else if (roleOrUsername === 'OWNER') {
-        usernameToSubmit = 'huuluc04@gmail.com';
+        usernameToSubmit = 'owner.ch06@skyline.example.com';
       } else if (roleOrUsername === 'TENANT') {
-        usernameToSubmit = 'nguyenhuunhut1309@gmail.com';
+        usernameToSubmit = 'tenant.ch06@skyline.example.com';
       }
 
       const res = await skylineLogin(usernameToSubmit, pwdToSubmit, isOtpAuth);

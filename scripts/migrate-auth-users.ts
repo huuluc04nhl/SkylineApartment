@@ -1,7 +1,7 @@
 /**
  * Script migrate tài khoản từ bảng public.users vào Supabase auth.users & public.profiles.
  * Chạy 1 lần ở local bằng: npx tsx scripts/migrate-auth-users.ts
- * Sinh mật khẩu ngẫu nhiên cho từng tài khoản và in ra terminal (KHÔNG dùng mật khẩu cố định).
+ * Sinh mật khẩu ngẫu nhiên hoặc đọc từ biến môi trường (KHÔNG in mật khẩu ra log).
  */
 import crypto from 'crypto';
 import fs from 'fs';
@@ -102,7 +102,7 @@ async function main() {
     }
 
     if (generatedPassword) {
-      console.log(`[CREATED] ${email} | phone=${u.phone} | role=${u.role} | password=${generatedPassword}`);
+      console.log(`[CREATED] ${email} | phone=${u.phone} | role=${u.role}`);
     } else {
       console.log(`[SYNCED]  ${email} | phone=${u.phone} | role=${u.role} (đã tồn tại trong auth.users)`);
     }

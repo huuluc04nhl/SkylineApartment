@@ -18,12 +18,13 @@ export default function HomePage() {
   const [defaultAccount, setDefaultAccount] = useState('');
 
   const handleOpenLogin = (role?: UserRole | string) => {
-    if (role === 'OWNER') {
-      setDefaultAccount('huuluc04@gmail.com');
-    } else if (role === 'ADMIN') {
-      setDefaultAccount('admin@skyline.vn');
-    } else if (role === 'TECHNICIAN') {
-      setDefaultAccount('0901888998');
+    const isDemo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+    if (isDemo && role === 'OWNER') {
+      setDefaultAccount('owner.ch06@skyline.example.com');
+    } else if (isDemo && role === 'ADMIN') {
+      setDefaultAccount('admin.demo@skyline.example.com');
+    } else if (isDemo && role === 'TECHNICIAN') {
+      setDefaultAccount('tech01.demo@skyline.example.com');
     } else if (typeof role === 'string' && role.includes('@')) {
       setDefaultAccount(role);
     } else {
