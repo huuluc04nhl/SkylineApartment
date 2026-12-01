@@ -3,7 +3,48 @@
 // Standardized API client for Skyline Smart Residence operations
 // ============================================================================
 
-import { getAllEnrolledFaceProfiles } from './faceEnrollStore';
+import { EnrolledFaceProfile, getAllEnrolledFaceProfiles } from './faceEnrollStore';
+import type { ApartmentHandoverProtocol } from './apartmentStore';
+
+export interface SkylineFamilyMember {
+  id: string;
+  fullName: string;
+  full_name?: string;
+  phone: string;
+  email?: string;
+  role: 'Family' | 'Tenant';
+  relationship: string;
+  idCard?: string;
+  id_card_no?: string;
+  licensePlate?: string;
+  license_plate?: string;
+  avatarUrl?: string;
+  avatar_url?: string;
+  faceStatus?: string;
+  face_status?: string;
+  username?: string;
+  apartment_code?: string;
+}
+
+export interface SkylineBqlAccount {
+  id: string;
+  username: string;
+  fullName: string;
+  full_name?: string;
+  phone: string;
+  email?: string;
+  idCard: string;
+  role: 'Family';
+  apartment_code?: string | null;
+}
+
+export interface SkylineCccdInfo {
+  front?: string;
+  back?: string;
+  number?: string;
+  date?: string;
+  place?: string;
+}
 
 export interface SkylineUserInfo {
   id: string;
@@ -21,13 +62,17 @@ export interface SkylineUserInfo {
   pob?: string;
   id_number?: string;
   id_card_no?: string;
+  id_card_number?: string;
   id_date?: string;
   id_place?: string;
+  formatedDob?: string;
+  cccd_front_url?: string;
+  cccd_back_url?: string;
   province?: string;
   intro?: string;
   website?: string;
   license_plate?: string;
-  role: 'ADMIN' | 'OWNER' | 'TENANT' | 'TECHNICIAN';
+  role: 'ADMIN' | 'OWNER' | 'TENANT' | 'TECHNICIAN' | 'RECEPTIONIST';
   apartment_code?: string;
   access_token?: string;
 }
@@ -174,7 +219,7 @@ export async function skylineUpdateCccd(payload: {
   dob?: string;
   pob?: string;
   gender?: number | string;
-}): Promise<{ success: boolean; message: string; user?: any; cccd?: any }> {
+}): Promise<{ success: boolean; message: string; user?: SkylineUserInfo; cccd?: SkylineCccdInfo }> {
   const res = await fetch('/api/user/updateCccd', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -191,7 +236,7 @@ export async function skylineUpdateCccd(payload: {
 /**
  * 7. Get Family Members API (GET /api/user/family)
  */
-export async function skylineGetFamilyMembers(aptCode?: string): Promise<{ success: boolean; members: any[]; bqlAccounts?: any[]; owner?: any; owner_name?: string }> {
+export async function skylineGetFamilyMembers(aptCode?: string): Promise<{ success: boolean; members: SkylineFamilyMember[]; bqlAccounts?: SkylineBqlAccount[]; owner?: SkylineUserInfo; owner_name?: string }> {
   const url = aptCode ? `/api/user/family?aptCode=${encodeURIComponent(aptCode)}` : '/api/user/family';
   const res = await fetch(url, {
     method: 'GET',
@@ -208,7 +253,7 @@ export async function skylineGetFamilyMembers(aptCode?: string): Promise<{ succe
 /**
  * 8. Search Resident Account from API (GET /api/user/family?search=...)
  */
-export async function skylineSearchFamilyAccount(query: string): Promise<{ success: boolean; found: boolean; account?: any; message?: string }> {
+export async function skylineSearchFamilyAccount(query: string): Promise<{ success: boolean; found: boolean; account?: SkylineFamilyMember | SkylineBqlAccount; message?: string }> {
   const res = await fetch(`/api/user/family?search=${encodeURIComponent(query)}`, {
     method: 'GET',
     headers: { 'Content-Type': 'application/json' },
@@ -234,7 +279,7 @@ export async function skylineAddFamilyMember(payload: {
   licensePlate?: string;
   avatarUrl?: string;
   username?: string;
-}): Promise<{ success: boolean; message: string; members: any[] }> {
+}): Promise<{ success: boolean; message: string; members: SkylineFamilyMember[] }> {
   const res = await fetch('/api/user/family', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -251,7 +296,7 @@ export async function skylineAddFamilyMember(payload: {
 /**
  * 10. Remove Family Member API (DELETE /api/user/family)
  */
-export async function skylineRemoveFamilyMember(memberId: string): Promise<{ success: boolean; message: string; members: any[] }> {
+export async function skylineRemoveFamilyMember(memberId: string): Promise<{ success: boolean; message: string; members: SkylineFamilyMember[] }> {
   const res = await fetch('/api/user/family', {
     method: 'DELETE',
     headers: { 'Content-Type': 'application/json' },
@@ -275,7 +320,7 @@ export async function skylineUpdateFamilyMember(payload: {
   fullName?: string;
   phone?: string;
   idCard?: string;
-}): Promise<{ success: boolean; message: string; members: any[] }> {
+}): Promise<{ success: boolean; message: string; members: SkylineFamilyMember[] }> {
   const res = await fetch('/api/user/family', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -301,10 +346,10 @@ export async function skylineFaceLogin(payload: {
   isCameraCapture?: boolean;
   uploadedFileName?: string;
   deviceType?: string;
-  clientProfiles?: any[];
+  clientProfiles?: EnrolledFaceProfile[];
 }): Promise<{
   success: boolean;
-  user?: any;
+  user?: SkylineUserInfo;
   matchScore?: number;
   bestAngle?: string;
   sampleScores?: {
@@ -358,7 +403,7 @@ export async function skylineEnrollFaceId(payload: {
     right: string;
     smile: string;
   };
-}): Promise<{ success: boolean; message: string; profile?: any; status?: string }> {
+}): Promise<{ success: boolean; message: string; profile?: EnrolledFaceProfile; status?: string }> {
   const res = await fetch('/api/user/face-enroll', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -376,7 +421,7 @@ export async function skylineEnrollFaceId(payload: {
 /**
  * 12b. Chủ hộ xác nhận hồ sơ FaceID của người nhà và gửi BQL
  */
-export async function skylineConfirmFamilyFaceIdByOwner(userId: string, apartmentCode?: string, phone?: string): Promise<{ success: boolean; message: string; profile?: any }> {
+export async function skylineConfirmFamilyFaceIdByOwner(userId: string, apartmentCode?: string, phone?: string): Promise<{ success: boolean; message: string; profile?: EnrolledFaceProfile }> {
   const res = await fetch('/api/user/face-enroll', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -400,7 +445,7 @@ export async function skylineConfirmFamilyFaceIdByOwner(userId: string, apartmen
  * 13. Lấy hồ sơ 4 mẫu FaceID đã đăng ký từ Server (GET /api/user/face-enroll)
  * Hỗ trợ đồng bộ xuyên thiết bị (Mobile <-> Desktop <-> Admin)
  */
-export async function skylineGetEnrolledFaceProfile(userId: string): Promise<any | null> {
+export async function skylineGetEnrolledFaceProfile(userId: string): Promise<EnrolledFaceProfile | null> {
   if (!userId) return null;
   try {
     const res = await fetch(`/api/user/face-enroll?userId=${encodeURIComponent(userId)}`);
@@ -420,7 +465,7 @@ export interface SkylineFaceIdVerifyResponse {
   success: boolean;
   message?: string;
   data?: {
-    user?: any;
+    user?: SkylineUserInfo & { face_vector?: string };
     embedding?: number[];
     cropped_face?: string;
     metrics?: {
@@ -473,7 +518,7 @@ export async function skylineHandoverProvisionAccount(payload: {
   dob?: string;
   pob?: string;
   avatarUrl?: string;
-  handoverProtocol?: any;
+  handoverProtocol?: ApartmentHandoverProtocol;
 }): Promise<{
   success: boolean;
   message: string;
@@ -489,7 +534,7 @@ export async function skylineHandoverProvisionAccount(payload: {
     initialPassword: string;
     provisionedAt: string;
   };
-  protocol?: any;
+  protocol?: ApartmentHandoverProtocol;
 }> {
   const res = await fetch('/api/user/handover', {
     method: 'POST',
