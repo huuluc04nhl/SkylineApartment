@@ -64,8 +64,14 @@ vi.mock('@/lib/supabase/admin', () => ({
       }
       if (table === 'card_token_uses') {
         return {
+          select: () => ({
+            lt: () => ({
+              limit: async () => ({ data: [], error: null }),
+            }),
+          }),
           delete: () => ({
             lt: async () => ({ error: null }),
+            in: async () => ({ error: null }),
           }),
           insert: async (row: { jti: string }) => {
             if (dbState.usedJtis.has(row.jti)) {

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { getClientIp } from '@/lib/server/rateLimit';
 
 describe('getClientIp (anti-spoofing X-Forwarded-For)', () => {
@@ -48,5 +48,25 @@ describe('getClientIp (anti-spoofing X-Forwarded-For)', () => {
       },
     });
     expect(getClientIp(reqTwoProxies)).toBe('198.51.100.77');
+  });
+
+  it('logs a warning once in production when TRUSTED_PROXY_COUNT is unset', () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+      delete process.env.TRUSTED_PROXY_COUNT;
+
+      const req = new Request('http://localhost/api/test', {
+        headers: { 'x-real-ip': '203.0.113.55' },
+      });
+      getClientIp(req);
+      getClientIp(req);
+
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      warnSpy.mockRestore();
+      (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
+    }
   });
 });

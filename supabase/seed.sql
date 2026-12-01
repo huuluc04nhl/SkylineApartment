@@ -14,10 +14,10 @@ ON CONFLICT (condo_code) DO NOTHING;
 -- 2. BLOCKS (The Tropical BS-07 đến BS-10)
 INSERT INTO blocks (id, condo_id, block_code, block_name, total_floors, manager_name, manager_phone)
 VALUES 
-(880, 1, 'BS-07', 'Chung Cư Tropical BS-07', 34, 'VinHomes Manager', '0901888999'),
-(883, 1, 'BS-08', 'Chung Cư Tropical BS-08', 39, 'VinHomes Manager', '0901888999'),
-(886, 1, 'BS-09', 'Chung Cư Tropical BS-09', 34, 'VinHomes Manager', '0901888999'),
-(889, 1, 'BS-10', 'Chung Cư Tropical BS-10', 34, 'VinHomes Manager', '0901888999')
+(880, 1, 'BS-07', 'Chung Cư Tropical BS-07', 34, 'VinHomes Manager', '0900000001'),
+(883, 1, 'BS-08', 'Chung Cư Tropical BS-08', 39, 'VinHomes Manager', '0900000001'),
+(886, 1, 'BS-09', 'Chung Cư Tropical BS-09', 34, 'VinHomes Manager', '0900000001'),
+(889, 1, 'BS-10', 'Chung Cư Tropical BS-10', 34, 'VinHomes Manager', '0900000001')
 ON CONFLICT (id) DO NOTHING;
 
 -- 3. FLOORS
@@ -47,12 +47,12 @@ INSERT INTO apartments (
     balcony_direction, main_door_direction, price_billion, price_vnd, status, owner_id, handover_date, handover_protocol, description
 ) VALUES 
 -- TÒA TROPICAL BS-07 (Block 880) - TẦNG 30
-('apt-ch01', 'CH-01', 880, 'BS-07', 30, 'NORTH', '2PN', '2PN Góc Đẹp', 68.4, 64.0, 2, 2, 'Đông Bắc', 'Tây Nam', 3.15, 3150000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS07-CH01-20260921', 'Căn hộ 2PN góc tầng 30 Tòa Tropical BS-07 của Chủ hộ Nguyễn Thị Mai.'),
+('apt-ch01', 'CH-01', 880, 'BS-07', 30, 'NORTH', '2PN', '2PN Góc Đẹp', 68.4, 64.0, 2, 2, 'Đông Bắc', 'Tây Nam', 3.15, 3150000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS07-CH01-20260921', 'Căn hộ 2PN góc tầng 30 Tòa Tropical BS-07 của Chủ hộ Cư Dân Mẫu CH-01.'),
 ('apt-ch02', 'CH-02', 880, 'BS-07', 30, 'NORTH', '1PN', '1PN Tiêu Chuẩn', 42.0, 38.2, 1, 1, 'Đông Bắc', 'Tây Nam', 2.80, 2800000000, 'VACANT', NULL, NULL, NULL, 'Căn hộ 1PN tiêu chuẩn hiện đại tầng 30 Tòa Tropical BS-07 đón gió Đông Bắc.'),
-('apt-ch03', 'CH-03', 880, 'BS-07', 30, 'NORTH', '1PN', '1PN+ Đa Năng', 51.0, 46.5, 1, 1, 'Đông Bắc', 'Tây Nam', 3.20, 3200000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS07-CH03-20260921', 'Căn hộ 1PN+ đa năng của Chủ hộ Bùi Văn Thành tại Tòa Tropical BS-07 Tầng 30.'),
+('apt-ch03', 'CH-03', 880, 'BS-07', 30, 'NORTH', '1PN', '1PN+ Đa Năng', 51.0, 46.5, 1, 1, 'Đông Bắc', 'Tây Nam', 3.20, 3200000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS07-CH03-20260921', 'Căn hộ 1PN+ đa năng của Chủ hộ Cư Dân Mẫu CH-03 tại Tòa Tropical BS-07 Tầng 30.'),
 ('apt-ch04', 'CH-04', 880, 'BS-07', 30, 'NORTH', '2PN', '2PN Ban Công Kính', 64.0, 59.1, 2, 2, 'Đông Bắc', 'Tây Nam', 4.10, 4100000000, 'VACANT', NULL, NULL, NULL, 'Căn hộ 2PN ban công kính hướng Đông Bắc đón gió mát tầng 30 Tòa Tropical BS-07.'),
 ('apt-ch05', 'CH-05', 880, 'BS-07', 30, 'NORTH', '2PN', '2PN Góc Đẹp', 75.0, 69.2, 2, 2, 'Đông Bắc', 'Tây Nam', 4.80, 4800000000, 'VACANT', NULL, NULL, NULL, 'Căn hộ 2PN góc đẹp hai mặt thoáng tầng 30 Tòa Tropical BS-07.'),
-('apt-ch06', 'CH-06', 880, 'BS-07', 30, 'SOUTH', '1PN', '1PN View Hồ Bơi (Căn Chủ Hộ)', 46.0, 42.0, 1, 1, 'Đông Nam', 'Tây Nam', 2.65, 2650000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-CH06-20260921', 'Căn hộ thông minh thực tế của Chủ hộ Trần Hữu Lực tại Tòa Tropical BS-07 Tầng 30 tích hợp FaceID, IoT Daikin và cảm biến rò rỉ nước AI.'),
+('apt-ch06', 'CH-06', 880, 'BS-07', 30, 'SOUTH', '1PN', '1PN View Hồ Bơi (Căn Chủ Hộ)', 46.0, 42.0, 1, 1, 'Đông Nam', 'Tây Nam', 2.65, 2650000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-CH06-20260921', 'Căn hộ thông minh thực tế của Chủ hộ Chủ Hộ Mẫu CH-06 tại Tòa Tropical BS-07 Tầng 30 tích hợp FaceID, IoT Daikin và cảm biến rò rỉ nước AI.'),
 ('apt-ch07', 'CH-07', 880, 'BS-07', 30, 'SOUTH', '2PN', '2PN Gia Đình', 64.0, 59.0, 2, 2, 'Đông Nam', 'Tây Bắc', 4.10, 4100000000, 'VACANT', NULL, NULL, NULL, 'Căn hộ 2PN gia đình view hồ bơi tầng 30 Tòa Tropical BS-07.'),
 ('apt-ch08', 'CH-08', 880, 'BS-07', 30, 'SOUTH', '1PN', '1PN+ Đa Năng', 51.0, 46.5, 1, 1, 'Đông Nam', 'Tây Bắc', 3.25, 3250000000, 'VACANT', NULL, NULL, NULL, 'Căn hộ 1PN+ đa năng đón nắng mai tầng 30 Tòa Tropical BS-07.'),
 ('apt-ch09', 'CH-09', 880, 'BS-07', 30, 'SOUTH', '2PN', '2PN Góc Thoáng', 75.0, 69.5, 2, 2, 'Đông Nam', 'Tây Bắc', 4.90, 4900000000, 'VACANT', NULL, NULL, NULL, 'Căn hộ 2PN góc thoáng view nội khu The Tropical tầng 30 Tòa BS-07.'),
@@ -70,19 +70,19 @@ INSERT INTO apartments (
 ('apt-ch21', 'CH-21', 880, 'BS-07', 30, 'WEST', '2PN', '2PN Góc Nam', 76.0, 70.0, 2, 2, 'Tây Nam', 'Đông Bắc', 4.95, 4950000000, 'VACANT', NULL, NULL, NULL, 'Căn hộ 2PN góc Nam cao cấp tầng 30 Tòa Tropical BS-07.'),
 
 -- Tòa BS-08 (Block 883)
-('apt-bs08-ch08', 'BS08-CH08', 883, 'BS-08', 15, 'SOUTH', '1PN', '1PN+ Đa Năng', 46.5, 42.5, 1, 1, 'Đông Nam', 'Tây Bắc', 3.25, 3250000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS08-CH08-20260921', 'Căn hộ của Chủ hộ Nguyễn Văn Cường tại Tòa Tropical BS-08 Tầng 15 (ở 1 mình, không có người nhà).'),
-('apt-bs08-ch04', 'BS08-CH04', 883, 'BS-08', 12, 'NORTH', '2PN', '2 Phòng Ngủ View Công Viên', 69.2, 65.0, 2, 2, 'Đông Bắc', 'Tây Nam', 3.30, 3300000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS08-CH04-20260921', 'Căn hộ của Chủ hộ Lê Hoàng Nam tại Tòa Tropical BS-08 Tầng 12.'),
-('apt-bs08-ch07', 'BS08-CH07', 883, 'BS-08', 20, 'SOUTH', '1PN', '1PN+ Đa Năng', 47.0, 43.0, 1, 1, 'Đông Nam', 'Tây Bắc', 3.20, 3200000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS08-CH07-20260921', 'Căn hộ của Chủ hộ Đỗ Thu Hà tại Tòa Tropical BS-08 Tầng 20.'),
+('apt-bs08-ch08', 'BS08-CH08', 883, 'BS-08', 15, 'SOUTH', '1PN', '1PN+ Đa Năng', 46.5, 42.5, 1, 1, 'Đông Nam', 'Tây Bắc', 3.25, 3250000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS08-CH08-20260921', 'Căn hộ của Chủ hộ Cư Dân Mẫu BS08-CH08 tại Tòa Tropical BS-08 Tầng 15 (ở 1 mình, không có người nhà).'),
+('apt-bs08-ch04', 'BS08-CH04', 883, 'BS-08', 12, 'NORTH', '2PN', '2 Phòng Ngủ View Công Viên', 69.2, 65.0, 2, 2, 'Đông Bắc', 'Tây Nam', 3.30, 3300000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS08-CH04-20260921', 'Căn hộ của Chủ hộ Cư Dân Mẫu BS08-CH04 tại Tòa Tropical BS-08 Tầng 12.'),
+('apt-bs08-ch07', 'BS08-CH07', 883, 'BS-08', 20, 'SOUTH', '1PN', '1PN+ Đa Năng', 47.0, 43.0, 1, 1, 'Đông Nam', 'Tây Bắc', 3.20, 3200000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS08-CH07-20260921', 'Căn hộ của Chủ hộ Cư Dân Mẫu BS08-CH07 tại Tòa Tropical BS-08 Tầng 20.'),
 
 -- Tòa BS-09 (Block 886)
-('apt-bs09-ch12', 'BS09-CH12', 886, 'BS-09', 12, 'WEST', '1PN', '1PN Tiện Ích', 44.5, 40.5, 1, 1, 'Tây Bắc', 'Đông Nam', 3.10, 3100000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS09-CH12-20260921', 'Căn hộ của Chủ hộ Lê Đức Hải tại Tòa Tropical BS-09 Tầng 12 (ở 1 mình, không có người nhà).'),
-('apt-bs09-ch05', 'BS09-CH05', 886, 'BS-09', 16, 'WEST', '2PN', '2 Phòng Ngủ Tiện Nghi', 68.0, 63.5, 2, 2, 'Tây Bắc', 'Đông Nam', 3.18, 3180000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS09-CH05-20260921', 'Căn hộ của Chủ hộ Phạm Minh Tuấn tại Tòa Tropical BS-09 Tầng 16.'),
-('apt-bs09-ch10', 'BS09-CH10', 886, 'BS-09', 22, 'EAST', '1PN', '1PN Tiêu Chuẩn', 45.0, 41.0, 1, 1, 'Đông Nam', 'Tây Bắc', 3.05, 3050000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS09-CH10-20260921', 'Căn hộ của Chủ hộ Vũ Quang Huy tại Tòa Tropical BS-09 Tầng 22.'),
+('apt-bs09-ch12', 'BS09-CH12', 886, 'BS-09', 12, 'WEST', '1PN', '1PN Tiện Ích', 44.5, 40.5, 1, 1, 'Tây Bắc', 'Đông Nam', 3.10, 3100000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS09-CH12-20260921', 'Căn hộ của Chủ hộ Cư Dân Mẫu BS09-CH12 tại Tòa Tropical BS-09 Tầng 12 (ở 1 mình, không có người nhà).'),
+('apt-bs09-ch05', 'BS09-CH05', 886, 'BS-09', 16, 'WEST', '2PN', '2 Phòng Ngủ Tiện Nghi', 68.0, 63.5, 2, 2, 'Tây Bắc', 'Đông Nam', 3.18, 3180000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS09-CH05-20260921', 'Căn hộ của Chủ hộ Cư Dân Mẫu BS09-CH05 tại Tòa Tropical BS-09 Tầng 16.'),
+('apt-bs09-ch10', 'BS09-CH10', 886, 'BS-09', 22, 'EAST', '1PN', '1PN Tiêu Chuẩn', 45.0, 41.0, 1, 1, 'Đông Nam', 'Tây Bắc', 3.05, 3050000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS09-CH10-20260921', 'Căn hộ của Chủ hộ Cư Dân Mẫu BS09-CH10 tại Tòa Tropical BS-09 Tầng 22.'),
 
 -- Tòa BS-10 (Block 889)
-('apt-bs10-ch02', 'BS10-CH02', 889, 'BS-10', 18, 'NORTH', '1PN', '1PN Tiêu Chuẩn', 38.2, 35.0, 1, 1, 'Đông Bắc', 'Tây Nam', 2.80, 2800000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS10-CH02-20260921', 'Căn hộ của Chủ hộ Vũ Cát Thịnh tại Tòa Tropical BS-10 Tầng 18 (ở 1 mình, không có người nhà).'),
-('apt-bs10-ch09', 'BS10-CH09', 889, 'BS-10', 25, 'NORTH', '2PN', '2 Phòng Ngủ Tầng Cao', 70.0, 65.5, 2, 2, 'Đông Bắc', 'Tây Nam', 3.40, 3400000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS10-CH09-20260921', 'Căn hộ của Chủ hộ Hoàng Anh Dũng tại Tòa Tropical BS-10 Tầng 25.'),
-('apt-bs10-ch11', 'BS10-CH11', 889, 'BS-10', 28, 'SOUTH', '1PN', '1PN Panorama', 48.0, 44.0, 1, 1, 'Đông Nam', 'Tây Bắc', 3.35, 3350000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS10-CH11-20260921', 'Căn hộ của Chủ hộ Đặng Phương Linh tại Tòa Tropical BS-10 Tầng 28.'),
+('apt-bs10-ch02', 'BS10-CH02', 889, 'BS-10', 18, 'NORTH', '1PN', '1PN Tiêu Chuẩn', 38.2, 35.0, 1, 1, 'Đông Bắc', 'Tây Nam', 2.80, 2800000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS10-CH02-20260921', 'Căn hộ của Chủ hộ Cư Dân Mẫu BS10-CH02 tại Tòa Tropical BS-10 Tầng 18 (ở 1 mình, không có người nhà).'),
+('apt-bs10-ch09', 'BS10-CH09', 889, 'BS-10', 25, 'NORTH', '2PN', '2 Phòng Ngủ Tầng Cao', 70.0, 65.5, 2, 2, 'Đông Bắc', 'Tây Nam', 3.40, 3400000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS10-CH09-20260921', 'Căn hộ của Chủ hộ Cư Dân Mẫu BS10-CH09 tại Tòa Tropical BS-10 Tầng 25.'),
+('apt-bs10-ch11', 'BS10-CH11', 889, 'BS-10', 28, 'SOUTH', '1PN', '1PN Panorama', 48.0, 44.0, 1, 1, 'Đông Nam', 'Tây Bắc', 3.35, 3350000000, 'OCCUPIED', NULL, '2026-09-21', 'BBBG-TROPICAL-BS10-CH11-20260921', 'Căn hộ của Chủ hộ Cư Dân Mẫu BS10-CH11 tại Tòa Tropical BS-10 Tầng 28.'),
 
 -- PENTHOUSE & SKY SUITE TÒA BS-07
 ('apt-25ph01', '25PH-01', 880, 'BS-07', 25, 'CENTRAL', 'DUPLEX_PENTHOUSE', 'Duplex Penthouse 5 Sao', 232.0, 215.0, 4, 4, 'Đông Nam', 'Tây Bắc', 18.50, 18500000000, 'VACANT', NULL, NULL, NULL, 'Tuyệt tác Penthouse thông tầng tầng 25, hồ bơi riêng Sky Garden và thang máy đặc quyền.'),
@@ -95,25 +95,25 @@ ON CONFLICT (id) DO NOTHING;
 -- 5. USERS (Nhân sự BQL/KTV/Lễ tân để apartment_code = NULL theo chuẩn FK; mật khẩu chỉ nằm trong Supabase Auth)
 INSERT INTO users (id, username, role, full_name, phone, email, id_card_no, id_date, id_place, dob, pob, gender, apartment_code, relationship, license_plate)
 VALUES 
-('user-manager-1', 'admin@skyline.vn', 'ADMIN', 'VinHomes Manager', '0901888999', 'admin@skyline.vn', '079204000888', '2021-05-10', 'Cục Cảnh sát QLHC về TTXH', '1988-04-12', 'TP. Hồ Chí Minh', 1, NULL, 'Staff', NULL),
-('user-tech-1', '0901888998', 'TECHNICIAN', 'Trần Đình Trọng', '0901888998', 'manager02@skyline.vn', '079201009999', '2020-05-18', 'Cục Cảnh sát QLHC về TTXH', '1990-09-12', 'Đà Nẵng', 1, NULL, 'Staff', NULL),
-('user-tech-2', '0909888777', 'TECHNICIAN', 'Lê Quốc Tuấn', '0909888777', 'tech.skyline@gmail.com', '079201009988', '2020-03-20', 'Cục Cảnh sát QLHC về TTXH', '1992-07-25', 'Hà Nội', 1, NULL, 'Staff', NULL),
-('user-tech-3', '0908777666', 'TECHNICIAN', 'Nguyễn Huy Hoàng', '0908777666', 'hoang.vesinh@skyline.vn', '079201007766', '2021-04-15', 'Cục Cảnh sát QLHC về TTXH', '1993-06-18', 'Bình Định', 1, NULL, 'Staff', NULL),
-('user-reception-1', '0901234567', 'RECEPTIONIST', 'Hoàng Thảo My', '0901234567', 'reception.skyline@gmail.com', '079302008877', '2022-11-10', 'Cục Cảnh sát QLHC về TTXH', '1998-09-18', 'Đà Nẵng', 0, NULL, 'Staff', NULL),
-('user-reception-2', '0901234568', 'RECEPTIONIST', 'Nguyễn Mai Anh', '0901234568', 'reception.tropical@gmail.com', '079302008878', '2023-01-15', 'Cục Cảnh sát QLHC về TTXH', '1999-04-20', 'TP. Hồ Chí Minh', 0, NULL, 'Staff', NULL),
-('user-owner-1', '0364967082', 'OWNER', 'Trần Hữu Lực', '0364967082', 'huuluc04@gmail.com', '067204000961', '2022-08-15', 'Cục Cảnh sát QLHC về TTXH', '2004-08-18', 'Triệu Trạch, Triệu Phong, Quảng Trị', 1, 'CH-06', 'Owner', '51K-889.99'),
-('user-tenant-1', '0917795211', 'TENANT', 'Nguyễn Hữu Nhựt', '0917795211', 'nguyenhuunhut1309@gmail.com', '079198005678', '2022-09-02', 'Cục Cảnh sát QLHC về TTXH', '2004-09-02', 'TP. Hồ Chí Minh', 1, 'CH-06', 'Family', '59P1-886.79'),
-('user-member-1', '0325524482', 'OWNER', 'Nguyễn Văn Cường', '0325524482', 'vanncuong1614@gmail.com', '074204001708', '2022-11-20', 'Cục Cảnh sát QLHC về TTXH', '2004-01-16', 'Tỉnh Thanh Hóa', 1, 'BS08-CH08', 'Owner', NULL),
-('user-member-2', '0977758215', 'OWNER', 'Lê Đức Hải', '0977758215', 'lehai17082004@gmail.com', '070204001704', '2023-04-12', 'Cục Cảnh sát QLHC về TTXH', '2004-08-17', 'Xuân Thọ, Triệu Sơn, Thanh Hóa', 1, 'BS09-CH12', 'Owner', NULL),
-('user-member-3', '0909262626', 'OWNER', 'Vũ Cát Thịnh', '0909262626', '26vucatthinh@gmail.com', '079201002626', '2023-06-18', 'Cục Cảnh sát QLHC về TTXH', '2001-05-26', 'TP. Hồ Chí Minh', 1, 'BS10-CH02', 'Owner', NULL),
-('user-mai', '0364967081', 'OWNER', 'Nguyễn Thị Mai', '0364967081', 'mainguyen@gmail.com', '079198002341', '2021-06-10', 'Cục Cảnh sát QLHC về TTXH', '1992-05-12', 'Hải Phòng', 0, 'CH-01', 'Owner', '59F2-688.88'),
-('user-nam', '0364967080', 'OWNER', 'Lê Hoàng Nam', '0364967080', 'namle@gmail.com', '001090004521', '2020-08-15', 'Cục Cảnh sát QLHC về TTXH', '1988-11-25', 'Hà Nội', 1, 'BS08-CH04', 'Owner', '30H-992.34'),
-('user-tuan', '0364967084', 'OWNER', 'Phạm Minh Tuấn', '0364967084', 'tuanpham@gmail.com', '079085001234', '2020-03-12', 'Cục Cảnh sát QLHC về TTXH', '1985-03-08', 'TP. Hồ Chí Minh', 1, 'BS09-CH05', 'Owner', '51G-771.88'),
-('user-dung', '0364967085', 'OWNER', 'Hoàng Anh Dũng', '0364967085', 'dunghoang@gmail.com', '079093005678', '2022-01-20', 'Cục Cảnh sát QLHC về TTXH', '1995-09-15', 'Đà Nẵng', 1, 'BS10-CH09', 'Owner', '59P1-889.12'),
-('user-ha', '0364967086', 'OWNER', 'Đỗ Thu Hà', '0364967086', 'hadothu@gmail.com', '031191007890', '2021-09-18', 'Cục Cảnh sát QLHC về TTXH', '1991-04-20', 'Hải Dương', 0, 'BS08-CH07', 'Owner', '51H-665.23'),
-('user-huy', '0364967087', 'OWNER', 'Vũ Quang Huy', '0364967087', 'huyvu@gmail.com', '036089003412', '2020-10-05', 'Cục Cảnh sát QLHC về TTXH', '1990-10-10', 'Nam Định', 1, 'BS09-CH10', 'Owner', '29A-888.66'),
-('user-linh', '0364967088', 'OWNER', 'Đặng Phương Linh', '0364967088', 'linhdang@gmail.com', '079196008912', '2022-12-10', 'Cục Cảnh sát QLHC về TTXH', '1996-08-22', 'TP. Hồ Chí Minh', 0, 'BS10-CH11', 'Owner', '51A-981.45'),
-('user-thanh', '0364967083', 'OWNER', 'Bùi Văn Thành', '0364967083', 'thanhbui@gmail.com', '038090001122', '2020-02-18', 'Cục Cảnh sát QLHC về TTXH', '1983-07-05', 'Thanh Hóa', 1, 'CH-03', 'Owner', NULL)
+('user-manager-1', 'admin.demo@skyline.example.com', 'ADMIN', 'VinHomes Manager', '0900000001', 'admin.demo@skyline.example.com', '079204000888', '2021-05-10', 'Cục Cảnh sát QLHC về TTXH', '1988-04-12', 'TP. Hồ Chí Minh', 1, NULL, 'Staff', NULL),
+('user-tech-1', '0900000002', 'TECHNICIAN', 'Kỹ Thuật Viên Mẫu 01', '0900000002', 'tech01.demo@skyline.example.com', '079201009999', '2020-05-18', 'Cục Cảnh sát QLHC về TTXH', '1990-09-12', 'Đà Nẵng', 1, NULL, 'Staff', NULL),
+('user-tech-2', '0900000003', 'TECHNICIAN', 'Kỹ Thuật Viên Mẫu 02', '0900000003', 'tech02.demo@skyline.example.com', '079201009988', '2020-03-20', 'Cục Cảnh sát QLHC về TTXH', '1992-07-25', 'Hà Nội', 1, NULL, 'Staff', NULL),
+('user-tech-3', '0900000004', 'TECHNICIAN', 'Kỹ Thuật Viên Mẫu 03', '0900000004', 'tech03.demo@skyline.example.com', '079201007766', '2021-04-15', 'Cục Cảnh sát QLHC về TTXH', '1993-06-18', 'Bình Định', 1, NULL, 'Staff', NULL),
+('user-reception-1', '0900000005', 'RECEPTIONIST', 'Lễ Tân Mẫu 01', '0900000005', 'reception01.demo@skyline.example.com', '079302008877', '2022-11-10', 'Cục Cảnh sát QLHC về TTXH', '1998-09-18', 'Đà Nẵng', 0, NULL, 'Staff', NULL),
+('user-reception-2', '0900000006', 'RECEPTIONIST', 'Lễ Tân Mẫu 02', '0900000006', 'reception02.demo@skyline.example.com', '079302008878', '2023-01-15', 'Cục Cảnh sát QLHC về TTXH', '1999-04-20', 'TP. Hồ Chí Minh', 0, NULL, 'Staff', NULL),
+('user-owner-1', '0900000007', 'OWNER', 'Chủ Hộ Mẫu CH-06', '0900000007', 'owner.ch06@skyline.example.com', '067204000961', '2022-08-15', 'Cục Cảnh sát QLHC về TTXH', '2004-08-18', 'Triệu Trạch, Triệu Phong, Quảng Trị', 1, 'CH-06', 'Owner', '51K-889.99'),
+('user-tenant-1', '0900000008', 'TENANT', 'Thành Viên Mẫu CH-06', '0900000008', 'tenant.ch06@skyline.example.com', '079198005678', '2022-09-02', 'Cục Cảnh sát QLHC về TTXH', '2004-09-02', 'TP. Hồ Chí Minh', 1, 'CH-06', 'Family', '59P1-886.79'),
+('user-member-1', '0900000009', 'OWNER', 'Cư Dân Mẫu BS08-CH08', '0900000009', 'owner.bs08ch08@skyline.example.com', '074204001708', '2022-11-20', 'Cục Cảnh sát QLHC về TTXH', '2004-01-16', 'Tỉnh Thanh Hóa', 1, 'BS08-CH08', 'Owner', NULL),
+('user-member-2', '0900000010', 'OWNER', 'Cư Dân Mẫu BS09-CH12', '0900000010', 'owner.bs09ch12@skyline.example.com', '070204001704', '2023-04-12', 'Cục Cảnh sát QLHC về TTXH', '2004-08-17', 'Xuân Thọ, Triệu Sơn, Thanh Hóa', 1, 'BS09-CH12', 'Owner', NULL),
+('user-member-3', '0900000011', 'OWNER', 'Cư Dân Mẫu BS10-CH02', '0900000011', 'owner.bs10ch02@skyline.example.com', '079201002626', '2023-06-18', 'Cục Cảnh sát QLHC về TTXH', '2001-05-26', 'TP. Hồ Chí Minh', 1, 'BS10-CH02', 'Owner', NULL),
+('user-mai', '0900000012', 'OWNER', 'Cư Dân Mẫu CH-01', '0900000012', 'owner.ch01@skyline.example.com', '079198002341', '2021-06-10', 'Cục Cảnh sát QLHC về TTXH', '1992-05-12', 'Hải Phòng', 0, 'CH-01', 'Owner', '59F2-688.88'),
+('user-nam', '0900000013', 'OWNER', 'Cư Dân Mẫu BS08-CH04', '0900000013', 'owner.bs08ch04@skyline.example.com', '001090004521', '2020-08-15', 'Cục Cảnh sát QLHC về TTXH', '1988-11-25', 'Hà Nội', 1, 'BS08-CH04', 'Owner', '30H-992.34'),
+('user-tuan', '0900000014', 'OWNER', 'Cư Dân Mẫu BS09-CH05', '0900000014', 'owner.bs09ch05@skyline.example.com', '079085001234', '2020-03-12', 'Cục Cảnh sát QLHC về TTXH', '1985-03-08', 'TP. Hồ Chí Minh', 1, 'BS09-CH05', 'Owner', '51G-771.88'),
+('user-dung', '0900000015', 'OWNER', 'Cư Dân Mẫu BS10-CH09', '0900000015', 'owner.bs10ch09@skyline.example.com', '079093005678', '2022-01-20', 'Cục Cảnh sát QLHC về TTXH', '1995-09-15', 'Đà Nẵng', 1, 'BS10-CH09', 'Owner', '59P1-889.12'),
+('user-ha', '0900000016', 'OWNER', 'Cư Dân Mẫu BS08-CH07', '0900000016', 'owner.bs08ch07@skyline.example.com', '031191007890', '2021-09-18', 'Cục Cảnh sát QLHC về TTXH', '1991-04-20', 'Hải Dương', 0, 'BS08-CH07', 'Owner', '51H-665.23'),
+('user-huy', '0900000017', 'OWNER', 'Cư Dân Mẫu BS09-CH10', '0900000017', 'owner.bs09ch10@skyline.example.com', '036089003412', '2020-10-05', 'Cục Cảnh sát QLHC về TTXH', '1990-10-10', 'Nam Định', 1, 'BS09-CH10', 'Owner', '29A-888.66'),
+('user-linh', '0900000018', 'OWNER', 'Cư Dân Mẫu BS10-CH11', '0900000018', 'owner.bs10ch11@skyline.example.com', '079196008912', '2022-12-10', 'Cục Cảnh sát QLHC về TTXH', '1996-08-22', 'TP. Hồ Chí Minh', 0, 'BS10-CH11', 'Owner', '51A-981.45'),
+('user-thanh', '0900000019', 'OWNER', 'Cư Dân Mẫu CH-03', '0900000019', 'owner.ch03@skyline.example.com', '038090001122', '2020-02-18', 'Cục Cảnh sát QLHC về TTXH', '1983-07-05', 'Thanh Hóa', 1, 'CH-03', 'Owner', NULL)
 ON CONFLICT (id) DO NOTHING;
 
 -- Cập nhật owner_id cho các căn hộ đã có chủ sở hữu
@@ -133,22 +133,22 @@ UPDATE apartments SET owner_id = 'user-linh' WHERE apt_code = 'BS10-CH11';
 -- 6. APARTMENT_MEMBERS
 INSERT INTO apartment_members (id, apartment_code, user_id, full_name, phone, id_card, relationship, role, license_plate, face_status, avatar_url)
 VALUES 
-('mem-1', 'CH-06', 'user-tenant-1', 'Nguyễn Hữu Nhựt', '0917795211', '079198005678', 'Em Trai / Người Nhà', 'Family', '59P1-886.79', 'Đã xác thực', 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=300&q=80')
+('mem-1', 'CH-06', 'user-tenant-1', 'Thành Viên Mẫu CH-06', '0900000008', '079198005678', 'Em Trai / Người Nhà', 'Family', '59P1-886.79', 'Đã xác thực', 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=300&q=80')
 ON CONFLICT (id) DO NOTHING;
 
 -- 7. TECHNICIANS
 INSERT INTO technicians (id, user_id, name, phone, email, specialty, base_salary, pay_per_ticket, bonus_per_fivestar, status)
 VALUES 
-('KTV-01', 'user-tech-1', 'Trần Đình Trọng', '0901.888.998', 'manager02@skyline.vn', 'Điện Lạnh & Kỹ Thuật Tòa Nhà', 9500000, 180000, 50000, 'AVAILABLE'),
-('KTV-02', 'user-tech-2', 'Lê Quốc Tuấn', '0909.888.777', 'tech.skyline@gmail.com', 'Cơ Điện & Nước', 8500000, 150000, 50000, 'AVAILABLE'),
-('KTV-03', 'user-tech-3', 'Nguyễn Huy Hoàng', '0908.777.666', 'hoang.vesinh@skyline.vn', 'Vệ Sinh & Cảnh Quan Chung Cư', 8000000, 120000, 50000, 'AVAILABLE')
+('KTV-01', 'user-tech-1', 'Kỹ Thuật Viên Mẫu 01', '0900.000.002', 'tech01.demo@skyline.example.com', 'Điện Lạnh & Kỹ Thuật Tòa Nhà', 9500000, 180000, 50000, 'AVAILABLE'),
+('KTV-02', 'user-tech-2', 'Kỹ Thuật Viên Mẫu 02', '0900.000.003', 'tech02.demo@skyline.example.com', 'Cơ Điện & Nước', 8500000, 150000, 50000, 'AVAILABLE'),
+('KTV-03', 'user-tech-3', 'Kỹ Thuật Viên Mẫu 03', '0900.000.004', 'tech03.demo@skyline.example.com', 'Vệ Sinh & Cảnh Quan Chung Cư', 8000000, 120000, 50000, 'AVAILABLE')
 ON CONFLICT (id) DO NOTHING;
 
 -- 8. EKYC_SUBMISSIONS
 INSERT INTO ekyc_submissions (id, user_id, full_name, role_label, apartment_code, phone, email, id_card_no, id_date, id_place, dob, pob, face_score, avatar_url, submitted_at, status, reviewed_at, reviewed_by)
 VALUES
-('EKYC-120', 'user-owner-1', 'Trần Hữu Lực', 'Chủ Hộ (Căn CH-06 - Tòa BS-07)', 'CH-06', '0364967082', 'huuluc04@gmail.com', '067204000961', '18/08/2022', 'Cục Cảnh sát QLHC về TTXH', '18/08/2004', 'Triệu Trạch, Triệu Phong, Quảng Trị', 99.50, 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80', '2026-09-02 14:30:00+07', 'APPROVED', '2026-09-02 15:10:00+07', 'Ban Quản Lý Skyline (Trực Ban)'),
-('EKYC-121', 'user-tenant-1', 'Nguyễn Hữu Nhựt', 'Người Nhà (Căn CH-06 - Tòa BS-07)', 'CH-06', '0917795211', 'nguyenhuunhut1309@gmail.com', '079198005678', '02/09/2022', 'Cục Cảnh sát QLHC về TTXH', '02/09/2004', 'TP. Hồ Chí Minh', 99.50, 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=300&q=80', '2026-10-12 09:15:00+07', 'APPROVED', '2026-10-12 10:00:00+07', 'Ban Quản Lý Skyline (Trực Ban)')
+('EKYC-120', 'user-owner-1', 'Chủ Hộ Mẫu CH-06', 'Chủ Hộ (Căn CH-06 - Tòa BS-07)', 'CH-06', '0900000007', 'owner.ch06@skyline.example.com', '067204000961', '18/08/2022', 'Cục Cảnh sát QLHC về TTXH', '18/08/2004', 'Triệu Trạch, Triệu Phong, Quảng Trị', 99.50, 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80', '2026-09-02 14:30:00+07', 'APPROVED', '2026-09-02 15:10:00+07', 'Ban Quản Lý Skyline (Trực Ban)'),
+('EKYC-121', 'user-tenant-1', 'Thành Viên Mẫu CH-06', 'Người Nhà (Căn CH-06 - Tòa BS-07)', 'CH-06', '0900000008', 'tenant.ch06@skyline.example.com', '079198005678', '02/09/2022', 'Cục Cảnh sát QLHC về TTXH', '02/09/2004', 'TP. Hồ Chí Minh', 99.50, 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=300&q=80', '2026-10-12 09:15:00+07', 'APPROVED', '2026-10-12 10:00:00+07', 'Ban Quản Lý Skyline (Trực Ban)')
 ON CONFLICT (id) DO NOTHING;
 
 -- 9. SERVICE_TICKETS (assigned_technician_id trỏ về technicians.id)
@@ -158,29 +158,29 @@ INSERT INTO service_tickets (
     admin_replied_by, assigned_technician_id, assigned_technician_name, assigned_technician_phone, 
     rating, resident_feedback, rated_at, before_image, after_image, auto_dispatched, created_at, resolved_at
 ) VALUES 
-('TICK-925', 'CH-06', 'Trần Hữu Lực', '0364967082', 
+('TICK-925', 'CH-06', 'Chủ Hộ Mẫu CH-06', '0900000007', 
  'Nhà hàng - Vệ sinh bàn ghế nhà hàng tầng 1 sau sự kiện tiệc tối.', 
  'Nhà hàng', 2, '#3B82F6', '2026-08-28 18:00:00+07', 'Resolved', 
  'FEEDBACK', 'MANAGEMENT', NULL, NULL, 
  'VinHomes Manager đã tiếp nhận phản ánh và đội ngũ tạp vụ đã hoàn tất vệ sinh, sắp xếp lại không gian nhà hàng tầng 1 sạch sẽ.', 
  '2026-08-28 16:30:00+07', 'VinHomes Manager', 
- 'KTV-01', 'Trần Đình Trọng', '0901888998', 
+ 'KTV-01', 'Kỹ Thuật Viên Mẫu 01', '0900000002', 
  5, 'Khu vực nhà hàng đã được dọn sạch sẽ, cảm ơn BQL.', '2026-08-28 17:00:00+07', 
  NULL, NULL, FALSE, '2026-08-27 10:00:00+07', '2026-08-28 16:30:00+07'),
 
-('TICK-924', 'CH-06', 'Trần Hữu Lực', '0364967082', 
+('TICK-924', 'CH-06', 'Chủ Hộ Mẫu CH-06', '0900000007', 
  'Hồ bơi - Kiểm tra chất lượng nước hồ bơi định kỳ và bảo dưỡng hệ thống lọc.', 
  'Hồ bơi', 2, '#06B6D4', '2026-08-28 12:00:00+07', 'Resolved', 
  'REPAIR', 'TECHNICIAN', NULL, NULL, NULL, NULL, 'VinHomes Manager', 
- 'KTV-01', 'Trần Đình Trọng', '0901888998', 
+ 'KTV-01', 'Kỹ Thuật Viên Mẫu 01', '0900000002', 
  5, 'Nước hồ bơi sạch và trong lành, quy trình bảo dưỡng rất chuẩn.', '2026-08-28 11:30:00+07', 
  NULL, NULL, TRUE, '2026-08-27 08:30:00+07', '2026-08-28 11:00:00+07'),
 
-('TICK-921', 'CH-06', 'Trần Hữu Lực', '0364967082', 
+('TICK-921', 'CH-06', 'Chủ Hộ Mẫu CH-06', '0900000007', 
  'Vệ sinh Block 07 - Tập kết rác thải Block 07 và phun khử khuẩn khu kỹ thuật.', 
  'Vệ sinh', 3, '#10B981', '2026-08-27 17:00:00+07', 'Resolved', 
  'REPAIR', 'TECHNICIAN', NULL, NULL, NULL, NULL, 'VinHomes Manager', 
- 'KTV-02', 'Lê Quốc Tuấn', '0909888777', 
+ 'KTV-02', 'Kỹ Thuật Viên Mẫu 02', '0900000003', 
  5, 'Khu gom rác sạch sẽ, không còn mùi hôi, khử khuẩn chu đáo.', '2026-08-27 16:00:00+07', 
  NULL, NULL, TRUE, '2026-08-26 14:00:00+07', '2026-08-27 15:30:00+07')
 ON CONFLICT (id) DO NOTHING;
@@ -188,8 +188,8 @@ ON CONFLICT (id) DO NOTHING;
 -- 10. BILLS & BILL_DETAILS
 INSERT INTO bills (id, apartment_code, owner_name, billing_month, due_date, total_amount, status, payment_qr_url, has_ai_anomaly, created_at, paid_at)
 VALUES 
-('bill-2026-08-ch06', 'CH-06', 'Trần Hữu Lực', 'Tháng 08/2026', '2026-08-30 23:59:59+07', 2505000, 'Unpaid', 'https://api.qrserver.com/v1/create-qr-code/?data=VNPAY_SKYLINE_CH06_2505000', TRUE, '2026-08-05 08:00:00+07', NULL),
-('bill-2026-07-ch06', 'CH-06', 'Trần Hữu Lực', 'Tháng 07/2026', '2026-07-30 23:59:59+07', 2370000, 'Paid', 'https://api.qrserver.com/v1/create-qr-code/?data=VNPAY_SKYLINE_CH06_PAID_07', FALSE, '2026-07-05 08:00:00+07', '2026-07-28 14:20:00+07')
+('bill-2026-08-ch06', 'CH-06', 'Chủ Hộ Mẫu CH-06', 'Tháng 08/2026', '2026-08-30 23:59:59+07', 2505000, 'Unpaid', 'https://api.qrserver.com/v1/create-qr-code/?data=VNPAY_SKYLINE_CH06_2505000', TRUE, '2026-08-05 08:00:00+07', NULL),
+('bill-2026-07-ch06', 'CH-06', 'Chủ Hộ Mẫu CH-06', 'Tháng 07/2026', '2026-07-30 23:59:59+07', 2370000, 'Paid', 'https://api.qrserver.com/v1/create-qr-code/?data=VNPAY_SKYLINE_CH06_PAID_07', FALSE, '2026-07-05 08:00:00+07', '2026-07-28 14:20:00+07')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO bill_details (id, bill_id, service_type, service_name, usage, unit, unit_price, total_line_amount, ai_anomaly, anomaly_reason)
@@ -209,9 +209,9 @@ ON CONFLICT (id) DO NOTHING;
 -- 11. METER_READINGS
 INSERT INTO meter_readings (id, apartment_code, meter_type, reading, previous_reading, consumption, period, image_url, confidence, verified_by, recorded_at, status)
 VALUES
-('mr-elec-2026-08-ch06', 'CH-06', 'ELECTRIC', 4285, 4000, 285, 'Tháng 08/2026', 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800', 0.96, 'Lê Quốc Tuấn (KTV)', '2026-08-01 09:30:00+07', 'CONFIRMED'),
-('mr-water-2026-08-ch06', 'CH-06', 'WATER', 156, 118, 38, 'Tháng 08/2026', 'https://images.unsplash.com/photo-1585338107529-13afc5f02586?w=800', 0.94, 'Lê Quốc Tuấn (KTV)', '2026-08-01 09:35:00+07', 'CONFIRMED'),
-('mr-elec-2026-07-ch06', 'CH-06', 'ELECTRIC', 4000, 3740, 260, 'Tháng 07/2026', NULL, 0.98, 'Trần Đình Trọng (KTV)', '2026-07-01 09:30:00+07', 'CONFIRMED')
+('mr-elec-2026-08-ch06', 'CH-06', 'ELECTRIC', 4285, 4000, 285, 'Tháng 08/2026', 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800', 0.96, 'Kỹ Thuật Viên Mẫu 02 (KTV)', '2026-08-01 09:30:00+07', 'CONFIRMED'),
+('mr-water-2026-08-ch06', 'CH-06', 'WATER', 156, 118, 38, 'Tháng 08/2026', 'https://images.unsplash.com/photo-1585338107529-13afc5f02586?w=800', 0.94, 'Kỹ Thuật Viên Mẫu 02 (KTV)', '2026-08-01 09:35:00+07', 'CONFIRMED'),
+('mr-elec-2026-07-ch06', 'CH-06', 'ELECTRIC', 4000, 3740, 260, 'Tháng 07/2026', NULL, 0.98, 'Kỹ Thuật Viên Mẫu 01 (KTV)', '2026-07-01 09:30:00+07', 'CONFIRMED')
 ON CONFLICT (id) DO NOTHING;
 
 -- 12. SMART_DEVICES, RULES, PINS, DOOR LOGS
@@ -236,14 +236,14 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO smart_guest_pins (id, apartment_code, pin_code, label, created_by, status, max_uses, used_count, expires_at)
 VALUES 
-('pin-01', 'CH-06', '482910', 'Shipper Giao Hàng Shopee', 'Trần Hữu Lực', 'ACTIVE', 1, 0, CURRENT_TIMESTAMP + INTERVAL '2 hours'),
-('pin-02', 'CH-06', '718293', 'Khách Bạn Thân Cuối Tuần', 'Trần Hữu Lực', 'ACTIVE', 5, 2, CURRENT_TIMESTAMP + INTERVAL '24 hours')
+('pin-01', 'CH-06', '482910', 'Shipper Giao Hàng Shopee', 'Chủ Hộ Mẫu CH-06', 'ACTIVE', 1, 0, CURRENT_TIMESTAMP + INTERVAL '2 hours'),
+('pin-02', 'CH-06', '718293', 'Khách Bạn Thân Cuối Tuần', 'Chủ Hộ Mẫu CH-06', 'ACTIVE', 5, 2, CURRENT_TIMESTAMP + INTERVAL '24 hours')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO smart_door_access_logs (id, apartment_code, user_name, role, method, status, detail, timestamp)
 VALUES 
-('log-01', 'CH-06', 'Trần Hữu Lực', 'Chủ hộ', 'FACE_ID', 'SUCCESS', 'Nhận diện khuôn mặt FaceID 3D độ khớp 99.8%', CURRENT_TIMESTAMP - INTERVAL '30 minutes'),
-('log-02', 'CH-06', 'Nguyễn Hữu Nhựt', 'Thành viên', 'NFC_CARD', 'SUCCESS', 'Quẹt thẻ cư dân Skyline RFID chip mifare', CURRENT_TIMESTAMP - INTERVAL '2 hours')
+('log-01', 'CH-06', 'Chủ Hộ Mẫu CH-06', 'Chủ hộ', 'FACE_ID', 'SUCCESS', 'Nhận diện khuôn mặt FaceID 3D độ khớp 99.8%', CURRENT_TIMESTAMP - INTERVAL '30 minutes'),
+('log-02', 'CH-06', 'Thành Viên Mẫu CH-06', 'Thành viên', 'NFC_CARD', 'SUCCESS', 'Quẹt thẻ cư dân Skyline RFID chip mifare', CURRENT_TIMESTAMP - INTERVAL '2 hours')
 ON CONFLICT (id) DO NOTHING;
 
 -- 13. PARKING_SLOTS (chưa dùng trong TS)
@@ -265,7 +265,7 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO facility_bookings (id, apartment_code, facility_id, booker_id, booker_name, ticket_code, booking_date, time_slot, guest_count, duration_hours, deposit_amount, pricing, payment_method, status, notes)
 VALUES (
-    'BK-SAUNA-9821', 'CH-06', 'fac-sauna', 'user-owner-1', 'Trần Hữu Lực', 'SKY-SAUNA-CH06-7799', 
+    'BK-SAUNA-9821', 'CH-06', 'fac-sauna', 'user-owner-1', 'Chủ Hộ Mẫu CH-06', 'FAC-CH06-DEMO7799', 
     CURRENT_DATE, '18:00 - 20:00 (2 Tiếng - Tối nay)', 2, 2, 1000000, '500.000 đ / giờ', 
     'Trừ vào hóa đơn sinh hoạt tháng tới', 'CONFIRMED', 'Gia đình 2 người, chuẩn bị trước tinh dầu sả chanh'
 )
@@ -274,13 +274,13 @@ ON CONFLICT (id) DO NOTHING;
 -- 15. VISITOR_PASSES & VISITOR_GATE_LOGS
 INSERT INTO visitor_passes (id, apartment_code, host_user_id, host_name, host_phone, tower_name, visitor_name, visitor_phone, license_plate, entry_type, purpose, purpose_label, valid_hours, qr_data, pin_code, status, note, valid_until, checked_in_at)
 VALUES 
-('SKY-PASS-8492', 'CH-06', 'user-owner-1', 'Trần Hữu Lực', '0364967082', 'Tropical BS-07', 'Trần Quốc Bảo', '0903123456', '51G-888.88', 'MULTI', 'VISITOR', 'Khách Thăm Căn Hộ', 8, '{"skyline_pass":true,"passId":"SKY-PASS-8492","aptCode":"CH-06","hostName":"Trần Hữu Lực","visitorName":"Trần Quốc Bảo"}', '849201', 'CHECKED_IN', 'Khách đối tác công việc lên căn CH-06 (Tòa BS-07)', CURRENT_TIMESTAMP + INTERVAL '6 hours', '10:15 02/10/2026'),
-('SKY-PASS-6521', 'CH-06', 'user-owner-1', 'Trần Hữu Lực', '0364967082', 'Tropical BS-07', 'Phạm Minh Tuấn', '0918765432', '59P1-999.99', 'MULTI', 'VISITOR', 'Khách Thăm Căn Hộ', 4, '{"skyline_pass":true,"passId":"SKY-PASS-6521","aptCode":"CH-06","hostName":"Trần Hữu Lực","visitorName":"Phạm Minh Tuấn"}', '652190', 'ACTIVE', 'Bạn bè đến thăm gia đình', CURRENT_TIMESTAMP + INTERVAL '3.5 hours', NULL)
+('SKY-PASS-8492', 'CH-06', 'user-owner-1', 'Chủ Hộ Mẫu CH-06', '0900000007', 'Tropical BS-07', 'Khách Mẫu 01', '0900000021', '51G-888.88', 'MULTI', 'VISITOR', 'Khách Thăm Căn Hộ', 8, '{"skyline_pass":true,"passId":"SKY-PASS-8492","aptCode":"CH-06","hostName":"Chủ Hộ Mẫu CH-06","visitorName":"Khách Mẫu 01"}', '849201', 'CHECKED_IN', 'Khách đối tác công việc lên căn CH-06 (Tòa BS-07)', CURRENT_TIMESTAMP + INTERVAL '6 hours', '10:15 02/10/2026'),
+('SKY-PASS-6521', 'CH-06', 'user-owner-1', 'Chủ Hộ Mẫu CH-06', '0900000007', 'Tropical BS-07', 'Cư Dân Mẫu BS09-CH05', '0900000022', '59P1-999.99', 'MULTI', 'VISITOR', 'Khách Thăm Căn Hộ', 4, '{"skyline_pass":true,"passId":"SKY-PASS-6521","aptCode":"CH-06","hostName":"Chủ Hộ Mẫu CH-06","visitorName":"Cư Dân Mẫu BS09-CH05"}', '652190', 'ACTIVE', 'Bạn bè đến thăm gia đình', CURRENT_TIMESTAMP + INTERVAL '3.5 hours', NULL)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO visitor_gate_logs (id, pass_id, apartment_code, host_name, visitor_name, license_plate, action, result, checkpoint, notes)
 VALUES 
-('vgl-01', 'SKY-PASS-8492', 'CH-06', 'Trần Hữu Lực', 'Trần Quốc Bảo', '51G-888.88', 'CHECK_IN', 'VALID', 'Cổng Barrier Hầm B1', 'Khách đối tác đã check-in thành công qua mã QR')
+('vgl-01', 'SKY-PASS-8492', 'CH-06', 'Chủ Hộ Mẫu CH-06', 'Khách Mẫu 01', '51G-888.88', 'CHECK_IN', 'VALID', 'Cổng Barrier Hầm B1', 'Khách đối tác đã check-in thành công qua mã QR')
 ON CONFLICT (id) DO NOTHING;
 
 -- 16. COMMUNITY_POSTS
@@ -290,7 +290,7 @@ VALUES
  'Thông báo lịch bảo dưỡng định kỳ hệ thống thang máy Otis Tòa BS-07', 
  'Ban Quản lý xin thông báo kế hoạch kiểm tra kỹ thuật định kỳ thang máy số 02 vào ngày 28/08/2026 từ 09:00 - 11:30. Kính mong Quý cư dân sử dụng thang số 01 và 03 trong thời gian trên.', 
  'Bảo trì', 'Clean', 0.85, ARRAY['Bảo trì', 'Thông báo BQL', 'Thang máy'], 42, 5, TRUE, '2026-08-25 10:00:00+07'),
-('post-2', 'user-owner-1', 'Trần Hữu Lực (Căn CH-06)', 'Cư dân', 'CH-06', 
+('post-2', 'user-owner-1', 'Chủ Hộ Mẫu CH-06 (Căn CH-06)', 'Cư dân', 'CH-06', 
  'Trao đổi lại bộ bàn ghế đọc sách ban công bằng gỗ sồi còn mới 95%', 
  'Gia đình mình vừa thay đổi nội thất nên muốn nhượng lại bộ bàn ghế ban công gọn nhẹ cho bác nào có nhu cầu, có thể qua xem trực tiếp tại căn CH-06.', 
  'Cộng đồng', 'Clean', 0.92, ARRAY['Rao vặt', 'Nội thất', 'Cộng đồng'], 18, 3, FALSE, '2026-08-26 11:30:00+07')
@@ -315,7 +315,7 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO voting_records (id, topic_id, user_id, apartment_code, voter_name, option_id, voted_at)
 VALUES 
-('vr-01', 'vote-01', 'user-owner-1', 'CH-06', 'Trần Hữu Lực', 'opt-1', '2026-08-21 14:30:00+07')
+('vr-01', 'vote-01', 'user-owner-1', 'CH-06', 'Chủ Hộ Mẫu CH-06', 'opt-1', '2026-08-21 14:30:00+07')
 ON CONFLICT (id) DO NOTHING;
 
 -- 11. BUILDING DEVICES & SECURITY ALERTS

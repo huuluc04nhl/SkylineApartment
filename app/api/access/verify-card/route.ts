@@ -63,9 +63,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, status: 'ACCOUNT_NOT_FOUND', message: 'Tài khoản cư dân không còn hoạt động.' }, { status: 404 });
   }
 
-  // Dọn các jti đã hết hạn và ghi nhận jti một lần (chống replay)
+  // Dọn các jti đã hết hạn theo lô (LIMIT 200) và ghi nhận jti một lần (chống replay)
   const nowIso = new Date().toISOString();
-  await supabaseAdmin.from('card_token_uses').delete().lt('expires_at', nowIso);
+  try {
+    const { error: rpcErr } = await (supabaseAdmin as any).rpc('cleanup_expired_card_token_uses', {
+      p_limit: 200,
+    });
+    if (rpcErr) {
+      const { data: expiredRows } = await supabaseAdmin
+        .from('card_token_uses')
+        .select('jti')
+        .lt('expires_at', nowIso)
+        .limit(200);
+      const expiredJtis = (expiredRows || []).map((r) => r.jti).filter(Boolean);
+      if (expiredJtis.length > 0) {
+        await supabaseAdmin.from('card_token_uses').delete().in('jti', expiredJtis);
+      }
+    }
+  } catch {
+    // Không chặn luồng verify-card nếu bước dọn dẹp gặp lỗi tạm thời
+  }
 
   const { error: jtiErr } = await supabaseAdmin.from('card_token_uses').insert({
     jti: payload.jti,

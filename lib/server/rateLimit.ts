@@ -2,6 +2,7 @@ import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
 const memoryAttempts = new Map<string, { count: number; resetAt: number }>();
+let warnedMissingTrustedProxyCount = false;
 
 function checkMemoryRateLimit(
   key: string,
@@ -63,6 +64,16 @@ export async function resetRateLimit(key: string): Promise<void> {
 }
 
 export function getClientIp(req: Request): string {
+  if (
+    process.env.NODE_ENV === 'production' &&
+    !process.env.TRUSTED_PROXY_COUNT &&
+    !warnedMissingTrustedProxyCount
+  ) {
+    warnedMissingTrustedProxyCount = true;
+    console.warn(
+      '[rateLimit] TRUSTED_PROXY_COUNT is not set in production; falling back to x-real-ip / unknown.'
+    );
+  }
   const trustedProxyCount = Number.parseInt(process.env.TRUSTED_PROXY_COUNT || '0', 10);
   if (Number.isFinite(trustedProxyCount) && trustedProxyCount > 0) {
     const forwarded = req.headers.get('x-forwarded-for');
