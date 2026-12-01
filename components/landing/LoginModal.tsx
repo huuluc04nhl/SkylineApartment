@@ -117,7 +117,13 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
   }, [isCounting, countdown]);
 
   // Helper: Redirect based on role
-  const handleRoleRedirect = (loggedUser: any) => {
+  const handleRoleRedirect = (loggedUser: {
+    role?: string;
+    full_name?: string;
+    fullname?: string;
+    name?: string;
+    apartment_code?: string | null;
+  }) => {
     const role = loggedUser.role;
     const name = loggedUser.full_name || loggedUser.fullname || loggedUser.name || '';
     const rawApt = loggedUser.apartment_code || '';
@@ -171,8 +177,8 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
       } else {
         setErrorMessage('Tài khoản hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại.');
       }
-    } catch (err: any) {
-      setErrorMessage(err?.message || 'Lỗi kết nối máy chủ xác thực.');
+    } catch (err: unknown) {
+      setErrorMessage((err instanceof Error ? err.message : '') || 'Lỗi kết nối máy chủ xác thực.');
     } finally {
       setIsSubmitting(false);
     }
@@ -253,8 +259,8 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
       } else {
         setErrorMessage('Số điện thoại chưa tồn tại trong cơ sở dữ liệu cư dân tòa nhà.');
       }
-    } catch (err: any) {
-      setErrorMessage(err?.message || 'Lỗi xác thực OTP từ máy chủ.');
+    } catch (err: unknown) {
+      setErrorMessage((err instanceof Error ? err.message : '') || 'Lỗi xác thực OTP từ máy chủ.');
     } finally {
       setIsSubmitting(false);
     }
@@ -336,15 +342,16 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
       } else {
         setIsCameraActive(true);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Camera start failed:', err);
       setIsCameraActive(false);
       setCameraStream(null);
-      if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+      const errName = err instanceof Error ? err.name : '';
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
         setCameraError('Quyền truy cập Camera bị từ chối trên trình duyệt. Bạn có thể bấm vào ổ khóa cạnh URL để Cấp quyền Camera (Allow) và bấm "Thử Lại Camera".');
-      } else if (err?.name === 'NotFoundError' || err?.name === 'DevicesNotFoundError') {
+      } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
         setCameraError('Không tìm thấy thiết bị webcam trên máy tính của bạn.');
-      } else if (err?.name === 'NotReadableError' || err?.name === 'TrackStartError') {
+      } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
         setCameraError('Camera đang bị ứng dụng khác (Zoom, Teams, Meet...) chiếm dụng. Vui lòng tắt các ứng dụng đó rồi bấm "Thử Lại Camera".');
       } else {
         setCameraError('Không thể kết nối Camera phần cứng trên thiết bị. Bạn có thể chuyển sang "Tải Ảnh Chân Dung" để xác thực.');
@@ -565,25 +572,25 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
         setScanStepText('Nhận diện khuôn mặt thành công!');
         const cleanApt = result.user.apartment_code || '';
         setMatchedFaceResult({
-          name: result.user.full_name || (result.user as any).fullname || (result.user as any).name || '',
+          name: result.user.full_name || '',
           apt: cleanApt,
           score: result.matchScore || 0,
-          bestAngle: (result as any).bestAngle || '',
+          bestAngle: 'bestAngle' in result && typeof result.bestAngle === 'string' ? result.bestAngle : '',
         });
 
         setTimeout(() => {
           stopCamera();
-          handleRoleRedirect(result.user);
+          if (result.user) handleRoleRedirect(result.user);
         }, 500);
       } else {
         setFaceScanStatus('FAILED');
         setScanStepText('');
         setErrorMessage(result.message || 'Không nhận diện được khuôn mặt.');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setFaceScanStatus('FAILED');
       setScanStepText('');
-      setErrorMessage(err?.message || 'Lỗi xác thực khuôn mặt.');
+      setErrorMessage((err instanceof Error ? err.message : '') || 'Lỗi xác thực khuôn mặt.');
     }
   };
 
