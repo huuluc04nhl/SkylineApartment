@@ -11,8 +11,8 @@
 | `npm run check:encoding` | Kiểm tra UTF-8 không BOM, không U+FFFD, không mojibake | **PASS** (exit 0) | `node scripts/check-encoding.mjs` |
 | `npm run lint` | ESLint (`next/core-web-vitals`, `react-hooks/rules-of-hooks: error`) | **PASS** (exit 0) | 0 errors |
 | `npx tsc --noEmit` | Toàn bộ TypeScript (`app/`, `components/`, `lib/`, `tests/`) | **PASS** (exit 0) | Không có lỗi kiểu dữ liệu |
-| `npm test` (`vitest run`) | 18 file test (51 test cases): unit, integration API & Supabase RLS | **PASS** (51/51) | Bao gồm `tests/rls/rls_isolation.test.ts`, `visitor-qr-fixes.test.ts`, `access-and-facility-verify.test.ts`, `getClientIp.test.ts` |
-| `npm run build` | Next.js 14.2.35 production build (36 static pages + dynamic API routes) | **PASS** (exit 0) | Build hoàn chỉnh với `NEXT_PUBLIC_DEMO_MODE=false` |
+| `npm test` (`vitest run`) | 18 file test (55 test cases): unit, integration API & Supabase RLS | **PASS** (55/55) | Bao gồm `tests/rls/rls_isolation.test.ts` (`bills`, `card_token_uses`, `facility_access_logs`, `face_enrollments`), `visitor-qr-fixes.test.ts`, `access-and-facility-verify.test.ts`, `getClientIp.test.ts` |
+| `npm run build` | Next.js 14.2.35 production build (35 static pages + dynamic API routes) | **PASS** (exit 0) | Build hoàn chỉnh với `NEXT_PUBLIC_DEMO_MODE=false` |
 | `npm run test:e2e` | Playwright E2E (`tests/e2e/skyline-flows.spec.ts`) với Supabase local | **Chưa chạy tại local** (đã cấu hình job `e2e` trên CI) | Máy local chưa cài Docker/Podman (`docker: command not found`) nên không khởi động được Supabase local và chưa thể chụp ảnh vào `docs/screenshots/`. |
 
 ---
@@ -26,6 +26,9 @@
 | 3 | Xem hóa đơn & thanh toán cổng VNPay sandbox | `OWNER` | Tải danh sách hóa đơn `/api/billing`, tạo URL thanh toán `/api/billing/vnpay-create`, mở cổng sandbox | Chưa chạy (chờ CI / local có Docker) | `docs/screenshots/03-billing-vnpay-sandbox.png` |
 | 4 | Tạo thẻ khách thăm & lễ tân check-in | `OWNER` -> `RECEPTIONIST` | `OWNER` tạo `visitor_pass`, `RECEPTIONIST` check-in hợp lệ qua `/api/visitor` | Chưa chạy (chờ CI / local có Docker) | `docs/screenshots/04-visitor-checkin.png` |
 | 5 | Bỏ phiếu biểu quyết 1 lần & chặn lần 2 | `OWNER` | Lần 1 trả `200`, lần 2 trên cùng `topic_id` + `apartment_code` bị chặn (`400`/`409`) nhờ `UNIQUE (topic_id, apartment_code)` | Chưa chạy (chờ CI / local có Docker) | `docs/screenshots/05-voting-double-block.png` |
+| 6 | Hồ sơ cá nhân & e-KYC cư dân | `OWNER` | Mở `/portal?tab=resident-profile`, chuyển sang tab `e-KYC`, hiển thị trạng thái hồ sơ & thẻ cư dân | Chưa chạy (chờ CI / local có Docker) | `docs/screenshots/06-profile-ekyc.png` |
+| 7 | Quản lý bãi xe thông minh `SmartParking` | `ADMIN` | Mở `/portal?tab=admin-parking`, hiển thị sơ đồ phân khu và danh sách phương tiện | Chưa chạy (chờ CI / local có Docker) | `docs/screenshots/07-smart-parking.png` |
+| 8 | Đổi ngôn ngữ giao diện `VI <-> EN` | `OWNER` | Bấm chuyển sang `English` trên `LanguageSwitcher`, giao diện cập nhật tiếng Anh, rồi chuyển lại `VI` | Chưa chạy (chờ CI / local có Docker) | `docs/screenshots/08-language-switch.png` |
 
 ### Hướng dẫn chạy E2E trên máy có Docker + Supabase local
 ```bash

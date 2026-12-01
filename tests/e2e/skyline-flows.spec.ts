@@ -192,4 +192,56 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
       fullPage: true,
     });
   });
+
+  test('6. Hồ sơ cá nhân & e-KYC cư dân (OWNER)', async ({ page }) => {
+    await loginViaUi(page, ACCOUNTS.OWNER.email, ACCOUNTS.OWNER.password);
+    await page.goto('/portal?tab=resident-profile');
+    await expect(page.getByText(/Thông Tin Cá Nhân & Định Danh|Personal Information/i).first()).toBeVisible();
+
+    const ekycTabBtn = page.getByRole('button', { name: /e-KYC/i }).first();
+    if (await ekycTabBtn.isVisible()) {
+      await ekycTabBtn.click();
+    }
+
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, '06-profile-ekyc.png'),
+      fullPage: true,
+    });
+  });
+
+  test('7. Quản lý bãi xe thông minh SmartParking (ADMIN)', async ({ page }) => {
+    await loginViaUi(page, ACCOUNTS.ADMIN.email, ACCOUNTS.ADMIN.password);
+    await page.goto('/portal?tab=admin-parking');
+    await expect(page.getByText(/Bãi Xe Thông Minh|Smart Parking|HỆ THỐNG PHÂN KHU/i).first()).toBeVisible();
+
+    const registryTab = page.getByRole('button', { name: /Danh Sách Phương Tiện|Vehicle Registry/i }).first();
+    if (await registryTab.isVisible()) {
+      await registryTab.click();
+    }
+
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, '07-smart-parking.png'),
+      fullPage: true,
+    });
+  });
+
+  test('8. Đổi ngôn ngữ giao diện VI <-> EN (OWNER)', async ({ page }) => {
+    await loginViaUi(page, ACCOUNTS.OWNER.email, ACCOUNTS.OWNER.password);
+    await page.goto('/portal');
+
+    const enBtn = page.getByRole('button', { name: /Switch to English/i }).first();
+    await expect(enBtn).toBeVisible();
+    await enBtn.click();
+    await expect(page.getByText(/Resident Portal|Sign Out|Quick search/i).first()).toBeVisible();
+
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, '08-language-switch.png'),
+      fullPage: true,
+    });
+
+    const viBtn = page.getByRole('button', { name: /Switch to Vietnamese|Chuyển sang Tiếng Việt/i }).first();
+    if (await viBtn.isVisible()) {
+      await viBtn.click();
+    }
+  });
 });
