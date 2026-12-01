@@ -106,7 +106,7 @@ jobs:
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
           E2E_TECH_PASSWORD: ${{ secrets.E2E_TECH_PASSWORD }}
           E2E_RECEPTION_PASSWORD: ${{ secrets.E2E_RECEPTION_PASSWORD }}
-          E2E_DEFAULT_PASSWORD: ${{ secrets.E2E_DEFAULT_PASSWORD }}
+          E2E_DEFAULT_PASSWORD: ${{ secrets.E2E_DEFAULT_PASSWORD || format('CiE2e!{0}', github.run_id) }}
         run: npx tsx scripts/migrate-auth-users.ts
 
       - name: Install Playwright Chromium
@@ -125,7 +125,7 @@ jobs:
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
           E2E_TECH_PASSWORD: ${{ secrets.E2E_TECH_PASSWORD }}
           E2E_RECEPTION_PASSWORD: ${{ secrets.E2E_RECEPTION_PASSWORD }}
-          E2E_DEFAULT_PASSWORD: ${{ secrets.E2E_DEFAULT_PASSWORD }}
+          E2E_DEFAULT_PASSWORD: ${{ secrets.E2E_DEFAULT_PASSWORD || format('CiE2e!{0}', github.run_id) }}
         run: npm run test:e2e
 
       - name: Upload Playwright screenshots & report
