@@ -79,6 +79,8 @@ import FamilyMemberList from './FamilyMemberList';
 import FamilyEkycModal from './FamilyEkycModal';
 import FamilyAddMemberModal from './FamilyAddMemberModal';
 import FamilyFaceReviewModal from './FamilyFaceReviewModal';
+import type { SkylineUserInfo } from '@/lib/skylineApiClient';
+import type { FamilyModalContext } from './familyMembersTypes';
 export interface FamilyMemberItem {
   id: string;
   fullName: string;
@@ -138,7 +140,7 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
   const { t, isEn } = useLanguage();
   const { aptCode, missing: missingApartment } = useResidentApartment(currentUser);
   const isOwner = currentUser.role === 'OWNER';
-  const ownerName = currentUser.full_name || (currentUser as any)?.fullname || 'Trần Hữu Lực';
+  const ownerName = currentUser.full_name || (currentUser as UserType & { fullname?: string })?.fullname || 'Trần Hữu Lực';
 
   const [members, setMembers] = useState<FamilyMemberItem[]>([]);
   const [bqlAccounts, setBqlAccounts] = useState<BqlEligibleAccount[]>([]);
@@ -155,7 +157,7 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
   const [isConfirmingFace, setIsConfirmingFace] = useState<boolean>(false);
 
   // Live Owner Data & Filter State
-  const [ownerData, setOwnerData] = useState<any>(null);
+  const [ownerData, setOwnerData] = useState<SkylineUserInfo | null>(null);
   const [memberSearchTerm, setMemberSearchTerm] = useState<string>('');
   const [memberFilterStatus, setMemberFilterStatus] = useState<'ALL' | 'APPROVED' | 'PENDING' | 'NO_FACE'>('ALL');
 
@@ -636,8 +638,8 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
 
       handleCloseEkycModal();
       fetchMembers();
-    } catch (err: any) {
-      setEkycModalError(err.message || (isEn ? 'Error submitting data to Management Office.' : 'Lỗi khi gửi thông tin lên Ban Quản Lý.'));
+    } catch (err: unknown) {
+      setEkycModalError((err instanceof Error ? err.message : '') || (isEn ? 'Error submitting data to Management Office.' : 'Lỗi khi gửi thông tin lên Ban Quản Lý.'));
     } finally {
       setIsSubmittingEkyc(false);
     }
@@ -666,8 +668,8 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
     try {
       const res = await skylineSearchFamilyAccount(query);
       if (res.success && res.found) {
-        const list = Array.isArray((res as any).accounts) && (res as any).accounts.length > 0
-          ? (res as any).accounts
+        const list = Array.isArray(res.accounts) && res.accounts.length > 0
+          ? res.accounts
           : res.account ? [res.account] : [];
         if (list.length > 0) {
           setSearchResults(list);
@@ -722,7 +724,7 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
         dob: selectedAccount.dob,
         gender: selectedAccount.gender,
         pob: selectedAccount.pob,
-      } as any);
+      });
 
       if (res.success && res.members) {
         setMembers(res.members);
@@ -744,8 +746,8 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
       } else {
         setActionError(res.message || (isEn ? 'Failed to add member. Please try again.' : 'Không thể thêm thành viên. Vui lòng thử lại.'));
       }
-    } catch (err: any) {
-      setActionError(err.message || (isEn ? 'API connection error when adding member.' : 'Lỗi kết nối API khi thêm thành viên.'));
+    } catch (err: unknown) {
+      setActionError((err instanceof Error ? err.message : '') || (isEn ? 'API connection error when adding member.' : 'Lỗi kết nối API khi thêm thành viên.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -820,7 +822,7 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
         gender: directGender,
         pob: directPob,
         vehicleType: directVehicleType,
-      } as any);
+      });
 
       if (res.success && res.members) {
         setMembers(res.members);
@@ -842,8 +844,8 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
       } else {
         setActionError(res.message || (isEn ? 'Failed to add member. Please try again.' : 'Không thể thêm thành viên. Vui lòng thử lại.'));
       }
-    } catch (err: any) {
-      setActionError(err.message || (isEn ? 'API connection error when adding member.' : 'Lỗi kết nối API khi thêm thành viên.'));
+    } catch (err: unknown) {
+      setActionError((err instanceof Error ? err.message : '') || (isEn ? 'API connection error when adding member.' : 'Lỗi kết nối API khi thêm thành viên.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -853,7 +855,7 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
   const totalApproved = members.filter((m) => getMemberStatus(m) === 'APPROVED').length;
   const totalPendingOwner = members.filter((m) => getMemberStatus(m) === 'PENDING_OWNER').length;
   const totalPendingBql = members.filter((m) => getMemberStatus(m) === 'PENDING').length;
-  const totalVehicles = ((currentUser.license_plate || ownerData?.licensePlate) ? 1 : 0) + members.filter((m) => m.licensePlate).length;
+  const totalVehicles = ((currentUser.license_plate || ownerData?.license_plate) ? 1 : 0) + members.filter((m) => m.licensePlate).length;
   const totalResidents = 1 + members.length;
 
   // Real-time filtered members by search term and status
@@ -890,7 +892,7 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
     return Array.isArray(json?.members) ? json.members : [];
   }, []);
 
-  const modalCtx: any = { t, isEn, currentUser, aptCode, isOwner, getEnrolledFaceProfile, skylineConfirmFamilyFaceIdByOwner, members, setMembers, bqlAccounts, setBqlAccounts, isLoading, setIsLoading, showAddModal, setShowAddModal, modalMode, setModalMode, isSubmitting, setIsSubmitting, actionSuccess, setActionSuccess, actionError, setActionError, faceEnrollTarget, setfaceEnrollTarget, confirmTargetMember, setConfirmTargetMember, isConfirmingFace, setIsConfirmingFace, ownerData, setOwnerData, memberSearchTerm, setMemberSearchTerm, memberFilterStatus, setMemberFilterStatus, directFullName, setDirectFullName, directPhone, setDirectPhone, directIdCard, setDirectIdCard, directRelationship, setDirectRelationship, directLicensePlate, setDirectLicensePlate, selectedAccount, setSelectedAccount, newRelationship, setNewRelationship, newLicensePlate, setNewLicensePlate, searchQuery, setSearchQuery, isSearchingApi, setIsSearchingApi, searchResult, setSearchResult, searchResults, setSearchResults, searchNotFound, setSearchNotFound, preApprovedFilter, setPreApprovedFilter, newResidenceType, setNewResidenceType, newRelationshipProof, setNewRelationshipProof, newTemporaryResidenceStatus, setNewTemporaryResidenceStatus, directDob, setDirectDob, directGender, setDirectGender, directPob, setDirectPob, directResidenceType, setDirectResidenceType, directRelationshipProof, setDirectRelationshipProof, directTemporaryResidenceStatus, setDirectTemporaryResidenceStatus, directVehicleType, setDirectVehicleType, removeTargetMember, setRemoveTargetMember, isRemoving, setIsRemoving, isClearDataConfirmOpen, setIsClearDataConfirmOpen, selectedAnglePreview, setSelectedAnglePreview, showEkycModal, setShowEkycModal, ekycTargetMember, setEkycTargetMember, ekycFullName, setEkycFullName, ekycRelationship, setEkycRelationship, ekycPhone, setEkycPhone, ekycIdCard, setEkycIdCard, ekycDob, setEkycDob, ekycPob, setEkycPob, ekycIdDate, setEkycIdDate, ekycIdPlace, setEkycIdPlace, ekycLicensePlate, setEkycLicensePlate, ekycAvatarUrl, setEkycAvatarUrl, ekycFrontImage, setEkycFrontImage, ekycBackImage, setEkycBackImage, isSubmittingEkyc, setIsSubmittingEkyc, ekycModalError, setEkycModalError, isMemberOcrModalOpen, setIsMemberOcrModalOpen, isCameraActive, setIsCameraActive, ownerName, handleClearLocalData, executeClearLocalData, handleApplyMemberOcrData, videoRef, streamRef, fileInputFrontRef, fileInputBackRef, fileInputAvatarRef, getMemberEkyc, getMemberStatus, fetchMembers, startCamera, stopCamera, captureCamera, handleFileUpload, handleCccdUpload, handleOpenEkycModal, handleCloseEkycModal, handleSubmitMemberEkyc, handleSelectPreApproved, handleSearchApi, handleAddMember, handlePromptRemoveMember, handleConfirmRemoveMember, handleDirectAddMember, totalApproved, totalPendingOwner, totalPendingBql, totalVehicles, totalResidents, filteredMembers, familyResource };
+  const modalCtx: FamilyModalContext = { t, isEn, currentUser, aptCode, isOwner, getEnrolledFaceProfile, skylineConfirmFamilyFaceIdByOwner, members, setMembers, bqlAccounts, setBqlAccounts, isLoading, setIsLoading, showAddModal, setShowAddModal, modalMode, setModalMode, isSubmitting, setIsSubmitting, actionSuccess, setActionSuccess, actionError, setActionError, faceEnrollTarget, setfaceEnrollTarget, confirmTargetMember, setConfirmTargetMember, isConfirmingFace, setIsConfirmingFace, ownerData, setOwnerData, memberSearchTerm, setMemberSearchTerm, memberFilterStatus, setMemberFilterStatus, directFullName, setDirectFullName, directPhone, setDirectPhone, directIdCard, setDirectIdCard, directRelationship, setDirectRelationship, directLicensePlate, setDirectLicensePlate, selectedAccount, setSelectedAccount, newRelationship, setNewRelationship, newLicensePlate, setNewLicensePlate, searchQuery, setSearchQuery, isSearchingApi, setIsSearchingApi, searchResult, setSearchResult, searchResults, setSearchResults, searchNotFound, setSearchNotFound, preApprovedFilter, setPreApprovedFilter, newResidenceType, setNewResidenceType, newRelationshipProof, setNewRelationshipProof, newTemporaryResidenceStatus, setNewTemporaryResidenceStatus, directDob, setDirectDob, directGender, setDirectGender, directPob, setDirectPob, directResidenceType, setDirectResidenceType, directRelationshipProof, setDirectRelationshipProof, directTemporaryResidenceStatus, setDirectTemporaryResidenceStatus, directVehicleType, setDirectVehicleType, removeTargetMember, setRemoveTargetMember, isRemoving, setIsRemoving, isClearDataConfirmOpen, setIsClearDataConfirmOpen, selectedAnglePreview, setSelectedAnglePreview, showEkycModal, setShowEkycModal, ekycTargetMember, setEkycTargetMember, ekycFullName, setEkycFullName, ekycRelationship, setEkycRelationship, ekycPhone, setEkycPhone, ekycIdCard, setEkycIdCard, ekycDob, setEkycDob, ekycPob, setEkycPob, ekycIdDate, setEkycIdDate, ekycIdPlace, setEkycIdPlace, ekycLicensePlate, setEkycLicensePlate, ekycAvatarUrl, setEkycAvatarUrl, ekycFrontImage, setEkycFrontImage, ekycBackImage, setEkycBackImage, isSubmittingEkyc, setIsSubmittingEkyc, ekycModalError, setEkycModalError, isMemberOcrModalOpen, setIsMemberOcrModalOpen, isCameraActive, setIsCameraActive, ownerName, handleClearLocalData, executeClearLocalData, handleApplyMemberOcrData, videoRef, streamRef, fileInputFrontRef, fileInputBackRef, fileInputAvatarRef, getMemberEkyc, getMemberStatus, fetchMembers, startCamera, stopCamera, captureCamera, handleFileUpload, handleCccdUpload, handleOpenEkycModal, handleCloseEkycModal, handleSubmitMemberEkyc, handleSelectPreApproved, handleSearchApi, handleAddMember, handlePromptRemoveMember, handleConfirmRemoveMember, handleDirectAddMember, totalApproved, totalPendingOwner, totalPendingBql, totalVehicles, totalResidents, filteredMembers, familyResource };
   if (missingApartment) return <MissingApartmentNotice />;
   return (
     <div className="space-y-6 w-full animate-fadeIn">

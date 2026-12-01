@@ -74,7 +74,9 @@ import {
 } from '@/lib/validationUtils';
 
 
-export default function FamilyAddMemberModal({ ctx }: { ctx: any }) {
+import type { FamilyModalContext } from './familyMembersTypes';
+
+export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext }) {
   const { t, isEn, currentUser, aptCode, isOwner, getEnrolledFaceProfile, skylineConfirmFamilyFaceIdByOwner, members, setMembers, bqlAccounts, setBqlAccounts, isLoading, setIsLoading, showAddModal, setShowAddModal, modalMode, setModalMode, isSubmitting, setIsSubmitting, actionSuccess, setActionSuccess, actionError, setActionError, faceEnrollTarget, setfaceEnrollTarget, confirmTargetMember, setConfirmTargetMember, isConfirmingFace, setIsConfirmingFace, ownerData, setOwnerData, memberSearchTerm, setMemberSearchTerm, memberFilterStatus, setMemberFilterStatus, directFullName, setDirectFullName, directPhone, setDirectPhone, directIdCard, setDirectIdCard, directRelationship, setDirectRelationship, directLicensePlate, setDirectLicensePlate, selectedAccount, setSelectedAccount, newRelationship, setNewRelationship, newLicensePlate, setNewLicensePlate, searchQuery, setSearchQuery, isSearchingApi, setIsSearchingApi, searchResult, setSearchResult, searchResults, setSearchResults, searchNotFound, setSearchNotFound, preApprovedFilter, setPreApprovedFilter, newResidenceType, setNewResidenceType, newRelationshipProof, setNewRelationshipProof, newTemporaryResidenceStatus, setNewTemporaryResidenceStatus, directDob, setDirectDob, directGender, setDirectGender, directPob, setDirectPob, directResidenceType, setDirectResidenceType, directRelationshipProof, setDirectRelationshipProof, directTemporaryResidenceStatus, setDirectTemporaryResidenceStatus, directVehicleType, setDirectVehicleType, removeTargetMember, setRemoveTargetMember, isRemoving, setIsRemoving, isClearDataConfirmOpen, setIsClearDataConfirmOpen, selectedAnglePreview, setSelectedAnglePreview, showEkycModal, setShowEkycModal, ekycTargetMember, setEkycTargetMember, ekycFullName, setEkycFullName, ekycRelationship, setEkycRelationship, ekycPhone, setEkycPhone, ekycIdCard, setEkycIdCard, ekycDob, setEkycDob, ekycPob, setEkycPob, ekycIdDate, setEkycIdDate, ekycIdPlace, setEkycIdPlace, ekycLicensePlate, setEkycLicensePlate, ekycAvatarUrl, setEkycAvatarUrl, ekycFrontImage, setEkycFrontImage, ekycBackImage, setEkycBackImage, isSubmittingEkyc, setIsSubmittingEkyc, ekycModalError, setEkycModalError, isMemberOcrModalOpen, setIsMemberOcrModalOpen, isCameraActive, setIsCameraActive, ownerName, handleClearLocalData, executeClearLocalData, handleApplyMemberOcrData, videoRef, streamRef, fileInputFrontRef, fileInputBackRef, fileInputAvatarRef, getMemberEkyc, getMemberStatus, fetchMembers, startCamera, stopCamera, captureCamera, handleFileUpload, handleCccdUpload, handleOpenEkycModal, handleCloseEkycModal, handleSubmitMemberEkyc, handleSelectPreApproved, handleSearchApi, handleAddMember, handlePromptRemoveMember, handleConfirmRemoveMember, handleDirectAddMember, totalApproved, totalPendingOwner, totalPendingBql, totalVehicles, totalResidents, filteredMembers, familyResource } = ctx;
   return (
     <>
@@ -178,7 +180,7 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: any }) {
             {/* MODE 1: CHỌN TỪ DANH SÁCH TÀI KHOẢN KHẢ DỤNG                   */}
             {/* ------------------------------------------------------------- */}
             {modalMode === 'PRE_APPROVED' && (() => {
-              const filteredBqlAccounts = bqlAccounts.filter((acc: any) => {
+              const filteredBqlAccounts = bqlAccounts.filter((acc) => {
                 if (!preApprovedFilter.trim()) return true;
                 const q = preApprovedFilter.toLowerCase().trim();
                 const qDigits = q.replace(/\D/g, '');
@@ -233,9 +235,9 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: any }) {
                     </div>
                   ) : (
                     <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                      {filteredBqlAccounts.map((acc: any) => {
+                      {filteredBqlAccounts.map((acc) => {
                         const isAlreadyInUnit = members.some(
-                          (m: any) => m.id === acc.id || m.phone === acc.phone || m.username === acc.username
+                          (m) => m.id === acc.id || m.phone === acc.phone || m.username === acc.username
                         );
                         const isSelected = selectedAccount?.id === acc.id;
 
@@ -372,9 +374,9 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: any }) {
                     </div>
 
                     <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                      {searchResults.map((acc: any) => {
+                      {searchResults.map((acc) => {
                         const isAlreadyInUnit = members.some(
-                          (m: any) => m.id === acc.id || m.phone === acc.phone || m.username === acc.username
+                          (m) => m.id === acc.id || m.phone === acc.phone || m.username === acc.username
                         );
                         const isSelected = selectedAccount?.id === acc.id;
 

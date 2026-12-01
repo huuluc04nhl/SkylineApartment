@@ -35,6 +35,8 @@ export interface SkylineBqlAccount {
   email?: string;
   idCard: string;
   role: 'Family';
+  relationship?: string;
+  licensePlate?: string;
   apartment_code?: string | null;
 }
 
@@ -253,7 +255,7 @@ export async function skylineGetFamilyMembers(aptCode?: string): Promise<{ succe
 /**
  * 8. Search Resident Account from API (GET /api/user/family?search=...)
  */
-export async function skylineSearchFamilyAccount(query: string): Promise<{ success: boolean; found: boolean; account?: SkylineFamilyMember | SkylineBqlAccount; message?: string }> {
+export async function skylineSearchFamilyAccount(query: string): Promise<{ success: boolean; found: boolean; account?: SkylineBqlAccount; accounts?: SkylineBqlAccount[]; message?: string }> {
   const res = await fetch(`/api/user/family?search=${encodeURIComponent(query)}`, {
     method: 'GET',
     headers: { 'Content-Type': 'application/json' },
@@ -279,6 +281,13 @@ export async function skylineAddFamilyMember(payload: {
   licensePlate?: string;
   avatarUrl?: string;
   username?: string;
+  residenceType?: string;
+  temporaryResidenceStatus?: string;
+  relationshipProof?: string;
+  dob?: string;
+  gender?: string;
+  pob?: string;
+  vehicleType?: string;
 }): Promise<{ success: boolean; message: string; members: SkylineFamilyMember[] }> {
   const res = await fetch('/api/user/family', {
     method: 'POST',
