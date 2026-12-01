@@ -31,9 +31,9 @@ async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs: nu
     });
     clearTimeout(timer);
     return res;
-  } catch (err: any) {
+  } catch (err: unknown) {
     clearTimeout(timer);
-    if (err.name === 'AbortError' || err.message?.includes('aborted')) {
+    if (err instanceof Error && (err.name === 'AbortError' || err.message.includes('aborted'))) {
       throw new Error(`Yêu cầu AI vượt quá thời gian chờ (${timeoutMs / 1000}s).`);
     }
     throw err;
@@ -54,12 +54,16 @@ export interface ConciergeBookingItem {
 
 export interface ConciergeTicketItem {
   id: string;
-  apt_code: string;
-  resident_name: string;
-  content: string;
-  ai_category: string;
+  apt_code?: string;
+  resident_name?: string;
+  content?: string;
+  description?: string;
+  ai_category?: string;
+  ticket_type_label?: string;
+  service?: string;
   status: string;
   assigned_technician?: string;
+  engineername?: string;
   created_at?: string;
 }
 
@@ -159,6 +163,50 @@ export function extractAiSuggestions(rawReply: string): { cleanText: string; sug
   return { cleanText: rawReply.trim(), suggestions: [] };
 }
 
+export interface ConciergeBillDetailItem {
+  service_name?: string;
+  service_type?: string;
+  total_line_amount?: number;
+  usage?: number;
+  unit?: string;
+  ai_anomaly?: boolean;
+  anomaly_reason?: string | null;
+}
+
+export interface ConciergeBillItem {
+  id?: string | number;
+  billing_month?: string;
+  total_amount?: number;
+  status?: string;
+  due_date?: string;
+  details?: ConciergeBillDetailItem[];
+}
+
+export interface ConciergeVisitorItem {
+  id?: string;
+  visitor_name?: string;
+  visitorName?: string;
+  phoneNumber?: string;
+  licensePlate?: string;
+  pinCode?: string;
+  status?: string;
+  valid_until?: string;
+  validUntil?: string;
+  purposeLabel?: string;
+}
+
+export interface ConciergeMemberItem {
+  id?: string;
+  full_name?: string;
+  fullName?: string;
+  phone?: string;
+  idCard?: string;
+  role?: string;
+  relationship?: string;
+  licensePlate?: string;
+  faceStatus?: string;
+}
+
 export interface ConciergeContext {
   aptCode?: string;
   userName?: string;
@@ -168,10 +216,10 @@ export interface ConciergeContext {
   idCard?: string;
   licensePlate?: string;
   bookings?: ConciergeBookingItem[];
-  tickets?: any[];
-  visitors?: any[];
-  bills?: any[];
-  members?: any[];
+  tickets?: ConciergeTicketItem[];
+  visitors?: ConciergeVisitorItem[];
+  bills?: ConciergeBillItem[];
+  members?: ConciergeMemberItem[];
   language?: 'en' | 'vi';
 }
 
@@ -189,10 +237,10 @@ export function buildProjectSystemPrompt(contextOrAptCode: string | ConciergeCon
   }
 
   // 1. Căn hộ chuẩn xác từ store
-  const apt: any = getApartmentByCode(targetAptCode);
-  const aptDisplayName = apt?.code || apt?.apt_code || targetAptCode;
-  const aptAreaClear = apt?.clear_area || apt?.area || 0;
-  const aptAreaWall = apt?.wall_area || apt?.wallArea || 0;
+  const apt = getApartmentByCode(targetAptCode);
+  const aptDisplayName = apt?.code || targetAptCode;
+  const aptAreaClear = apt?.area || 0;
+  const aptAreaWall = apt?.wallArea || 0;
   const aptBedrooms = apt?.bedrooms || 0;
   const aptBathrooms = apt?.bathrooms || 0;
 
@@ -259,14 +307,14 @@ export function buildProjectSystemPrompt(contextOrAptCode: string | ConciergeCon
     : getBills(targetAptCode, residentName);
 
   const billsStr = bills.length > 0
-    ? bills.slice(0, 3).map((b: any) => {
-      const details = (b.details || []).map((d: any) => `  + ${d.service_name || d.service_type}: ${Number(d.total_line_amount || 0).toLocaleString('vi-VN')} đ (${d.usage || 0} ${d.unit || ''}) ${d.ai_anomaly ? `(⚠️ Cảnh báo: ${d.anomaly_reason})` : ''}`).join('\n');
+    ? bills.slice(0, 3).map((b: ConciergeBillItem) => {
+      const details = (b.details || []).map((d: ConciergeBillDetailItem) => `  + ${d.service_name || d.service_type}: ${Number(d.total_line_amount || 0).toLocaleString('vi-VN')} đ (${d.usage || 0} ${d.unit || ''}) ${d.ai_anomaly ? `(⚠️ Cảnh báo: ${d.anomaly_reason})` : ''}`).join('\n');
       return `- Hóa đơn ${b.billing_month} (Mã: ${b.id}): Tổng ${Number(b.total_amount || 0).toLocaleString('vi-VN')} VNĐ - Trạng thái: ${b.status === 'Paid' ? 'ĐÃ THANH TOÁN' : 'CHƯA THANH TOÁN (Hạn chót: ' + (b.due_date ? b.due_date.slice(0, 10) : '30/08/2026') + ')'}\n${details}`;
     }).join('\n\n')
     : '- Không có hóa đơn nợ';
 
   // 7. Phiếu sự cố kỹ thuật từ ticketStore
-  const activeTickets = (typeof contextOrAptCode === 'object' && Array.isArray(contextOrAptCode?.tickets) && contextOrAptCode.tickets.length > 0)
+  const activeTickets: ConciergeTicketItem[] = (typeof contextOrAptCode === 'object' && Array.isArray(contextOrAptCode?.tickets) && contextOrAptCode.tickets.length > 0)
     ? contextOrAptCode.tickets
     : (() => {
       const stored = getTickets(targetAptCode, residentPhone);
@@ -274,7 +322,7 @@ export function buildProjectSystemPrompt(contextOrAptCode: string | ConciergeCon
     })();
 
   const ticketsStr = activeTickets.length > 0
-    ? activeTickets.slice(0, 5).map((t: any) => {
+    ? activeTickets.slice(0, 5).map((t: ConciergeTicketItem) => {
       const statusLabel = t.status === 'In_Progress' ? 'Đang xử lý' : t.status === 'Assigned' ? 'Đã phân công' : t.status === 'Resolved' ? 'Đã giải quyết' : 'Mới tiếp nhận';
       return `- Phiếu #${t.id} [${t.ai_category || t.ticket_type_label || 'Kỹ thuật'}]: "${(t.content || '').replace(/\n/g, ' ')}" -> Trạng thái: ${statusLabel}, Kỹ thuật viên phụ trách: ${t.assigned_technician || 'Lê Văn Nam (Cơ Điện & Nước)'}, Cam kết hỗ trợ: Có mặt trong 15 - 60 phút`;
     }).join('\n')
@@ -314,9 +362,9 @@ export function buildProjectSystemPrompt(contextOrAptCode: string | ConciergeCon
     .map((f) => `- ${f.name} [${f.category}]: Mở cửa ${f.operating_hours}, Hạn mức: ${f.max_quota_per_month} lượt/tháng, Giá: ${f.pricing}`)
     .join('\n');
 
-  const smartWidgets = apt?.smart_widgets || [];
-  const smartDevicesStr = (smartWidgets || [])
-    .map((w: any) => `- ${w.name} (${w.type}): Trạng thái ${w.status}`)
+  const smartWidgets = (apt as { smart_widgets?: Array<{ name: string; type: string; status: string }> } | undefined)?.smart_widgets || [];
+  const smartDevicesStr = smartWidgets
+    .map((w) => `- ${w.name} (${w.type}): Trạng thái ${w.status}`)
     .join('\n');
 
   return `
@@ -496,10 +544,10 @@ export function generateSmartProjectFallback(
   }
 
   // 1. Căn hộ chuẩn xác từ store
-  const apt: any = getApartmentByCode(targetAptCode);
-  const aptDisplayName = apt?.code || apt?.apt_code || targetAptCode;
-  const aptAreaClear = apt?.clear_area || apt?.area || 0;
-  const aptAreaWall = apt?.wall_area || apt?.wallArea || 0;
+  const apt = getApartmentByCode(targetAptCode);
+  const aptDisplayName = apt?.code || targetAptCode;
+  const aptAreaClear = apt?.area || 0;
+  const aptAreaWall = apt?.wallArea || 0;
   const aptBedrooms = apt?.bedrooms || 0;
   const aptBathrooms = apt?.bathrooms || 0;
 
@@ -753,7 +801,7 @@ Quý cư dân có thể vào mục **Khách Thăm & QR Code** trên ứng dụng
   // 3. Inquiries about Bill / Finance / Money / Water fee
   if (text.includes('hóa đơn') || text.includes('tiền') || text.includes('nước') || text.includes('điện') || text.includes('phí') || text.includes('nợ') || text.includes('thanh toán')) {
     if (latestBill) {
-      const detailsList = (latestBill.details || []).map((d: any) =>
+      const detailsList = (latestBill.details || []).map((d: ConciergeBillDetailItem) =>
         `  - ${d.service_name || d.service_type}: **${Number(d.total_line_amount || 0).toLocaleString('vi-VN')} đ** (${d.usage || 0} ${d.unit || ''}) ${d.ai_anomaly ? `\n    ⚠️ *Lưu ý:* ${d.anomaly_reason}` : ''}`
       ).join('\n');
 
@@ -784,10 +832,12 @@ ${detailsList || '  - Tiền điện, tiền nước và phí quản lý vận h
     const activeTicket = activeTickets[0];
     if (activeTicket) {
       const ticketId = activeTicket.id ? `#${activeTicket.id}` : "#925";
-      const ticketContent = (activeTicket.content || activeTicket.description || '').replace(/\n/g, ' ');
-      const techName = activeTicket.assigned_technician || activeTicket.engineername || 'Trần Đình Trọng (Chuyên viên Kỹ thuật & Thiết bị)';
+      const ticketDesc = 'description' in activeTicket ? activeTicket.description : undefined;
+      const ticketEng = 'engineername' in activeTicket ? activeTicket.engineername : undefined;
+      const ticketContent = (activeTicket.content || ticketDesc || '').replace(/\n/g, ' ');
+      const techName = activeTicket.assigned_technician || ticketEng || 'Trần Đình Trọng (Chuyên viên Kỹ thuật & Thiết bị)';
 
-      const ticketsList = activeTickets.slice(0, 3).map((t: any) => {
+      const ticketsList = activeTickets.slice(0, 3).map((t: ConciergeTicketItem) => {
         const tId = t.id ? `#${t.id}` : "";
         const st = (t.status === 'Resolved' || t.status === 'resolved' || t.status === 'publish') ? '✅ Đã hoàn thành' : '🛠️ Đang xử lý';
         const tech = t.assigned_technician || t.engineername || 'Trần Đình Trọng';
@@ -1163,8 +1213,9 @@ export async function askGeminiConcierge(
   for (const item of candidateModels) {
     try {
       return await tryModel(item.name, item.timeout);
-    } catch (err: any) {
-      console.warn(`Gemini model ${item.name} failed (${err.message}), trying next model...`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`Gemini model ${item.name} failed (${msg}), trying next model...`);
     }
   }
 
@@ -1209,7 +1260,7 @@ export async function parseCccdWithGeminiVision(
   frontImage: string,
   backImage?: string
 ): Promise<GeminiOcrCccdResult> {
-  const parts: any[] = [
+  const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [
     {
       text: `Bạn là hệ thống trích xuất thông tin Căn Cước Công Dân (CCCD gắn chip) Việt Nam siêu chính xác cấp chuyên gia eKYC.
 Nhiệm vụ: Phân tích kỹ ảnh chụp thẻ CCCD (mặt trước và mặt sau nếu có) và trích xuất đúng các trường thông tin.
@@ -1307,16 +1358,17 @@ LƯU Ý CỰC KỲ QUAN TRỌNG:
   };
 
   const models = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest'];
-  let lastError: any = null;
+  let lastError: unknown = null;
 
   for (const model of models) {
     try {
       return await tryModel(model);
-    } catch (err: any) {
+    } catch (err: unknown) {
       lastError = err;
-      console.warn(`Gemini Vision OCR with ${model} failed, trying next model:`, err?.message);
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`Gemini Vision OCR with ${model} failed, trying next model:`, msg);
     }
   }
 
-  throw lastError || new Error('All Gemini Vision models failed.');
+  throw (lastError instanceof Error ? lastError : new Error('All Gemini Vision models failed.'));
 }
