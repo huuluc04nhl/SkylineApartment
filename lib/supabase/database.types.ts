@@ -39,24 +39,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      card_token_uses: {
-        Row: {
-          expires_at: string
-          jti: string
-          used_at: string
-        }
-        Insert: {
-          expires_at: string
-          jti: string
-          used_at?: string
-        }
-        Update: {
-          expires_at?: string
-          jti?: string
-          used_at?: string
-        }
-        Relationships: []
-      }
       ai_chat_conversations: {
         Row: {
           apartment_code: string | null
@@ -66,6 +48,7 @@ export type Database = {
           summary: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           apartment_code?: string | null
           ended_at?: string | null
@@ -108,6 +91,7 @@ export type Database = {
           sent_at: string | null
           text: string
         }
+        ComputedFields: never
         Insert: {
           conversation_id: string
           id: string
@@ -156,6 +140,7 @@ export type Database = {
           user_id: string | null
           vehicle_type: string | null
         }
+        ComputedFields: never
         Insert: {
           apartment_code: string
           avatar_url?: string | null
@@ -242,6 +227,7 @@ export type Database = {
           wall_area: number
           wing: string | null
         }
+        ComputedFields: never
         Insert: {
           apt_code: string
           apt_type: string
@@ -331,6 +317,7 @@ export type Database = {
           unit_price: number | null
           usage: number | null
         }
+        ComputedFields: never
         Insert: {
           ai_anomaly?: boolean | null
           anomaly_reason?: string | null
@@ -386,6 +373,7 @@ export type Database = {
           total_amount: number
           transaction_ref: string | null
         }
+        ComputedFields: never
         Insert: {
           apartment_code: string
           billing_month: string
@@ -447,6 +435,7 @@ export type Database = {
           manager_phone: string | null
           total_floors: number
         }
+        ComputedFields: never
         Insert: {
           block_code: string
           block_name: string
@@ -489,6 +478,7 @@ export type Database = {
           predict_date: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -513,6 +503,25 @@ export type Database = {
         }
         Relationships: []
       }
+      card_token_uses: {
+        Row: {
+          expires_at: string
+          jti: string
+          used_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          jti: string
+          used_at?: string
+        }
+        Update: {
+          expires_at?: string
+          jti?: string
+          used_at?: string
+        }
+        Relationships: []
+      }
       community_posts: {
         Row: {
           ai_moderation: string | null
@@ -532,6 +541,7 @@ export type Database = {
           tags: string[] | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           ai_moderation?: string | null
           ai_sentiment?: number | null
@@ -601,6 +611,7 @@ export type Database = {
           total_apartments: number
           total_floors: number
         }
+        ComputedFields: never
         Insert: {
           address: string
           basement_floors?: number
@@ -660,6 +671,7 @@ export type Database = {
           submitted_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           algorithm?: string | null
           apartment_code: string
@@ -734,7 +746,7 @@ export type Database = {
           apartment_code: string | null
           auth_user_id: string | null
           avatar_url: string | null
-          descriptor: Json
+          descriptor: NonNullable<Json>
           email: string | null
           enrolled_at: string | null
           face_score: number | null
@@ -745,11 +757,12 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           apartment_code?: string | null
           auth_user_id?: string | null
           avatar_url?: string | null
-          descriptor?: Json
+          descriptor?: NonNullable<Json>
           email?: string | null
           enrolled_at?: string | null
           face_score?: number | null
@@ -764,7 +777,7 @@ export type Database = {
           apartment_code?: string | null
           auth_user_id?: string | null
           avatar_url?: string | null
-          descriptor?: Json
+          descriptor?: NonNullable<Json>
           email?: string | null
           enrolled_at?: string | null
           face_score?: number | null
@@ -808,6 +821,7 @@ export type Database = {
           pricing: string
           rating_score: number | null
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string | null
@@ -861,6 +875,7 @@ export type Database = {
           user_name: string
           user_role: string | null
         }
+        ComputedFields: never
         Insert: {
           apartment_code?: string | null
           card_uid?: string | null
@@ -921,6 +936,7 @@ export type Database = {
           ticket_code: string
           time_slot: string
         }
+        ComputedFields: never
         Insert: {
           apartment_code: string
           booker_id?: string | null
@@ -992,6 +1008,7 @@ export type Database = {
           floor_type: string
           units_count: number | null
         }
+        ComputedFields: never
         Insert: {
           condo_id: number
           created_at?: string | null
@@ -1028,6 +1045,7 @@ export type Database = {
           ip: string
           reset_at: string
         }
+        ComputedFields: never
         Insert: {
           attempt_count?: number
           ip: string
@@ -1056,6 +1074,7 @@ export type Database = {
           status: string
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           apartment_code: string
           confidence?: number
@@ -1110,6 +1129,7 @@ export type Database = {
           status: string | null
           vehicle_type: string
         }
+        ComputedFields: never
         Insert: {
           apartment_code?: string | null
           assigned_license_plate?: string | null
@@ -1174,6 +1194,7 @@ export type Database = {
           role: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           apartment_code?: string | null
           avatar_url?: string | null
@@ -1228,6 +1249,7 @@ export type Database = {
           status: string
           total_price: number
         }
+        ComputedFields: never
         Insert: {
           apt_code: string
           assigned_staff?: string | null
@@ -1284,6 +1306,7 @@ export type Database = {
           status: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           alert_type: string
           camera_id?: string | null
@@ -1343,6 +1366,7 @@ export type Database = {
           ticket_type_label: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           admin_replied_at?: string | null
           admin_replied_by?: string | null
@@ -1450,6 +1474,7 @@ export type Database = {
           trigger_time: string
           trigger_type: string
         }
+        ComputedFields: never
         Insert: {
           action_summary: string
           apartment_code: string
@@ -1500,6 +1525,7 @@ export type Database = {
           set_value: number | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           apartment_code: string
           device_type: string
@@ -1543,6 +1569,7 @@ export type Database = {
           timestamp: string | null
           user_name: string
         }
+        ComputedFields: never
         Insert: {
           apartment_code: string
           detail?: string | null
@@ -1586,6 +1613,7 @@ export type Database = {
           status: string | null
           used_count: number | null
         }
+        ComputedFields: never
         Insert: {
           apartment_code: string
           created_at?: string | null
@@ -1629,6 +1657,7 @@ export type Database = {
           voted_at: string | null
           voter_id: string
         }
+        ComputedFields: never
         Insert: {
           apartment_code: string
           id: string
@@ -1668,6 +1697,7 @@ export type Database = {
           title: string
           total_votes: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description: string
@@ -1708,6 +1738,7 @@ export type Database = {
           status: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           base_salary?: number
           bonus_per_fivestar?: number
@@ -1757,6 +1788,7 @@ export type Database = {
           old_status: string | null
           ticket_id: string
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
           actor_name?: string | null
@@ -1817,6 +1849,7 @@ export type Database = {
           updated_at: string | null
           username: string
         }
+        ComputedFields: never
         Insert: {
           apartment_code?: string | null
           avatar_url?: string | null
@@ -1891,6 +1924,7 @@ export type Database = {
           scanned_at: string | null
           visitor_name: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           apartment_code: string
@@ -1958,6 +1992,7 @@ export type Database = {
           visitor_name: string
           visitor_phone: string | null
         }
+        ComputedFields: never
         Insert: {
           apartment_code: string
           checked_in_at?: string | null
@@ -2028,6 +2063,7 @@ export type Database = {
           topic_id: string
           votes_count: number | null
         }
+        ComputedFields: never
         Insert: {
           id: string
           option_text: string
@@ -2060,6 +2096,7 @@ export type Database = {
           voted_at: string | null
           voter_name: string | null
         }
+        ComputedFields: never
         Insert: {
           apartment_code: string
           id: string
@@ -2125,6 +2162,7 @@ export type Database = {
           total_eligible_apartments: number | null
           total_votes: number | null
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string | null
@@ -2168,6 +2206,7 @@ export type Database = {
           total_bills: number | null
           total_revenue: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_technician_payroll_report: {
@@ -2184,6 +2223,7 @@ export type Database = {
           ticket_bonus_total: number | null
           total_income: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_ticket_classification_analytics: {
@@ -2195,6 +2235,7 @@ export type Database = {
           ticket_type: string | null
           total_tickets: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
@@ -2229,9 +2270,16 @@ export type Database = {
         }
         Returns: boolean
       }
-      current_apartment: { Args: never; Returns: string }
-      current_role: { Args: never; Returns: string }
-      current_technician_id: { Args: never; Returns: string }
+      cleanup_expired_card_token_uses: {
+        Args: { p_limit?: number }
+        Returns: number
+      }
+      current_apartment: { Args: Record<PropertyKey, never>; Returns: string }
+      current_role: { Args: Record<PropertyKey, never>; Returns: string }
+      current_technician_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       reject_ticket_resolution_tx: {
         Args: {
           p_actor_id: string

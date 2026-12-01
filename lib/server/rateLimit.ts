@@ -38,7 +38,7 @@ export async function checkRateLimit(
   consume = true
 ): Promise<boolean> {
   try {
-    const { data, error } = await (supabaseAdmin as any).rpc('check_rate_limit', {
+    const { data, error } = await supabaseAdmin.rpc('check_rate_limit', {
       p_key: key,
       p_max_attempts: maxAttempts,
       p_window_seconds: windowSeconds,
@@ -57,7 +57,7 @@ export async function checkRateLimit(
 export async function resetRateLimit(key: string): Promise<void> {
   memoryAttempts.delete(key);
   try {
-    await (supabaseAdmin as any).rpc('reset_rate_limit', { p_key: key });
+    await supabaseAdmin.rpc('reset_rate_limit', { p_key: key });
   } catch {
     // Ignore if RPC is unavailable
   }

@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   // Dọn các jti đã hết hạn theo lô (LIMIT 200) và ghi nhận jti một lần (chống replay)
   const nowIso = new Date().toISOString();
   try {
-    const { error: rpcErr } = await (supabaseAdmin as any).rpc('cleanup_expired_card_token_uses', {
+    const { error: rpcErr } = await supabaseAdmin.rpc('cleanup_expired_card_token_uses', {
       p_limit: 200,
     });
     if (rpcErr) {
