@@ -107,32 +107,37 @@ export function useProfileEkyc(currentUser: User) {
           setPhone(apiUser.phone || apiUser.username || '');
           setEmail(apiUser.email || '');
           setGender(apiUser.gender !== undefined ? (apiUser.gender.toString() as '1' | '0') : '1');
-          setIdCardNumber(apiUser.id_number || (apiUser as any).id_card_no || (apiUser as any).id_card_number || '');
+          setIdCardNumber(apiUser.id_number || apiUser.id_card_no || apiUser.id_card_number || '');
           setIdDate(formatToDateInput(apiUser.id_date || ''));
           setIdPlace(apiUser.id_place || '');
-          setBirthday(formatToDateInput(apiUser.dob || (apiUser as any).formatedDob || ''));
+          setBirthday(formatToDateInput(apiUser.dob || apiUser.formatedDob || ''));
           setPob(apiUser.pob || '');
           setProvince(apiUser.province || '');
           setIntro(apiUser.intro || '');
           setLicensePlate(apiUser.license_plate || '');
           setAvatarUrl(apiUser.avatar_url || apiUser.avatar || '');
-          if ((apiUser as any).cccd_front_url) {
-            setCccdImage((apiUser as any).cccd_front_url);
+          if (apiUser.cccd_front_url) {
+            setCccdImage(apiUser.cccd_front_url);
           }
-          if ((apiUser as any).cccd_back_url) {
-            setCccdBackImage((apiUser as any).cccd_back_url);
+          if (apiUser.cccd_back_url) {
+            setCccdBackImage(apiUser.cccd_back_url);
           }
         } else {
           // Fallback to currentUser if offline
+          const userExtra = currentUser as User & {
+            id_number?: string;
+            cccd_front_url?: string;
+            cccd_back_url?: string;
+          };
           setFullName(currentUser.full_name || '');
           setPhone(currentUser.phone || currentUser.username || '');
           setEmail(currentUser.email || '');
-          setIdCardNumber(currentUser.id_card_no || (currentUser as any).id_number || '');
+          setIdCardNumber(currentUser.id_card_no || userExtra.id_number || '');
           setBirthday(currentUser.dob ? formatToDateInput(currentUser.dob) : '');
           setPob(currentUser.pob || '');
           setAvatarUrl(currentUser.avatar_url || '');
-          if ((currentUser as any).cccd_front_url) setCccdImage((currentUser as any).cccd_front_url);
-          if ((currentUser as any).cccd_back_url) setCccdBackImage((currentUser as any).cccd_back_url);
+          if (userExtra.cccd_front_url) setCccdImage(userExtra.cccd_front_url);
+          if (userExtra.cccd_back_url) setCccdBackImage(userExtra.cccd_back_url);
         }
       } catch (err) {
         console.warn('Failed to fetch live API user info:', err);
@@ -284,7 +289,7 @@ export function useProfileEkyc(currentUser: User) {
       if (res.success && res.user) {
         // Synchronize state across active session and components immediately
         updateUserInfo({
-          ...res.user as any,
+          ...(res.user as Partial<User>),
           id_card_no: idCardNumber.trim(),
           dob: formatToApiDate(birthday),
           pob: pob || '',
@@ -310,7 +315,7 @@ export function useProfileEkyc(currentUser: User) {
       } else {
         setSaveError('Không thể lưu thông tin. Vui lòng thử lại sau.');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Skyline save info error', err);
       setSaveError('Lỗi kết nối máy chủ khi cập nhật thông tin.');
     } finally {
@@ -411,7 +416,7 @@ export function useProfileEkyc(currentUser: User) {
 
       if (updateRes.success && updateRes.user) {
         updateUserInfo({
-          ...updateRes.user as any,
+          ...(updateRes.user as Partial<User>),
           id_card_no: stdIdNumber,
           id_number: stdIdNumber,
           full_name: stdFullName,
@@ -422,7 +427,7 @@ export function useProfileEkyc(currentUser: User) {
           id_place: stdIdPlace,
           cccd_front_url: frontSrc,
           cccd_back_url: backSrc,
-        });
+        } as Partial<User>);
         await refreshUser();
       }
     } catch (apiErr) {
