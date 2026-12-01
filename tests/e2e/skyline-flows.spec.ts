@@ -71,8 +71,8 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
     const ticketId = createdJson.ticket?.id;
     expect(ticketId).toBeTruthy();
 
-    // ADMIN gán KTV (nếu phiếu đang ở trạng thái Open)
-    if (createdJson.ticket?.status === 'Open') {
+    // ADMIN gán KTV-01 (hoặc gán lại nếu auto-dispatch chọn KTV khác)
+    if (createdJson.ticket?.status === 'Open' || createdJson.ticket?.assigned_technician_id !== 'KTV-01') {
       const adminCtx = await browser.newContext();
       const adminPage = await adminCtx.newPage();
       await loginViaUi(adminPage, ACCOUNTS.ADMIN.email, ACCOUNTS.ADMIN.password);
@@ -97,15 +97,16 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
         ticketId,
       },
     });
-    expect(startRes.ok()).toBeTruthy();
+    expect(startRes.ok(), await startRes.text()).toBeTruthy();
     const resolveRes = await techPage.request.post('/api/tickets', {
       data: {
         action: 'RESOLVE',
         ticketId,
+        afterImage: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
         resolutionNotes: 'Đã kiểm tra và vệ sinh dàn lạnh hoàn tất.',
       },
     });
-    expect(resolveRes.ok()).toBeTruthy();
+    expect(resolveRes.ok(), await resolveRes.text()).toBeTruthy();
     await techPage.goto('/portal?tab=tech-kanban');
     await techPage.screenshot({
       path: path.join(SCREENSHOT_DIR, '02-ticket-lifecycle.png'),
