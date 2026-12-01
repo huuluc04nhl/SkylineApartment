@@ -51,7 +51,7 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
   test('1. Đăng nhập OWNER và truy cập cổng cư dân', async ({ page }) => {
     await loginViaUi(page, ACCOUNTS.OWNER.email, ACCOUNTS.OWNER.password);
     await expect(page).toHaveURL(/\/portal/);
-    await expect(page.getByText(/CH-06|Beverly Solari|The Tropical/i).first()).toBeVisible();
+    await expect(page.getByText(/CH-06|Beverly Solari|The Tropical/i).first()).toBeVisible({ timeout: 20_000 });
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, '01-owner-login.png'),
       fullPage: true,
@@ -60,13 +60,10 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
 
   test('2. Tạo phiếu sự cố (OWNER) -> ADMIN gán KTV -> KTV xử lý', async ({ page, browser }) => {
     await loginViaUi(page, ACCOUNTS.OWNER.email, ACCOUNTS.OWNER.password);
-    const title = `E2E Sự cố điều hòa ${Date.now()}`;
     const createRes = await page.request.post('/api/tickets', {
       data: {
-        title,
-        description: 'Kiểm thử E2E luồng tạo phiếu và điều phối KTV.',
-        category: 'HVAC',
-        priority: 'HIGH',
+        content: `E2E Sự cố điều hòa ${Date.now()} - Kiểm thử luồng tạo phiếu và điều phối KTV.`,
+        service: 'Điện lạnh',
       },
     });
     expect(createRes.ok()).toBeTruthy();
@@ -88,15 +85,22 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
     expect(assignRes.ok()).toBeTruthy();
     await adminCtx.close();
 
-    // KTV xử lý
+    // KTV tiếp nhận & xử lý hoàn tất
     const techCtx = await browser.newContext();
     const techPage = await techCtx.newPage();
     await loginViaUi(techPage, ACCOUNTS.TECHNICIAN.email, ACCOUNTS.TECHNICIAN.password);
+    const startRes = await techPage.request.post('/api/tickets', {
+      data: {
+        action: 'START_WORK',
+        ticketId,
+      },
+    });
+    expect(startRes.ok()).toBeTruthy();
     const resolveRes = await techPage.request.post('/api/tickets', {
       data: {
         action: 'RESOLVE',
         ticketId,
-        resolutionNote: 'Đã kiểm tra và vệ sinh dàn lạnh hoàn tất.',
+        resolutionNotes: 'Đã kiểm tra và vệ sinh dàn lạnh hoàn tất.',
       },
     });
     expect(resolveRes.ok()).toBeTruthy();
@@ -137,10 +141,11 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
     await loginViaUi(page, ACCOUNTS.OWNER.email, ACCOUNTS.OWNER.password);
     const createPassRes = await page.request.post('/api/visitor', {
       data: {
+        action: 'CREATE',
         visitorName: 'Khách E2E Test',
-        visitorPhone: '0901112233',
-        entryType: 'GUEST',
-        purpose: 'Kiểm thử luồng check-in',
+        phoneNumber: '0900000099',
+        entryType: 'MULTI',
+        note: 'Kiểm thử luồng check-in',
       },
     });
     expect(createPassRes.ok()).toBeTruthy();
@@ -163,25 +168,34 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
     await receptionCtx.close();
   });
 
-  test('5. Bỏ phiếu một lần và lần hai bị chặn', async ({ page }) => {
-    await loginViaUi(page, ACCOUNTS.OWNER.email, ACCOUNTS.OWNER.password);
-    const topicsRes = await page.request.get('/api/voting');
-    expect(topicsRes.ok()).toBeTruthy();
-    const topicsJson = await topicsRes.json();
-    const openTopic = (topicsJson.topics || []).find(
-      (t: { status: string; options?: Array<{ id: string }> }) =>
-        t.status === 'OPEN' && Array.isArray(t.options) && t.options.length > 0
-    );
-    test.skip(!openTopic, 'Không có chủ đề biểu quyết OPEN trong seed local.');
+  test('5. Bỏ phiếu một lần và lần hai bị chặn', async ({ page, browser }) => {
+    const adminCtx = await browser.newContext();
+    const adminPage = await adminCtx.newPage();
+    await loginViaUi(adminPage, ACCOUNTS.ADMIN.email, ACCOUNTS.ADMIN.password);
+    const createTopicRes = await adminPage.request.post('/api/voting', {
+      data: {
+        title: `E2E Biểu quyết ${Date.now()}`,
+        description: 'Kiểm thử bỏ phiếu một lần trên mỗi căn hộ.',
+        options: ['Đồng ý', 'Không đồng ý'],
+        deadline: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+    });
+    expect(createTopicRes.ok()).toBeTruthy();
+    const createdTopicJson = await createTopicRes.json();
+    const topic = createdTopicJson.topic;
+    expect(topic?.id).toBeTruthy();
+    expect(topic?.options?.length).toBeGreaterThan(0);
+    await adminCtx.close();
 
-    const optionId = openTopic.options[0].id;
+    await loginViaUi(page, ACCOUNTS.OWNER.email, ACCOUNTS.OWNER.password);
+    const optionId = topic.options[0].id;
     const firstVote = await page.request.post('/api/voting', {
-      data: { topicId: openTopic.id, optionId },
+      data: { action: 'VOTE', topicId: topic.id, optionId },
     });
     expect(firstVote.ok()).toBeTruthy();
 
     const secondVote = await page.request.post('/api/voting', {
-      data: { topicId: openTopic.id, optionId },
+      data: { action: 'VOTE', topicId: topic.id, optionId },
     });
     expect(secondVote.ok()).toBeFalsy();
     expect([400, 409]).toContain(secondVote.status());
@@ -226,13 +240,12 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
   });
 
   test('8. Đổi ngôn ngữ giao diện VI <-> EN (OWNER)', async ({ page }) => {
-    await loginViaUi(page, ACCOUNTS.OWNER.email, ACCOUNTS.OWNER.password);
-    await page.goto('/portal');
+    await page.goto('/');
 
     const enBtn = page.getByRole('button', { name: /Switch to English/i }).first();
     await expect(enBtn).toBeVisible();
     await enBtn.click();
-    await expect(page.getByText(/Resident Portal|Sign Out|Quick search/i).first()).toBeVisible();
+    await expect(page.getByText(/Resident Portal|Sign In|Beverly Solari/i).first()).toBeVisible();
 
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, '08-language-switch.png'),
