@@ -70,7 +70,7 @@ export async function POST(req: Request) {
         const contents = [
           { role: 'user', parts: [{ text: systemPrompt }] },
           { role: 'model', parts: [{ text: 'Tôi đã hiểu các quy tắc bảo mật và phạm vi dữ liệu. Tôi sẵn sàng hỗ trợ cư dân về hóa đơn và chi phí.' }] },
-          ...chatHistory.slice(-6).map((h: any) => ({
+          ...chatHistory.slice(-6).map((h: { role?: string; content?: unknown }) => ({
             role: h.role === 'user' ? 'user' : 'model',
             parts: [{ text: String(h.content || '') }],
           })),
@@ -112,9 +112,13 @@ export async function POST(req: Request) {
           const fnName = call.name as keyof typeof BILLING_TOOLS;
           const fnArgs = call.args || {};
 
-          let toolOutput = { error: 'Tool không tồn tại' };
+          let toolOutput: unknown = { error: 'Tool không tồn tại' };
           if (typeof BILLING_TOOLS[fnName] === 'function') {
-            toolOutput = await (BILLING_TOOLS[fnName] as any)(fnArgs, toolCtx);
+            const toolFn = BILLING_TOOLS[fnName] as (
+              args: Record<string, unknown>,
+              ctx: typeof toolCtx
+            ) => Promise<unknown>;
+            toolOutput = await toolFn((fnArgs || {}) as Record<string, unknown>, toolCtx);
           }
 
           contents.push({
@@ -203,8 +207,9 @@ async function generateSmartBillingResponse(query: string, ctx: { user: StoredUs
     const latestBill = invoices.bills[0];
     if (latestBill) {
       const detail = await BILLING_TOOLS.getInvoiceDetail({ billId: latestBill.id }, ctx);
-      const waterLine = (detail as any).details?.find((d: any) => d.service_type === 'Water');
-      const elecLine = (detail as any).details?.find((d: any) => d.service_type === 'Electricity');
+      const detailLines = 'details' in detail && Array.isArray(detail.details) ? detail.details : [];
+      const waterLine = detailLines.find((d) => d.service_type === 'Water');
+      const elecLine = detailLines.find((d) => d.service_type === 'Electricity');
 
       let explanation = `Dạ kính gửi quý cư dân căn ${aptCode}, AI đã đối soát chi tiết kỳ **${latestBill.billing_month}**:\n\n`;
       if (waterLine) {
