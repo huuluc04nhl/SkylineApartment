@@ -62,17 +62,17 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
     await loginViaUi(page, ACCOUNTS.OWNER.email, ACCOUNTS.OWNER.password);
     const createRes = await page.request.post('/api/tickets', {
       data: {
-        content: `E2E Sự cố điều hòa ${Date.now()} - Kiểm thử luồng tạo phiếu và điều phối KTV.`,
-        service: 'Điện lạnh',
+        content: `Báo hỏng vòi nước rò rỉ phòng tắm (E2E ${Date.now()}), cần thợ sửa chữa gấp.`,
+        service: 'Nước',
       },
     });
-    expect(createRes.ok()).toBeTruthy();
+    expect(createRes.ok(), await createRes.text()).toBeTruthy();
     const createdJson = await createRes.json();
     const ticketId = createdJson.ticket?.id;
     expect(ticketId).toBeTruthy();
 
-    // ADMIN gán KTV-01 (hoặc gán lại nếu auto-dispatch chọn KTV khác)
-    if (createdJson.ticket?.status === 'Open' || createdJson.ticket?.assigned_technician_id !== 'KTV-01') {
+    // ADMIN gán KTV-01 nếu phiếu đang ở trạng thái Open
+    if (createdJson.ticket?.status === 'Open') {
       const adminCtx = await browser.newContext();
       const adminPage = await adminCtx.newPage();
       await loginViaUi(adminPage, ACCOUNTS.ADMIN.email, ACCOUNTS.ADMIN.password);
