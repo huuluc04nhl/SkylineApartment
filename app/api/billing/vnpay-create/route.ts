@@ -3,6 +3,7 @@ import { buildVnpayPaymentUrl } from '@/lib/vnpay';
 import { requireAuth } from '@/lib/auth/guard';
 import { getBillWithDetailsByIdDb } from '@/lib/server/billingDb';
 import { getClientIp } from '@/lib/server/rateLimit';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,8 +12,16 @@ export async function POST(req: Request) {
     const guard = await requireAuth(['ADMIN', 'OWNER', 'TENANT']);
     if (!guard.ok) return guard.response;
 
+    const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
+    if (!baseUrl) {
+      return NextResponse.json(
+        { success: false, message: 'Thiếu cấu hình NEXT_PUBLIC_BASE_URL trên máy chủ.' },
+        { status: 500 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
-    const { billId, bankCode, returnUrl } = body;
+    const { billId, bankCode } = body;
 
     if (!billId || typeof billId !== 'string') {
       return NextResponse.json(
@@ -39,9 +48,23 @@ export async function POST(req: Request) {
       );
     }
 
+    if (bill.status === 'Draft') {
+      return NextResponse.json(
+        { success: false, message: 'Hóa đơn chưa phát hành.' },
+        { status: 400 }
+      );
+    }
+
     if (bill.status === 'Paid') {
       return NextResponse.json(
         { success: false, message: 'Hóa đơn này đã được thanh toán hoàn tất trước đó.' },
+        { status: 400 }
+      );
+    }
+
+    if (!['Unpaid', 'Overdue', 'Partial'].includes(bill.status)) {
+      return NextResponse.json(
+        { success: false, message: 'Trạng thái hóa đơn không hợp lệ để thanh toán.' },
         { status: 400 }
       );
     }
@@ -61,17 +84,8 @@ export async function POST(req: Request) {
     const resolvedIp = getClientIp(req);
     const ipAddr = resolvedIp === 'unknown' ? '127.0.0.1' : resolvedIp;
 
-    // Lấy domain hiện tại (ưu tiên origin client, host header, hoặc Vercel production)
-    const host = req.headers.get('host');
-    const proto = req.headers.get('x-forwarded-proto') || 'https';
-    const hostOrigin = host ? `${proto}://${host}` : null;
-
-    const origin = req.headers.get('origin')
-      || hostOrigin
-      || process.env.NEXT_PUBLIC_BASE_URL
-      || 'https://skyline-smart-residence.vercel.app';
-
-    const computedReturnUrl = returnUrl || `${origin}/api/billing/vnpay-return`;
+    const computedReturnUrl = `${baseUrl}/api/billing/vnpay-return`;
+    const txnRef = `${bill.id}_${Date.now()}`;
 
     const rawPaymentUrl = buildVnpayPaymentUrl({
       billId: bill.id,
@@ -80,7 +94,18 @@ export async function POST(req: Request) {
       ipAddr,
       bankCode: bankCode || undefined,
       returnUrl: computedReturnUrl,
+      txnRef,
     });
+
+    const { error: txInsertErr } = await supabaseAdmin.from('payment_transactions').insert({
+      bill_id: bill.id,
+      txn_ref: txnRef,
+      amount,
+      status: 'PENDING',
+    });
+    if (txInsertErr) {
+      throw new Error(`Không thể khởi tạo giao dịch thanh toán: ${txInsertErr.message}`);
+    }
 
     let finalPaymentUrl = rawPaymentUrl;
     const isNonProd = process.env.NODE_ENV !== 'production';
@@ -97,10 +122,10 @@ export async function POST(req: Request) {
         });
         const loc = vnpCheck.headers.get('location') || '';
         if (loc.includes('code=71') || loc.includes('code=72') || loc.includes('code=99')) {
-          finalPaymentUrl = `${origin}/portal/vnpay-gateway?billId=${encodeURIComponent(bill.id)}&amount=${amount}&apt=${encodeURIComponent(aptCode)}&month=${encodeURIComponent(month)}&returnUrl=${encodeURIComponent(computedReturnUrl)}`;
+          finalPaymentUrl = `${baseUrl}/portal/vnpay-gateway?billId=${encodeURIComponent(bill.id)}&amount=${amount}&apt=${encodeURIComponent(aptCode)}&month=${encodeURIComponent(month)}&returnUrl=${encodeURIComponent(computedReturnUrl)}`;
         }
       } catch {
-        finalPaymentUrl = `${origin}/portal/vnpay-gateway?billId=${encodeURIComponent(bill.id)}&amount=${amount}&apt=${encodeURIComponent(aptCode)}&month=${encodeURIComponent(month)}&returnUrl=${encodeURIComponent(computedReturnUrl)}`;
+        finalPaymentUrl = `${baseUrl}/portal/vnpay-gateway?billId=${encodeURIComponent(bill.id)}&amount=${amount}&apt=${encodeURIComponent(aptCode)}&month=${encodeURIComponent(month)}&returnUrl=${encodeURIComponent(computedReturnUrl)}`;
       }
     }
 
@@ -108,6 +133,7 @@ export async function POST(req: Request) {
       success: true,
       paymentUrl: finalPaymentUrl,
       billId: bill.id,
+      txnRef,
       amount,
     });
   } catch (error: unknown) {

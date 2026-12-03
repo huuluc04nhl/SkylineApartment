@@ -50,7 +50,6 @@ import {
 } from 'lucide-react';
 import { 
   getBills, 
-  payBill, 
   ExtendedBill,
   calculateBillFundAllocation,
   BillFundAllocation,
@@ -239,7 +238,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                 {currentQuarter.paidAmount.toLocaleString('vi-VN')} đ
               </div>
               <div className="text-[10px] text-gray-400 mt-0.5">
-                {Math.round((currentQuarter.paidAmount / currentQuarter.totalEstimate) * 100)}% {t('tiến độ quý')}
+                {currentQuarter.totalEstimate > 0 ? Math.round((currentQuarter.paidAmount / currentQuarter.totalEstimate) * 100) : 0}% {t('tiến độ quý')}
               </div>
             </div>
 
@@ -278,7 +277,13 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#222B35]">
-                  {currentQuarter.months.map((m, idx: number) => (
+                  {currentQuarter.months.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 px-4 text-center text-gray-400">
+                        {t('Chưa có giao dịch', 'No transactions yet')}
+                      </td>
+                    </tr>
+                  ) : currentQuarter.months.map((m, idx: number) => (
                     <tr key={idx} className="hover:bg-[#1A222D] transition-colors">
                       <td className="py-3.5 px-4 font-bold text-white flex items-center gap-2">
                         <Calendar className="w-3.5 h-3.5 text-[#C5A880]" />

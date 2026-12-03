@@ -43,7 +43,7 @@ import { detectBillingAnomalies, BillingAnomaly } from '@/lib/billingAnomalyEngi
 export default function BillingStudio() {
   const { t, isEn, language } = useLanguage();
   const [bills, setBills] = useState<ExtendedBill[]>([]);
-  const [filterType, setFilterType] = useState<'ALL' | 'UNPAID' | 'PAID' | 'ANOMALY'>('ALL');
+  const [filterType, setFilterType] = useState<'ALL' | 'UNPAID' | 'PENDING_VERIFICATION' | 'PAID' | 'ANOMALY'>('ALL');
   const [searchApt, setSearchApt] = useState('');
   const [isPublishedAll, setIsPublishedAll] = useState(false);
   const [reminderSent, setReminderSent] = useState(false);
@@ -55,13 +55,25 @@ export default function BillingStudio() {
   const [showDebtReminderModal, setShowDebtReminderModal] = useState(false);
   const [selectedReminderBillId, setSelectedReminderBillId] = useState<string | null>(null);
 
-  const refreshBills = () => {
+  const refreshBills = async () => {
+    try {
+      const res = await fetch('/api/billing', { credentials: 'include' });
+      if (res.ok) {
+        const json = await res.json();
+        if (Array.isArray(json?.bills)) {
+          setBills(json.bills);
+          return;
+        }
+      }
+    } catch {
+      // fallback
+    }
     setBills(getBills());
   };
 
   useEffect(() => {
-    refreshBills();
-    const handleUpdate = () => refreshBills();
+    void refreshBills();
+    const handleUpdate = () => void refreshBills();
     window.addEventListener('skyline_billing_updated', handleUpdate);
     return () => window.removeEventListener('skyline_billing_updated', handleUpdate);
   }, []);
@@ -78,6 +90,7 @@ export default function BillingStudio() {
       return false;
     }
     if (filterType === 'UNPAID') return b.status === 'Unpaid';
+    if (filterType === 'PENDING_VERIFICATION') return b.payment_status === 'PENDING_VERIFICATION' && b.status !== 'Paid';
     if (filterType === 'PAID') return b.status === 'Paid';
     if (filterType === 'ANOMALY') {
       return b.has_ai_anomaly || anomalies.some(a => a.billId === b.id);
@@ -100,7 +113,27 @@ export default function BillingStudio() {
     setShowDebtReminderModal(true);
   };
 
-  const handleConfirmPaid = (billId: string, aptCode: string) => {
+  const handleConfirmPaid = async (billId: string, aptCode: string) => {
+    try {
+      const res = await fetch('/api/billing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'CONFIRM_PAID',
+          billId,
+          notes: `Ban Quản Lý xác nhận đã đối soát thanh toán căn ${aptCode}`,
+        }),
+      });
+      if (res.ok) {
+        await refreshBills();
+        setActionSuccessMsg(`Đã duyệt gạch nợ Căn ${aptCode}.`);
+        setTimeout(() => setActionSuccessMsg(null), 3500);
+        return;
+      }
+    } catch {
+      // fallback to local store if offline
+    }
     const updated = confirmPaidByAdmin(billId);
     if (updated) {
       setActionSuccessMsg(`Đã duyệt gạch nợ Căn ${aptCode}.`);
@@ -378,6 +411,17 @@ export default function BillingStudio() {
           </button>
 
           <button
+            onClick={() => setFilterType('PENDING_VERIFICATION')}
+            className={`px-3 py-1.5 text-xs font-semibold border transition-all shrink-0 active:scale-95 ${
+              filterType === 'PENDING_VERIFICATION'
+                ? 'bg-[#C5A880] text-[#0D1117] border-[#C5A880] font-bold'
+                : 'bg-[#161B22] border-[#2D3748] text-[#C5A880] hover:border-[#C5A880]'
+            }`}
+          >
+            {t('Chờ Đối Soát', 'Pending Verification')} ({bills.filter(b => b.payment_status === 'PENDING_VERIFICATION' && b.status !== 'Paid').length})
+          </button>
+
+          <button
             onClick={() => setFilterType('PAID')}
             className={`px-3 py-1.5 text-xs font-semibold border transition-all shrink-0 active:scale-95 ${
               filterType === 'PAID'
@@ -490,9 +534,15 @@ export default function BillingStudio() {
                         <span className={`inline-flex items-center justify-center min-w-[125px] h-6 px-3 text-[10px] font-bold uppercase tracking-wider rounded-none whitespace-nowrap ${
                           isPaid
                             ? 'bg-emerald-950 text-emerald-300 border border-emerald-500'
-                            : 'bg-amber-950 text-amber-300 border border-amber-500'
+                            : bill.payment_status === 'PENDING_VERIFICATION'
+                              ? 'bg-[#C5A880]/20 text-[#C5A880] border border-[#C5A880]'
+                              : 'bg-amber-950 text-amber-300 border border-amber-500'
                         }`}>
-                          {isPaid ? t('Đã Thanh Toán ✓', 'Paid ✓') : t('Chờ Thu', 'Pending')}
+                          {isPaid
+                            ? t('Đã Thanh Toán ✓', 'Paid ✓')
+                            : bill.payment_status === 'PENDING_VERIFICATION'
+                              ? t('Chờ Đối Soát', 'Pending Verification')
+                              : t('Chờ Thu', 'Pending')}
                         </span>
                         {isPaid && bill.payment_method && (
                           <div className="flex items-center gap-1 mt-0.5">

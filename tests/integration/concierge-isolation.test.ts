@@ -221,4 +221,34 @@ describe('AI Concierge apartment isolation & read-only mode', () => {
     expect(json.reply).toBe('Phản hồi theo luồng cũ');
     expect(mockAskGeminiConcierge).toHaveBeenCalledTimes(1);
   });
+
+  it('ADMIN không có apartment_code với cờ AI_AUTOMATION_ENABLED=true -> bỏ qua nhánh grounded và chạy đường cũ', async () => {
+    process.env.AI_AUTOMATION_ENABLED = 'true';
+    mockRequireAuth.mockResolvedValueOnce({
+      ok: true,
+      session: {
+        authUserId: 'admin-1',
+        role: 'ADMIN',
+        apartment_code: null,
+        email: 'admin@skyline.example.com',
+        profile: { fullname: 'Admin Skyline', phone: '0909000000' },
+      },
+    });
+    mockAskGeminiConcierge.mockResolvedValueOnce('Phản hồi Admin theo luồng cũ');
+
+    const { POST } = await import('@/app/api/ai/concierge/route');
+    const res = await POST(
+      new NextRequest('http://localhost/api/ai/concierge', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ message: 'Báo cáo tổng quan' }),
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.reply).toBe('Phản hồi Admin theo luồng cũ');
+    expect(json.grounded).toBeUndefined();
+    expect(mockAskGeminiConcierge).toHaveBeenCalledTimes(1);
+  });
 });

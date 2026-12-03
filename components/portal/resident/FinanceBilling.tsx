@@ -52,7 +52,6 @@ import {
 } from 'lucide-react';
 import { 
   getBills, 
-  payBill, 
   ExtendedBill,
   calculateBillFundAllocation,
   BillFundAllocation,
@@ -105,7 +104,7 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
   const [isRedirectingVnpay, setIsRedirectingVnpay] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [redirectBanner, setRedirectBanner] = useState<{
-    type: 'success' | 'failed' | 'invalid_checksum';
+    type: 'success' | 'pending' | 'failed' | 'invalid_checksum';
     message: string;
   } | null>(null);
 
@@ -178,13 +177,34 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
     }
   };
 
+  const fetchServerBills = async (): Promise<ExtendedBill[]> => {
+    try {
+      const res = await fetch('/api/billing', { credentials: 'include' });
+      if (res.ok) {
+        const json = await res.json();
+        if (Array.isArray(json?.bills)) {
+          const serverBills = json.bills as ExtendedBill[];
+          setBills(serverBills);
+          return serverBills;
+        }
+      }
+    } catch {
+      // Fallback below
+    }
+    const localList = getBills(aptCode, residentName);
+    setBills(localList);
+    return localList;
+  };
+
   const refreshBills = () => {
-    const list = getBills(aptCode, residentName);
-    setBills(list);
+    void fetchServerBills();
   };
 
   useEffect(() => {
-    refreshBills();
+    let cancelled = false;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+
+    void fetchServerBills();
     const handleUpdate = () => refreshBills();
     window.addEventListener('skyline_billing_updated', handleUpdate);
 
@@ -193,29 +213,66 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
       const urlParams = new URLSearchParams(window.location.search);
       const vnpStatus = urlParams.get('vnp_status');
       if (vnpStatus) {
-        const transId = urlParams.get('transId') || `VNP${Date.now().toString().slice(-8)}`;
-        const amountStr = urlParams.get('amount');
         const billIdParam = urlParams.get('billId');
-        const bankCode = urlParams.get('bank') || 'VNPAY';
         const code = urlParams.get('code') || '';
 
         if (vnpStatus === 'success') {
           if (billIdParam) {
-            payBill(billIdParam, 'VNPAY', transId, bankCode);
             setSelectedBillId(billIdParam);
           }
-          refreshBills();
-          const paidAmount = amountStr ? parseFloat(amountStr) : 0;
           setRedirectBanner({
-            type: 'success',
-            message: `Giao dịch qua Cổng VNPAY Sandbox thành công! Mã chuẩn chi: #${transId} (${bankCode}) • Số tiền: ${paidAmount.toLocaleString('vi-VN')} VNĐ. Hóa đơn căn ${aptCode} đã được tự động gạch nợ thành công!`,
+            type: 'pending',
+            message: 'Đang xác nhận thanh toán…',
           });
-          triggerPaymentSuccessToast(
-            transId, 
-            paidAmount, 
-            'VNPAY', 
-            `Hóa đơn căn ${aptCode} kỳ ${currentBill?.billing_month || ''} đã được tự động gạch nợ thành công.`
-          );
+
+          const startedAt = Date.now();
+          const checkPaidStatus = async () => {
+            if (cancelled) return true;
+            const list = await fetchServerBills();
+            if (cancelled) return true;
+            const targetBill = billIdParam
+              ? list.find((b) => b.id === billIdParam)
+              : list.find((b) => b.status === 'Paid');
+
+            if (targetBill && targetBill.status === 'Paid') {
+              const transRef = targetBill.transaction_ref || targetBill.id;
+              const gateway = targetBill.payment_method || 'VNPAY';
+              const paidAmount = Number(targetBill.total_amount) || 0;
+              setRedirectBanner({
+                type: 'success',
+                message: `Thanh toán thành công hóa đơn #${targetBill.id} (${gateway}) • Số tiền: ${paidAmount.toLocaleString('vi-VN')} VNĐ.`,
+              });
+              triggerPaymentSuccessToast(
+                transRef,
+                paidAmount,
+                gateway,
+                `Hóa đơn căn ${aptCode} kỳ ${targetBill.billing_month || ''} đã được xác nhận thanh toán.`
+              );
+              return true;
+            }
+
+            if (Date.now() - startedAt >= 60000) {
+              setRedirectBanner({
+                type: 'failed',
+                message: 'Chưa nhận được xác nhận từ VNPay, vui lòng kiểm tra lại sau',
+              });
+              return true;
+            }
+            return false;
+          };
+
+          void checkPaidStatus().then((done) => {
+            if (!done && !cancelled) {
+              pollTimer = setInterval(() => {
+                void checkPaidStatus().then((finished) => {
+                  if (finished && pollTimer) {
+                    clearInterval(pollTimer);
+                    pollTimer = null;
+                  }
+                });
+              }, 3000);
+            }
+          });
         } else if (vnpStatus === 'failed') {
           if (billIdParam) setSelectedBillId(billIdParam);
           const getVnpayErrMsg = (c: string) => {
@@ -263,7 +320,11 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
       }
     }
 
-    return () => window.removeEventListener('skyline_billing_updated', handleUpdate);
+    return () => {
+      cancelled = true;
+      if (pollTimer) clearInterval(pollTimer);
+      window.removeEventListener('skyline_billing_updated', handleUpdate);
+    };
   }, [aptCode]);
 
   // Hóa đơn hiện tại đang xem (ưu tiên hóa đơn chưa thanh toán)
@@ -273,19 +334,28 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
 
   const billAmountFormatted = currentBill ? currentBill.total_amount.toLocaleString('vi-VN') : '0';
 
-  // Xác nhận đã chuyển khoản ngân hàng qua VietQR 24/7
-  const handleConfirmVietQrPaid = () => {
+  // Gửi yêu cầu xác nhận đã chuyển khoản VietQR 24/7 (không tự gạch nợ)
+  const handleConfirmVietQrPaid = async () => {
     if (!currentBill) return;
-    const transId = `QR${Date.now().toString().slice(-8)}`;
-    payBill(currentBill.id, 'VIETQR', transId, 'BIDV');
-    refreshBills();
-    setShowVietQrModal(false);
-    triggerPaymentSuccessToast(
-      transId,
-      currentBill.total_amount,
-      'VietQR 24/7',
-      `Đã ghi nhận thanh toán chuyển khoản Căn ${aptCode}. Ban Quản Lý đã đối soát và gạch nợ thành công.`
-    );
+    try {
+      const res = await fetch('/api/billing/transfer-claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ billId: currentBill.id }),
+      });
+      const json = await res.json().catch(() => ({}));
+      setShowVietQrModal(false);
+      if (res.ok && json.success) {
+        const msg = json.message || 'Đã gửi yêu cầu, chờ Ban Quản Lý đối soát';
+        setRedirectBanner({ type: 'pending', message: msg });
+        toast.info(msg);
+        await fetchServerBills();
+      } else {
+        toast.error(json.message || 'Không thể gửi yêu cầu đối soát.');
+      }
+    } catch {
+      toast.error('Lỗi kết nối khi gửi yêu cầu đối soát.');
+    }
   };
 
   // Mở Cổng thanh toán VNPAY Sandbox chính thức theo cấu hình Merchant
@@ -363,104 +433,65 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
     return new Date(b.created_at || b.due_date || '').getTime() - new Date(a.created_at || a.due_date || '').getTime();
   });
 
-  // Dữ liệu các Quý trong năm 2026 (Quý 4/2026 hiện tại)
-  const quarters = [
-    {
-      id: 'Q4_2026',
-      name: 'Quý 4/2026',
-      periodText: 'Tháng 10 - Tháng 12/2026',
-      status: 'Active',
-      months: [
+  // Dựng lịch sử & tổng hợp theo quý trực tiếp từ danh sách hóa đơn thật của căn hộ
+  const quarters: FinanceQuarterSummary[] = (() => {
+    const grouped = new Map<string, ExtendedBill[]>();
+    for (const bill of newestBillsFirst) {
+      const mMatch = bill.billing_month.match(/(\d{1,2})\/(\d{4})|(\d{4})-(\d{1,2})/);
+      const monthNum = mMatch ? Number(mMatch[1] || mMatch[4]) : new Date(bill.created_at || bill.due_date || Date.now()).getMonth() + 1;
+      const yearNum = mMatch ? Number(mMatch[2] || mMatch[3]) : new Date(bill.created_at || bill.due_date || Date.now()).getFullYear();
+      const qNum = Math.min(4, Math.max(1, Math.ceil(monthNum / 3)));
+      const qId = `Q${qNum}_${yearNum}`;
+      const existing = grouped.get(qId) || [];
+      existing.push(bill);
+      grouped.set(qId, existing);
+    }
+
+    if (grouped.size === 0) {
+      return [
         {
-          name: 'Tháng 10/2026',
-          bill: bills.find(b => b.billing_month.includes('10/2026')),
-          status: 'Paid',
-          amount: 2410000,
-          paidDate: '25/10/2026',
-          method: 'VNPAY',
+          id: 'EMPTY',
+          name: 'Lịch sử thanh toán',
+          periodText: 'Chưa có giao dịch',
+          status: 'Settled',
+          months: [],
+          totalEstimate: 0,
+          paidAmount: 0,
+          remainingAmount: 0,
+          discountPrepay: 0,
+          prepayTotal: 0,
         },
-        {
-          name: 'Tháng 11/2026',
-          bill: bills.find(b => b.billing_month.includes('11/2026')),
-          status: 'Unpaid',
-          amount: 2485000,
-          dueDate: '30/11/2026',
-          method: null,
-        },
-        {
-          name: 'Tháng 12/2026',
-          bill: null,
-          status: 'Estimated',
-          amount: 2450000,
-          dueDate: '30/12/2026',
-          method: null,
-        },
-      ],
-      totalEstimate: 7345000,
-      paidAmount: 2410000,
-      remainingAmount: 4935000,
-      discountPrepay: 113400, // Tiết kiệm 5% phí QL
-      prepayTotal: 4821600,
-    },
-    {
-      id: 'Q3_2026',
-      name: 'Quý 3/2026',
-      periodText: 'Tháng 07 - Tháng 09/2026',
-      status: 'Settled',
-      months: [
-        {
-          name: 'Tháng 07/2026',
-          bill: bills.find(b => b.billing_month.includes('07/2026')),
-          status: 'Paid',
-          amount: 2370000,
-          paidDate: '28/07/2026',
-          method: 'VNPAY',
-        },
-        {
-          name: 'Tháng 08/2026',
-          bill: bills.find(b => b.billing_month.includes('08/2026')),
-          status: 'Paid',
-          amount: 2505000,
-          paidDate: '28/08/2026',
-          method: 'VNPAY',
-        },
-        {
-          name: 'Tháng 09/2026',
-          bill: bills.find(b => b.billing_month.includes('09/2026')),
-          status: 'Paid',
-          amount: 2380000,
-          paidDate: '22/09/2026',
-          method: 'VIETQR',
-        },
-      ],
-      totalEstimate: 7255000,
-      paidAmount: 7255000,
-      remainingAmount: 0,
-      discountPrepay: 0,
-      prepayTotal: 0,
-    },
-    {
-      id: 'Q2_2026',
-      name: 'Quý 2/2026',
-      periodText: 'Tháng 04 - Tháng 06/2026',
-      status: 'Settled',
-      months: [
-        {
-          name: 'Tháng 06/2026',
-          bill: bills.find(b => b.billing_month.includes('06/2026')),
-          status: 'Paid',
-          amount: 2320000,
-          paidDate: '25/06/2026',
-          method: 'VIETQR',
-        },
-      ],
-      totalEstimate: 2320000,
-      paidAmount: 2320000,
-      remainingAmount: 0,
-      discountPrepay: 0,
-      prepayTotal: 0,
-    },
-  ];
+      ];
+    }
+
+    return Array.from(grouped.entries()).map(([qId, qBills]) => {
+      const [qLabel, yearLabel] = qId.split('_');
+      const totalEstimate = qBills.reduce((s, b) => s + (b.total_amount || 0), 0);
+      const paidAmount = qBills.filter((b) => b.status === 'Paid').reduce((s, b) => s + (b.total_amount || 0), 0);
+      const remainingAmount = Math.max(0, totalEstimate - paidAmount);
+      return {
+        id: qId,
+        name: `Quý ${qLabel.replace('Q', '')}/${yearLabel}`,
+        periodText: `${qBills.length} kỳ hóa đơn`,
+        status: remainingAmount > 0 ? 'Active' : 'Settled',
+        months: qBills.map((b) => ({
+          name: b.billing_month,
+          bill: b,
+          status: b.status,
+          amount: b.total_amount,
+          paidDate: b.status === 'Paid' && b.paid_at ? new Date(b.paid_at).toLocaleDateString('vi-VN') : undefined,
+          method: b.status === 'Paid' ? (b.payment_method || null) : null,
+          dueDate: b.status !== 'Paid' ? b.due_date : undefined,
+          note: b.transaction_ref ? `Mã GD: ${b.transaction_ref}` : undefined,
+        })),
+        totalEstimate,
+        paidAmount,
+        remainingAmount,
+        discountPrepay: 0,
+        prepayTotal: remainingAmount,
+      };
+    });
+  })();
 
   const currentQuarter = quarters.find(q => q.id === selectedQuarterId) || quarters[0];
 
@@ -749,17 +780,25 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
         <div className={`p-4 border flex items-start justify-between gap-3 animate-fadeIn ${
           redirectBanner.type === 'success' 
             ? 'bg-emerald-950/90 border-emerald-500 text-emerald-300 shadow-xl' 
-            : 'bg-red-950/90 border-red-500 text-red-300 shadow-xl'
+            : redirectBanner.type === 'pending'
+              ? 'bg-amber-950/90 border-[#C5A880] text-[#C5A880] shadow-xl'
+              : 'bg-red-950/90 border-red-500 text-red-300 shadow-xl'
         }`}>
           <div className="flex items-start gap-2.5 text-xs">
             {redirectBanner.type === 'success' ? (
               <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
+            ) : redirectBanner.type === 'pending' ? (
+              <Clock className="w-5 h-5 text-[#C5A880] flex-shrink-0 mt-0.5" />
             ) : (
               <AlertTriangle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
             )}
             <div className="space-y-1">
               <div className="font-bold uppercase tracking-wide">
-                {redirectBanner.type === 'success' ? t('Thanh Toán VNPAY Thành Công', 'VNPAY Payment Successful') : t('Thông Báo Giao Dịch VNPAY', 'VNPAY Transaction Notice')}
+                {redirectBanner.type === 'success'
+                  ? t('Thanh Toán VNPAY Thành Công', 'VNPAY Payment Successful')
+                  : redirectBanner.type === 'pending'
+                    ? t('Đang Xác Nhận Thanh Toán', 'Verifying Payment')
+                    : t('Thông Báo Giao Dịch VNPAY', 'VNPAY Transaction Notice')}
               </div>
               <p className="text-gray-200 leading-relaxed">{redirectBanner.message}</p>
             </div>

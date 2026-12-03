@@ -47,7 +47,7 @@ export interface FinanceCategoryStat {
 }
 
 export interface FinanceRedirectBanner {
-  type: 'success' | 'failed' | 'invalid_checksum';
+  type: 'success' | 'pending' | 'failed' | 'invalid_checksum';
   message: string;
 }
 

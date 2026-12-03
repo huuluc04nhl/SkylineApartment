@@ -82,4 +82,20 @@ npx tsx scripts/migrate-auth-users.ts
 - **FaceID chưa có liveness detection thực sự:** Hiện tại đăng ký/đăng nhập FaceID mới kiểm tra kích thước ảnh, 4 góc ảnh và độ tương đồng vector (cosine similarity), chưa có kiểm tra chuyển động/nháy mắt/anti-spoofing 3D chuyên sâu.
 - **SMS OTP:** Đăng nhập OTP qua SĐT trên production phụ thuộc vào việc cấu hình SMS Provider trong Supabase Auth; ở môi trường không cấu hình SMS provider, tính năng gửi OTP thật sẽ trả lỗi từ Supabase.
 - **Lưu trữ dữ liệu trên Supabase Postgres & cache hiển thị phía client:** Các module nghiệp vụ chính (`profiles`/`users`, `apartments`, `apartment_members`, `ekyc_submissions`, `face_enrollments`, `visitor_passes`, `visitor_gate_logs`, `bills`, `service_tickets`, `facility_bookings`, `resident_service_bookings`, `voting_topics`/`voting_records`, `community_posts`, `parking_slots`, `building_devices`, `security_alerts`, `smart_*`) đều đọc/ghi qua API Routes + Supabase Postgres (không dùng cache bộ nhớ làm nguồn dữ liệu ở server). Một số store phía client vẫn giữ bản sao tạm thời trong phiên để hỗ trợ render đồng bộ và làm mới từ API.
+
+---
+
+## 5. Luồng Thanh Toán VNPay & VietQR
+
+```mermaid
+flowchart LR
+  A["1. Cư dân bấm Thanh toán<br/>POST /api/billing/vnpay-create"] --> B["2. Tạo payment_transactions (PENDING)<br/>& chuyển tới Cổng VNPay"]
+  B --> C["3. Return URL (/api/billing/vnpay-return)<br/>Redirect về Portal (CHỈ hiển thị & polling)"]
+  B --> D["4. IPN Webhook (Server-to-Server)<br/>GET/POST /api/billing/vnpay-ipn"]
+  D --> E["5. Kiểm tra chữ ký, TmnCode, số tiền<br/>Gạch nợ bills=Paid & payment_transactions=SUCCESS"]
+  C -. "Poll GET /api/billing mỗi 3s (tối đa 60s)" .-> E
+```
+
+- **Đăng ký URL IPN trên VNPay Merchant Portal:** Trong trang quản trị Merchant của VNPay, khai báo địa chỉ IPN là `https://<domain>/api/billing/vnpay-ipn` (cần HTTPS công khai trên production; dùng cùng `VNP_TMN_CODE` và `VNP_HASH_SECRET` trong biến môi trường). Ở môi trường non-production, `/api/billing/vnpay-sign` (trả `403` trên production) gọi nội bộ `handleVnpayIpn` để mô phỏng gạch nợ giống thực tế.
+- **Lưu ý đối soát VietQR:** Khi cư dân bấm **"Tôi Đã Chuyển Khoản"** qua VietQR (`POST /api/billing/transfer-claim`), hệ thống chỉ ghi nhận `payment_status = 'PENDING_VERIFICATION'` và **không tự gạch nợ**. Ban Quản Lý cần kiểm tra sao kê ngân hàng và bấm duyệt (`CONFIRM_PAID` trên `BillingStudio`), hoặc tích hợp webhook ngân hàng (Casso/SePay) nếu triển khai tự động về sau.
 - **OCR đồng hồ điện/nước:** Cần `GEMINI_API_KEY` hợp lệ ở server; khi API lỗi hoặc thiếu key, hệ thống trả `503` yêu cầu nhập chỉ số thủ công thay vì tự sinh số giả.

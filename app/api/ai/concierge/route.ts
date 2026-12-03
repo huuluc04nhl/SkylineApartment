@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
     const targetApt = (guard.session.apartment_code || '').trim();
     const residentPhone = sessionUser.phone || '';
 
-    if (isAiAutomationEnabled()) {
+    if (isAiAutomationEnabled() && targetApt) {
       const [actualBills, actualTickets, actualVisitors, bookingsRes] = await Promise.all([
         targetApt ? listBillsWithDetailsDb(targetApt) : Promise.resolve([]),
         targetApt ? listTicketsDb(targetApt) : Promise.resolve([]),

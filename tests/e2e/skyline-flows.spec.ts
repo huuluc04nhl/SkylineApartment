@@ -122,7 +122,9 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
     const billsRes = await page.request.get('/api/billing');
     expect(billsRes.ok()).toBeTruthy();
     const billsJson = await billsRes.json();
-    const unpaid = (billsJson.bills || []).find((b: { status: string }) => b.status === 'UNPAID');
+    const unpaid = (billsJson.bills || []).find((b: { status: string }) =>
+      /^(Unpaid|Overdue|Partial)$/i.test(b.status)
+    );
 
     if (unpaid) {
       const vnpayRes = await page.request.post('/api/billing/vnpay-create', {
@@ -133,6 +135,23 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
       if (vnpayJson.paymentUrl) {
         await page.goto(vnpayJson.paymentUrl);
       }
+
+      // Mô phỏng thanh toán trên cổng VNPay (non-prod): gọi vnpay-sign (gọi nội bộ handleVnpayIpn)
+      const signRes = await page.request.post('/api/billing/vnpay-sign', {
+        data: {
+          billId: unpaid.id,
+          amount: unpaid.total_amount,
+          bankCode: 'NCB',
+        },
+      });
+      expect(signRes.ok(), await signRes.text()).toBeTruthy();
+
+      // Kiểm tra hóa đơn đã chuyển Paid trên server qua GET /api/billing
+      const verifyRes = await page.request.get('/api/billing');
+      expect(verifyRes.ok()).toBeTruthy();
+      const verifyJson = await verifyRes.json();
+      const updatedBill = (verifyJson.bills || []).find((b: { id: string }) => b.id === unpaid.id);
+      expect(updatedBill?.status).toBe('Paid');
     }
 
     await page.screenshot({
@@ -348,5 +367,18 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
     await adminPage.getByRole('button', { name: /Xác Nhận Nghiệm Thu/i }).click();
 
     await adminCtx.close();
+  });
+
+  test('10. URL giả ?vnp_status=success&billId=X khi hóa đơn X chưa Paid trên server -> không có toast thành công', async ({ page }) => {
+    await loginViaUi(page, ACCOUNTS.OWNER.email, ACCOUNTS.OWNER.password);
+    const billsRes = await page.request.get('/api/billing');
+    expect(billsRes.ok()).toBeTruthy();
+    const billsJson = await billsRes.json();
+    const unpaid = (billsJson.bills || []).find((b: { status: string }) => b.status !== 'Paid');
+    test.skip(!unpaid, 'Không có hóa đơn chưa Paid để kiểm tra URL giả mạo');
+
+    await page.goto(`/portal?tab=resident-finance&vnp_status=success&billId=${encodeURIComponent(unpaid.id)}&amount=1&transId=FAKE999`);
+    await expect(page.getByText(/Đang xác nhận thanh toán/i).first()).toBeVisible();
+    await expect(page.getByText(/THANH TOÁN THÀNH CÔNG/i)).toHaveCount(0);
   });
 });

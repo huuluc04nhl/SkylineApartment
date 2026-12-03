@@ -15,6 +15,7 @@ const billsCache: BillRecord[] = [];
 
 export interface ExtendedBill extends Bill {
   payment_method?: 'VNPAY' | 'MOMO' | 'VIETQR' | 'BANK_TRANSFER';
+  payment_status?: string;
   transaction_ref?: string;
   paid_at?: string;
   bank_code?: string;

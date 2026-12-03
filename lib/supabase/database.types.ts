@@ -1220,6 +1220,49 @@ export type Database = {
           },
         ]
       }
+      payment_transactions: {
+        Row: {
+          amount: number
+          bank_code: string | null
+          bill_id: string
+          created_at: string
+          id: string
+          raw_payload: Json | null
+          status: string
+          txn_ref: string
+          updated_at: string
+          vnp_response_code: string | null
+          vnp_transaction_no: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          bank_code?: string | null
+          bill_id: string
+          created_at?: string
+          id?: string
+          raw_payload?: Json | null
+          status: string
+          txn_ref: string
+          updated_at?: string
+          vnp_response_code?: string | null
+          vnp_transaction_no?: string | null
+        }
+        Update: {
+          amount?: number
+          bank_code?: string | null
+          bill_id?: string
+          created_at?: string
+          id?: string
+          raw_payload?: Json | null
+          status?: string
+          txn_ref?: string
+          updated_at?: string
+          vnp_response_code?: string | null
+          vnp_transaction_no?: string | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           apartment_code: string | null

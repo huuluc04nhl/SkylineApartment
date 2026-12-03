@@ -50,7 +50,6 @@ import {
 } from 'lucide-react';
 import { 
   getBills, 
-  payBill, 
   ExtendedBill,
   calculateBillFundAllocation,
   BillFundAllocation,

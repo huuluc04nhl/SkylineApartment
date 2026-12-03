@@ -13,6 +13,19 @@ vi.mock('@/lib/auth/guard', () => ({
   requireAuth: (...args: any[]) => mockRequireAuth(...args),
 }));
 
+vi.mock('@/lib/supabase/admin', () => ({
+  supabaseAdmin: {
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({ data: null, error: null }),
+        }),
+      }),
+      upsert: async () => ({ error: null }),
+    }),
+  },
+}));
+
 vi.mock('@/lib/server/billingDb', () => ({
   listBillsWithDetailsDb: vi.fn(),
   getBillWithDetailsByIdDb: (...args: any[]) => mockGetBillWithDetailsByIdDb(...args),
@@ -80,6 +93,7 @@ describe('Billing, VNPay IPN & Meter OCR routes', () => {
       status: 'Unpaid',
     });
     const q04 = signVnpayQuery({
+      vnp_TmnCode: process.env.VNP_TMN_CODE!,
       vnp_TxnRef: 'BILL-1_1',
       vnp_Amount: '10000000',
       vnp_ResponseCode: '00',
@@ -92,6 +106,7 @@ describe('Billing, VNPay IPN & Meter OCR routes', () => {
 
     // 3. Valid IPN twice -> 00 first, 02 second
     const q00 = signVnpayQuery({
+      vnp_TmnCode: process.env.VNP_TMN_CODE!,
       vnp_TxnRef: 'BILL-1_2',
       vnp_Amount: '50000000',
       vnp_ResponseCode: '00',

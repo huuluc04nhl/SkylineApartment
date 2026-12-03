@@ -16,6 +16,7 @@ export interface GenerateJsonParams<T> {
   user: string;
   schema: z.ZodType<T>;
   timeoutMs?: number;
+  totalTimeoutMs?: number;
 }
 
 function stripJsonFence(raw: string): string {
@@ -29,6 +30,7 @@ export async function generateJson<T>({
   user,
   schema,
   timeoutMs = 8000,
+  totalTimeoutMs = 6000,
 }: GenerateJsonParams<T>): Promise<GenerateJsonResult<T>> {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
@@ -36,16 +38,27 @@ export async function generateJson<T>({
   }
 
   let lastReason = 'ALL_MODELS_FAILED';
+  const startedAt = Date.now();
 
   for (const model of GEMINI_MODELS) {
+    const remainingTotal = totalTimeoutMs - (Date.now() - startedAt);
+    if (remainingTotal <= 0) {
+      lastReason = 'TIMEOUT';
+      break;
+    }
+
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const attemptTimeoutMs = Math.min(timeoutMs, remainingTotal);
+    const timer = setTimeout(() => controller.abort(), attemptTimeoutMs);
 
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
       const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: 'user', parts: [{ text: user }] }],
@@ -90,6 +103,9 @@ export async function generateJson<T>({
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') {
         lastReason = 'TIMEOUT';
+        if (Date.now() - startedAt >= totalTimeoutMs) {
+          break;
+        }
       } else {
         lastReason = err instanceof Error ? err.message : 'FETCH_ERROR';
       }

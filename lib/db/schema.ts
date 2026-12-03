@@ -196,6 +196,7 @@ export interface BillRecord {
   total_amount: number;
   status: 'Draft' | 'Unpaid' | 'Partial' | 'Paid' | 'Overdue';
   payment_method?: 'VNPAY' | 'MOMO' | 'VIETQR' | 'BANK_TRANSFER' | null;
+  payment_status?: string | null;
   transaction_ref?: string | null;
   payment_qr_url?: string;
   invoice_pdf_url?: string;

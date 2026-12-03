@@ -55,6 +55,9 @@ describe('lib/server/ai helpers', () => {
         expect(res.data).toEqual({ category: 'Nước', priority: 1 });
       }
       expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [calledUrl, calledInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(calledUrl).not.toContain('?key=');
+      expect((calledInit.headers as Record<string, string>)['x-goog-api-key']).toBe('test-gemini-key');
     });
 
     it('returns ok:false without throwing when JSON fails zod schema validation', async () => {
@@ -104,6 +107,32 @@ describe('lib/server/ai helpers', () => {
       });
 
       expect(res).toEqual({ ok: false, reason: 'TIMEOUT' });
+    });
+
+    it('stops trying remaining models and returns TIMEOUT when totalTimeoutMs is exceeded', async () => {
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => {
+        return new Promise((_resolve, reject) => {
+          const signal = init?.signal;
+          if (signal) {
+            signal.addEventListener('abort', () => {
+              const err = new Error('The operation was aborted');
+              err.name = 'AbortError';
+              reject(err);
+            });
+          }
+        });
+      });
+
+      const res = await generateJson({
+        system: 'Classify ticket',
+        user: 'Broken pipe',
+        schema: SampleSchema,
+        timeoutMs: 5000,
+        totalTimeoutMs: 30,
+      });
+
+      expect(res).toEqual({ ok: false, reason: 'TIMEOUT' });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it('returns ok:false without calling fetch when GEMINI_API_KEY is missing', async () => {

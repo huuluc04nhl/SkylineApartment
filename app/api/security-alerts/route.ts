@@ -12,6 +12,7 @@ export async function GET() {
     const { data, error } = await supabaseAdmin
       .from('security_alerts')
       .select('*')
+      .neq('alert_type', 'BILLING_ANOMALY')
       .order('created_at', { ascending: false });
     if (error) throw new Error((error instanceof Error ? error.message : String(error)));
 

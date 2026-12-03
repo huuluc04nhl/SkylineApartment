@@ -8,6 +8,9 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
+const MAX_ALERTS_PER_RUN = 10;
 
 const AnomalyExplanationSchema = z.object({
   explanation: z.string().min(1).max(300),
@@ -97,17 +100,20 @@ export async function GET(req: Request) {
         .filter((k): k is string => Boolean(k))
     );
 
+    const unseenAnomalies = anomalies
+      .filter((a) => !existingKeys.has(a.id.slice(0, 50)))
+      .sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'HIGH' ? -1 : 1));
+
+    const skippedDuplicates = anomalies.length - unseenAnomalies.length;
+    const batch = unseenAnomalies.slice(0, MAX_ALERTS_PER_RUN);
+    const remaining = Math.max(0, unseenAnomalies.length - batch.length);
+
     let createdCount = 0;
-    let skippedDuplicates = 0;
     let fallbackCount = 0;
 
-    for (let i = 0; i < anomalies.length; i++) {
-      const anomaly = anomalies[i];
+    for (let i = 0; i < batch.length; i++) {
+      const anomaly = batch[i];
       const dedupKey = anomaly.id.slice(0, 50);
-      if (existingKeys.has(dedupKey)) {
-        skippedDuplicates++;
-        continue;
-      }
 
       const { text, fallback } = await generateAnomalyExplanation(anomaly);
       if (fallback) fallbackCount++;
@@ -153,6 +159,7 @@ export async function GET(req: Request) {
       eligible_anomalies: anomalies.length,
       created_alerts: createdCount,
       skipped_duplicates: skippedDuplicates,
+      remaining,
       fallback_used: fallbackCount,
     });
   } catch (err: unknown) {

@@ -43,15 +43,24 @@ export async function POST(req: Request) {
     const { action, billId, notes } = body;
 
     if (action === 'CONFIRM_PAID' && typeof billId === 'string' && billId.trim()) {
-      const updated = await confirmBillPaidByAdminDb(
-        billId.trim(),
-        adminGuard.session.email || adminGuard.session.authUserId,
-        typeof notes === 'string' ? notes : undefined
-      );
-      if (!updated) {
-        return NextResponse.json({ success: false, message: 'Không tìm thấy hóa đơn.' }, { status: 404 });
+      try {
+        const updated = await confirmBillPaidByAdminDb(
+          billId.trim(),
+          adminGuard.session.email || adminGuard.session.authUserId,
+          typeof notes === 'string' ? notes : undefined
+        );
+        if (!updated) {
+          return NextResponse.json({ success: false, message: 'Không tìm thấy hóa đơn.' }, { status: 404 });
+        }
+        return NextResponse.json({ success: true, bill: updated });
+      } catch (err: unknown) {
+        const status =
+          typeof err === 'object' && err !== null && 'status' in err && typeof (err as { status: unknown }).status === 'number'
+            ? (err as { status: number }).status
+            : 500;
+        const message = err instanceof Error ? err.message : 'Lỗi xác nhận thanh toán.';
+        return NextResponse.json({ success: false, message }, { status });
       }
-      return NextResponse.json({ success: true, bill: updated });
     }
 
     if (action === 'PUBLISH_ALL') {

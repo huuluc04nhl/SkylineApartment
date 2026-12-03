@@ -47,6 +47,7 @@ export async function listBillsWithDetailsDb(aptCode?: string): Promise<BillReco
     total_amount: b.total_amount,
     status: (b.status || 'Unpaid') as BillRecord['status'],
     payment_method: (b.payment_method as BillRecord['payment_method']) ?? null,
+    payment_status: b.payment_status ?? null,
     transaction_ref: b.transaction_ref ?? null,
     payment_qr_url: b.payment_qr_url ?? undefined,
     invoice_pdf_url: b.invoice_pdf_url ?? undefined,
@@ -83,6 +84,7 @@ export async function getBillWithDetailsByIdDb(billId: string): Promise<BillReco
     total_amount: b.total_amount,
     status: (b.status || 'Unpaid') as BillRecord['status'],
     payment_method: (b.payment_method as BillRecord['payment_method']) ?? null,
+    payment_status: b.payment_status ?? null,
     transaction_ref: b.transaction_ref ?? null,
     payment_qr_url: b.payment_qr_url ?? undefined,
     invoice_pdf_url: b.invoice_pdf_url ?? undefined,
@@ -153,11 +155,24 @@ export async function insertMeterReadingDb(rec: MeterReadingRecord): Promise<voi
   if (error) throw new Error(`Supabase meter_readings insert error: ${error.message}`);
 }
 
+export class BillingStatusError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 export async function confirmBillPaidByAdminDb(
   billId: string,
   confirmedBy: string,
   notes?: string
 ): Promise<BillRecord | null> {
+  const trimmedNotes = (notes || '').trim();
+  if (!trimmedNotes) {
+    throw new BillingStatusError(400, 'Bắt buộc nhập ghi chú xác nhận thanh toán.');
+  }
+
   const now = new Date().toISOString();
   const { data, error } = await supabaseAdmin
     .from('bills')
@@ -168,14 +183,22 @@ export async function confirmBillPaidByAdminDb(
       confirmed_by: confirmedBy,
       confirmed_at: now,
       paid_at: now,
-      last_payment_error: notes ? `Admin note: ${notes}` : null,
+      last_payment_error: `Admin note: ${trimmedNotes}`,
     })
     .eq('id', billId)
+    .in('status', ['Unpaid', 'Overdue', 'Partial'])
     .select('id')
     .maybeSingle();
 
   if (error) throw new Error(`Supabase bills confirm paid error: ${error.message}`);
-  if (!data) return null;
+  if (!data) {
+    const existing = await getBillWithDetailsByIdDb(billId);
+    if (!existing) return null;
+    throw new BillingStatusError(
+      409,
+      `Hóa đơn đang ở trạng thái ${existing.status}, không thể xác nhận thanh toán.`
+    );
+  }
   return getBillWithDetailsByIdDb(billId);
 }
 

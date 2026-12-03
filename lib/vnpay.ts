@@ -62,14 +62,16 @@ export interface CreatePaymentUrlParams {
   ipAddr?: string;
   bankCode?: string;
   returnUrl?: string;
+  txnRef?: string;
 }
 
 /**
  * Tạo URL thanh toán VNPAY Sandbox có kèm mã checksum HMAC-SHA512
  */
 export function buildVnpayPaymentUrl(params: CreatePaymentUrlParams): string {
-  const dateStr = getVnpayDate();
-  const createDate = dateStr;
+  const now = Date.now();
+  const createDate = getVnpayDate(new Date(now));
+  const expireDate = getVnpayDate(new Date(now + 15 * 60 * 1000));
   const cfg = getVnpayConfig();
   const tmnCode = cfg.tmnCode;
   const secretKey = cfg.hashSecret;
@@ -80,7 +82,7 @@ export function buildVnpayPaymentUrl(params: CreatePaymentUrlParams): string {
   }
   
   // vnp_TxnRef duy nhất cho mỗi lượt thanh toán
-  const txnRef = `${params.billId}_${Date.now()}`;
+  const txnRef = params.txnRef || `${params.billId}_${now}`;
   const amount = Math.round(params.amount) * 100; // VNPAY quy định nhân 100
   const orderInfo = params.orderInfo || `Thanh toan hoa don ${params.billId}`;
   const ipAddr = params.ipAddr || '127.0.0.1';
@@ -98,6 +100,7 @@ export function buildVnpayPaymentUrl(params: CreatePaymentUrlParams): string {
     vnp_ReturnUrl: returnUrl,
     vnp_IpAddr: ipAddr,
     vnp_CreateDate: createDate,
+    vnp_ExpireDate: expireDate,
   };
 
   if (params.bankCode && params.bankCode.trim() !== '') {
@@ -143,7 +146,12 @@ export function verifyVnpayChecksum(queryParams: Record<string, string>): {
   const hmac = crypto.createHmac('sha512', secretKey);
   const calculatedHash = hmac.update(Buffer.from(signData, 'utf-8')).digest('hex');
 
-  const isValid = secureHash.toLowerCase() === calculatedHash.toLowerCase();
+  const actualBuf = Buffer.from(secureHash.toLowerCase(), 'utf8');
+  const expectedBuf = Buffer.from(calculatedHash.toLowerCase(), 'utf8');
+  const isValid =
+    actualBuf.length > 0 &&
+    actualBuf.length === expectedBuf.length &&
+    crypto.timingSafeEqual(actualBuf, expectedBuf);
 
   return {
     isValid,

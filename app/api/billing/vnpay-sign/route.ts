@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { getVnpayConfig, sortObject } from '@/lib/vnpay';
+import { handleVnpayIpn } from '@/lib/server/vnpayIpn';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,8 +44,16 @@ export async function POST(req: Request) {
     const hmac = crypto.createHmac('sha512', cfg.hashSecret);
     const signed = hmac.update(Buffer.from(signData, 'utf-8')).digest('hex');
 
+    // Gọi nội bộ cùng hàm xử lý IPN (không gọi HTTP) để DB được cập nhật giống thực tế
+    const ipnParams: Record<string, string> = {};
+    for (const [k, v] of Object.entries(vnp_Params)) {
+      ipnParams[k] = String(v);
+    }
+    ipnParams['vnp_SecureHash'] = signed;
+    const ipnResult = await handleVnpayIpn(ipnParams);
+
     const redirectUrl = `${returnUrl || '/api/billing/vnpay-return'}?${signData}&vnp_SecureHash=${signed}`;
-    return NextResponse.json({ success: true, redirectUrl, transNo });
+    return NextResponse.json({ success: true, redirectUrl, transNo, ipnResult });
   } catch (e: unknown) {
     return NextResponse.json({ success: false, message: (e instanceof Error ? e.message : String(e)) }, { status: 500 });
   }

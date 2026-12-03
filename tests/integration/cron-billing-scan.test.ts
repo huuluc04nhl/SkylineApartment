@@ -185,6 +185,56 @@ describe('Cron billing-scan & Debt-reminder AI draft', () => {
     expect(aiActionLogs[0]).toMatchObject({ fallback: true, applied: true });
   });
 
+  it('25 bất thường chưa có cảnh báo -> chỉ xử lý tối đa 10 (ưu tiên HIGH trước) và trả remaining=15', async () => {
+    const bills25 = Array.from({ length: 25 }, (_, i) => ({
+      id: `BILL-${String(i + 1).padStart(2, '0')}`,
+      apartment_code: `CH-${String(i + 1).padStart(2, '0')}`,
+      owner_name: `Cư dân ${i + 1}`,
+      billing_month: '2026-11',
+      electric_old: 100,
+      electric_new: i < 5 ? 80 : 120,
+      electric_amount: 0,
+      water_old: 10,
+      water_new: 15,
+      water_amount: 88500,
+      management_fee: 0, // triggers MISSING_MANDATORY_FEE (MEDIUM) for all 25
+      parking_fee: 0,
+      internet_fee: 0,
+      total_amount: 88500,
+      due_date: '2026-11-10',
+      status: 'UNPAID',
+    }));
+    mockListBillsWithDetailsDb.mockResolvedValueOnce(bills25);
+
+    global.fetch = vi.fn().mockImplementation(async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [{ text: JSON.stringify({ explanation: 'Phát hiện thiếu phí quản lý vận hành.' }) }],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    ) as unknown as typeof fetch;
+
+    const { GET } = await import('@/app/api/cron/billing-scan/route');
+    const res = await GET(
+      new Request('http://localhost/api/cron/billing-scan', {
+        headers: { authorization: 'Bearer super-secret-cron-token' },
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.created_alerts).toBe(10);
+    expect(json.remaining).toBe(15);
+    expect(insertedAlerts).toHaveLength(10);
+  });
+
   it('debt-reminder: mặc định dùng mẫu cũ, ai_draft=true dùng generateJson và giữ human_review_required=true', async () => {
     mockRequireAuth.mockResolvedValue({
       ok: true,
