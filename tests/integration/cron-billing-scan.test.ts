@@ -83,6 +83,17 @@ describe('Cron billing-scan & Debt-reminder AI draft', () => {
           },
         };
       }
+      if (table === 'payment_transactions') {
+        return {
+          update: () => ({
+            eq: () => ({
+              lt: () => ({
+                select: async () => ({ data: [{ id: 'tx-old-1' }, { id: 'tx-old-2' }], error: null }),
+              }),
+            }),
+          }),
+        };
+      }
       throw new Error(`Unexpected table: ${table}`);
     });
   });
@@ -232,6 +243,7 @@ describe('Cron billing-scan & Debt-reminder AI draft', () => {
     const json = await res.json();
     expect(json.created_alerts).toBe(10);
     expect(json.remaining).toBe(15);
+    expect(json.expired_transactions).toBe(2);
     expect(insertedAlerts).toHaveLength(10);
   });
 

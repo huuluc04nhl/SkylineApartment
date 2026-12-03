@@ -202,6 +202,39 @@ export async function confirmBillPaidByAdminDb(
   return getBillWithDetailsByIdDb(billId);
 }
 
+export async function rejectTransferClaimByAdminDb(
+  billId: string,
+  notes?: string
+): Promise<BillRecord | null> {
+  const trimmedNotes = (notes || '').trim();
+  if (!trimmedNotes) {
+    throw new BillingStatusError(400, 'Bắt buộc nhập ghi chú lý do từ chối.');
+  }
+
+  const { data, error } = await supabaseAdmin
+    .from('bills')
+    .update({
+      payment_status: null,
+      last_payment_error: `Admin rejected claim: ${trimmedNotes}`,
+    })
+    .eq('id', billId)
+    .eq('payment_status', 'PENDING_VERIFICATION')
+    .neq('status', 'Paid')
+    .select('id')
+    .maybeSingle();
+
+  if (error) throw new Error(`Supabase bills reject claim error: ${error.message}`);
+  if (!data) {
+    const existing = await getBillWithDetailsByIdDb(billId);
+    if (!existing) return null;
+    throw new BillingStatusError(
+      409,
+      `Hóa đơn không ở trạng thái chờ đối soát hoặc đã thanh toán (${existing.status}).`
+    );
+  }
+  return getBillWithDetailsByIdDb(billId);
+}
+
 export async function publishAllDraftBillsDb(): Promise<number> {
   const { data, error } = await supabaseAdmin
     .from('bills')

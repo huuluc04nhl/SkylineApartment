@@ -32,6 +32,7 @@ vi.mock('@/lib/server/billingDb', () => ({
   markBillPaidByIpnDb: (...args: any[]) => mockMarkBillPaidByIpnDb(...args),
   recordFailedBillIpnDb: (...args: any[]) => mockRecordFailedBillIpnDb(...args),
   confirmBillPaidByAdminDb: (...args: any[]) => mockConfirmBillPaidByAdminDb(...args),
+  rejectTransferClaimByAdminDb: vi.fn(),
   publishAllDraftBillsDb: vi.fn(),
   listMeterReadingsDb: (...args: any[]) => mockListMeterReadingsDb(...args),
   insertMeterReadingDb: vi.fn(),

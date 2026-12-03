@@ -77,11 +77,11 @@ describe('VNPay Hardening & Admin Billing Guard', () => {
             }),
           }),
           update: (patch: Record<string, unknown>) => ({
-            eq: (_col: string, id: string) => ({
-              in: (_sCol: string, allowed: string[]) => ({
+            eq: (_col: string, id: string) => {
+              const applyFilter = (allowedCheck: () => boolean) => ({
                 select: () => ({
                   maybeSingle: async () => {
-                    if (id === billState.id && allowed.includes(billState.status)) {
+                    if (id === billState.id && allowedCheck()) {
                       Object.assign(billState, patch);
                       return {
                         data: { id: billState.id, payment_status: billState.payment_status },
@@ -91,23 +91,31 @@ describe('VNPay Hardening & Admin Billing Guard', () => {
                     return { data: null, error: null };
                   },
                 }),
-              }),
-              neq: (_sCol: string, forbidden: string) => {
-                const execUpdate = async () => {
-                  if (id === billState.id && billState.status !== forbidden) {
-                    Object.assign(billState, patch);
-                    return { data: { id: billState.id }, error: null };
-                  }
-                  return { data: null, error: null };
-                };
-                return {
-                  select: () => ({
-                    maybeSingle: execUpdate,
-                  }),
-                  then: (resolve: (v: any) => void) => execUpdate().then(resolve),
-                };
-              },
-            }),
+              });
+              return {
+                in: (_sCol: string, allowed: string[]) =>
+                  applyFilter(() => allowed.includes(billState.status)),
+                eq: (col2: string, val2: string) => ({
+                  neq: (col3: string, val3: string) =>
+                    applyFilter(() => billState[col2] === val2 && billState[col3] !== val3),
+                }),
+                neq: (_sCol: string, forbidden: string) => {
+                  const execUpdate = async () => {
+                    if (id === billState.id && billState.status !== forbidden) {
+                      Object.assign(billState, patch);
+                      return { data: { id: billState.id }, error: null };
+                    }
+                    return { data: null, error: null };
+                  };
+                  return {
+                    select: () => ({
+                      maybeSingle: execUpdate,
+                    }),
+                    then: (resolve: (v: any) => void) => execUpdate().then(resolve),
+                  };
+                },
+              };
+            },
           }),
         };
       }
@@ -307,5 +315,109 @@ describe('VNPay Hardening & Admin Billing Guard', () => {
       })
     );
     expect(resForbidden.status).toBe(403);
+  });
+
+  it('POST /api/billing REJECT_CLAIM: từ chối thành công, thiếu notes -> 400, đã Paid -> 409', async () => {
+    mockRequireAuth.mockResolvedValue({
+      ok: true,
+      session: { authUserId: 'u-admin', role: 'ADMIN', email: 'admin@skyline.example.com', profile: {} },
+    });
+    const { POST } = await import('@/app/api/billing/route');
+
+    // 1. Thiếu ghi chú -> 400
+    billState.payment_status = 'PENDING_VERIFICATION';
+    const res400 = await POST(
+      new Request('http://localhost/api/billing', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'REJECT_CLAIM', billId: billState.id, notes: '   ' }),
+      })
+    );
+    expect(res400.status).toBe(400);
+
+    // 2. Từ chối thành công -> payment_status=null và lưu notes vào last_payment_error
+    const resOk = await POST(
+      new Request('http://localhost/api/billing', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action: 'REJECT_CLAIM',
+          billId: billState.id,
+          notes: 'Chưa nhận được tiền trên sao kê BIDV',
+        }),
+      })
+    );
+    expect(resOk.status).toBe(200);
+    expect(billState.payment_status).toBeNull();
+    expect(billState.last_payment_error).toContain('Chưa nhận được tiền trên sao kê BIDV');
+
+    // 3. Hóa đơn đã Paid -> 409
+    billState.status = 'Paid';
+    const res409 = await POST(
+      new Request('http://localhost/api/billing', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action: 'REJECT_CLAIM',
+          billId: billState.id,
+          notes: 'Thử từ chối lại',
+        }),
+      })
+    );
+    expect(res409.status).toBe(409);
+  });
+
+  it('IPN thành công đến sau khi giao dịch EXPIRED vẫn được xử lý bình thường (00 -> SUCCESS)', async () => {
+    const { GET } = await import('@/app/api/billing/vnpay-ipn/route');
+    const txnRef = `${billState.id}_1700000099`;
+    paymentTxs.set(txnRef, {
+      bill_id: billState.id,
+      txn_ref: txnRef,
+      amount: 1500000,
+      status: 'EXPIRED',
+    });
+
+    const q = signParams({
+      vnp_TmnCode: process.env.VNP_TMN_CODE!,
+      vnp_TxnRef: txnRef,
+      vnp_Amount: '150000000',
+      vnp_ResponseCode: '00',
+      vnp_TransactionStatus: '00',
+      vnp_TransactionNo: 'VNP999',
+      vnp_BankCode: 'NCB',
+    });
+    const res = await (await GET(new Request(`http://localhost/api/billing/vnpay-ipn?${q}`))).json();
+    expect(res.RspCode).toBe('00');
+    expect(paymentTxs.get(txnRef)?.status).toBe('SUCCESS');
+    expect(billState.status).toBe('Paid');
+  });
+
+  it('vnpay-sign dùng lại txnRef được truyền vào thay vì tự sinh mới', async () => {
+    const { POST } = await import('@/app/api/billing/vnpay-sign/route');
+    const fixedTxnRef = `${billState.id}_FIXED_TXN_123`;
+    paymentTxs.set(fixedTxnRef, {
+      bill_id: billState.id,
+      txn_ref: fixedTxnRef,
+      amount: 1500000,
+      status: 'PENDING',
+    });
+
+    const res = await POST(
+      new Request('http://localhost/api/billing/vnpay-sign', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          billId: billState.id,
+          amount: 1500000,
+          bankCode: 'NCB',
+          txnRef: fixedTxnRef,
+        }),
+      })
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.redirectUrl).toContain(`vnp_TxnRef=${encodeURIComponent(fixedTxnRef)}`);
+    expect(json.ipnResult?.RspCode).toBe('00');
+    expect(paymentTxs.get(fixedTxnRef)?.status).toBe('SUCCESS');
   });
 });

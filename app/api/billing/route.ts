@@ -4,6 +4,7 @@ import { SKYLINE_BANK_INFO } from '@/lib/billingStore';
 import {
   listBillsWithDetailsDb,
   confirmBillPaidByAdminDb,
+  rejectTransferClaimByAdminDb,
   publishAllDraftBillsDb,
 } from '@/lib/server/billingDb';
 
@@ -59,6 +60,26 @@ export async function POST(req: Request) {
             ? (err as { status: number }).status
             : 500;
         const message = err instanceof Error ? err.message : 'Lỗi xác nhận thanh toán.';
+        return NextResponse.json({ success: false, message }, { status });
+      }
+    }
+
+    if (action === 'REJECT_CLAIM' && typeof billId === 'string' && billId.trim()) {
+      try {
+        const updated = await rejectTransferClaimByAdminDb(
+          billId.trim(),
+          typeof notes === 'string' ? notes : undefined
+        );
+        if (!updated) {
+          return NextResponse.json({ success: false, message: 'Không tìm thấy hóa đơn.' }, { status: 404 });
+        }
+        return NextResponse.json({ success: true, bill: updated });
+      } catch (err: unknown) {
+        const status =
+          typeof err === 'object' && err !== null && 'status' in err && typeof (err as { status: unknown }).status === 'number'
+            ? (err as { status: number }).status
+            : 500;
+        const message = err instanceof Error ? err.message : 'Lỗi từ chối yêu cầu đối soát.';
         return NextResponse.json({ success: false, message }, { status });
       }
     }

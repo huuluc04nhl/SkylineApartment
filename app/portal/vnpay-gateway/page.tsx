@@ -86,6 +86,7 @@ function VnpayGatewayInner() {
   const amount = parseFloat(amountStr) || 0;
   const aptCode = (searchParams.get('apt') || '').trim();
   const month = searchParams.get('month') || '';
+  const txnRef = searchParams.get('txnRef') || '';
   const returnUrl = searchParams.get('returnUrl') || '';
 
   if (!aptCode || !billId) {
@@ -132,6 +133,7 @@ function VnpayGatewayInner() {
           billId,
           amount,
           bankCode: selectedBank,
+          txnRef: txnRef || undefined,
           returnUrl: returnUrl || undefined,
         }),
       });

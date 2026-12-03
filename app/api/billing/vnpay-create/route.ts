@@ -122,10 +122,10 @@ export async function POST(req: Request) {
         });
         const loc = vnpCheck.headers.get('location') || '';
         if (loc.includes('code=71') || loc.includes('code=72') || loc.includes('code=99')) {
-          finalPaymentUrl = `${baseUrl}/portal/vnpay-gateway?billId=${encodeURIComponent(bill.id)}&amount=${amount}&apt=${encodeURIComponent(aptCode)}&month=${encodeURIComponent(month)}&returnUrl=${encodeURIComponent(computedReturnUrl)}`;
+          finalPaymentUrl = `${baseUrl}/portal/vnpay-gateway?billId=${encodeURIComponent(bill.id)}&amount=${amount}&apt=${encodeURIComponent(aptCode)}&month=${encodeURIComponent(month)}&txnRef=${encodeURIComponent(txnRef)}&returnUrl=${encodeURIComponent(computedReturnUrl)}`;
         }
       } catch {
-        finalPaymentUrl = `${baseUrl}/portal/vnpay-gateway?billId=${encodeURIComponent(bill.id)}&amount=${amount}&apt=${encodeURIComponent(aptCode)}&month=${encodeURIComponent(month)}&returnUrl=${encodeURIComponent(computedReturnUrl)}`;
+        finalPaymentUrl = `${baseUrl}/portal/vnpay-gateway?billId=${encodeURIComponent(bill.id)}&amount=${amount}&apt=${encodeURIComponent(aptCode)}&month=${encodeURIComponent(month)}&txnRef=${encodeURIComponent(txnRef)}&returnUrl=${encodeURIComponent(computedReturnUrl)}`;
       }
     }
 

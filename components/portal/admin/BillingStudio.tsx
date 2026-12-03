@@ -54,6 +54,14 @@ export default function BillingStudio() {
   const [showAiReportModal, setShowAiReportModal] = useState(false);
   const [showDebtReminderModal, setShowDebtReminderModal] = useState(false);
   const [selectedReminderBillId, setSelectedReminderBillId] = useState<string | null>(null);
+  const [pendingReviewModal, setPendingReviewModal] = useState<{
+    action: 'CONFIRM_PAID' | 'REJECT_CLAIM';
+    billId: string;
+    aptCode: string;
+  } | null>(null);
+  const [reviewNotes, setReviewNotes] = useState('');
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
 
   const refreshBills = async () => {
     try {
@@ -113,31 +121,60 @@ export default function BillingStudio() {
     setShowDebtReminderModal(true);
   };
 
-  const handleConfirmPaid = async (billId: string, aptCode: string) => {
+  const openReviewModal = (
+    action: 'CONFIRM_PAID' | 'REJECT_CLAIM',
+    billId: string,
+    aptCode: string
+  ) => {
+    setPendingReviewModal({ action, billId, aptCode });
+    setReviewNotes('');
+    setReviewError(null);
+  };
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingReviewModal) return;
+    const trimmed = reviewNotes.trim();
+    if (!trimmed) {
+      setReviewError(
+        pendingReviewModal.action === 'CONFIRM_PAID'
+          ? 'Vui lòng nhập mã giao dịch ngân hàng hoặc ghi chú xác nhận.'
+          : 'Vui lòng nhập lý do từ chối yêu cầu chuyển khoản.'
+      );
+      return;
+    }
+
+    setIsSubmittingReview(true);
+    setReviewError(null);
     try {
       const res = await fetch('/api/billing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({
-          action: 'CONFIRM_PAID',
-          billId,
-          notes: `Ban Quản Lý xác nhận đã đối soát thanh toán căn ${aptCode}`,
+          action: pendingReviewModal.action,
+          billId: pendingReviewModal.billId,
+          notes: trimmed,
         }),
       });
-      if (res.ok) {
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success) {
         await refreshBills();
-        setActionSuccessMsg(`Đã duyệt gạch nợ Căn ${aptCode}.`);
+        setActionSuccessMsg(
+          pendingReviewModal.action === 'CONFIRM_PAID'
+            ? `Đã duyệt gạch nợ Căn ${pendingReviewModal.aptCode}.`
+            : `Đã từ chối yêu cầu chuyển khoản Căn ${pendingReviewModal.aptCode}.`
+        );
         setTimeout(() => setActionSuccessMsg(null), 3500);
-        return;
+        setPendingReviewModal(null);
+        setReviewNotes('');
+      } else {
+        setReviewError(json.message || 'Không thể xử lý yêu cầu.');
       }
     } catch {
-      // fallback to local store if offline
-    }
-    const updated = confirmPaidByAdmin(billId);
-    if (updated) {
-      setActionSuccessMsg(`Đã duyệt gạch nợ Căn ${aptCode}.`);
-      setTimeout(() => setActionSuccessMsg(null), 3500);
+      setReviewError('Lỗi kết nối máy chủ.');
+    } finally {
+      setIsSubmittingReview(false);
     }
   };
 
@@ -605,12 +642,24 @@ export default function BillingStudio() {
                         )}
 
                         {!isPaid ? (
-                          <button 
-                            onClick={() => handleConfirmPaid(bill.id, bill.apt_code)}
-                            className="h-7 px-2.5 bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold transition-colors shadow whitespace-nowrap flex items-center justify-center rounded-none"
-                          >
-                            {t('Duyệt Gạch Nợ', 'Approve Payment')}
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => openReviewModal('CONFIRM_PAID', bill.id, bill.apt_code)}
+                              className="h-7 px-2.5 bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold transition-colors shadow whitespace-nowrap flex items-center justify-center rounded-none"
+                            >
+                              {t('Duyệt Gạch Nợ', 'Approve Payment')}
+                            </button>
+                            {bill.payment_status === 'PENDING_VERIFICATION' && (
+                              <button
+                                type="button"
+                                onClick={() => openReviewModal('REJECT_CLAIM', bill.id, bill.apt_code)}
+                                className="h-7 px-2.5 bg-rose-950 hover:bg-rose-900 border border-rose-500/60 text-rose-200 text-[11px] font-bold transition-colors shadow whitespace-nowrap flex items-center justify-center rounded-none"
+                              >
+                                {t('Từ chối', 'Reject')}
+                              </button>
+                            )}
+                          </>
                         ) : (
                           <span className="h-7 px-2 text-emerald-400 text-[11px] font-mono font-medium inline-flex items-center justify-center bg-emerald-950/60 border border-emerald-500/40 rounded-none whitespace-nowrap">
                             {t('Đã Ghi Thu ✓', 'Recorded ✓')}
@@ -775,7 +824,7 @@ export default function BillingStudio() {
                 {selectedDetailBill.status === 'Unpaid' && (
                   <button
                     onClick={() => {
-                      handleConfirmPaid(selectedDetailBill.id, selectedDetailBill.apt_code);
+                      openReviewModal('CONFIRM_PAID', selectedDetailBill.id, selectedDetailBill.apt_code);
                       setSelectedDetailBill(null);
                     }}
                     className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold uppercase tracking-wider transition-colors shadow"
@@ -822,6 +871,76 @@ export default function BillingStudio() {
           setTimeout(() => setActionSuccessMsg(null), 4000);
         }}
       />
+
+      {pendingReviewModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSubmitReview}
+            className="bg-[#0E131B] border border-[#C5A880]/60 max-w-md w-full p-5 space-y-4 shadow-2xl rounded-none text-white"
+          >
+            <div className="flex items-center justify-between border-b border-[#222B35] pb-2.5">
+              <h3 className="font-serif text-sm font-bold text-[#C5A880] uppercase tracking-wider">
+                {pendingReviewModal.action === 'CONFIRM_PAID'
+                  ? `Xác nhận thu tiền — Căn ${pendingReviewModal.aptCode}`
+                  : `Từ chối yêu cầu chuyển khoản — Căn ${pendingReviewModal.aptCode}`}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPendingReviewModal(null)}
+                className="text-gray-400 hover:text-white text-xs"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs text-gray-300 font-semibold">
+                {pendingReviewModal.action === 'CONFIRM_PAID'
+                  ? 'Ghi chú / Mã giao dịch ngân hàng (bắt buộc):'
+                  : 'Lý do từ chối (bắt buộc):'}
+              </label>
+              <textarea
+                rows={3}
+                value={reviewNotes}
+                onChange={(e) => setReviewNotes(e.target.value)}
+                placeholder={
+                  pendingReviewModal.action === 'CONFIRM_PAID'
+                    ? 'VD: Đã nhận CK VietQR BIDV mã FT2633800123'
+                    : 'VD: Chưa thấy tiền về tài khoản BQL, vui lòng kiểm tra lại'
+                }
+                className="w-full bg-[#141B24] border border-[#2D3748] text-xs text-white p-2.5 focus:outline-none focus:border-[#C5A880] rounded-none"
+                required
+              />
+              {reviewError && <p className="text-xs text-rose-400">{reviewError}</p>}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setPendingReviewModal(null)}
+                className="px-3 py-1.5 border border-[#2D3748] text-xs text-gray-300 hover:text-white rounded-none"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmittingReview}
+                className={`px-4 py-1.5 text-xs font-bold uppercase tracking-wider rounded-none ${
+                  pendingReviewModal.action === 'CONFIRM_PAID'
+                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    : 'bg-rose-700 hover:bg-rose-600 text-white'
+                } disabled:opacity-50`}
+              >
+                {isSubmittingReview
+                  ? 'Đang xử lý...'
+                  : pendingReviewModal.action === 'CONFIRM_PAID'
+                    ? 'Xác nhận gạch nợ'
+                    : 'Xác nhận từ chối'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

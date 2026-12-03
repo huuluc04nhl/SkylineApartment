@@ -14,13 +14,16 @@ export async function POST(req: Request) {
   }
   try {
     const body = await req.json().catch(() => ({}));
-    const { billId, amount, bankCode, returnUrl } = body;
+    const { billId, amount, bankCode, returnUrl, txnRef: providedTxnRef } = body;
 
     if (!billId) {
       return NextResponse.json({ success: false, message: 'Thiếu mã billId' }, { status: 400 });
     }
 
-    const txnRef = `${billId}_${Date.now()}`;
+    const txnRef =
+      typeof providedTxnRef === 'string' && providedTxnRef.trim()
+        ? providedTxnRef.trim()
+        : `${billId}_${Date.now()}`;
     const amountVal = Math.round(Number(amount || 0)) * 100;
     const transNo = `VNP${Date.now().toString().slice(-8)}`;
 

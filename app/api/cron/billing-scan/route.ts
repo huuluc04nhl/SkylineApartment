@@ -153,6 +153,23 @@ export async function GET(req: Request) {
       }
     }
 
+    let expiredTransactions = 0;
+    try {
+      const expireCutoffIso = new Date(Date.now() - 20 * 60 * 1000).toISOString();
+      const { data: expiredRows } = await supabaseAdmin
+        .from('payment_transactions')
+        .update({
+          status: 'EXPIRED',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('status', 'PENDING')
+        .lt('created_at', expireCutoffIso)
+        .select('id');
+      expiredTransactions = expiredRows?.length ?? 0;
+    } catch {
+      // Non-fatal if payment_transactions expiry check fails
+    }
+
     return NextResponse.json({
       success: true,
       scanned_bills: bills.length,
@@ -161,6 +178,7 @@ export async function GET(req: Request) {
       skipped_duplicates: skippedDuplicates,
       remaining,
       fallback_used: fallbackCount,
+      expired_transactions: expiredTransactions,
     });
   } catch (err: unknown) {
     return NextResponse.json(
