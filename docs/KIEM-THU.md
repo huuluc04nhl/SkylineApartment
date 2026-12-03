@@ -11,7 +11,7 @@
 | `npm run check:encoding` | Kiểm tra UTF-8 không BOM, không U+FFFD, không mojibake | **PASS** (exit 0) | `node scripts/check-encoding.mjs` |
 | `npm run lint` | ESLint (`next/core-web-vitals`, `react-hooks/rules-of-hooks: error`) | **PASS** (exit 0) | 0 errors |
 | `npx tsc --noEmit` | Toàn bộ TypeScript (`app/`, `components/`, `lib/`, `tests/`) | **PASS** (exit 0) | Không có lỗi kiểu dữ liệu |
-| `npm test` (`vitest run`) | 18 file test (55 test cases): unit, integration API & Supabase RLS | **PASS** (55/55) | Bao gồm `tests/rls/rls_isolation.test.ts` (`bills`, `card_token_uses`, `facility_access_logs`, `face_enrollments`), `visitor-qr-fixes.test.ts`, `access-and-facility-verify.test.ts`, `getClientIp.test.ts` |
+| `npm test` (`vitest run`) | 20 file test (66 test cases): unit, integration API & Supabase RLS | **PASS** (66/66) | Bao gồm `tests/rls/rls_isolation.test.ts` (`bills`, `card_token_uses`, `facility_access_logs`, `face_enrollments`), `aiHelpers.test.ts` (6 tests), `ticket-ai-triage.test.ts` (5 tests), `visitor-qr-fixes.test.ts`, `access-and-facility-verify.test.ts`, `getClientIp.test.ts` |
 | `npm run build` | Next.js 14.2.35 production build (35 static pages + dynamic API routes) | **PASS** (exit 0) | Build hoàn chỉnh với `NEXT_PUBLIC_DEMO_MODE=false` |
 | `npm run test:e2e` | Playwright E2E (`tests/e2e/skyline-flows.spec.ts`) với Supabase local | **PASS (8/8)** trên CI Run `46713718682` (job `e2e`, 4m10s) | Máy local chưa cài Docker nên E2E chạy trên GitHub Actions (Node 22 + `supabase start` + `supabase db reset`); đã tải đủ 8 ảnh PNG từ artifact `playwright-e2e-artifacts` vào `docs/screenshots/`. |
 

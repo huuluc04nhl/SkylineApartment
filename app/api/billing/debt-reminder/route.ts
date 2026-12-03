@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAuth } from '@/lib/auth/guard';
 import { getBillWithDetailsByIdDb } from '@/lib/server/billingDb';
+import { generateJson } from '@/lib/server/ai/gemini';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -9,6 +10,12 @@ export const dynamic = 'force-dynamic';
 const DraftReminderSchema = z.object({
   bill_id: z.string(),
   tone_override: z.enum(['LEVEL_1_GENTLE', 'LEVEL_2_STANDARD', 'LEVEL_3_STRICT']).optional(),
+  ai_draft: z.boolean().optional(),
+});
+
+const AiDebtDraftSchema = z.object({
+  subject: z.string().min(5).max(200),
+  body: z.string().min(20).max(2000),
 });
 
 const SendReminderSchema = z.object({
@@ -66,7 +73,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, message: 'Tham số không hợp lệ' }, { status: 400 });
     }
 
-    const { bill_id, tone_override } = parsedDraft.data;
+    const { bill_id, tone_override, ai_draft } = parsedDraft.data;
     const bill = await getBillWithDetailsByIdDb(bill_id);
     if (!bill) {
       return NextResponse.json({ success: false, message: 'Không tìm thấy hóa đơn' }, { status: 404 });
@@ -125,6 +132,40 @@ export async function POST(req: Request) {
         `Trân trọng,\nBan Quản Lý Tòa Nhà Skyline.`;
     }
 
+    let aiDraftUsed = false;
+    if (ai_draft) {
+      const toneGuide =
+        level === 'LEVEL_1_GENTLE'
+          ? 'Mức 1 (Nhẹ nhàng, lịch sự nhắc hạn)'
+          : level === 'LEVEL_2_STANDARD'
+            ? 'Mức 2 (Chuẩn mực, nhấn mạnh quá hạn và đề nghị thanh toán trong 3 ngày)'
+            : 'Mức 3 (Nghiêm khắc, thông báo lần cuối trước khi áp dụng biện pháp hạn chế tiện ích theo nội quy)';
+
+      const aiRes = await generateJson({
+        system: [
+          'Bạn là trợ lý Ban Quản Lý chung cư Skyline Smart Residence.',
+          'Soạn thảo email nhắc phí dịch vụ bằng tiếng Việt theo đúng mức độ (tone_level), chuyên nghiệp, rõ ràng.',
+          'Không bịa thêm số liệu. Chỉ trả về JSON {"subject": string, "body": string}.',
+        ].join('\n'),
+        user: JSON.stringify({
+          apartment_code: bill.apartment_code,
+          billing_month: bill.billing_month,
+          amount: formattedAmount,
+          due_date: bill.due_date,
+          overdue_days: overdueDays,
+          tone_level: level,
+          tone_guide: toneGuide,
+        }),
+        schema: AiDebtDraftSchema,
+      });
+
+      if (aiRes.ok) {
+        draftSubject = aiRes.data.subject;
+        draftBody = aiRes.data.body;
+        aiDraftUsed = true;
+      }
+    }
+
     return NextResponse.json({
       success: true,
       data: {
@@ -139,6 +180,7 @@ export async function POST(req: Request) {
         level_name: level === 'LEVEL_1_GENTLE' ? 'Mức 1: Nhẹ Nhàng (1-5 ngày)' : level === 'LEVEL_2_STANDARD' ? 'Mức 2: Chuẩn Mực (6-15 ngày)' : 'Mức 3: Nghiêm Khắc (>15 ngày)',
         draft_subject: draftSubject,
         draft_body: draftBody,
+        ai_draft_used: aiDraftUsed,
         human_review_required: true,
         notice: 'Nội dung do AI soạn thảo nháp. Ban Quản Lý bắt buộc đọc, duyệt hoặc chỉnh sửa trước khi bấm gửi.'
       }

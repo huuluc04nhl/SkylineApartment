@@ -39,6 +39,46 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_action_logs: {
+        Row: {
+          applied: boolean
+          confidence: number | null
+          created_at: string
+          entity_id: string
+          entity_type: string
+          fallback: boolean
+          feature: string
+          id: string
+          input_summary: string
+          output: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          applied?: boolean
+          confidence?: number | null
+          created_at?: string
+          entity_id: string
+          entity_type: string
+          fallback?: boolean
+          feature: string
+          id?: string
+          input_summary?: string
+          output?: NonNullable<Json>
+        }
+        Update: {
+          applied?: boolean
+          confidence?: number | null
+          created_at?: string
+          entity_id?: string
+          entity_type?: string
+          fallback?: boolean
+          feature?: string
+          id?: string
+          input_summary?: string
+          output?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       ai_chat_conversations: {
         Row: {
           apartment_code: string | null

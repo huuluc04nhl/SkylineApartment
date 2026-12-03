@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import fs from 'fs';
 import path from 'path';
 
 const SCREENSHOT_DIR = path.resolve(process.cwd(), 'docs/screenshots');
@@ -259,5 +260,93 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
     if (await viBtn.isVisible()) {
       await viBtn.click();
     }
+  });
+
+  test('9. AI kiểm tra ảnh nghiệm thu trên Kanban (ADMIN)', async ({ page, browser }) => {
+    const fixturePath = path.resolve(process.cwd(), 'tests/fixtures/after-repair-sample.png');
+    const fixtureDataUrl = `data:image/png;base64,${fs.readFileSync(fixturePath).toString('base64')}`;
+
+    // 1. OWNER tạo phiếu
+    await loginViaUi(page, ACCOUNTS.OWNER.email, ACCOUNTS.OWNER.password);
+    const createRes = await page.request.post('/api/tickets', {
+      data: {
+        action: 'CREATE',
+        apt_code: 'CH-06',
+        content: '[E2E AI Verify] Kiểm tra thay van khóa nước phòng tắm',
+        ai_category: 'Nước',
+        ticket_type: 'REPAIR',
+      },
+    });
+    expect(createRes.ok(), await createRes.text()).toBeTruthy();
+    const { ticket } = await createRes.json();
+    const ticketId: string = ticket.id;
+
+    // 2. ADMIN gán KTV-01 & KTV bắt đầu xử lý (In_Progress)
+    const adminCtx = await browser.newContext();
+    const adminPage = await adminCtx.newPage();
+    await loginViaUi(adminPage, ACCOUNTS.ADMIN.email, ACCOUNTS.ADMIN.password);
+
+    if (ticket.status === 'Open') {
+      const assignRes = await adminPage.request.post('/api/tickets', {
+        data: { action: 'ASSIGN', ticketId, technicianId: 'KTV-01' },
+      });
+      expect(assignRes.ok(), await assignRes.text()).toBeTruthy();
+    }
+
+    const techCtx = await browser.newContext();
+    const techPage = await techCtx.newPage();
+    await loginViaUi(techPage, ACCOUNTS.TECHNICIAN.email, ACCOUNTS.TECHNICIAN.password);
+    const startRes = await techPage.request.post('/api/tickets', {
+      data: { action: 'START_WORK', ticketId },
+    });
+    expect(startRes.ok(), await startRes.text()).toBeTruthy();
+    await techCtx.close();
+
+    // 3. Gắn ảnh nghiệm thu từ tests/fixtures và mock kết quả VERIFY_RESOLUTION_IMAGE
+    await adminPage.route('**/api/tickets', async (route) => {
+      if (route.request().method() === 'GET') {
+        const response = await route.fetch();
+        const json = await response.json();
+        const tickets = Array.isArray(json.tickets)
+          ? json.tickets.map((t: Record<string, unknown>) =>
+              t.id === ticketId ? { ...t, after_image: fixtureDataUrl } : t
+            )
+          : [];
+        await route.fulfill({ response, json: { ...json, tickets } });
+        return;
+      }
+      await route.continue();
+    });
+
+    await adminPage.route('**/api/ai/ticket-assistant', async (route) => {
+      const body = route.request().postDataJSON();
+      if (body?.action === 'VERIFY_RESOLUTION_IMAGE') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            success: true,
+            status: 'VERIFIED',
+            confidence_score: 96,
+            verification_title: 'Ảnh nghiệm thu đạt chuẩn kỹ thuật',
+            verification_detail: 'Van khóa nước đã được lắp đặt kín khít, không còn rò rỉ.',
+            is_genuine: true,
+          }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await adminPage.goto('/portal?tab=admin-kanban');
+    const aiVerifyBtn = adminPage.getByRole('button', { name: /AI kiểm tra ảnh nghiệm thu|AI Verify Photo/i }).first();
+    await expect(aiVerifyBtn).toBeVisible();
+    await aiVerifyBtn.click();
+
+    await expect(adminPage.getByText(/Ảnh Đạt Chuẩn|AI Verified/i).first()).toBeVisible();
+    await adminPage.locator('textarea').last().fill('Đã kiểm tra ảnh nghiệm thu đạt chuẩn, xác nhận hoàn tất.');
+    await adminPage.getByRole('button', { name: /Xác Nhận Nghiệm Thu/i }).click();
+
+    await adminCtx.close();
   });
 });

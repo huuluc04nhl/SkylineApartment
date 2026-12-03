@@ -3,6 +3,8 @@ import { requireAuth } from '@/lib/auth/guard';
 import { checkRateLimit } from '@/lib/server/rateLimit';
 import { GEMINI_API_KEY } from '@/lib/geminiClient';
 import { classifyTicket, findInquiryAnswer, generateSuggestedAdminReply } from '@/lib/ticketClassification';
+import { supabaseAdmin } from '@/lib/supabase/admin';
+import { maskPii } from '@/lib/server/ai/mask';
 
 // Mở rộng timeout route
 export const maxDuration = 60;
@@ -381,7 +383,7 @@ Trả về chính xác theo format JSON sau (không có markdown, không giải 
     // 1. ACTION: AI GIÁM ĐỊNH ẢNH NGHIỆM THU KTV (CHỐNG ẢNH GIẢ & PHÂN LOẠI XỬ LÝ)
     // ──────────────────────────────────────────────────────────────
     if (action === 'VERIFY_RESOLUTION_IMAGE') {
-      const { afterImage, beforeImage, issueDescription, area: locArea, technicianNotes } = body;
+      const { ticketId, afterImage, beforeImage, issueDescription, area: locArea, technicianNotes } = body;
 
       if (!afterImage) {
         return NextResponse.json({
@@ -389,6 +391,27 @@ Trả về chính xác theo format JSON sau (không có markdown, không giải 
           error: 'Thiếu ảnh nghiệm thu của KTV',
         }, { status: 400 });
       }
+
+      const logVerifyAction = async (
+        verification: Record<string, unknown>,
+        isFallback: boolean
+      ) => {
+        try {
+          const score = typeof verification.confidence_score === 'number' ? verification.confidence_score : null;
+          await supabaseAdmin.from('ai_action_logs').insert({
+            feature: 'verify_resolution_image',
+            entity_type: 'service_ticket',
+            entity_id: typeof ticketId === 'string' && ticketId ? ticketId : 'unknown',
+            input_summary: maskPii(String(issueDescription || content || '')).slice(0, 500),
+            output: verification as NonNullable<import('@/lib/supabase/database.types').Json>,
+            confidence: score !== null ? score / 100 : null,
+            applied: false,
+            fallback: isFallback,
+          });
+        } catch {
+          // Best-effort audit log
+        }
+      };
 
       const systemPrompt = `Bạn là Trợ lý Giám sát Kỹ thuật Tòa nhà Chung Cư Cao Cấp Skyline Smart Residence.
 Nhiệm vụ: Thẩm định ảnh nghiệm thu sau sửa chữa của Kỹ thuật viên (KTV) gửi lên Ban Quản Lý (BQL).
@@ -449,6 +472,8 @@ Trả về DUY NHẤT format JSON sau (không có markdown):
           risk_warning: parsed.risk_warning || undefined,
         };
 
+        await logVerifyAction(verification, false);
+
         return NextResponse.json({
           success: true,
           verification,
@@ -471,6 +496,7 @@ Trả về DUY NHẤT format JSON sau (không có markdown):
           is_genuine: fallback.is_genuine,
           risk_warning: fallback.risk_warning,
         };
+        await logVerifyAction(verification, true);
         return NextResponse.json({
           success: true,
           verification,

@@ -31,6 +31,7 @@ cp .env.example .env.local
 - `SUPABASE_SERVICE_ROLE_KEY`: khóa service role (**chỉ dùng ở server**, không gắn `NEXT_PUBLIC_`).
 - `RESIDENT_CARD_SECRET`: khóa bí mật ký HMAC thẻ cư dân động (**chỉ dùng ở server**, bắt buộc tối thiểu 32 ký tự; tạo khóa thật bằng `openssl rand -base64 48`).
 - `GEMINI_API_KEY`: API key Google Gemini (server-only).
+- `CRON_SECRET`: khóa bí mật xác thực Vercel Cron cho route `/api/cron/billing-scan` (tạo bằng `openssl rand -hex 32` và khai báo trong Environment Variables trên Vercel; Vercel sẽ tự gửi header `Authorization: Bearer <CRON_SECRET>` khi kích hoạt cron hằng ngày theo `vercel.json`).
 - `VNP_TMN_CODE`, `VNP_HASH_SECRET`, `VNP_URL`: cấu hình VNPay.
 - `NEXT_PUBLIC_BASE_URL`: `http://localhost:3000`.
 - `NEXT_PUBLIC_DEMO_MODE`: mặc định `false` (chỉ bật `true` ở local nếu muốn hiện các nút mô phỏng UI).

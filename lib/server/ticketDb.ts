@@ -10,6 +10,9 @@ import {
   technicianRecordToProfile,
 } from '@/lib/ticketStore';
 import { classifyTicket } from '@/lib/ticketClassification';
+import { isAiAutomationEnabled } from '@/lib/server/ai/flags';
+import { maskPii } from '@/lib/server/ai/mask';
+import { aiTriageTicket } from '@/lib/server/ai/ticketTriage';
 
 type TicketRow = Database['public']['Tables']['service_tickets']['Row'];
 type TicketInsert = Database['public']['Tables']['service_tickets']['Insert'];
@@ -183,6 +186,40 @@ export async function insertTicketDb(req: ExtendedServiceRequest): Promise<Exten
   return serviceTicketRecordToRequest(rowToTicketRecord(data));
 }
 
+function urgencyToSla(urgency: 'LOW' | 'MEDIUM' | 'HIGH'): {
+  priority: 1 | 2 | 3;
+  color: string;
+  minutes: number;
+} {
+  if (urgency === 'HIGH') return { priority: 1, color: '#DC2626', minutes: 45 };
+  if (urgency === 'LOW') return { priority: 3, color: '#10B981', minutes: 240 };
+  return { priority: 2, color: '#D97706', minutes: 120 };
+}
+
+async function logAiTriageAction(params: {
+  ticketId: string;
+  content: string;
+  output: Database['public']['Tables']['ai_action_logs']['Insert']['output'];
+  confidence: number | null;
+  applied: boolean;
+  fallback: boolean;
+}): Promise<void> {
+  try {
+    await supabaseAdmin.from('ai_action_logs').insert({
+      feature: 'ticket_triage',
+      entity_type: 'service_ticket',
+      entity_id: params.ticketId,
+      input_summary: maskPii(params.content).slice(0, 500),
+      output: params.output,
+      confidence: params.confidence,
+      applied: params.applied,
+      fallback: params.fallback,
+    });
+  } catch {
+    // Best-effort audit log; never block ticket creation
+  }
+}
+
 export async function createTicketFromFormDb(payload: {
   apartment_id?: string;
   apt_code: string;
@@ -203,9 +240,10 @@ export async function createTicketFromFormDb(payload: {
     ticketType === 'FEEDBACK' &&
     Boolean(classification.canAutoResolve && classification.autoReplyText);
 
+  let techs: TechnicianProfile[] = [];
   let suggestedTech: TechnicianProfile | undefined;
   if (ticketType === 'REPAIR') {
-    const techs = await listTechniciansDb();
+    techs = await listTechniciansDb();
     if (techs.length > 0) {
       if (cat === 'Điện' || cat === 'Nước') {
         suggestedTech =
@@ -216,6 +254,35 @@ export async function createTicketFromFormDb(payload: {
       } else {
         suggestedTech = techs.find((t) => t.specialty.includes('Đa Năng')) || techs[0];
       }
+    }
+  }
+
+  let finalCategory = cat;
+  let finalPriority: 1 | 2 | 3 = isUrgent ? 1 : 2;
+  let finalPriorityColor = isUrgent ? '#DC2626' : '#D97706';
+  let finalSlaMinutes = isUrgent ? 45 : 120;
+  let aiOutcome: Awaited<ReturnType<typeof aiTriageTicket>> | null = null;
+
+  if (isAiAutomationEnabled()) {
+    try {
+      aiOutcome = await aiTriageTicket({
+        content: payload.content,
+        category: payload.ai_category,
+        technicians: techs,
+      });
+      if (aiOutcome.ok) {
+        finalCategory = aiOutcome.data.category;
+        const mapped = urgencyToSla(aiOutcome.data.urgency);
+        finalPriority = mapped.priority;
+        finalPriorityColor = mapped.color;
+        finalSlaMinutes = mapped.minutes;
+      }
+    } catch {
+      aiOutcome = {
+        ok: false,
+        reason: 'AI_TRIAGE_EXCEPTION',
+        maskedContent: maskPii(payload.content),
+      };
     }
   }
 
@@ -232,11 +299,11 @@ export async function createTicketFromFormDb(payload: {
       payload.ticket_type_label ||
       (ticketType === 'REPAIR' ? 'Sửa Chữa Kỹ Thuật' : 'Phản Ánh & Ý Kiến'),
     handled_by: handler,
-    ai_category: cat,
-    ai_priority: isUrgent ? 1 : 2,
-    priority_color: isUrgent ? '#DC2626' : '#D97706',
-    sla_deadline: new Date(Date.now() + (isUrgent ? 45 : 120) * 60000).toISOString(),
-    sla_minutes_left: isUrgent ? 45 : 120,
+    ai_category: finalCategory,
+    ai_priority: finalPriority,
+    priority_color: finalPriorityColor,
+    sla_deadline: new Date(Date.now() + finalSlaMinutes * 60000).toISOString(),
+    sla_minutes_left: finalSlaMinutes,
     status: isAutoResolved ? 'Resolved' : 'Open',
     admin_reply: isAutoResolved ? classification.autoReplyText : undefined,
     admin_replied_at: isAutoResolved ? now : undefined,
@@ -254,7 +321,75 @@ export async function createTicketFromFormDb(payload: {
     updated_at: now,
   };
 
-  return insertTicketDb(newTicket);
+  let created = await insertTicketDb(newTicket);
+
+  if (aiOutcome) {
+    if (aiOutcome.ok) {
+      const canAutoAssign =
+        ticketType === 'REPAIR' &&
+        !isAutoResolved &&
+        aiOutcome.data.confidence >= 0.75 &&
+        Boolean(aiOutcome.data.technicianId);
+
+      let applied = false;
+      let fallback = false;
+
+      if (canAutoAssign && aiOutcome.data.technicianId) {
+        try {
+          const assigned = await assignTicketRpcDb({
+            ticketId: created.id,
+            technicianId: aiOutcome.data.technicianId,
+            actorId: 'ai-triage',
+            actorName: 'AI Triage',
+            actorRole: 'AI',
+            autoDispatched: true,
+            aiDispatchReason: aiOutcome.data.reason,
+          });
+          if (assigned) {
+            created = assigned;
+            applied = true;
+          }
+        } catch {
+          fallback = true;
+        }
+      } else {
+        try {
+          await insertTicketEventDb({
+            ticketId: created.id,
+            eventType: 'AI_REPLIED',
+            oldStatus: created.status,
+            newStatus: created.status,
+            actorId: 'ai-triage',
+            actorName: 'AI Triage',
+            actorRole: 'AI',
+            note: `AI gắn nhãn [${aiOutcome.data.category} / ${aiOutcome.data.urgency}] (confidence=${aiOutcome.data.confidence.toFixed(2)}): ${aiOutcome.data.reason}`,
+          });
+        } catch {
+          // Best-effort event log
+        }
+      }
+
+      await logAiTriageAction({
+        ticketId: created.id,
+        content: payload.content,
+        output: aiOutcome.data,
+        confidence: aiOutcome.data.confidence,
+        applied,
+        fallback,
+      });
+    } else {
+      await logAiTriageAction({
+        ticketId: created.id,
+        content: payload.content,
+        output: { reason: aiOutcome.reason },
+        confidence: null,
+        applied: false,
+        fallback: true,
+      });
+    }
+  }
+
+  return created;
 }
 
 export async function updateTicketDb(

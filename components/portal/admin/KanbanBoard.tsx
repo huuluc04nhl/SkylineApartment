@@ -62,10 +62,6 @@ import {
   isAutoDispatchEnabled, 
   autoDispatchSingleTicket, 
   autoDispatchAllPendingTickets,
-  autoResolveSingleTicketWithAI,
-  autoResolveAllInProgressTicketsWithAI,
-  generateAiResolutionNotes,
-  generateAiInspectionImage
 } from '@/lib/aiDispatchService';
 import { 
   generateSuggestedAdminReply, 
@@ -250,40 +246,12 @@ export default function KanbanBoard() {
     }
   };
 
-  const [isAutoResolving, setIsAutoResolving] = useState(false);
-
   const handleAutoDispatchOne = (ticketId: string) => {
     const res = autoDispatchSingleTicket(ticketId);
     if (res && res.assigned_technician) {
       refreshAllData();
       setActionSuccessMsg(`Đã phân công ${res.assigned_technician} cho phiếu #${res.id}.`);
       setTimeout(() => setActionSuccessMsg(null), 3500);
-    }
-  };
-
-  const handleAiAutoResolveSingle = (ticket: ExtendedServiceRequest) => {
-    const res = autoResolveSingleTicketWithAI(ticket.id);
-    if (res) {
-      refreshAllData();
-      setActionSuccessMsg(`Đã nghiệm thu phiếu #${res.id.replace('TICK-', '')}.`);
-      setTimeout(() => setActionSuccessMsg(null), 4000);
-    }
-  };
-
-  const handleAiAutoResolveAll = () => {
-    if (inProgressTickets.length === 0) return;
-    setIsAutoResolving(true);
-    try {
-      const res = autoResolveAllInProgressTicketsWithAI();
-      refreshAllData();
-      if (res.successCount > 0) {
-        setActionSuccessMsg(`Đã nghiệm thu ${res.successCount} phiếu sự cố.`);
-      } else {
-        setActionSuccessMsg('Không có phiếu nào đang chờ nghiệm thu.');
-      }
-      setTimeout(() => setActionSuccessMsg(null), 4500);
-    } finally {
-      setIsAutoResolving(false);
     }
   };
 
@@ -296,6 +264,7 @@ export default function KanbanBoard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'VERIFY_RESOLUTION_IMAGE',
+          ticketId: ticket.id,
           afterImage: afterB64,
           beforeImage: ticket.before_image || undefined,
           issueDescription: ticket.content || '',
@@ -319,7 +288,7 @@ export default function KanbanBoard() {
         }
       }
     } catch (err) {
-      console.warn('AI verification API error, relying on local verification:', err);
+      console.warn('AI verification API error:', err);
     } finally {
       setIsVerifyingAfterImage(false);
     }
@@ -327,10 +296,21 @@ export default function KanbanBoard() {
 
   const handleOpenResolveModal = (ticket: ExtendedServiceRequest) => {
     setResolvingTicket(ticket);
-    setAfterImageBase64('');
-    setResolutionNotes(generateAiResolutionNotes(ticket));
+    setAfterImageBase64(ticket.after_image || '');
+    setResolutionNotes(ticket.admin_reply || '');
     setAiVerificationResult(null);
     setAllowOverrideVerification(false);
+  };
+
+  const handleAiCheckAfterImage = (ticket: ExtendedServiceRequest) => {
+    if (!ticket.after_image) return;
+    setResolvingTicket(ticket);
+    setAfterImageBase64(ticket.after_image);
+    const notes = ticket.admin_reply || '';
+    setResolutionNotes(notes);
+    setAiVerificationResult(null);
+    setAllowOverrideVerification(false);
+    void handleVerifyResolutionImage(ticket.after_image, ticket, notes);
   };
 
   useEffect(() => {
@@ -609,7 +589,7 @@ export default function KanbanBoard() {
     return Array.isArray(json?.tickets) ? json.tickets : [];
   }, []);
 
-  const boardCtx: any = { t, isEn, isValidPhoneNumber, getPhoneValidationError, activeTab, setActiveTabState, tickets, setTickets, technicians, setTechnicians, payrollList, setPayrollList, categoryFilter, setCategoryFilter, searchQuery, setSearchQuery, viewMode, setViewMode, isCreateModalOpen, setIsCreateModalOpen, apartmentUnits, setApartmentUnits, newAptCode, setNewAptCode, newResidentName, setNewResidentName, newResidentPhone, setNewResidentPhone, newCategory, setNewCategory, newTicketType, setNewTicketType, newContent, setNewContent, isSubmittingNewTicket, setIsSubmittingNewTicket, isAutoDispatching, setIsAutoDispatching, assigningTicket, setAssigningTicket, selectedTechId, setSelectedTechId, scheduledTimeInput, setScheduledTimeInput, feedbackReplyTicket, setFeedbackReplyTicket, feedbackReplyContent, setFeedbackReplyContent, replyEngineerName, setReplyEngineerName, isGeneratingAiReply, setIsGeneratingAiReply, resolvingTicket, setResolvingTicket, afterImageBase64, setAfterImageBase64, resolutionNotes, setResolutionNotes, isReadingAfterImage, setIsReadingAfterImage, isVerifyingAfterImage, setIsVerifyingAfterImage, allowOverrideVerification, setAllowOverrideVerification, aiVerificationResult, setAiVerificationResult, inspectingTicket, setInspectingTicket, viewingPayrollTech, setViewingPayrollTech, actionSuccessMsg, setActionSuccessMsg, ticketToDelete, setTicketToDelete, isSyncing, setIsSyncing, isAutoResolving, setIsAutoResolving, setActiveTab, feedbackReplyAdminName, handleGenerateAiAdminReply, afterFileInputRef, refreshAllData, handleSyncTickets, handleDeleteTicket, confirmDeleteTicket, handleOneClickAutoDispatch, handleAutoDispatchOne, handleAiAutoResolveSingle, handleAiAutoResolveAll, handleVerifyResolutionImage, handleOpenResolveModal, handleAptCodeChange, handleCreateTicketSubmit, repairCount, feedbackCount, filteredTickets, openTickets, inProgressTickets, resolvedTickets, handleConfirmAdminReply, handleAiAutoAnswerInquiry, handleConfirmAssign, handleApproveAiRecommendation, handleAfterFileChange, handleConfirmResolve, handleRejectResolution, totalFund, totalCompletedMonth, ticketsResource };
+  const boardCtx: any = { t, isEn, isValidPhoneNumber, getPhoneValidationError, activeTab, setActiveTabState, tickets, setTickets, technicians, setTechnicians, payrollList, setPayrollList, categoryFilter, setCategoryFilter, searchQuery, setSearchQuery, viewMode, setViewMode, isCreateModalOpen, setIsCreateModalOpen, apartmentUnits, setApartmentUnits, newAptCode, setNewAptCode, newResidentName, setNewResidentName, newResidentPhone, setNewResidentPhone, newCategory, setNewCategory, newTicketType, setNewTicketType, newContent, setNewContent, isSubmittingNewTicket, setIsSubmittingNewTicket, isAutoDispatching, setIsAutoDispatching, assigningTicket, setAssigningTicket, selectedTechId, setSelectedTechId, scheduledTimeInput, setScheduledTimeInput, feedbackReplyTicket, setFeedbackReplyTicket, feedbackReplyContent, setFeedbackReplyContent, replyEngineerName, setReplyEngineerName, isGeneratingAiReply, setIsGeneratingAiReply, resolvingTicket, setResolvingTicket, afterImageBase64, setAfterImageBase64, resolutionNotes, setResolutionNotes, isReadingAfterImage, setIsReadingAfterImage, isVerifyingAfterImage, setIsVerifyingAfterImage, allowOverrideVerification, setAllowOverrideVerification, aiVerificationResult, setAiVerificationResult, inspectingTicket, setInspectingTicket, viewingPayrollTech, setViewingPayrollTech, actionSuccessMsg, setActionSuccessMsg, ticketToDelete, setTicketToDelete, isSyncing, setIsSyncing, setActiveTab, feedbackReplyAdminName, handleGenerateAiAdminReply, afterFileInputRef, refreshAllData, handleSyncTickets, handleDeleteTicket, confirmDeleteTicket, handleOneClickAutoDispatch, handleAutoDispatchOne, handleVerifyResolutionImage, handleOpenResolveModal, handleAiCheckAfterImage, handleAptCodeChange, handleCreateTicketSubmit, repairCount, feedbackCount, filteredTickets, openTickets, inProgressTickets, resolvedTickets, handleConfirmAdminReply, handleAiAutoAnswerInquiry, handleConfirmAssign, handleApproveAiRecommendation, handleAfterFileChange, handleConfirmResolve, handleRejectResolution, totalFund, totalCompletedMonth, ticketsResource };
   return (
     <div className="space-y-6 animate-fadeIn">
       {ticketsResource.loading && <ResourceSkeleton label="Đang tải bảng điều phối kỹ thuật..." />}

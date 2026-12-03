@@ -62,10 +62,6 @@ import {
   isAutoDispatchEnabled, 
   autoDispatchSingleTicket, 
   autoDispatchAllPendingTickets,
-  autoResolveSingleTicketWithAI,
-  autoResolveAllInProgressTicketsWithAI,
-  generateAiResolutionNotes,
-  generateAiInspectionImage
 } from '@/lib/aiDispatchService';
 import { 
   generateSuggestedAdminReply, 
@@ -81,7 +77,7 @@ import { cleanPhoneNumber, isValidPhoneNumber, getPhoneValidationError } from '@
 
 
 export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
-  const { t, isEn, isValidPhoneNumber, getPhoneValidationError, activeTab, setActiveTabState, tickets, setTickets, technicians, setTechnicians, payrollList, setPayrollList, categoryFilter, setCategoryFilter, searchQuery, setSearchQuery, viewMode, setViewMode, isCreateModalOpen, setIsCreateModalOpen, apartmentUnits, setApartmentUnits, newAptCode, setNewAptCode, newResidentName, setNewResidentName, newResidentPhone, setNewResidentPhone, newCategory, setNewCategory, newTicketType, setNewTicketType, newContent, setNewContent, isSubmittingNewTicket, setIsSubmittingNewTicket, isAutoDispatching, setIsAutoDispatching, assigningTicket, setAssigningTicket, selectedTechId, setSelectedTechId, scheduledTimeInput, setScheduledTimeInput, feedbackReplyTicket, setFeedbackReplyTicket, feedbackReplyContent, setFeedbackReplyContent, replyEngineerName, setReplyEngineerName, isGeneratingAiReply, setIsGeneratingAiReply, resolvingTicket, setResolvingTicket, afterImageBase64, setAfterImageBase64, resolutionNotes, setResolutionNotes, isReadingAfterImage, setIsReadingAfterImage, isVerifyingAfterImage, setIsVerifyingAfterImage, allowOverrideVerification, setAllowOverrideVerification, aiVerificationResult, setAiVerificationResult, inspectingTicket, setInspectingTicket, viewingPayrollTech, setViewingPayrollTech, actionSuccessMsg, setActionSuccessMsg, ticketToDelete, setTicketToDelete, isSyncing, setIsSyncing, isAutoResolving, setIsAutoResolving, setActiveTab, feedbackReplyAdminName, handleGenerateAiAdminReply, afterFileInputRef, refreshAllData, handleSyncTickets, handleDeleteTicket, confirmDeleteTicket, handleOneClickAutoDispatch, handleAutoDispatchOne, handleAiAutoResolveSingle, handleAiAutoResolveAll, handleVerifyResolutionImage, handleOpenResolveModal, handleAptCodeChange, handleCreateTicketSubmit, repairCount, feedbackCount, filteredTickets, openTickets, inProgressTickets, resolvedTickets, handleConfirmAdminReply, handleAiAutoAnswerInquiry, handleConfirmAssign, handleApproveAiRecommendation, handleAfterFileChange, handleConfirmResolve, handleRejectResolution, totalFund, totalCompletedMonth, ticketsResource } = ctx;
+  const { t, isEn, isValidPhoneNumber, getPhoneValidationError, activeTab, setActiveTabState, tickets, setTickets, technicians, setTechnicians, payrollList, setPayrollList, categoryFilter, setCategoryFilter, searchQuery, setSearchQuery, viewMode, setViewMode, isCreateModalOpen, setIsCreateModalOpen, apartmentUnits, setApartmentUnits, newAptCode, setNewAptCode, newResidentName, setNewResidentName, newResidentPhone, setNewResidentPhone, newCategory, setNewCategory, newTicketType, setNewTicketType, newContent, setNewContent, isSubmittingNewTicket, setIsSubmittingNewTicket, isAutoDispatching, setIsAutoDispatching, assigningTicket, setAssigningTicket, selectedTechId, setSelectedTechId, scheduledTimeInput, setScheduledTimeInput, feedbackReplyTicket, setFeedbackReplyTicket, feedbackReplyContent, setFeedbackReplyContent, replyEngineerName, setReplyEngineerName, isGeneratingAiReply, setIsGeneratingAiReply, resolvingTicket, setResolvingTicket, afterImageBase64, setAfterImageBase64, resolutionNotes, setResolutionNotes, isReadingAfterImage, setIsReadingAfterImage, isVerifyingAfterImage, setIsVerifyingAfterImage, allowOverrideVerification, setAllowOverrideVerification, aiVerificationResult, setAiVerificationResult, inspectingTicket, setInspectingTicket, viewingPayrollTech, setViewingPayrollTech, actionSuccessMsg, setActionSuccessMsg, ticketToDelete, setTicketToDelete, isSyncing, setIsSyncing, setActiveTab, feedbackReplyAdminName, handleGenerateAiAdminReply, afterFileInputRef, refreshAllData, handleSyncTickets, handleDeleteTicket, confirmDeleteTicket, handleOneClickAutoDispatch, handleAutoDispatchOne, handleVerifyResolutionImage, handleOpenResolveModal, handleAiCheckAfterImage, handleAptCodeChange, handleCreateTicketSubmit, repairCount, feedbackCount, filteredTickets, openTickets, inProgressTickets, resolvedTickets, handleConfirmAdminReply, handleAiAutoAnswerInquiry, handleConfirmAssign, handleApproveAiRecommendation, handleAfterFileChange, handleConfirmResolve, handleRejectResolution, totalFund, totalCompletedMonth, ticketsResource } = ctx;
   return (
     <>
       {activeTab === 'KANBAN' && (
@@ -501,6 +497,17 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                               </button>
                             ) : (
                               <>
+                                {Boolean(ticket.after_image) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAiCheckAfterImage(ticket)}
+                                    className="h-7 px-2.5 bg-[#C5A880]/15 hover:bg-[#C5A880]/25 border border-[#C5A880]/60 text-[#C5A880] text-xs font-medium rounded-none transition-colors flex items-center gap-1"
+                                    title={t('AI kiểm tra ảnh nghiệm thu do KTV tải lên')}
+                                  >
+                                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                                    <span>{t('AI kiểm tra ảnh nghiệm thu', 'AI Verify Photo')}</span>
+                                  </button>
+                                )}
                                 <button
                                   onClick={() => handleOpenResolveModal(ticket)}
                                   className="h-7 px-2.5 bg-[#10B981]/20 hover:bg-[#10B981]/30 border border-[#10B981]/50 text-[#10B981] text-xs font-medium rounded-none transition-colors flex items-center gap-1"
@@ -852,6 +859,17 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                                 )}
                                 {(ticket.status === 'In_Progress' || ticket.status === 'Assigned') && (
                                   <>
+                                    {Boolean(ticket.after_image) && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleAiCheckAfterImage(ticket)}
+                                        className="h-6 px-2 bg-[#C5A880]/15 hover:bg-[#C5A880]/25 border border-[#C5A880]/60 text-[#C5A880] text-[11px] font-medium rounded-none transition-colors"
+                                        title={t('AI kiểm tra ảnh nghiệm thu do KTV tải lên')}
+                                      >
+                                        <Sparkles className="w-3 h-3 inline mr-1" />
+                                        {t('AI kiểm tra ảnh nghiệm thu', 'AI Verify Photo')}
+                                      </button>
+                                    )}
                                     <button
                                       onClick={() => handleOpenResolveModal(ticket)}
                                       className="h-6 px-2 bg-[#10B981]/20 hover:bg-[#10B981]/30 border border-[#10B981]/50 text-[#10B981] text-[11px] font-medium rounded-none transition-colors"

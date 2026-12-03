@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { requireAuth } from '@/lib/auth/guard';
 import { checkRateLimit } from '@/lib/server/rateLimit';
 import { askGeminiConcierge, generateSmartProjectFallback, extractAiSuggestions, extractAiAction, ConciergeContext } from '@/lib/geminiClient';
@@ -7,8 +8,62 @@ import { listBillsWithDetailsDb } from '@/lib/server/billingDb';
 import { listTicketsDb } from '@/lib/server/ticketDb';
 import { listVisitorPassesDb } from '@/lib/server/visitorDb';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { isAiAutomationEnabled } from '@/lib/server/ai/flags';
+import { generateJson } from '@/lib/server/ai/gemini';
+import { maskPii } from '@/lib/server/ai/mask';
 
 export const maxDuration = 60;
+
+const ConciergeReplySchema = z.object({
+  reply: z.string().min(1),
+  suggestions: z.array(z.string()).max(4).optional(),
+});
+
+function buildGroundedContext(params: {
+  aptCode: string;
+  bills: Awaited<ReturnType<typeof listBillsWithDetailsDb>>;
+  tickets: Awaited<ReturnType<typeof listTicketsDb>>;
+  bookings: NonNullable<ConciergeContext['bookings']>;
+  visitors: Awaited<ReturnType<typeof listVisitorPassesDb>>;
+}): string {
+  const billsText = params.bills.length
+    ? params.bills
+        .slice(0, 5)
+        .map((b) => `- Kỳ ${b.billing_month}: ${b.total_amount.toLocaleString('vi-VN')} đ | Trạng thái: ${b.status} | Hạn: ${b.due_date}`)
+        .join('\n')
+    : '(Không có dữ liệu hóa đơn)';
+
+  const ticketsText = params.tickets.length
+    ? params.tickets
+        .slice(0, 5)
+        .map((t) => `- #${t.id} [${t.ai_category}] ${t.status}: ${maskPii(t.content).slice(0, 100)}`)
+        .join('\n')
+    : '(Không có phiếu sửa chữa)';
+
+  const bookingsText = params.bookings.length
+    ? params.bookings
+        .slice(0, 5)
+        .map((bk) => `- ${bk.facilityName} | ${bk.bookingDate} ${bk.timeSlot} | Trạng thái: ${bk.status}`)
+        .join('\n')
+    : '(Không có lịch đặt tiện ích)';
+
+  const visitorsText = params.visitors.length
+    ? params.visitors
+        .slice(0, 5)
+        .map((v) => `- ${maskPii(v.visitorName)} | Trạng thái: ${v.status} | Hiệu lực đến: ${v.validUntil}`)
+        .join('\n')
+    : '(Không có thẻ khách thăm)';
+
+  return maskPii(
+    [
+      `Căn hộ phiên hiện tại: ${params.aptCode || 'Chưa gắn căn hộ'}`,
+      `Hóa đơn:\n${billsText}`,
+      `Phiếu sửa chữa:\n${ticketsText}`,
+      `Lịch tiện ích:\n${bookingsText}`,
+      `Khách thăm:\n${visitorsText}`,
+    ].join('\n\n')
+  );
+}
 
 export async function POST(req: NextRequest) {
   let userMessage = '';
@@ -54,6 +109,88 @@ export async function POST(req: NextRequest) {
     const sessionUser = guard.session.profile;
     const targetApt = (guard.session.apartment_code || '').trim();
     const residentPhone = sessionUser.phone || '';
+
+    if (isAiAutomationEnabled()) {
+      const [actualBills, actualTickets, actualVisitors, bookingsRes] = await Promise.all([
+        targetApt ? listBillsWithDetailsDb(targetApt) : Promise.resolve([]),
+        targetApt ? listTicketsDb(targetApt) : Promise.resolve([]),
+        targetApt ? listVisitorPassesDb({ apartmentCode: targetApt }) : Promise.resolve([]),
+        targetApt
+          ? supabaseAdmin
+              .from('facility_bookings')
+              .select('id, facility_id, booking_date, time_slot, ticket_code, status')
+              .ilike('apartment_code', targetApt)
+              .order('created_at', { ascending: false })
+              .limit(10)
+          : Promise.resolve({ data: [] }),
+      ]);
+
+      const actualBookings: NonNullable<ConciergeContext['bookings']> = (bookingsRes?.data || []).map((b) => ({
+        id: b.id,
+        facilityId: b.facility_id,
+        facilityName: b.facility_id,
+        bookingDate: b.booking_date,
+        timeSlot: b.time_slot,
+        ticketCode: b.ticket_code,
+        status: (b.status as 'CONFIRMED' | 'CHECKED_IN' | 'CANCELLED') || 'CONFIRMED',
+      }));
+
+      const groundedContext = buildGroundedContext({
+        aptCode: targetApt,
+        bills: actualBills,
+        tickets: actualTickets,
+        bookings: actualBookings,
+        visitors: actualVisitors,
+      });
+
+      const system = [
+        'Bạn là Skyline AI Concierge (CHẾ ĐỘ CHỈ ĐỌC) của chung cư Skyline Smart Residence.',
+        'QUY TẮC BẮT BUỘC:',
+        '1. CHỈ trả lời dựa trên ngữ cảnh dữ liệu được cung cấp bên dưới cho căn hộ của phiên đăng nhập.',
+        '2. Nếu thiếu dữ liệu hoặc cư dân hỏi về căn hộ khác, hãy nói rõ không có dữ liệu / chỉ tra cứu được căn hộ của chính mình, TUYỆT ĐỐI không bịa số liệu.',
+        '3. KHÔNG thực hiện bất kỳ hành động thay đổi dữ liệu nào. Nếu cư dân muốn thao tác, hãy hướng dẫn kèm liên kết phù hợp:',
+        '   - Hóa đơn & thanh toán: /portal?tab=resident-finance',
+        '   - Phiếu sửa chữa: /portal?tab=resident-tickets',
+        '   - Đặt tiện ích: /portal?tab=resident-facilities',
+        '   - Khách thăm & mã QR: /portal?tab=resident-visitors',
+        'Chỉ trả về JSON: {"reply": string, "suggestions": string[]}.',
+      ].join('\n');
+
+      const userPrompt = [
+        `Ngữ cảnh căn hộ (đã ẩn PII):\n${groundedContext}`,
+        `Câu hỏi cư dân (${language === 'en' ? 'EN' : 'VI'}): ${maskPii(message)}`,
+      ].join('\n\n');
+
+      const aiRes = await generateJson({
+        system,
+        user: userPrompt,
+        schema: ConciergeReplySchema,
+      });
+
+      if (aiRes.ok) {
+        return NextResponse.json({
+          success: true,
+          reply: aiRes.data.reply,
+          suggestions: aiRes.data.suggestions ?? [],
+          action: undefined,
+          grounded: true,
+          timestamp: new Date().toISOString(),
+        });
+      }
+
+      return NextResponse.json({
+        success: true,
+        reply: targetApt
+          ? `Hiện tại không thể kết nối AI để tổng hợp dữ liệu cho căn hộ ${targetApt}. Quý cư dân vui lòng kiểm tra trực tiếp tại Hóa đơn (/portal?tab=resident-finance), Phiếu sửa chữa (/portal?tab=resident-tickets), Tiện ích (/portal?tab=resident-facilities) hoặc Khách thăm (/portal?tab=resident-visitors).`
+          : 'Tài khoản hiện tại chưa gắn mã căn hộ nên chưa có dữ liệu để tra cứu.',
+        suggestions: [],
+        action: undefined,
+        grounded: true,
+        isFallback: true,
+        timestamp: new Date().toISOString(),
+      });
+    }
+
     const dynamicUser = targetApt ? await findUserByIdentifierDb(targetApt) : undefined;
 
     // Always resolve authoritative data from Supabase for the session's apartment
