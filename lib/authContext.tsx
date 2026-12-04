@@ -9,15 +9,13 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (roleOrUsername: UserRole | string, password?: string, isOtpAuth?: boolean) => Promise<User | null>;
-  faceLogin: (payload?: { 
-    faceImage?: string; 
-    faceVector?: number[] | string; 
-    targetUserId?: string; 
-    account?: string; 
-    isTestMode?: boolean;
-    isCameraCapture?: boolean;
-    uploadedFileName?: string;
-    deviceType?: string;
+  faceLogin: (payload: {
+    identifier: string;
+    challengeToken: string;
+    vectors: {
+      front: number[];
+      turn: number[];
+    };
   }) => Promise<{ success: boolean; user?: User; matchScore?: number; message?: string }>;
   logout: () => Promise<void>;
   canAccess: (feature: 'FINANCE' | 'VOTING' | 'MANAGE_MEMBERS' | 'ADMIN_CORE' | 'SMART_HOME_WRITE' | 'CREATE_TICKET' | 'BOOK_FACILITY') => boolean;
@@ -95,19 +93,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   // 2.1 Biometric FaceID Login via Server API (Sets HTTP-Only Cookie)
-  const faceLogin = async (payload?: { 
-    faceImage?: string; 
-    faceVector?: number[] | string; 
-    targetUserId?: string; 
-    account?: string; 
-    isTestMode?: boolean;
-    isCameraCapture?: boolean;
-    uploadedFileName?: string;
-    deviceType?: string;
+  const faceLogin = async (payload: {
+    identifier: string;
+    challengeToken: string;
+    vectors: {
+      front: number[];
+      turn: number[];
+    };
   }) => {
     setIsLoading(true);
     try {
-      const res = await skylineFaceLogin(payload || {});
+      const res = await skylineFaceLogin(payload);
       if (res.success && res.user) {
         const u = res.user as any as User;
         setCurrentUser(u);

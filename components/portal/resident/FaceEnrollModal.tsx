@@ -21,7 +21,6 @@ import {
 import { skylineEnrollFaceId } from '@/lib/skylineApiClient';
 import { saveEnrolledFaceProfile } from '@/lib/faceEnrollStore';
 import {
-  analyzeBiometric4Samples,
   Biometric4AngleAnalysisResult,
   EnrolledFaceProfile,
   analyzeVideoLighting,
@@ -174,16 +173,25 @@ export default function FaceEnrollModal({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitSuccess, setSubmitSuccess] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [accountIdentifier, setAccountIdentifier] = useState<string>(email || phone || '');
+
+  useEffect(() => {
+    setAccountIdentifier(email || phone || '');
+  }, [email, phone]);
 
   const currentStep = STEPS[currentStepIndex] || STEPS[0];
 
-  // Nạp mô hình mạng nơ-ron học sâu khi mở Modal
+  // Nạp mô hình mạng nơ-ron học sâu khi mở Modal (không dùng đặc trưng pixel)
   useEffect(() => {
     if (isOpen) {
       loadFaceVisionModels().then((ready) => {
         setIsAiReady(ready);
+        if (!ready) {
+          setErrorMessage('Không thể tải mô hình nhận diện khuôn mặt AI. Vui lòng kiểm tra kết nối mạng và thử lại.');
+        }
       }).catch(() => {
         setIsAiReady(false);
+        setErrorMessage('Không thể tải mô hình nhận diện khuôn mặt AI. Vui lòng kiểm tra kết nối mạng và thử lại.');
       });
     }
   }, [isOpen]);
@@ -404,6 +412,10 @@ export default function FaceEnrollModal({
       try {
         const result = await scanRealtimeFace(videoRef.current, false);
         setPoseData(result);
+        if (!result.isNeuralVision) {
+          setAutoFeedback(t('Đang nạp mô hình AI nhận diện khuôn mặt...'));
+          return;
+        }
 
         const stepIdx = currentStepIndexRef.current;
         const stepKey = STEPS[stepIdx]?.key;
@@ -580,8 +592,14 @@ export default function FaceEnrollModal({
     startCamera();
   };
 
-  // 6. Submit 4 Biometric Samples Officially
+  // 6. Submit 4 Biometric Samples Officially (Strict Neural 4-Angle Descriptors Only)
   const handleFinalSubmit = async () => {
+    const cleanId = accountIdentifier.trim();
+    if (!cleanId) {
+      setErrorMessage('Vui lòng nhập số điện thoại hoặc email liên kết tài khoản trước khi đăng ký.');
+      return;
+    }
+
     if (!samples.front || !samples.left || !samples.right || !samples.smile) {
       setErrorMessage('Vui lòng chụp đủ cả 4 góc khuôn mặt trước khi xác nhận.');
       return;
@@ -591,40 +609,62 @@ export default function FaceEnrollModal({
     setErrorMessage(null);
 
     try {
-      const normalizedSamples = await normalizeBiometricSamplesToBase64(samples);
-
-      // Thẩm định bằng mạng học sâu Computer Vision thực thụ (Kiểm tra từng góc, độ sâu, danh tính)
-      let finalAnalysis: DeepBiometricVerificationResult | null = null;
-      try {
-        finalAnalysis = await verifyAndAnalyzeBiometricSamples(normalizedSamples);
-      } catch (err) {
-        console.warn('Verify samples error, using fallback:', err);
-      }
-
-      if (finalAnalysis && !finalAnalysis.valid) {
-        setErrorMessage(finalAnalysis.error || 'Hình ảnh chưa đạt yêu cầu. Bạn vui lòng chụp lại nhé.');
+      const modelsReady = await loadFaceVisionModels();
+      if (!modelsReady) {
+        setErrorMessage('Không thể tải mô hình nhận diện khuôn mặt AI. Vui lòng kiểm tra kết nối mạng và thử lại.');
         setIsSubmitting(false);
         return;
       }
 
-      const verifiedDescriptor = finalAnalysis?.compositeDescriptor?.length === 128
-        ? finalAnalysis.compositeDescriptor
-        : (analyzeBiometric4Samples(normalizedSamples).compositeDescriptor);
+      const normalizedSamples = await normalizeBiometricSamplesToBase64(samples);
+      const finalAnalysis = await verifyAndAnalyzeBiometricSamples(normalizedSamples);
 
-      const verifiedScore = finalAnalysis?.faceScore || 92.5;
+      if (
+        !finalAnalysis.valid ||
+        finalAnalysis.compositeDescriptor.length !== 128 ||
+        finalAnalysis.descriptorsByAngle.front.length !== 128 ||
+        finalAnalysis.descriptorsByAngle.left.length !== 128 ||
+        finalAnalysis.descriptorsByAngle.right.length !== 128 ||
+        finalAnalysis.descriptorsByAngle.smile.length !== 128
+      ) {
+        setErrorMessage(finalAnalysis.error || 'Không trích xuất đủ 4 đặc trưng khuôn mặt neural. Vui lòng chụp lại ở nơi đủ sáng.');
+        setIsSubmitting(false);
+        return;
+      }
 
-      // Gọi API chính thức backend
+      let challengeToken: string | undefined;
+      try {
+        const chRes = await fetch('/api/user/face-challenge', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: cleanId }),
+        });
+        const chJson = await chRes.json().catch(() => ({}));
+        if (chRes.ok && typeof chJson?.challengeToken === 'string') {
+          challengeToken = chJson.challengeToken;
+        }
+      } catch {
+        // Optional challenge token on enrollment
+      }
+
+      const verifiedDescriptor = finalAnalysis.compositeDescriptor;
+      const verifiedScore = finalAnalysis.faceScore || 92.5;
+      const resolvedEmail = cleanId.includes('@') ? cleanId : email;
+      const resolvedPhone = !cleanId.includes('@') ? cleanId : phone;
+
+      // Gọi API chính thức backend (gửi đủ 4 vector neural, không dùng đặc trưng pixel)
       const res = await skylineEnrollFaceId({
         userId,
         fullName,
         apartmentCode,
-        phone,
-        email,
+        phone: resolvedPhone,
+        email: resolvedEmail,
         isFamilyMemberSelfEnroll,
         submittedByRole,
+        challengeToken,
         samples: normalizedSamples,
         descriptor: verifiedDescriptor,
-        descriptorsByAngle: finalAnalysis?.descriptorsByAngle,
+        descriptorsByAngle: finalAnalysis.descriptorsByAngle,
         faceScore: verifiedScore,
       });
 
@@ -648,7 +688,7 @@ export default function FaceEnrollModal({
         confirmedByOwner: !isPendingOwner,
         confirmedByOwnerAt: !isPendingOwner ? new Date().toISOString() : undefined,
         faceScore: verifiedScore,
-        livenessVerified: true,
+        livenessVerified: Boolean(challengeToken),
       };
 
       saveEnrolledFaceProfile(fullProfile);
@@ -723,6 +763,21 @@ export default function FaceEnrollModal({
           >
             <X className="w-5 h-5" />
           </button>
+        </div>
+
+        {/* Ô nhập SĐT/Email liên kết tài khoản trước bước quét */}
+        <div className="px-5 py-2.5 border-b border-[#222B35] bg-[#0E131B] flex flex-col sm:flex-row sm:items-center gap-2">
+          <label className="text-[11px] font-semibold uppercase tracking-wider text-gray-300 shrink-0">
+            {t('SĐT / Email tài khoản:')}
+          </label>
+          <input
+            type="text"
+            value={accountIdentifier}
+            onChange={(e) => setAccountIdentifier(e.target.value)}
+            placeholder={t('Nhập số điện thoại hoặc email cư dân')}
+            disabled={isSubmitting}
+            className="flex-1 px-3 py-1.5 bg-[#141B24] border border-[#222B35] focus:border-[#C5A880] rounded-none text-xs text-white placeholder-gray-500 outline-none"
+          />
         </div>
 
         {/* Error Feedback Banner */}

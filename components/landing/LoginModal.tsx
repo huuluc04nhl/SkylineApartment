@@ -34,11 +34,10 @@ import {
 } from 'lucide-react';
 import SkylineLogo from '@/components/shared/SkylineLogo';
 import { useAuth } from '@/lib/authContext';
-import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { useLanguage } from '@/lib/languageContext';
 import LanguageSwitcher from '@/components/shared/LanguageSwitcher';
-import { analyzeVideoLighting, LightingAnalysisResult, extractDescriptorFromPixels } from '@/lib/biometricFaceEngine';
-import { extractNeuralDescriptorFromBase64 } from '@/lib/realtimeFaceVision';
+import { analyzeVideoLighting, LightingAnalysisResult } from '@/lib/biometricFaceEngine';
+import { loadFaceVisionModels, detectRealtimeFacePose } from '@/lib/realtimeFaceVision';
 import { cleanPhoneNumber, isValidPhoneNumber, getPhoneValidationError } from '@/lib/validationUtils';
 
 interface LoginModalProps {
@@ -52,7 +51,7 @@ type AuthMethod = 'CREDENTIALS' | 'PHONE_OTP' | 'FACE_ID';
 export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: LoginModalProps) {
   useEscapeKey(isOpen, onClose);
   const router = useRouter();
-  const { login, faceLogin } = useAuth();
+  const { login, faceLogin, refreshUser } = useAuth();
   const { t, language, isEn } = useLanguage();
 
   const [authMethod, setAuthMethod] = useState<AuthMethod>('CREDENTIALS');
@@ -66,7 +65,8 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
   const [phone, setPhone] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [isOtpSent, setIsOtpSent] = useState(false);
-  const [generatedOtp, setGeneratedOtp] = useState('');
+  const [devOtpCode, setDevOtpCode] = useState('');
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [countdown, setCountdown] = useState(60);
   const [isCounting, setIsCounting] = useState(false);
 
@@ -184,7 +184,7 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
     }
   };
 
-  // 2. Handle Send Phone OTP
+  // 2. Handle Send Phone OTP (Server-managed)
   const handleSendOtp = async () => {
     const cleanPhone = cleanPhoneNumber(phone);
     const phoneErr = getPhoneValidationError(cleanPhone);
@@ -193,58 +193,45 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
       return;
     }
     setErrorMessage(null);
+    setSuccessMessage(null);
+    setIsSendingOtp(true);
 
-    if (process.env.NEXT_PUBLIC_DEMO_MODE !== 'true') {
-      const e164 = cleanPhone.startsWith('+') ? cleanPhone : `+84${cleanPhone.replace(/^0/, '')}`;
-      const { error } = await createSupabaseBrowserClient().auth.signInWithOtp({ phone: e164 });
-      if (error) {
-        setErrorMessage(`Không thể gửi OTP qua Supabase Auth: ${error.message}`);
+    try {
+      const res = await fetch('/api/auth/otp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: cleanPhone }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data?.success) {
+        setErrorMessage(data?.message || 'Không gửi được tin nhắn, vui lòng thử lại');
         return;
       }
-      setGeneratedOtp('');
+
+      setDevOtpCode(typeof data.devCode === 'string' ? data.devCode : '');
       setIsOtpSent(true);
       setCountdown(60);
       setIsCounting(true);
       setOtpCode('');
-      return;
+    } catch {
+      setErrorMessage('Không gửi được tin nhắn, vui lòng thử lại');
+    } finally {
+      setIsSendingOtp(false);
     }
-
-    const buf = new Uint32Array(1);
-    window.crypto.getRandomValues(buf);
-    const randomCode = String(100000 + (buf[0] % 900000));
-    setGeneratedOtp(randomCode);
-    setIsOtpSent(true);
-    setCountdown(60);
-    setIsCounting(true);
-    setOtpCode('');
   };
 
-  // 2b. Handle Verify Phone OTP
+  // 2b. Handle Verify Phone OTP (Server-managed)
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanPhone = phone.trim().replace(/\s+/g, '');
+    const cleanPhone = cleanPhoneNumber(phone);
     if (!cleanPhone) {
       setErrorMessage('Vui lòng nhập số điện thoại.');
       return;
     }
-    if (!otpCode || otpCode.trim().length !== 6) {
+    const trimmedCode = otpCode.trim();
+    if (!/^\d{6}$/.test(trimmedCode)) {
       setErrorMessage('Vui lòng nhập đủ 6 chữ số mã OTP.');
-      return;
-    }
-
-    if (process.env.NEXT_PUBLIC_DEMO_MODE !== 'true') {
-      const e164 = cleanPhone.startsWith('+') ? cleanPhone : `+84${cleanPhone.replace(/^0/, '')}`;
-      const { error } = await createSupabaseBrowserClient().auth.verifyOtp({
-        phone: e164,
-        token: otpCode.trim(),
-        type: 'sms',
-      });
-      if (error) {
-        setErrorMessage(`Xác thực OTP thất bại: ${error.message}`);
-        return;
-      }
-    } else if (!generatedOtp || otpCode.trim() !== generatedOtp) {
-      setErrorMessage('Mã OTP không chính xác. Vui lòng kiểm tra lại!');
       return;
     }
 
@@ -253,14 +240,22 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
     setSuccessMessage(null);
 
     try {
-      const loggedUser = await login(cleanPhone, undefined, true);
-      if (loggedUser) {
-        handleRoleRedirect(loggedUser);
-      } else {
-        setErrorMessage('Số điện thoại chưa tồn tại trong cơ sở dữ liệu cư dân tòa nhà.');
+      const res = await fetch('/api/auth/otp/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: cleanPhone, code: trimmedCode }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data?.success || !data?.user) {
+        setErrorMessage(data?.message || 'Mã xác thực không hợp lệ hoặc đã hết hạn.');
+        return;
       }
-    } catch (err: unknown) {
-      setErrorMessage((err instanceof Error ? err.message : '') || 'Lỗi xác thực OTP từ máy chủ.');
+
+      await refreshUser();
+      handleRoleRedirect(data.user);
+    } catch {
+      setErrorMessage('Lỗi xác thực OTP từ máy chủ.');
     } finally {
       setIsSubmitting(false);
     }
@@ -464,15 +459,25 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
     reader.readAsDataURL(file);
   };
 
-  // 3. Main FaceID Biometric Scan & Recognition Execution
+  // 3. Main FaceID Biometric Scan & Recognition Execution (1:1 Neural ResNet-128 + 2-Pose Challenge)
   const handleStartFaceScan = async () => {
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    const isUsingCamera = faceInputMode === 'CAMERA';
+    const identifier = account.trim();
+    if (!identifier) {
+      setFaceScanStatus('FAILED');
+      setErrorMessage('Vui lòng nhập số điện thoại hoặc email trước khi quét FaceID.');
+      return;
+    }
 
-    // Environmental lighting check for live camera
-    if (isUsingCamera && isCameraActive && lighting) {
+    if (!isCameraActive || !videoRef.current || videoRef.current.readyState < 2) {
+      setFaceScanStatus('FAILED');
+      setErrorMessage('Camera đang chuẩn bị khung hình. Vui lòng đợi trong giây lát hoặc bấm "Thử lại Camera".');
+      return;
+    }
+
+    if (lighting) {
       if (lighting.status === 'TOO_DARK' && lighting.luminance < 35) {
         setFaceScanStatus('FAILED');
         setErrorMessage('Môi trường đang quá tối để nhận diện. Vui lòng bật đèn hoặc di chuyển đến nơi có ánh sáng tốt hơn.');
@@ -485,97 +490,149 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
       }
     }
 
-    let capturedImage = uploadedFaceImage || null;
-    let extractedFaceVector: number[] | null = null;
+    setFaceScanStatus('SCANNING');
+    setScanStepText('Đang nạp mô hình nhận diện...');
 
-    if (isUsingCamera) {
-      if (!isCameraActive || !videoRef.current || videoRef.current.readyState < 2) {
-        setFaceScanStatus('FAILED');
-        setErrorMessage('Camera đang chuẩn bị khung hình. Vui lòng đợi trong giây lát hoặc bấm "Bật lại Camera".');
-        return;
-      }
-
-      // Shutter visual flash
-      setIsShutterFlash(true);
-      setTimeout(() => setIsShutterFlash(false), 200);
-
-      try {
-        const video = videoRef.current;
-        const canvas = canvasRef.current || document.createElement('canvas');
-        canvas.width = video.videoWidth > 0 ? video.videoWidth : 640;
-        canvas.height = video.videoHeight > 0 ? video.videoHeight : 480;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-          capturedImage = canvas.toDataURL('image/jpeg', 0.92);
-          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          extractedFaceVector = Array.from(extractDescriptorFromPixels(imgData.data, canvas.width, canvas.height));
-        }
-      } catch (e) {
-        console.warn('Canvas frame capture error:', e);
-      }
-    } else if (capturedImage) {
-      try {
-        const img = new Image();
-        img.src = capturedImage;
-        await new Promise((res) => {
-          if (img.complete) res(true);
-          img.onload = () => res(true);
-          img.onerror = () => res(false);
-        });
-        const canvas = document.createElement('canvas');
-        canvas.width = img.naturalWidth || 640;
-        canvas.height = img.naturalHeight || 480;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          extractedFaceVector = Array.from(extractDescriptorFromPixels(imgData.data, canvas.width, canvas.height));
-        }
-      } catch (e) {
-        console.warn('Upload image vector extract error:', e);
-      }
-    }
-
-    if (!capturedImage) {
+    const modelsReady = await loadFaceVisionModels();
+    if (!modelsReady) {
       setFaceScanStatus('FAILED');
-      setErrorMessage(
-        faceInputMode === 'CAMERA'
-          ? 'Không thể ghi nhận hình ảnh từ Camera. Vui lòng thử lại hoặc chọn "Tải Ảnh".'
-          : 'Vui lòng chọn ảnh chân dung để quét.'
-      );
+      setScanStepText('');
+      setErrorMessage('Không thể tải mô hình nhận diện khuôn mặt AI. Vui lòng kiểm tra kết nối mạng và thử lại.');
       return;
     }
 
-    setFaceScanStatus('SCANNING');
-    setScanStepText('Đang kiểm tra nhận diện khuôn mặt...');
-
-    // Ưu tiên trích xuất vector đặc trưng ResNet 128-D thực tế
+    let challengeToken = '';
+    let turnDirection: 'turn_left' | 'turn_right' = 'turn_left';
     try {
-      const neuralDesc = await extractNeuralDescriptorFromBase64(capturedImage);
-      if (neuralDesc && neuralDesc.length === 128) {
-        extractedFaceVector = Array.from(neuralDesc);
+      const chRes = await fetch('/api/user/face-challenge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier }),
+      });
+      const chData = await chRes.json().catch(() => ({}));
+      if (!chRes.ok || !chData?.challengeToken) {
+        setFaceScanStatus('FAILED');
+        setScanStepText('');
+        setErrorMessage(chData?.message || 'Không thể khởi tạo phiên xác thực sống. Vui lòng thử lại.');
+        return;
       }
-    } catch (e) {
-      // Fallback sang vector pixel đã trích xuất
+      challengeToken = chData.challengeToken;
+      turnDirection = chData.actions?.[1] === 'turn_right' ? 'turn_right' : 'turn_left';
+    } catch {
+      setFaceScanStatus('FAILED');
+      setScanStepText('');
+      setErrorMessage('Không thể kết nối máy chủ xác thực. Vui lòng thử lại.');
+      return;
     }
+
+    const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const calcDist = (a: number[], b: number[]) => {
+      let sum = 0;
+      for (let i = 0; i < 128; i++) {
+        const d = a[i] - b[i];
+        sum += d * d;
+      }
+      return Math.sqrt(sum);
+    };
+
+    // Bước 1: Thu thập descriptor nhìn thẳng (front)
+    setFaceScanStatus('SCANNING');
+    setScanStepText('Bước 1/2: Nhìn thẳng vào camera...');
+    let frontVec: number[] | null = null;
+    const frontDeadline = Date.now() + 8000;
+
+    while (Date.now() < frontDeadline) {
+      const video = videoRef.current;
+      if (!video || video.readyState < 2) break;
+      const pose = await detectRealtimeFacePose(video, true);
+      if (
+        pose.hasFace &&
+        pose.isNeuralVision &&
+        pose.landmarks &&
+        pose.descriptor &&
+        pose.descriptor.length === 128 &&
+        Math.abs(pose.yawDegrees) <= 12
+      ) {
+        frontVec = Array.from(pose.descriptor);
+        break;
+      }
+      await sleep(160);
+    }
+
+    if (!frontVec) {
+      setFaceScanStatus('FAILED');
+      setScanStepText('');
+      setErrorMessage('Chưa ghi nhận được khuôn mặt nhìn thẳng rõ nét. Vui lòng căn mặt vào khung và thử lại.');
+      return;
+    }
+
+    setIsShutterFlash(true);
+    setTimeout(() => setIsShutterFlash(false), 180);
+
+    // Bước 2: Quay đầu theo hướng thử thách (kiểm tra yaw bằng landmarks)
+    setFaceScanStatus('LIVENESS');
+    setScanStepText(
+      turnDirection === 'turn_left'
+        ? 'Bước 2/2: Vui lòng quay nhẹ đầu sang TRÁI...'
+        : 'Bước 2/2: Vui lòng quay nhẹ đầu sang PHẢI...'
+    );
+
+    let turnVec: number[] | null = null;
+    const turnDeadline = Date.now() + 10000;
+
+    while (Date.now() < turnDeadline) {
+      const video = videoRef.current;
+      if (!video || video.readyState < 2) break;
+      const pose = await detectRealtimeFacePose(video, true);
+      const yawOk =
+        turnDirection === 'turn_left' ? pose.yawDegrees >= 7 : pose.yawDegrees <= -7;
+
+      if (
+        pose.hasFace &&
+        pose.isNeuralVision &&
+        pose.landmarks &&
+        pose.descriptor &&
+        pose.descriptor.length === 128 &&
+        yawOk
+      ) {
+        const candidate = Array.from(pose.descriptor);
+        if (calcDist(frontVec, candidate) > 0.025) {
+          turnVec = candidate;
+          break;
+        }
+      }
+      await sleep(160);
+    }
+
+    if (!turnVec) {
+      setFaceScanStatus('FAILED');
+      setScanStepText('');
+      setErrorMessage('Chưa hoàn tất bước quay đầu xác thực sống theo hướng dẫn. Vui lòng thử lại.');
+      return;
+    }
+
+    setFaceScanStatus('MATCHING');
+    setScanStepText('Đang kiểm tra');
 
     try {
       const result = await faceLogin({
-        faceImage: capturedImage || undefined,
-        faceVector: extractedFaceVector || undefined,
-        isCameraCapture: isUsingCamera,
+        identifier,
+        challengeToken,
+        vectors: {
+          front: frontVec,
+          turn: turnVec,
+        },
       });
 
       if (result.success && result.user) {
         setFaceScanStatus('SUCCESS');
-        setScanStepText('Nhận diện khuôn mặt thành công!');
+        setScanStepText('Xác thực thành công');
         const cleanApt = result.user.apartment_code || '';
         setMatchedFaceResult({
           name: result.user.full_name || '',
           apt: cleanApt,
           score: result.matchScore || 0,
-          bestAngle: 'bestAngle' in result && typeof result.bestAngle === 'string' ? result.bestAngle : '',
+          bestAngle: '',
         });
 
         setTimeout(() => {
@@ -585,12 +642,12 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
       } else {
         setFaceScanStatus('FAILED');
         setScanStepText('');
-        setErrorMessage(result.message || 'Không nhận diện được khuôn mặt.');
+        setErrorMessage(result.message || 'Xác thực khuôn mặt không thành công.');
       }
     } catch (err: unknown) {
       setFaceScanStatus('FAILED');
       setScanStepText('');
-      setErrorMessage((err instanceof Error ? err.message : '') || 'Lỗi xác thực khuôn mặt.');
+      setErrorMessage((err instanceof Error ? err.message : '') || 'Xác thực khuôn mặt không thành công.');
     }
   };
 
@@ -811,13 +868,18 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
                 <button
                   type="button"
                   onClick={handleSendOtp}
-                  disabled={isCounting}
-                  className={`px-3 py-2 text-xs font-semibold uppercase tracking-wider rounded-none transition-all flex items-center gap-1.5 whitespace-nowrap ${isCounting
+                  disabled={isCounting || isSendingOtp}
+                  className={`px-3 py-2 text-xs font-semibold uppercase tracking-wider rounded-none transition-all flex items-center gap-1.5 whitespace-nowrap ${isCounting || isSendingOtp
                     ? 'bg-gray-800 text-gray-500 cursor-not-allowed border border-gray-700'
                     : 'bg-[#C5A880] text-[#0D1117] hover:bg-white font-bold shadow'
                     }`}
                 >
-                  {isCounting ? (
+                  {isSendingOtp ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      {t('Đang gửi...')}
+                    </>
+                  ) : isCounting ? (
                     <>
                       <Timer className="w-3.5 h-3.5 animate-spin" />
                       {countdown}s
@@ -829,26 +891,26 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
               </div>
             </div>
 
-            {/* OTP Message Simulation (chỉ bật khi NEXT_PUBLIC_DEMO_MODE=true) */}
-            {isOtpSent && process.env.NEXT_PUBLIC_DEMO_MODE === 'true' && generatedOtp && (
+            {/* OTP Dev Echo (chỉ hiển thị khi server trả devCode trong môi trường dev/demo) */}
+            {isOtpSent && devOtpCode && (
               <div className="p-3 bg-[#121E2A] border border-[#C5A880]/70 rounded-none text-xs space-y-1.5 animate-fadeIn">
                 <div className="flex items-center justify-between text-[#C5A880] font-bold">
                   <span className="flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5" /> {t('Mã OTP gửi tới')} {phone}:
                   </span>
                   <span className="font-mono bg-[#C5A880] text-[#0D1117] px-2 py-0.5 text-xs font-bold rounded-none">
-                    {generatedOtp}
+                    {devOtpCode}
                   </span>
                 </div>
                 <div className="text-[11px] text-gray-400">
-                  {t('Mã OTP có hiệu lực trong 60 giây.')}
+                  {t('Mã OTP có hiệu lực trong 5 phút.')}
                 </div>
                 <button
                   type="button"
-                  onClick={() => setOtpCode(generatedOtp)}
+                  onClick={() => setOtpCode(devOtpCode)}
                   className="text-[10px] text-[#C5A880] underline hover:text-white font-semibold"
                 >
-                  {t('Bấm để tự động điền mã')}: {generatedOtp}
+                  {t('Bấm để tự động điền mã')}: {devOtpCode}
                 </button>
               </div>
             )}
@@ -908,6 +970,21 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
               onChange={handleFacePhotoUpload}
               className="hidden"
             />
+
+            {/* Bước 1: Nhập SĐT hoặc Email trước khi quét FaceID */}
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-gray-300">
+                {t('Số điện thoại hoặc Email tài khoản')}
+              </label>
+              <input
+                type="text"
+                value={account}
+                onChange={(e) => setAccount(e.target.value)}
+                placeholder={t('VD: owner.ch06@skyline.example.com hoặc 0900000007')}
+                disabled={faceScanStatus === 'SCANNING' || faceScanStatus === 'LIVENESS' || faceScanStatus === 'MATCHING'}
+                className="w-full px-3.5 py-2.5 bg-[#121820] border border-[#222B35] focus:border-[#C5A880] rounded-none text-xs text-white placeholder-gray-500 outline-none transition-colors"
+              />
+            </div>
 
             {/* Mode Indicator */}
             <div className="p-2.5 bg-[#121820] border border-[#222B35] rounded-none text-xs flex items-center justify-between select-none">
@@ -981,16 +1058,6 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
                           className="px-3 py-1.5 bg-[#C5A880] text-[#0D1117] text-xs font-bold rounded-none hover:bg-white transition-all flex items-center gap-1.5"
                         >
                           <RefreshCw className="w-3.5 h-3.5" /> {t('Thử lại Camera')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setFaceInputMode('UPLOAD');
-                            fileUploadInputRef.current?.click();
-                          }}
-                          className="px-3 py-1.5 bg-[#161B22] border border-[#2D3748] text-gray-300 text-xs font-medium rounded-none hover:text-white transition-all flex items-center gap-1.5"
-                        >
-                          <Upload className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Tải Ảnh')}
                         </button>
                       </div>
                     </div>
@@ -1066,11 +1133,16 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
                   }`} />
               </div>
 
-              {/* Minimalist Floating Status - Chỉ hiển thị khi IDLE hoặc khi có kết quả SUCCESS/FAILED, không hiển thị chồng lúc đang quét */}
-              {(faceScanStatus === 'IDLE' || faceScanStatus === 'SUCCESS' || faceScanStatus === 'FAILED') && (
-                <div className="absolute bottom-3 inset-x-4 flex justify-center pointer-events-none z-20">
-                  <div className="px-3 py-1 bg-black/85 backdrop-blur border border-white/10 rounded-none text-xs font-medium flex items-center gap-1.5 shadow-lg">
-                    {faceScanStatus === 'IDLE' && (
+              {/* Minimalist Floating Status */}
+              <div className="absolute bottom-3 inset-x-4 flex justify-center pointer-events-none z-20">
+                <div className="px-3 py-1 bg-black/85 backdrop-blur border border-white/10 rounded-none text-xs font-medium flex items-center gap-1.5 shadow-lg">
+                  {(faceScanStatus === 'SCANNING' || faceScanStatus === 'LIVENESS' || faceScanStatus === 'MATCHING') && (
+                    <span className="text-[#C5A880] font-semibold flex items-center gap-1.5">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#C5A880]" />
+                      <span>{scanStepText || t('Đang kiểm tra')}</span>
+                    </span>
+                  )}
+                  {faceScanStatus === 'IDLE' && (
                       <span className={
                         lighting?.status === 'TOO_DARK' ? 'text-rose-300 flex items-center gap-1.5' :
                           lighting?.status === 'TOO_BRIGHT' ? 'text-amber-300 flex items-center gap-1.5' :
@@ -1106,12 +1178,11 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
                     {faceScanStatus === 'FAILED' && (
                       <span className="text-rose-400 font-semibold flex items-center gap-1.5">
                         <AlertCircle className="w-3.5 h-3.5 text-rose-400" />
-                        {errorMessage ? t(errorMessage) : t('Không khớp dữ liệu')}
+                        {errorMessage ? t(errorMessage) : t('Xác thực khuôn mặt không thành công')}
                       </span>
                     )}
-                  </div>
                 </div>
-              )}
+              </div>
             </div>
 
             {/* Success Info Card */}
@@ -1160,7 +1231,7 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
               {faceScanStatus === 'SCANNING' || faceScanStatus === 'LIVENESS' || faceScanStatus === 'MATCHING' ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin text-[#0D1117]" />
-                  <span>{t('Đang Nhận Diện Khuôn Mặt...')}</span>
+                  <span>{faceScanStatus === 'MATCHING' ? t('Đang kiểm tra') : (scanStepText || t('Đang kiểm tra'))}</span>
                 </>
               ) : (
                 <>

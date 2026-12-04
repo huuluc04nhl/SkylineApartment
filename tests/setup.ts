@@ -16,6 +16,9 @@ process.env.NEXT_PUBLIC_BASE_URL =
   process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
 process.env.RESIDENT_CARD_SECRET =
   process.env.RESIDENT_CARD_SECRET || 'TEST_RESIDENT_CARD_SECRET_AT_LEAST_32_CHARS_LONG';
+process.env.OTP_SECRET =
+  process.env.OTP_SECRET || 'TEST_OTP_SECRET_KEY_AT_LEAST_32_CHARACTERS_LONG';
+process.env.SMS_PROVIDER = process.env.SMS_PROVIDER || 'console';
 process.env.NEXT_PUBLIC_DEMO_MODE = 'false';
 
 vi.mock('server-only', () => ({}));

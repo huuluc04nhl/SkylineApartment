@@ -347,19 +347,17 @@ export async function skylineUpdateFamilyMember(payload: {
  * 11. FaceID Biometric Login API (POST /api/user/face-login)
  */
 export async function skylineFaceLogin(payload: {
-  faceImage?: string;
-  faceVector?: number[] | string;
-  targetUserId?: string;
-  account?: string;
-  isTestMode?: boolean;
-  isCameraCapture?: boolean;
-  uploadedFileName?: string;
-  deviceType?: string;
-  clientProfiles?: EnrolledFaceProfile[];
+  identifier: string;
+  challengeToken: string;
+  vectors: {
+    front: number[];
+    turn: number[];
+  };
 }): Promise<{
   success: boolean;
   user?: SkylineUserInfo;
   matchScore?: number;
+  minDistance?: number;
   bestAngle?: string;
   sampleScores?: {
     front: number;
@@ -369,27 +367,19 @@ export async function skylineFaceLogin(payload: {
   };
   message?: string;
 }> {
-  let clientProfiles = payload.clientProfiles;
-  if (!clientProfiles) {
-    try {
-      clientProfiles = getAllEnrolledFaceProfiles();
-    } catch {
-      clientProfiles = undefined;
-    }
-  }
-
   const res = await fetch('/api/user/face-login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      ...payload,
-      clientProfiles,
+      identifier: payload.identifier,
+      challengeToken: payload.challengeToken,
+      vectors: payload.vectors,
     }),
   });
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.message || `FaceID Login thất bại (Mã lỗi: ${res.status})`);
+    throw new Error(data.message || 'Xác thực khuôn mặt không thành công.');
   }
 
   return data;
@@ -406,6 +396,7 @@ export async function skylineEnrollFaceId(payload: {
   email?: string;
   isFamilyMemberSelfEnroll?: boolean;
   submittedByRole?: string;
+  challengeToken?: string;
   samples: {
     front: string;
     left: string;
@@ -413,11 +404,11 @@ export async function skylineEnrollFaceId(payload: {
     smile: string;
   };
   descriptor?: number[];
-  descriptorsByAngle?: {
-    front?: number[];
-    left?: number[];
-    right?: number[];
-    smile?: number[];
+  descriptorsByAngle: {
+    front: number[];
+    left: number[];
+    right: number[];
+    smile: number[];
   };
   faceScore?: number;
 }): Promise<{ success: boolean; message: string; profile?: EnrolledFaceProfile; status?: string }> {

@@ -248,6 +248,8 @@ export async function scanRealtimeFace(
   return scanFallbackFacePose(video);
 }
 
+export const detectRealtimeFacePose = scanRealtimeFace;
+
 /**
  * Fallback phân tích quang học nhanh nếu mô hình nơ-ron đang khởi tạo
  */
@@ -547,15 +549,15 @@ export async function verifyAndAnalyzeBiometricSamples(samples: {
   if (!rRes.hasFace) return fail('Ảnh 3 (Nghiêng phải) chưa nhìn rõ khuôn mặt. Bạn vui lòng nghiêng nhẹ sang phải và chụp lại nhé.');
   if (!cRes.hasFace) return fail('Ảnh 4 (Tiến lại gần) chưa nhìn rõ khuôn mặt. Bạn vui lòng tiến gần camera và chụp lại nhé.');
 
-  // 2. Kiểm tra tư thế góc quay thực tế của từng ảnh (Computer Vision Verification)
-  if (Math.abs(fRes.yawDegrees) > 14) {
+  // 2. Kiểm tra tư thế góc quay thực tế của từng ảnh (hỗ trợ cả ảnh gốc và ảnh lật gương)
+  if (Math.abs(fRes.yawDegrees) > 15) {
     return fail('Ảnh 1 chưa đạt: Bạn vui lòng nhìn thẳng vào camera.');
   }
-  if (lRes.yawDegrees < 5) {
+  if (Math.abs(lRes.yawDegrees) < 5) {
     return fail('Ảnh 2 chưa đạt: Bạn vui lòng quay nhẹ mặt sang bên trái.');
   }
-  if (rRes.yawDegrees > -5) {
-    return fail('Ảnh 3 chưa đạt: Bạn vui lòng quay nhẹ mặt sang bên phải.');
+  if (Math.abs(rRes.yawDegrees) < 5 || lRes.yawDegrees * rRes.yawDegrees >= 0) {
+    return fail('Ảnh 3 chưa đạt: Bạn vui lòng quay nhẹ mặt sang bên phải (ngược hướng với bước 2).');
   }
   const isCloserThanFront = cRes.faceCoverage >= 46 || cRes.faceCoverage >= fRes.faceCoverage + 2;
   if (!isCloserThanFront) {
