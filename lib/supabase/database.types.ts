@@ -781,12 +781,38 @@ export type Database = {
           },
         ]
       }
+      face_challenges: {
+        Row: {
+          expires_at: string
+          issued_at: string
+          jti: string
+          used_at: string | null
+          user_hint: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          issued_at?: string
+          jti: string
+          used_at?: string | null
+          user_hint?: string | null
+        }
+        Update: {
+          expires_at?: string
+          issued_at?: string
+          jti?: string
+          used_at?: string | null
+          user_hint?: string | null
+        }
+        Relationships: []
+      }
       face_enrollments: {
         Row: {
           apartment_code: string | null
           auth_user_id: string | null
           avatar_url: string | null
           descriptor: NonNullable<Json>
+          descriptor_model: string | null
           email: string | null
           enrolled_at: string | null
           face_score: number | null
@@ -803,6 +829,7 @@ export type Database = {
           auth_user_id?: string | null
           avatar_url?: string | null
           descriptor?: NonNullable<Json>
+          descriptor_model?: string | null
           email?: string | null
           enrolled_at?: string | null
           face_score?: number | null
@@ -818,6 +845,7 @@ export type Database = {
           auth_user_id?: string | null
           avatar_url?: string | null
           descriptor?: NonNullable<Json>
+          descriptor_model?: string | null
           email?: string | null
           enrolled_at?: string | null
           face_score?: number | null

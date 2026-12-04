@@ -81,9 +81,50 @@ describe('Auth & Login route security', () => {
   });
 
   it('ignores clientProfiles in face-login and queries only approved face_enrollments in DB', async () => {
+    const { signFaceChallengeToken } = await import('@/lib/server/faceChallenge');
     const { POST } = await import('@/app/api/user/face-login/route');
 
+    const signedChallenge = signFaceChallengeToken({ ttlSeconds: 60 });
+    const vecFront = [1, ...Array(127).fill(0)];
+    const vecTurn = [Math.cos(0.1), Math.sin(0.1), ...Array(126).fill(0)];
+
     mockAdminFrom.mockImplementation((table: string) => {
+      if (table === 'face_challenges') {
+        return {
+          update: () => ({
+            eq: () => ({
+              is: () => ({
+                gt: () => ({
+                  select: () => ({
+                    maybeSingle: async () => ({
+                      data: { jti: signedChallenge.payload.jti },
+                      error: null,
+                    }),
+                  }),
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'profiles') {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: {
+                  id: 'prof-owner-1',
+                  email: 'resident@skyline.example.com',
+                  full_name: 'Resident One',
+                  role: 'OWNER',
+                  apartment_code: 'CH-06',
+                },
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
       if (table === 'face_enrollments') {
         return {
           select: () => ({
@@ -97,15 +138,17 @@ describe('Auth & Login route security', () => {
     const res = await POST(
       new Request('http://localhost/api/user/face-login', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-forwarded-for': '10.0.0.99' },
+        headers: { 'content-type': 'application/json', 'x-real-ip': '10.0.0.99' },
         body: JSON.stringify({
-          faceVector: Array(128).fill(0.5),
+          identifier: 'resident@skyline.example.com',
+          challengeToken: signedChallenge.token,
+          vectors: { front: vecFront, turn: vecTurn },
           clientProfiles: [
             {
               userId: 'FAKE-ADMIN',
               fullName: 'Attacker',
               role: 'ADMIN',
-              descriptor: Array(128).fill(0.5),
+              descriptor: vecFront,
               status: 'APPROVED',
             },
           ],

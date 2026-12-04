@@ -1,13 +1,36 @@
 import { NextResponse } from 'next/server';
-import { analyzeBiometric4Samples, EnrolledFaceProfile } from '@/lib/biometricFaceEngine';
 import { getAuthenticatedUser } from '@/lib/server/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { updateUserProfileDb, updateApartmentMemberDb } from '@/lib/server/userDb';
 import { submitEkycRequestDb } from '@/lib/server/ekycDb';
+import { consumeFaceChallengeDb } from '@/lib/server/faceChallenge';
+import {
+  DESCRIPTOR_MODEL,
+  computeAverageDescriptor,
+  validateDescriptor,
+} from '@/lib/server/faceMatch';
+
+function sanitizeFaceEnrollmentRow(row: Record<string, unknown> | null) {
+  if (!row) return null;
+  const { descriptor: _omitDescriptor, metadata, ...rest } = row;
+  const safeMeta =
+    metadata && typeof metadata === 'object' && !Array.isArray(metadata)
+      ? (() => {
+          const { descriptorsByAngle: _omitAngles, ...otherMeta } = metadata as Record<string, unknown>;
+          return otherMeta;
+        })()
+      : null;
+
+  return {
+    ...rest,
+    metadata: safeMeta,
+    needs_re_enroll: row.descriptor_model !== DESCRIPTOR_MODEL,
+  };
+}
 
 /**
  * GET /api/user/face-enroll?userId=...
- * Chỉ cho phép khi đã đăng nhập; trả hồ sơ từ bảng face_enrollments
+ * Chỉ cho phép khi đã đăng nhập; trả hồ sơ từ bảng face_enrollments (KHÔNG BAO GIỜ trả descriptor).
  */
 export async function GET(req: Request) {
   try {
@@ -28,8 +51,11 @@ export async function GET(req: Request) {
         .select('*')
         .or(`user_id.eq.${userId},auth_user_id.eq.${userId}`)
         .maybeSingle();
-      if (error) throw new Error((error instanceof Error ? error.message : String(error)));
-      return NextResponse.json({ success: true, profile: data || null });
+      if (error) throw new Error(error instanceof Error ? error.message : String(error));
+      return NextResponse.json({
+        success: true,
+        profile: sanitizeFaceEnrollmentRow(data as Record<string, unknown> | null),
+      });
     }
 
     let query = supabaseAdmin.from('face_enrollments').select('*');
@@ -37,8 +63,11 @@ export async function GET(req: Request) {
       query = query.eq('auth_user_id', session.authUserId);
     }
     const { data, error } = await query;
-    if (error) throw new Error((error instanceof Error ? error.message : String(error)));
-    return NextResponse.json({ success: true, profiles: data || [] });
+    if (error) throw new Error(error instanceof Error ? error.message : String(error));
+    const safeProfiles = (data || []).map((r) =>
+      sanitizeFaceEnrollmentRow(r as unknown as Record<string, unknown>)
+    );
+    return NextResponse.json({ success: true, profiles: safeProfiles });
   } catch (error: unknown) {
     console.error('Lỗi GET face-enroll:', error);
     return NextResponse.json(
@@ -64,6 +93,8 @@ export async function POST(req: Request) {
       phone,
       email,
       samples,
+      descriptorsByAngle,
+      challengeToken,
       isFamilyMemberSelfEnroll,
       submittedByRole,
     } = body;
@@ -105,49 +136,50 @@ export async function POST(req: Request) {
       return NextResponse.json({
         success: true,
         message: `Chủ hộ đã xác nhận hồ sơ FaceID cho thành viên "${existingProfile.full_name}" và gửi Ban Quản Lý phê duyệt thành công!`,
-        profile: updatedProfile,
+        profile: sanitizeFaceEnrollmentRow(updatedProfile as unknown as Record<string, unknown>),
       });
     }
 
-    // =========================================================================
-    // CASE 2: THU THẬP MẪU FACEID MỚI (BỞI CHỦ HỘ HOẶC NGƯỜI NHÀ TỰ QUÉT)
-    // =========================================================================
-    if (!samples || !samples.front || !samples.left || !samples.right || !samples.smile) {
+    // Bắt buộc 4 vector neural hợp lệ cho front / left / right / smile
+    if (!descriptorsByAngle || typeof descriptorsByAngle !== 'object') {
       return NextResponse.json(
-        { 
-          success: false, 
-          message: 'Quy trình thu thập sinh trắc học yêu cầu đầy đủ 4 mẫu góc mặt: Nhìn thẳng, Nghiêng trái, Nghiêng phải và Xác thực sống (Liveness).' 
+        {
+          success: false,
+          message: 'Bắt buộc gửi đủ 4 vector đặc trưng neural (front, left, right, smile).',
         },
         { status: 400 }
       );
     }
 
-    const ensureBase64DataUrl = (str: string): string => {
+    const frontVec = validateDescriptor(descriptorsByAngle.front);
+    const leftVec = validateDescriptor(descriptorsByAngle.left);
+    const rightVec = validateDescriptor(descriptorsByAngle.right);
+    const smileVec = validateDescriptor(descriptorsByAngle.smile);
+
+    if (!frontVec.valid || !leftVec.valid || !rightVec.valid || !smileVec.valid) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Một hoặc nhiều vector đặc trưng 4 góc mặt không hợp lệ.',
+        },
+        { status: 400 }
+      );
+    }
+
+    const ensureBase64DataUrl = (str: unknown): string => {
       if (!str || typeof str !== 'string') return '';
       const trimmed = str.trim();
+      if (!trimmed) return '';
       if (trimmed.startsWith('data:image/')) return trimmed;
       return `data:image/jpeg;base64,${trimmed}`;
     };
 
     const normalizedSamples = {
-      front: ensureBase64DataUrl(samples.front),
-      left: ensureBase64DataUrl(samples.left),
-      right: ensureBase64DataUrl(samples.right),
-      smile: ensureBase64DataUrl(samples.smile),
+      front: ensureBase64DataUrl(samples?.front),
+      left: ensureBase64DataUrl(samples?.left),
+      right: ensureBase64DataUrl(samples?.right),
+      smile: ensureBase64DataUrl(samples?.smile),
     };
-
-    // 1. Phân tích sinh trắc học 4 góc thật bằng thuật toán thực tế (Anti-spoofing & Multi-angle fusion)
-    const analysis = analyzeBiometric4Samples(normalizedSamples);
-    if (!analysis.valid) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: analysis.error || 'Dữ liệu sinh trắc học không hợp lệ hoặc phát hiện gian lận ảnh tĩnh.',
-          details: analysis.details,
-        },
-        { status: 400 }
-      );
-    }
 
     const existingUser = session.profile;
     const targetApt = (apartmentCode || existingUser.apartment_code || '').trim();
@@ -155,37 +187,33 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, message: 'Thiếu mã căn hộ hợp lệ.' }, { status: 400 });
     }
 
-    // Xác định luồng: Nếu là Người nhà tự quét (TENANT) -> status = 'PENDING_OWNER' (chờ chủ hộ duyệt)
-    // Nếu do Chủ hộ đích thân quét hoặc Chủ hộ tự làm -> status = 'PENDING' (gửi thẳng BQL)
+    // Chỉ đánh dấu livenessVerified=true khi có challengeToken hợp lệ đã tiêu thụ một lần
+    let livenessVerified = false;
+    if (typeof challengeToken === 'string' && challengeToken.trim()) {
+      const challengeCheck = await consumeFaceChallengeDb(challengeToken);
+      livenessVerified = challengeCheck.ok;
+    }
+
+    const customComposite = validateDescriptor(body.descriptor);
+    const finalDescriptor = customComposite.valid
+      ? customComposite.vector
+      : computeAverageDescriptor([frontVec.vector, leftVec.vector, rightVec.vector, smileVec.vector]);
+
+    const validatedAngles = {
+      front: frontVec.vector,
+      left: leftVec.vector,
+      right: rightVec.vector,
+      smile: smileVec.vector,
+    };
+
     const isPendingOwner = isFamilyMemberSelfEnroll || (submittedByRole === 'TENANT' && session.role !== 'OWNER');
     const finalStatus = isPendingOwner ? 'PENDING_OWNER' : 'PENDING';
-    const finalDescriptor = (Array.isArray(body.descriptor) && body.descriptor.length === 128)
-      ? body.descriptor
-      : analysis.compositeDescriptor;
     const finalEmail = (email || session.email || '').toLowerCase();
     const finalFullName = fullName || existingUser.fullname || 'Cư Dân Skyline';
     const finalPhone = phone || existingUser.phone || '';
-    const finalFaceScore = typeof body.faceScore === 'number' ? body.faceScore : analysis.faceScore;
+    const finalFaceScore = typeof body.faceScore === 'number' ? body.faceScore : 95;
+    const enrolledAt = new Date().toISOString();
 
-    const faceProfile: EnrolledFaceProfile = {
-      userId,
-      fullName: finalFullName,
-      apartmentCode: targetApt,
-      phone: finalPhone,
-      email: finalEmail,
-      avatarUrl: existingUser.avatar_url || '',
-      samples: normalizedSamples,
-      descriptor: finalDescriptor,
-      descriptorsByAngle: body.descriptorsByAngle || analysis.descriptorsByAngle,
-      enrolledAt: new Date().toISOString(),
-      status: finalStatus,
-      confirmedByOwner: !isPendingOwner,
-      confirmedByOwnerAt: !isPendingOwner ? new Date().toISOString() : undefined,
-      faceScore: finalFaceScore,
-      livenessVerified: true,
-    };
-
-    // 2. Lưu trực tiếp vào bảng face_enrollments trên Supabase
     const { error: upsertErr } = await supabaseAdmin.from('face_enrollments').upsert({
       user_id: userId,
       auth_user_id: session.authUserId,
@@ -195,44 +223,43 @@ export async function POST(req: Request) {
       apartment_code: targetApt,
       avatar_url: existingUser.avatar_url || null,
       descriptor: finalDescriptor,
+      descriptor_model: DESCRIPTOR_MODEL,
       face_score: finalFaceScore,
       status: finalStatus,
-      enrolled_at: faceProfile.enrolledAt,
-      samples: normalizedSamples as any,
+      enrolled_at: enrolledAt,
+      samples: normalizedSamples,
       metadata: {
-        descriptorsByAngle: faceProfile.descriptorsByAngle || null,
+        descriptorsByAngle: validatedAngles,
         confirmedByOwner: !isPendingOwner,
-      } as any,
+        livenessVerified,
+      },
     });
     if (upsertErr) {
       throw new Error(`Không thể lưu hồ sơ FaceID vào Supabase: ${upsertErr.message}`);
     }
 
-    // 3. Cập nhật trạng thái FaceID trong ApartmentMember
     await updateApartmentMemberDb(targetApt, userId, {
       faceStatus: isPendingOwner ? 'Chờ Chủ Hộ Xác Nhận' : 'Đang Chờ BQL Phê Duyệt',
     });
 
-    // 4. Cập nhật User Profile
     await updateUserProfileDb(userId, {});
 
-    // 5. Nếu không phải chờ chủ hộ xác nhận (đã được Chủ hộ bảo lãnh), gửi thẳng BQL
     if (!isPendingOwner) {
       try {
         await submitEkycRequestDb({
           userId,
-          fullName: faceProfile.fullName,
+          fullName: finalFullName,
           roleLabel: existingUser?.role === 'OWNER' ? 'Chủ Hộ' : 'Cư Dân',
-          apartmentCode: faceProfile.apartmentCode,
-          phone: faceProfile.phone || '',
-          idCardNo: existingUser?.id_card_no || '067204000961',
-          idDate: existingUser?.id_date || '18/08/2022',
-          idPlace: existingUser?.id_place || 'Cục Cảnh sát QLHC về TTXH',
+          apartmentCode: targetApt,
+          phone: finalPhone,
+          idCardNo: existingUser?.id_card_no || '',
+          idDate: existingUser?.id_date || '',
+          idPlace: existingUser?.id_place || '',
           avatarUrl: existingUser?.avatar_url || '',
           idCardFrontUrl: existingUser?.cccd_front_url || '',
           idCardBackUrl: existingUser?.cccd_back_url || '',
           faceSamples: normalizedSamples,
-          faceScore: faceProfile.faceScore,
+          faceScore: finalFaceScore,
         });
       } catch (e) {
         console.warn('Sync ekyc request error:', e);
@@ -246,25 +273,23 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       message,
-      status: faceProfile.status,
+      status: finalStatus,
       profile: {
-        userId: faceProfile.userId,
-        fullName: faceProfile.fullName,
-        apartmentCode: faceProfile.apartmentCode,
-        enrolledAt: faceProfile.enrolledAt,
-        status: faceProfile.status,
-        confirmedByOwner: faceProfile.confirmedByOwner,
-        faceScore: faceProfile.faceScore,
-        livenessVerified: faceProfile.livenessVerified,
-        poseVarianceScore: analysis.poseVarianceScore,
-        samples: faceProfile.samples,
-        details: analysis.details,
+        userId,
+        fullName: finalFullName,
+        apartmentCode: targetApt,
+        status: finalStatus,
+        enrolledAt,
+        confirmedByOwner: !isPendingOwner,
+        faceScore: finalFaceScore,
+        livenessVerified,
+        descriptorModel: DESCRIPTOR_MODEL,
       },
     });
   } catch (error: unknown) {
-    console.error('Lỗi API face-enroll:', error);
+    console.error('Lỗi đăng ký FaceID API:', error);
     return NextResponse.json(
-      { success: false, message: (error instanceof Error ? error.message : String(error)) || 'Lỗi hệ thống khi lưu trữ mẫu FaceID.' },
+      { success: false, message: 'Lỗi máy chủ khi xử lý đăng ký sinh trắc học 4 góc độ.' },
       { status: 500 }
     );
   }

@@ -14,6 +14,8 @@ process.env.VNP_URL =
   process.env.VNP_URL || 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html';
 process.env.NEXT_PUBLIC_BASE_URL =
   process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+process.env.RESIDENT_CARD_SECRET =
+  process.env.RESIDENT_CARD_SECRET || 'TEST_RESIDENT_CARD_SECRET_AT_LEAST_32_CHARS_LONG';
 process.env.NEXT_PUBLIC_DEMO_MODE = 'false';
 
 vi.mock('server-only', () => ({}));

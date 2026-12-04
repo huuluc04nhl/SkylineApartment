@@ -7,9 +7,11 @@ const mockRequireAuth = vi.fn();
 const dbState = {
   ekyc: new Map<string, any>(),
   face: new Map<string, any>(),
+  challenges: new Map<string, any>(),
 };
 
-const sampleVector = Array.from({ length: 128 }, (_, i) => (i % 2 === 0 ? 0.8 : 0.2));
+const sampleVector = [1, ...Array(127).fill(0)];
+const sampleTurnVector = [Math.cos(0.15), Math.sin(0.15), ...Array(126).fill(0)];
 
 vi.mock('@/lib/server/auth', () => ({
   getAuthenticatedUser: () => mockGetAuthenticatedUser(),
@@ -146,6 +148,32 @@ vi.mock('@/lib/supabase/admin', () => ({
           }),
         };
       }
+      if (table === 'face_challenges') {
+        return {
+          insert: async (row: any) => {
+            dbState.challenges.set(row.jti, { ...row });
+            return { error: null };
+          },
+          update: (patch: any) => ({
+            eq: (_c: string, jti: string) => ({
+              is: () => ({
+                gt: () => ({
+                  select: () => ({
+                    maybeSingle: async () => {
+                      const existing = dbState.challenges.get(jti);
+                      if (existing && !existing.used_at) {
+                        Object.assign(existing, patch);
+                        return { data: { jti }, error: null };
+                      }
+                      return { data: null, error: null };
+                    },
+                  }),
+                }),
+              }),
+            }),
+          }),
+        };
+      }
       if (table === 'profiles') {
         return {
           select: () => ({
@@ -174,6 +202,7 @@ describe('e-KYC -> FaceID atomic status sync flow', () => {
   beforeEach(() => {
     dbState.ekyc.clear();
     dbState.face.clear();
+    dbState.challenges.clear();
     vi.clearAllMocks();
   });
 
@@ -181,6 +210,7 @@ describe('e-KYC -> FaceID atomic status sync flow', () => {
     const { POST: faceEnrollPost } = await import('@/app/api/user/face-enroll/route');
     const { POST: ekycPost } = await import('@/app/api/ekyc/route');
     const { POST: faceLoginPost } = await import('@/app/api/user/face-login/route');
+    const { issueFaceChallengeDb } = await import('@/lib/server/faceChallenge');
 
     // 1. TENANT enrolls FaceID -> PENDING_OWNER in face_enrollments
     mockGetAuthenticatedUser.mockResolvedValueOnce({
@@ -206,6 +236,12 @@ describe('e-KYC -> FaceID atomic status sync flow', () => {
           userId: 'user-tenant-1',
           apartmentCode: 'CH-06',
           descriptor: sampleVector,
+          descriptorsByAngle: {
+            front: sampleVector,
+            left: sampleTurnVector,
+            right: sampleTurnVector,
+            smile: sampleVector,
+          },
           samples: {
             front: makeSampleImg(1),
             left: makeSampleImg(2),
@@ -233,11 +269,16 @@ describe('e-KYC -> FaceID atomic status sync flow', () => {
     });
 
     // Unapproved -> face-login fails (401)
+    const ch1 = await issueFaceChallengeDb('tenant@skyline.vn');
     const loginBeforeApprove = await faceLoginPost(
       new Request('http://localhost/api/user/face-login', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-forwarded-for': '10.1.1.1' },
-        body: JSON.stringify({ faceVector: sampleVector }),
+        headers: { 'content-type': 'application/json', 'x-real-ip': '10.1.1.1' },
+        body: JSON.stringify({
+          identifier: 'tenant@skyline.vn',
+          challengeToken: ch1.challengeToken,
+          vectors: { front: sampleVector, turn: sampleTurnVector },
+        }),
       })
     );
     expect(loginBeforeApprove.status).toBe(401);
@@ -287,11 +328,16 @@ describe('e-KYC -> FaceID atomic status sync flow', () => {
     expect(dbState.face.get('user-tenant-1')?.status).toBe('APPROVED');
 
     // 4. Face-login now succeeds (200)
+    const ch2 = await issueFaceChallengeDb('tenant@skyline.vn');
     const loginAfterApprove = await faceLoginPost(
       new Request('http://localhost/api/user/face-login', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-forwarded-for': '10.1.1.2' },
-        body: JSON.stringify({ faceVector: sampleVector }),
+        headers: { 'content-type': 'application/json', 'x-real-ip': '10.1.1.2' },
+        body: JSON.stringify({
+          identifier: 'tenant@skyline.vn',
+          challengeToken: ch2.challengeToken,
+          vectors: { front: sampleVector, turn: sampleTurnVector },
+        }),
       })
     );
     expect(loginAfterApprove.status).toBe(200);
@@ -311,11 +357,16 @@ describe('e-KYC -> FaceID atomic status sync flow', () => {
     expect(revokeRes.status).toBe(200);
     expect(dbState.face.get('user-tenant-1')?.status).toBe('REVOKED');
 
+    const ch3 = await issueFaceChallengeDb('tenant@skyline.vn');
     const loginAfterRevoke = await faceLoginPost(
       new Request('http://localhost/api/user/face-login', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-forwarded-for': '10.1.1.3' },
-        body: JSON.stringify({ faceVector: sampleVector }),
+        headers: { 'content-type': 'application/json', 'x-real-ip': '10.1.1.3' },
+        body: JSON.stringify({
+          identifier: 'tenant@skyline.vn',
+          challengeToken: ch3.challengeToken,
+          vectors: { front: sampleVector, turn: sampleTurnVector },
+        }),
       })
     );
     expect(loginAfterRevoke.status).toBe(401);
