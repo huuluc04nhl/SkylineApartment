@@ -8,7 +8,7 @@ interface AuthContextType {
   currentUser: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (roleOrUsername: UserRole | string, password?: string, isOtpAuth?: boolean) => Promise<User | null>;
+  login: (roleOrUsername: UserRole | string, password?: string) => Promise<User | null>;
   faceLogin: (payload: {
     identifier: string;
     challengeToken: string;
@@ -61,7 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // 2. Login via Skyline Server API (Server sets HTTP-Only Cookie)
-  const login = async (roleOrUsername: UserRole | string, password?: string, isOtpAuth?: boolean): Promise<User | null> => {
+  const login = async (roleOrUsername: UserRole | string, password?: string): Promise<User | null> => {
     setIsLoading(true);
     try {
       // Map quick role to standard Skyline account if role string is provided
@@ -71,13 +71,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         usernameToSubmit = 'admin.demo@skyline.example.com';
       } else if (roleOrUsername === 'TECHNICIAN') {
         usernameToSubmit = 'tech01.demo@skyline.example.com';
+      } else if (roleOrUsername === 'RECEPTIONIST') {
+        usernameToSubmit = 'reception01.demo@skyline.example.com';
       } else if (roleOrUsername === 'OWNER') {
         usernameToSubmit = 'owner.ch06@skyline.example.com';
       } else if (roleOrUsername === 'TENANT') {
         usernameToSubmit = 'tenant.ch06@skyline.example.com';
       }
 
-      const res = await skylineLogin(usernameToSubmit, pwdToSubmit, isOtpAuth);
+      const res = await skylineLogin(usernameToSubmit, pwdToSubmit);
       if (res.success && res.user) {
         const u = res.user as any as User;
         setCurrentUser(u);
@@ -143,7 +145,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Permission Matrix strictly complying with SRS specifications
+  // Permission Matrix aligned with Graduation Thesis specifications
   const canAccess = (feature: 'FINANCE' | 'VOTING' | 'MANAGE_MEMBERS' | 'ADMIN_CORE' | 'SMART_HOME_WRITE' | 'CREATE_TICKET' | 'BOOK_FACILITY') => {
     if (!currentUser) return false;
 
@@ -151,13 +153,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       case 'ADMIN_CORE':
         return currentUser.role === 'ADMIN';
       case 'FINANCE':
-        // Only Owner has financial rights according to SRS section 2.3
-        return currentUser.role === 'OWNER';
+        // Both Owner and Tenant/Family can view & pay apartment bills
+        return currentUser.role === 'OWNER' || currentUser.role === 'TENANT';
       case 'VOTING':
-        // Only Owner has legal voting rights according to SRS section 2.3
-        return currentUser.role === 'OWNER';
+        // Owner can vote on all polls; Tenant can vote on polls where is_owner_only = false
+        return currentUser.role === 'OWNER' || currentUser.role === 'TENANT';
       case 'MANAGE_MEMBERS':
-        // Only Owner has autonomy to add/remove members according to SRS section 2.3
+        // Exclusively for Apartment Owner
         return currentUser.role === 'OWNER';
       case 'SMART_HOME_WRITE':
         return currentUser.role === 'OWNER' || currentUser.role === 'TENANT';

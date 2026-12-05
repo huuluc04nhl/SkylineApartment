@@ -36,7 +36,7 @@ async function callGemini(
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
       const payload = {
         contents: [
           {
@@ -52,7 +52,10 @@ async function callGemini(
 
       const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': GEMINI_API_KEY,
+        },
         body: JSON.stringify(payload),
         signal: controller.signal,
       });
@@ -105,7 +108,7 @@ async function callGeminiVision(
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
       const payload = {
         contents: [
           {
@@ -125,7 +128,10 @@ async function callGeminiVision(
 
       const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': GEMINI_API_KEY,
+        },
         body: JSON.stringify(payload),
         signal: controller.signal,
       });
@@ -383,6 +389,12 @@ Trả về chính xác theo format JSON sau (không có markdown, không giải 
     // 1. ACTION: AI GIÁM ĐỊNH ẢNH NGHIỆM THU KTV (CHỐNG ẢNH GIẢ & PHÂN LOẠI XỬ LÝ)
     // ──────────────────────────────────────────────────────────────
     if (action === 'VERIFY_RESOLUTION_IMAGE') {
+      if (guard.session.role !== 'ADMIN' && guard.session.role !== 'TECHNICIAN') {
+        return NextResponse.json(
+          { success: false, error: 'Chỉ Ban Quản Lý hoặc Kỹ thuật viên mới được sử dụng tính năng thẩm định ảnh nghiệm thu.' },
+          { status: 403 }
+        );
+      }
       const { ticketId, afterImage, beforeImage, issueDescription, area: locArea, technicianNotes } = body;
 
       if (!afterImage) {
@@ -572,6 +584,12 @@ Chỉ trả về nội dung đã viết lại, không giải thích thêm hay d�
     // 4. ACTION: AI SOẠN THẢO MẪU PHẢN HỒI CHÍNH THỨC TỪ BQL
     // ──────────────────────────────────────────────────────────────
     if (action === 'GENERATE_ADMIN_REPLY') {
+      if (guard.session.role !== 'ADMIN') {
+        return NextResponse.json(
+          { success: false, error: 'Chỉ Ban Quản Lý mới có quyền soạn mẫu phản hồi quản trị.' },
+          { status: 403 }
+        );
+      }
       const resident = residentName || 'Quý cư dân';
       const apt = aptCode ? `căn hộ ${aptCode}` : 'căn hộ';
       const eng = body.engineerName ? `KTV ${body.engineerName}` : '';

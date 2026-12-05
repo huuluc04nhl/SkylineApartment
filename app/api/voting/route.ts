@@ -16,7 +16,17 @@ export async function GET() {
     if (!guard.ok) return guard.response;
 
     const topics = await listVotingTopicsDb();
-    return NextResponse.json({ success: true, topics });
+    const isAdmin = guard.session.role === 'ADMIN';
+    const myApt = (guard.session.apartment_code || '').trim().toUpperCase();
+    const scopedTopics = isAdmin
+      ? topics
+      : topics.map((t) => ({
+          ...t,
+          voters: myApt
+            ? t.voters.filter((v) => v.aptCode.trim().toUpperCase() === myApt)
+            : [],
+        }));
+    return NextResponse.json({ success: true, topics: scopedTopics });
   } catch (error: unknown) {
     return NextResponse.json(
       { success: false, message: (error instanceof Error ? error.message : String(error)) || 'Lỗi tải danh sách biểu quyết.' },
@@ -31,13 +41,13 @@ export async function POST(req: Request) {
     const isVoteAction = body.action === 'VOTE' || (Boolean(body.topicId && body.optionId) && !body.title);
 
     if (isVoteAction) {
-      const guard = await requireAuth(['OWNER']);
+      const guard = await requireAuth(['OWNER', 'TENANT']);
       if (!guard.ok) return guard.response;
 
       const aptCode = (guard.session.apartment_code || '').trim().toUpperCase();
       if (!aptCode) {
         return NextResponse.json(
-          { success: false, message: 'Tài khoản chủ hộ chưa được gán mã căn hộ.' },
+          { success: false, message: 'Tài khoản cư dân chưa được gán mã căn hộ.' },
           { status: 400 }
         );
       }
@@ -55,7 +65,8 @@ export async function POST(req: Request) {
         topicId,
         userId: guard.session.profile.id,
         aptCode,
-        voterName: guard.session.profile.fullname || guard.session.profile.full_name || 'Chủ hộ',
+        voterName: guard.session.profile.fullname || guard.session.profile.full_name || 'Cư dân',
+        voterRole: guard.session.role,
         optionId,
       });
 

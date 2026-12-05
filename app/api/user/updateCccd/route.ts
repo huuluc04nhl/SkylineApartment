@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/server/auth';
 import { updateUserProfileDb } from '@/lib/server/userDb';
+import { submitEkycRequestDb } from '@/lib/server/ekycDb';
+import { validateSafeImageInput } from '@/lib/server/postgrestSafe';
 
 function normalizeDate(d?: string): string {
   if (!d) return '';
@@ -32,6 +34,15 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { front, back, number, date, place, fullName, fullname, dob, gender, pob } = body;
 
+    const frontCheck = validateSafeImageInput(front);
+    if (!frontCheck.ok) {
+      return NextResponse.json({ success: false, message: frontCheck.message }, { status: 400 });
+    }
+    const backCheck = validateSafeImageInput(back);
+    if (!backCheck.ok) {
+      return NextResponse.json({ success: false, message: backCheck.message }, { status: 400 });
+    }
+
     const cleanNumber = (number || '').replace(/\D/g, '').slice(0, 12);
     const cleanDate = normalizeDate(date);
     const cleanPlace = (place || 'Cục Cảnh sát QLHC về TTXH').trim();
@@ -43,8 +54,8 @@ export async function POST(req: Request) {
       id_card_no: cleanNumber || undefined,
       id_date: cleanDate || undefined,
       id_place: cleanPlace,
-      cccd_front_url: front || undefined,
-      cccd_back_url: back || undefined,
+      cccd_front_url: frontCheck.value || undefined,
+      cccd_back_url: backCheck.value || undefined,
     };
 
     if (resolvedName) {
@@ -60,19 +71,44 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, message: 'Không tìm thấy hồ sơ người dùng.' }, { status: 404 });
     }
 
+    const reviewStatus = session.role === 'TENANT' ? 'PENDING_OWNER' : 'PENDING';
+    if (session.apartment_code && cleanNumber) {
+      try {
+        await submitEkycRequestDb({
+          userId: session.profile.id,
+          fullName: resolvedName || updated.fullname || 'Cư Dân Skyline',
+          roleLabel: session.role === 'OWNER' ? 'Chủ Hộ' : 'Người Nhà / Khách Thuê',
+          apartmentCode: session.apartment_code,
+          phone: updated.phone || '',
+          email: updated.email,
+          idCardNo: cleanNumber,
+          idDate: cleanDate || undefined,
+          idPlace: cleanPlace,
+          dob: cleanDob || undefined,
+          pob: pob?.trim() || undefined,
+          avatarUrl: updated.avatar_url || '',
+          idCardFrontUrl: frontCheck.value || updated.cccd_front_url || '',
+          idCardBackUrl: backCheck.value || updated.cccd_back_url || '',
+          status: reviewStatus,
+        });
+      } catch (ekycErr) {
+        console.warn('Sync eKYC submission on updateCccd error:', ekycErr);
+      }
+    }
+
     return NextResponse.json({
       success: true,
-      message: 'Cập nhật căn cước công dân 2 mặt e-KYC thành công',
+      message: 'Đã lưu thông tin CCCD 2 mặt và chuyển hồ sơ chờ xác minh e-KYC.',
       user: updated,
       cccd: {
         number: updated.id_number,
         date: updated.id_date,
         place: updated.id_place,
-        front_url: front || updated.cccd_front_url,
-        back_url: back || updated.cccd_back_url,
-        status: 'VERIFIED',
+        front_url: frontCheck.value || updated.cccd_front_url,
+        back_url: backCheck.value || updated.cccd_back_url,
+        status: reviewStatus,
         ocr_engine: 'AI Dual-Side Vision Parser',
-        verified_at: new Date().toISOString(),
+        verified_at: null,
       },
     });
   } catch (error) {

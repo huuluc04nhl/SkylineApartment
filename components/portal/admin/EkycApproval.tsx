@@ -96,26 +96,26 @@ export default function EkycApproval() {
   const handleApprove = async (id: string, name: string) => {
     setIsProcessing(true);
     try {
-      // 1. Gửi API đồng bộ server
-      let apiMsg = '';
-      try {
-        const res = await fetch('/api/ekyc', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'APPROVE',
-            id,
-            approverName: 'VinHomes Manager',
-          }),
+      const res = await fetch('/api/ekyc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'APPROVE',
+          id,
+          approverName: 'Ban Quản Lý Skyline',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setActionNotice({
+          type: 'error',
+          message: data?.message || `Không thể phê duyệt hồ sơ e-KYC (HTTP ${res.status}).`,
         });
-        const data = await res.json();
-        apiMsg = data.message || '';
-      } catch (e) {
-        console.warn('API approve error:', e);
+        setTimeout(() => setActionNotice(null), 4000);
+        return;
       }
 
-      // 2. Cập nhật local storage
-      const updated = approveEkycRequest(id, 'VinHomes Manager');
+      const updated = approveEkycRequest(id, 'Ban Quản Lý Skyline');
       if (updated) {
         updateEnrolledFaceStatus(updated.userId, 'ACTIVE');
         if (updated.phone) updateEnrolledFaceStatus(updated.phone, 'ACTIVE');
@@ -124,13 +124,18 @@ export default function EkycApproval() {
       await refreshList();
       setActionNotice({
         type: 'success',
-        message: apiMsg || `Đã phê duyệt hồ sơ e-KYC của ${name} & Kích hoạt quyền FaceID thành công!`
+        message: data.message || `Đã phê duyệt hồ sơ e-KYC của ${name} & Kích hoạt quyền FaceID thành công!`,
       });
-      // Giữ modal mở và cập nhật trực tiếp sang trạng thái ĐÃ DUYỆT để BQL kiểm tra kết quả ngay
-      if (inspectingRequest?.id === id && updated) {
-        setInspectingRequest(updated);
+      if (inspectingRequest?.id === id) {
+        setInspectingRequest(data.ekyc || updated || inspectingRequest);
         setJustApprovedId(id);
       }
+      setTimeout(() => setActionNotice(null), 4000);
+    } catch (e) {
+      setActionNotice({
+        type: 'error',
+        message: e instanceof Error ? e.message : 'Lỗi kết nối máy chủ khi phê duyệt hồ sơ e-KYC.',
+      });
       setTimeout(() => setActionNotice(null), 4000);
     } finally {
       setIsProcessing(false);
@@ -142,27 +147,27 @@ export default function EkycApproval() {
     if (!rejectingId) return;
     setIsProcessing(true);
     try {
-      // 1. Gửi API đồng bộ server
-      let apiMsg = '';
-      try {
-        const res = await fetch('/api/ekyc', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'REJECT',
-            id: rejectingId,
-            reason: rejectionReason,
-            approverName: 'VinHomes Manager',
-          }),
+      const res = await fetch('/api/ekyc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'REJECT',
+          id: rejectingId,
+          reason: rejectionReason,
+          approverName: 'Ban Quản Lý Skyline',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setActionNotice({
+          type: 'error',
+          message: data?.message || `Không thể từ chối hồ sơ e-KYC (HTTP ${res.status}).`,
         });
-        const data = await res.json();
-        apiMsg = data.message || '';
-      } catch (e) {
-        console.warn('API reject error:', e);
+        setTimeout(() => setActionNotice(null), 4000);
+        return;
       }
 
-      // 2. Cập nhật local storage
-      const updated = rejectEkycRequest(rejectingId, rejectionReason, 'VinHomes Manager');
+      const updated = rejectEkycRequest(rejectingId, rejectionReason, 'Ban Quản Lý Skyline');
       if (updated) {
         updateEnrolledFaceStatus(updated.userId, 'REVOKED');
         if (updated.phone) updateEnrolledFaceStatus(updated.phone, 'REVOKED');
@@ -171,12 +176,18 @@ export default function EkycApproval() {
       await refreshList();
       setActionNotice({
         type: 'error',
-        message: apiMsg || `Đã từ chối hồ sơ e-KYC: ${rejectionReason}`
+        message: data.message || `Đã từ chối hồ sơ e-KYC: ${rejectionReason}`,
       });
-      if (inspectingRequest?.id === rejectingId && updated) {
-        setInspectingRequest(updated);
+      if (inspectingRequest?.id === rejectingId) {
+        setInspectingRequest(data.ekyc || updated || inspectingRequest);
       }
       setRejectingId(null);
+      setTimeout(() => setActionNotice(null), 4000);
+    } catch (e) {
+      setActionNotice({
+        type: 'error',
+        message: e instanceof Error ? e.message : 'Lỗi kết nối máy chủ khi từ chối hồ sơ e-KYC.',
+      });
       setTimeout(() => setActionNotice(null), 4000);
     } finally {
       setIsProcessing(false);
@@ -188,25 +199,27 @@ export default function EkycApproval() {
     if (!revokingId) return;
     setIsProcessing(true);
     try {
-      let apiMsg = '';
-      try {
-        const res = await fetch('/api/ekyc', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'REVOKE',
-            id: revokingId,
-            reason: revokeReason,
-            approverName: 'VinHomes Manager',
-          }),
+      const res = await fetch('/api/ekyc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'REVOKE',
+          id: revokingId,
+          reason: revokeReason,
+          approverName: 'Ban Quản Lý Skyline',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setActionNotice({
+          type: 'error',
+          message: data?.message || `Không thể thu hồi quyền hồ sơ e-KYC (HTTP ${res.status}).`,
         });
-        const data = await res.json();
-        apiMsg = data.message || '';
-      } catch (e) {
-        console.warn('API revoke error:', e);
+        setTimeout(() => setActionNotice(null), 4000);
+        return;
       }
 
-      const updated = rejectEkycRequest(revokingId, revokeReason, 'VinHomes Manager');
+      const updated = rejectEkycRequest(revokingId, revokeReason, 'Ban Quản Lý Skyline');
       if (updated) {
         updateEnrolledFaceStatus(updated.userId, 'REVOKED');
         if (updated.phone) updateEnrolledFaceStatus(updated.phone, 'REVOKED');
@@ -215,12 +228,18 @@ export default function EkycApproval() {
       await refreshList();
       setActionNotice({
         type: 'error',
-        message: apiMsg || `Đã thu hồi quyền ra vào FaceID của hồ sơ.`
+        message: data.message || `Đã thu hồi quyền ra vào FaceID của hồ sơ.`,
       });
-      if (inspectingRequest?.id === revokingId && updated) {
-        setInspectingRequest(updated);
+      if (inspectingRequest?.id === revokingId) {
+        setInspectingRequest(data.ekyc || updated || inspectingRequest);
       }
       setRevokingId(null);
+      setTimeout(() => setActionNotice(null), 4000);
+    } catch (e) {
+      setActionNotice({
+        type: 'error',
+        message: e instanceof Error ? e.message : 'Lỗi kết nối máy chủ khi thu hồi hồ sơ e-KYC.',
+      });
       setTimeout(() => setActionNotice(null), 4000);
     } finally {
       setIsProcessing(false);

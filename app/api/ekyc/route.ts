@@ -59,22 +59,26 @@ export async function POST(req: Request) {
 
     let sessionRole: string | undefined;
     let sessionApt: string | null = null;
+    let sessionProfileId = '';
 
     if (action === 'APPROVE' || action === 'REJECT' || action === 'REVOKE') {
       const adminGuard = await requireAuth(['ADMIN']);
       if (!adminGuard.ok) return adminGuard.response;
       sessionRole = adminGuard.session.role;
       sessionApt = adminGuard.session.apartment_code;
+      sessionProfileId = adminGuard.session.profile.id;
     } else if (action === 'CONFIRM_BY_OWNER') {
       const ownerGuard = await requireAuth(['ADMIN', 'OWNER']);
       if (!ownerGuard.ok) return ownerGuard.response;
       sessionRole = ownerGuard.session.role;
       sessionApt = ownerGuard.session.apartment_code;
+      sessionProfileId = ownerGuard.session.profile.id;
     } else {
       const userGuard = await requireAuth(['ADMIN', 'OWNER', 'TENANT']);
       if (!userGuard.ok) return userGuard.response;
       sessionRole = userGuard.session.role;
       sessionApt = userGuard.session.apartment_code;
+      sessionProfileId = userGuard.session.profile.id;
     }
 
     // 1. Resident Submits e-KYC
@@ -102,7 +106,7 @@ export async function POST(req: Request) {
       const resolvedApt = (
         sessionRole === 'ADMIN'
           ? apartmentCode
-          : sessionApt || apartmentCode
+          : sessionApt
       )?.trim();
 
       if (!resolvedApt) {
@@ -118,11 +122,17 @@ export async function POST(req: Request) {
       const serverBio = verifyFaceWithCccd(faceSource, idCardFrontUrl || '');
       const verifiedServerScore = !serverBio.isSimulation ? serverBio.similarity : 0;
 
-      const isPendingOwner = isFamilyMemberSelfEnroll || (submittedByRole === 'TENANT');
+      const isPendingOwner =
+        sessionRole === 'TENANT' ||
+        Boolean(isFamilyMemberSelfEnroll && sessionRole !== 'OWNER' && sessionRole !== 'ADMIN');
       const targetStatus = isPendingOwner ? 'PENDING_OWNER' : 'PENDING';
+      const effectiveUserId =
+        sessionRole === 'TENANT'
+          ? sessionProfileId || phone
+          : userId || sessionProfileId || phone;
 
       const newRequest = await submitEkycRequestDb({
-        userId: userId || phone,
+        userId: effectiveUserId,
         fullName,
         roleLabel,
         apartmentCode: resolvedApt,
@@ -145,12 +155,12 @@ export async function POST(req: Request) {
 
       // Synchronize apartment member face status
       try {
-        await updateApartmentMemberDb(resolvedApt, userId || phone, {
+        await updateApartmentMemberDb(resolvedApt, effectiveUserId, {
           faceStatus: isPendingOwner ? 'Chờ Chủ Hộ Xác Nhận' : 'Đang Chờ BQL Phê Duyệt',
           avatarUrl: avatarUrl,
           idCard: idCardNo,
         });
-        await updateEnrolledFaceStatusDb(userId || phone, targetStatus);
+        await updateEnrolledFaceStatusDb(effectiveUserId, targetStatus);
       } catch (memErr) {
         console.warn('Sync member face status on submit error:', memErr);
       }
@@ -191,7 +201,7 @@ export async function POST(req: Request) {
     // 2. BQL Approves e-KYC (cập nhật đồng thời ekyc_submissions + face_enrollments trong 1 RPC transaction)
     if (action === 'APPROVE') {
       const { id, approverName } = body;
-      const approved = await approveEkycRequestDb(id, approverName || 'VinHomes Manager');
+      const approved = await approveEkycRequestDb(id, approverName || 'Ban Quản Lý Skyline');
       if (!approved) {
         return NextResponse.json({ success: false, message: 'Không tìm thấy hồ sơ e-KYC' }, { status: 404 });
       }
@@ -257,7 +267,7 @@ export async function POST(req: Request) {
       const revoked = await revokeEkycRequestDb(
         id,
         reason || 'Ban Quản Lý đã tạm khóa / thu hồi quyền ra vào FaceID theo quy định vận hành.',
-        approverName || 'VinHomes Manager'
+        approverName || 'Ban Quản Lý Skyline'
       );
       if (!revoked) {
         return NextResponse.json({ success: false, message: 'Không tìm thấy hồ sơ e-KYC' }, { status: 404 });

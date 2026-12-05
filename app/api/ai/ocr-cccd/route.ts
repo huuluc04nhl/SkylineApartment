@@ -115,10 +115,11 @@ export async function POST(req: NextRequest) {
     // 3. Fallback: Nhận diện chữ trực tiếp trên ảnh thẻ qua OCR dự phòng
     try {
       let worker;
+      const workerOpts = { cachePath: '/tmp' };
       try {
-        worker = await createWorker(['vie', 'eng']);
+        worker = await createWorker(['vie', 'eng'], 1, workerOpts);
       } catch {
-        worker = await createWorker('eng');
+        worker = await createWorker('eng', 1, workerOpts);
       }
 
       let parsedFront: any = {};

@@ -129,6 +129,9 @@ describe('Auth & Login route security', () => {
         return {
           select: () => ({
             eq: async () => ({ data: [], error: null }),
+            or: () => ({
+              maybeSingle: async () => ({ data: null, error: null }),
+            }),
           }),
         };
       }

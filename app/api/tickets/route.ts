@@ -81,7 +81,7 @@ function actorMeta(session: {
  */
 export async function GET(req: Request) {
   try {
-    const guard = await requireAuth(['ADMIN', 'TECHNICIAN', 'OWNER', 'TENANT', 'RECEPTIONIST']);
+    const guard = await requireAuth(['ADMIN', 'TECHNICIAN', 'OWNER', 'TENANT']);
     if (!guard.ok) return guard.response;
 
     const { searchParams } = new URL(req.url);
@@ -100,7 +100,12 @@ export async function GET(req: Request) {
 
     let tickets = allTickets;
     if (guard.session.role === 'TECHNICIAN') {
-      const myTech = technicians.find((t) => t.phone === guard.session.profile.phone || t.email === guard.session.email);
+      const sessDigits = (guard.session.profile.phone || '').replace(/\D/g, '');
+      const myTech = technicians.find(
+        (t) =>
+          (sessDigits && (t.phone || '').replace(/\D/g, '') === sessDigits) ||
+          (guard.session.email && t.email?.toLowerCase() === guard.session.email.toLowerCase())
+      );
       tickets = myTech
         ? allTickets.filter((t) => t.assigned_technician_id === myTech.id)
         : [];
@@ -275,7 +280,7 @@ export async function POST(req: Request) {
         const updated = await updateTicketDb(existing.id, {
           admin_reply: String(replyText).trim(),
           admin_replied_at: now,
-          admin_replied_by: adminName || actor.actorName || 'VinHomes Manager',
+          admin_replied_by: adminName || actor.actorName || 'Ban Quản Lý Skyline',
           assigned_technician_name: engineername?.trim() || existing.assigned_technician || null,
           ...(shouldCloseInquiry
             ? { status: decision.nextStatus, resolved_at: existing.resolved_at || now }
@@ -312,27 +317,51 @@ export async function POST(req: Request) {
     const createActor = actorMeta(createGuard.session);
 
     if (action === 'CREATE' && ticket) {
-      const safeTicket = isAdmin
-        ? ticket
-        : {
-            ...ticket,
-            apt_code: createGuard.session.apartment_code || ticket.apt_code,
-            resident_name: createGuard.session.profile.fullname || ticket.resident_name,
-            resident_phone: createGuard.session.profile.phone || ticket.resident_phone,
-          };
-      const inserted = await insertTicketDb(safeTicket);
+      if (isAdmin) {
+        const inserted = await insertTicketDb(ticket);
+        await insertTicketEventDb({
+          ticketId: inserted.id,
+          eventType: 'CREATED',
+          oldStatus: null,
+          newStatus: inserted.status,
+          ...createActor,
+          note: 'Tạo phiếu hỗ trợ',
+        });
+        return NextResponse.json({
+          success: true,
+          message: 'Tạo phiếu thành công',
+          ticket: inserted,
+        });
+      }
+
+      const residentApt = (createGuard.session.apartment_code || '').trim();
+      if (!residentApt) {
+        return NextResponse.json({ success: false, message: 'Tài khoản cư dân chưa được gán căn hộ.' }, { status: 400 });
+      }
+      const residentContent = String(ticket.content || content || '').trim();
+      if (!residentContent) {
+        return NextResponse.json({ success: false, message: 'Nội dung phiếu không được để trống' }, { status: 400 });
+      }
+      const createdFromResident = await createTicketFromFormDb({
+        apt_code: residentApt,
+        resident_name: createGuard.session.profile.fullname || 'Cư Dân Skyline',
+        resident_phone: createGuard.session.profile.phone || '',
+        content: residentContent,
+        ai_category: String(ticket.ai_category || service || 'Khác'),
+        before_image: typeof ticket.before_image === 'string' ? ticket.before_image : undefined,
+      });
       await insertTicketEventDb({
-        ticketId: inserted.id,
+        ticketId: createdFromResident.id,
         eventType: 'CREATED',
         oldStatus: null,
-        newStatus: inserted.status,
+        newStatus: createdFromResident.status,
         ...createActor,
         note: 'Tạo phiếu hỗ trợ',
       });
       return NextResponse.json({
         success: true,
         message: 'Tạo phiếu thành công',
-        ticket: inserted,
+        ticket: createdFromResident,
       });
     }
 

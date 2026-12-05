@@ -1,5 +1,6 @@
 import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { sanitizePostgrestValue } from '@/lib/server/postgrestSafe';
 import type { Database } from '@/lib/supabase/database.types';
 import type { EkycRequest, EkycStatus } from '@/lib/ekycStore';
 
@@ -44,7 +45,7 @@ export async function listEkycSubmissionsDb(): Promise<EkycRequest[]> {
 }
 
 export async function getEkycForUserDb(userIdOrPhone: string): Promise<EkycRequest | null> {
-  const clean = userIdOrPhone.trim();
+  const clean = sanitizePostgrestValue(userIdOrPhone);
   if (!clean) return null;
   const { data, error } = await supabaseAdmin
     .from('ekyc_submissions')
@@ -134,7 +135,7 @@ export async function transitionEkycAndFaceRpcDb(params: {
     p_ekyc_id: params.ekycId ?? undefined,
     p_target_user: params.targetUser ?? undefined,
     p_actor_apt: params.actorApt ?? undefined,
-    p_approver_name: params.approverName ?? 'VinHomes Manager',
+    p_approver_name: params.approverName ?? 'Ban Quản Lý Skyline',
     p_reason: params.reason ?? undefined,
   });
 
@@ -168,7 +169,7 @@ export async function confirmEkycByOwnerDb(
 
 export async function approveEkycRequestDb(
   id: string,
-  approverName: string = 'VinHomes Manager'
+  approverName: string = 'Ban Quản Lý Skyline'
 ): Promise<EkycRequest | null> {
   return transitionEkycAndFaceRpcDb({
     action: 'APPROVE',
@@ -180,7 +181,7 @@ export async function approveEkycRequestDb(
 export async function rejectEkycRequestDb(
   id: string,
   reason: string,
-  approverName: string = 'VinHomes Manager'
+  approverName: string = 'Ban Quản Lý Skyline'
 ): Promise<EkycRequest | null> {
   return transitionEkycAndFaceRpcDb({
     action: 'REJECT',
@@ -193,7 +194,7 @@ export async function rejectEkycRequestDb(
 export async function revokeEkycRequestDb(
   id: string,
   reason: string,
-  approverName: string = 'VinHomes Manager'
+  approverName: string = 'Ban Quản Lý Skyline'
 ): Promise<EkycRequest | null> {
   return transitionEkycAndFaceRpcDb({
     action: 'REVOKE',
@@ -207,7 +208,7 @@ export async function updateEnrolledFaceStatusDb(
   userIdOrPhone: string,
   status: 'ACTIVE' | 'APPROVED' | 'PENDING' | 'PENDING_OWNER' | 'REVOKED'
 ): Promise<void> {
-  const clean = userIdOrPhone.trim();
+  const clean = sanitizePostgrestValue(userIdOrPhone);
   if (!clean) return;
   const dbStatus = status === 'ACTIVE' ? 'APPROVED' : status;
   await supabaseAdmin

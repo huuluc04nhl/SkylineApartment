@@ -133,11 +133,14 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
     let redirectTab = 'resident-home';
 
     if (role === 'ADMIN') {
-      roleNotice = `${t('Chào mừng Quản trị viên')}: VinHomes Manager`;
+      roleNotice = `${t('Chào mừng Quản trị viên')}: Ban Quản Lý Skyline`;
       redirectTab = 'admin-dashboard';
     } else if (role === 'TECHNICIAN') {
       roleNotice = `${t('Chào mừng Kỹ thuật viên')}: ${name}`;
       redirectTab = 'admin-kanban';
+    } else if (role === 'RECEPTIONIST') {
+      roleNotice = `${t('Chào mừng Lễ tân')}: ${name}`;
+      redirectTab = 'admin-visitors';
     } else if (role === 'OWNER') {
       roleNotice = `${t('Chào mừng Chủ hộ')} ${apt ? `${apt}: ` : ''}${name}`;
       redirectTab = 'resident-home';

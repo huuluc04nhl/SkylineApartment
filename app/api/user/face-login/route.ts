@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { sanitizePostgrestValue } from '@/lib/server/postgrestSafe';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { findUserByIdentifierDb } from '@/lib/server/userDb';
 import { checkRateLimit, resetRateLimit, getClientIp } from '@/lib/server/rateLimit';
@@ -150,22 +151,24 @@ export async function POST(req: Request) {
       );
     }
 
-    // 5. Chỉ lấy hồ sơ APPROVED của đúng user và đúng descriptor_model chuẩn neural
-    const { data: rows, error: fetchError } = await supabaseAdmin
+    // 5. Chỉ lấy hồ sơ APPROVED của đúng user và đúng descriptor_model chuẩn neural (không tải cột samples nặng)
+    const safeId = sanitizePostgrestValue(profileRow.id);
+    const safeLegacy = profileRow.legacy_user_id ? sanitizePostgrestValue(profileRow.legacy_user_id) : '';
+    const orExpr = safeLegacy
+      ? `user_id.eq.${safeId},auth_user_id.eq.${safeId},user_id.eq.${safeLegacy}`
+      : `user_id.eq.${safeId},auth_user_id.eq.${safeId}`;
+
+    const { data: candidateRow, error: fetchError } = await supabaseAdmin
       .from('face_enrollments')
-      .select('*')
-      .eq('status', 'APPROVED');
+      .select('user_id, auth_user_id, avatar_url, status, descriptor, descriptor_model, metadata')
+      .or(orExpr)
+      .maybeSingle();
 
     if (fetchError) {
       throw new Error(`Lỗi truy vấn face_enrollments: ${fetchError.message}`);
     }
 
-    const userEnrollment = (rows || []).find(
-      (r) =>
-        r.auth_user_id === profileRow.id ||
-        r.user_id === profileRow.id ||
-        (profileRow.legacy_user_id && r.user_id === profileRow.legacy_user_id)
-    );
+    const userEnrollment = candidateRow?.status === 'APPROVED' ? candidateRow : null;
 
     if (!userEnrollment || userEnrollment.descriptor_model !== DESCRIPTOR_MODEL) {
       logFailedAttempt(ip, 'ENROLLMENT_MISSING_OR_LEGACY_MODEL', {

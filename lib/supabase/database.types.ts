@@ -988,6 +988,7 @@ export type Database = {
       facility_bookings: {
         Row: {
           apartment_code: string
+          booker_auth_id: string | null
           booker_id: string | null
           booker_name: string
           booking_date: string
@@ -1007,6 +1008,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           apartment_code: string
+          booker_auth_id?: string | null
           booker_id?: string | null
           booker_name: string
           booking_date: string
@@ -1025,6 +1027,7 @@ export type Database = {
         }
         Update: {
           apartment_code?: string
+          booker_auth_id?: string | null
           booker_id?: string | null
           booker_name?: string
           booking_date?: string
@@ -1789,82 +1792,6 @@ export type Database = {
             referencedColumns: ["apt_code"]
           },
         ]
-      }
-      survey_votes: {
-        Row: {
-          apartment_code: string
-          id: string
-          option_chosen: string
-          survey_id: string
-          voted_at: string | null
-          voter_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          apartment_code: string
-          id: string
-          option_chosen: string
-          survey_id: string
-          voted_at?: string | null
-          voter_id: string
-        }
-        Update: {
-          apartment_code?: string
-          id?: string
-          option_chosen?: string
-          survey_id?: string
-          voted_at?: string | null
-          voter_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "survey_votes_survey_id_fkey"
-            columns: ["survey_id"]
-            isOneToOne: false
-            referencedRelation: "surveys"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      surveys: {
-        Row: {
-          created_at: string | null
-          description: string
-          end_date: string | null
-          id: string
-          legal_type: string | null
-          quorum_percent: number | null
-          start_date: string | null
-          status: string | null
-          title: string
-          total_votes: number | null
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string | null
-          description: string
-          end_date?: string | null
-          id: string
-          legal_type?: string | null
-          quorum_percent?: number | null
-          start_date?: string | null
-          status?: string | null
-          title: string
-          total_votes?: number | null
-        }
-        Update: {
-          created_at?: string | null
-          description?: string
-          end_date?: string | null
-          id?: string
-          legal_type?: string | null
-          quorum_percent?: number | null
-          start_date?: string | null
-          status?: string | null
-          title?: string
-          total_votes?: number | null
-        }
-        Relationships: []
       }
       technicians: {
         Row: {

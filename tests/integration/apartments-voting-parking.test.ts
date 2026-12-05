@@ -60,12 +60,18 @@ vi.mock('@/lib/server/communityVotingDb', async (importOriginal) => {
       return topic;
     }),
     castVoteDb: vi.fn(async (params: any) => {
+      const topic = state.topics.get(params.topicId);
+      if (!topic) {
+        throw new actual.VoteValidationError('Không tìm thấy cuộc biểu quyết yêu cầu.', 404);
+      }
+      if ((topic.isOwnerOnly ?? true) && params.voterRole && params.voterRole !== 'OWNER') {
+        throw new actual.VoteValidationError('Cuộc biểu quyết này chỉ dành riêng cho Chủ hộ.', 403);
+      }
       const key = `${params.topicId}:${params.aptCode.toUpperCase()}`;
       if (state.votes.has(key)) {
         throw new actual.VoteConflictError(`Căn hộ ${params.aptCode} đã bỏ phiếu cho chủ đề này rồi.`);
       }
       state.votes.set(key, params);
-      const topic = state.topics.get(params.topicId);
       topic.voters.push({ aptCode: params.aptCode, voterName: params.voterName, optionId: params.optionId, votedAt: new Date().toISOString() });
       topic.totalVotes = topic.voters.length;
       return topic;
@@ -193,6 +199,50 @@ describe('Apartments, Voting & Parking API routes', () => {
       })
     );
     expect(secondVote.status).toBe(409);
+  });
+
+  it('enforces isOwnerOnly on voting: blocks TENANT when true (403) and allows TENANT when false (200)', async () => {
+    mockRequireAuth.mockResolvedValueOnce({
+      ok: true,
+      session: { authUserId: 'u-admin', role: 'ADMIN', apartment_code: null, profile: { fullname: 'Admin' } },
+    });
+    await votingPost(
+      new Request('http://localhost/api/voting', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          title: 'Bầu BQT (Chỉ Chủ hộ)',
+          description: 'Biểu quyết pháp lý',
+          isOwnerOnly: true,
+          deadline: '2027-12-31T23:59:59Z',
+          options: ['Phương án 1', 'Phương án 2'],
+        }),
+      })
+    );
+
+    mockRequireAuth.mockResolvedValue({
+      ok: true,
+      session: { authUserId: 'u-tenant', role: 'TENANT', apartment_code: 'CH-06', profile: { id: 'user-tenant-1', fullname: 'Người nhà' } },
+    });
+    const blockedTenant = await votingPost(
+      new Request('http://localhost/api/voting', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'VOTE', topicId: 'vote-test-1', optionId: 'opt-1' }),
+      })
+    );
+    expect(blockedTenant.status).toBe(403);
+
+    // Mở cuộc khảo sát chung (isOwnerOnly = false) -> TENANT được bỏ phiếu
+    state.topics.get('vote-test-1')!.isOwnerOnly = false;
+    const allowedTenant = await votingPost(
+      new Request('http://localhost/api/voting', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'VOTE', topicId: 'vote-test-1', optionId: 'opt-1' }),
+      })
+    );
+    expect(allowedTenant.status).toBe(200);
   });
 
   it('assigns parking slot for ADMIN (201) and rejects duplicate slot conflict (409)', async () => {

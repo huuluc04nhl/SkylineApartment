@@ -1,8 +1,22 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/guard';
-import { generateFacilityTicketCode } from '@/lib/facilityStore';
+import { supabaseAdmin } from '@/lib/supabase/admin';
+import {
+  FACILITY_LIMIT_RULES,
+  generateFacilityTicketCode,
+  isTimeSlotOverlap,
+} from '@/lib/facilityStore';
 
 export const dynamic = 'force-dynamic';
+
+const SERVER_FACILITY_HOURLY_DEPOSIT: Record<string, { perHour: boolean; unitAmount: number; pricingLabel: string }> = {
+  'fac-sauna': { perHour: true, unitAmount: 500_000, pricingLabel: '500.000 đ / giờ' },
+  'fac-bbq': { perHour: false, unitAmount: 600_000, pricingLabel: '600.000 đ / ca' },
+  'fac-sports-malibu': { perHour: true, unitAmount: 150_000, pricingLabel: '150.000 đ / giờ' },
+  'fac-cabana': { perHour: false, unitAmount: 0, pricingLabel: 'Miễn phí theo Thẻ cư dân' },
+  'fac-yoga': { perHour: false, unitAmount: 0, pricingLabel: 'Miễn phí theo Thẻ cư dân' },
+  'fac-multipurpose-lawn': { perHour: true, unitAmount: 200_000, pricingLabel: '200.000 đ / giờ' },
+};
 
 export async function GET(req: Request) {
   try {
@@ -16,7 +30,7 @@ export async function GET(req: Request) {
         ? requestedApt
         : guard.session.apartment_code || '__NONE__';
 
-    let query = guard.supabase
+    let query = supabaseAdmin
       .from('facility_bookings')
       .select('*, facilities(name)')
       .order('created_at', { ascending: false });
@@ -26,7 +40,7 @@ export async function GET(req: Request) {
     }
 
     const { data, error } = await query;
-    if (error) throw new Error(`Supabase facility_bookings select error: ${(error instanceof Error ? error.message : String(error))}`);
+    if (error) throw new Error(`Supabase facility_bookings select error: ${error.message}`);
 
     const bookings = (data || []).map((row: any) => ({
       id: row.id,
@@ -59,18 +73,72 @@ export async function POST(req: Request) {
     if (!guard.ok) return guard.response;
 
     const body = await req.json().catch(() => ({}));
-    if (!body.id || !body.facilityId) {
-      return NextResponse.json({ success: false, message: 'Thiếu thông tin đặt tiện ích.' }, { status: 400 });
+    const bookingId = String(body.id || `BK-${Date.now()}`).trim();
+    const facilityId = String(body.facilityId || '').trim();
+    if (!facilityId) {
+      return NextResponse.json({ success: false, message: 'Thiếu thông tin tiện ích cần đặt.' }, { status: 400 });
     }
 
     const aptCode = (
       guard.session.role === 'ADMIN'
         ? body.aptCode
         : guard.session.apartment_code
-    )?.trim();
+    )?.trim().toUpperCase();
     if (!aptCode) {
       return NextResponse.json({ success: false, message: 'Thiếu mã căn hộ hợp lệ.' }, { status: 400 });
     }
+
+    const bookingDate = String(body.bookingDate || new Date().toISOString().slice(0, 10)).slice(0, 10);
+    const timeSlot = String(body.timeSlot || '').trim();
+    if (!timeSlot) {
+      return NextResponse.json({ success: false, message: 'Vui lòng chọn khung giờ đặt lịch.' }, { status: 400 });
+    }
+
+    const durationHours = Math.min(8, Math.max(1, Math.floor(Number(body.durationHours) || 1)));
+    const limitRule = FACILITY_LIMIT_RULES[facilityId];
+    const maxGuests = limitRule?.maxGuests ?? 20;
+    const guestCount = Math.min(maxGuests, Math.max(1, Math.floor(Number(body.guestCount) || 1)));
+
+    // Kiểm tra trùng khung giờ & sức chứa trên DB thật
+    const { data: activeDayBookings, error: slotErr } = await supabaseAdmin
+      .from('facility_bookings')
+      .select('id, time_slot, status')
+      .eq('facility_id', facilityId)
+      .eq('booking_date', bookingDate)
+      .in('status', ['CONFIRMED', 'CHECKED_IN', 'PENDING']);
+
+    if (slotErr) throw new Error(`Supabase slot check error: ${slotErr.message}`);
+
+    const overlappingCount = (activeDayBookings || []).filter(
+      (b) => b.id !== bookingId && isTimeSlotOverlap(b.time_slot, timeSlot)
+    ).length;
+    const maxSlots = limitRule?.maxSlotsPerTime ?? 4;
+    if (overlappingCount >= maxSlots) {
+      return NextResponse.json(
+        { success: false, message: 'Khung giờ này đã kín chỗ, vui lòng chọn khung giờ khác.' },
+        { status: 409 }
+      );
+    }
+
+    // Kiểm tra booker_id trong public.users để không vi phạm khóa ngoại
+    let legacyBookerId: string | null = null;
+    const candidateLegacyId = guard.session.profile.id;
+    if (candidateLegacyId && candidateLegacyId !== guard.session.authUserId) {
+      const { data: uRow } = await supabaseAdmin
+        .from('users')
+        .select('id')
+        .eq('id', candidateLegacyId)
+        .maybeSingle();
+      legacyBookerId = uRow?.id ?? null;
+    }
+
+    const tariff = SERVER_FACILITY_HOURLY_DEPOSIT[facilityId];
+    const serverDeposit = tariff
+      ? tariff.perHour
+        ? tariff.unitAmount * durationHours
+        : tariff.unitAmount
+      : 0;
+    const serverPricing = tariff?.pricingLabel || 'Theo quy định tòa nhà';
 
     let ticketCode =
       typeof body.ticketCode === 'string' && /^FAC-[A-Z0-9-]+-[A-Z2-7]{8}$/i.test(body.ticketCode.trim())
@@ -78,24 +146,25 @@ export async function POST(req: Request) {
         : generateFacilityTicketCode(aptCode);
 
     for (let attempt = 0; attempt < 5; attempt++) {
-      const { data, error } = await guard.supabase
+      const { data, error } = await supabaseAdmin
         .from('facility_bookings')
         .upsert({
-          id: body.id,
+          id: bookingId,
           apartment_code: aptCode,
-          facility_id: body.facilityId,
-          booker_id: guard.session.authUserId,
-          booker_name: guard.session.profile.fullname || 'Cư Dân Skyline',
+          facility_id: facilityId,
+          booker_id: legacyBookerId,
+          booker_auth_id: guard.session.authUserId,
+          booker_name: guard.session.profile.fullname || guard.session.profile.full_name || 'Cư Dân Skyline',
           ticket_code: ticketCode,
-          booking_date: body.bookingDate || new Date().toISOString().slice(0, 10),
-          time_slot: body.timeSlot || '',
-          guest_count: body.guestCount ?? 1,
-          duration_hours: body.durationHours ?? 1,
-          deposit_amount: body.depositAmount ?? 0,
-          pricing: body.pricing || '',
-          payment_method: body.paymentMethod || null,
-          status: body.status || 'CONFIRMED',
-          notes: body.notes || null,
+          booking_date: bookingDate,
+          time_slot: timeSlot,
+          guest_count: guestCount,
+          duration_hours: durationHours,
+          deposit_amount: serverDeposit,
+          pricing: serverPricing,
+          payment_method: typeof body.paymentMethod === 'string' ? body.paymentMethod.slice(0, 100) : null,
+          status: 'CONFIRMED',
+          notes: typeof body.notes === 'string' ? body.notes.slice(0, 500) : null,
         })
         .select('*')
         .single();
@@ -109,9 +178,9 @@ export async function POST(req: Request) {
 
       const isUniqueViolation =
         (error as { code?: string }).code === '23505' ||
-        /duplicate key|unique constraint/i.test((error instanceof Error ? error.message : String(error)) || '');
+        /duplicate key|unique constraint/i.test(error.message || '');
       if (!isUniqueViolation || attempt === 4) {
-        throw new Error(`Supabase facility_bookings upsert error: ${(error instanceof Error ? error.message : String(error))}`);
+        throw new Error(`Supabase facility_bookings upsert error: ${error.message}`);
       }
       ticketCode = generateFacilityTicketCode(aptCode);
     }
@@ -128,23 +197,40 @@ export async function PATCH(req: Request) {
     if (!guard.ok) return guard.response;
 
     const body = await req.json().catch(() => ({}));
-    if (!body.id || !body.status) {
+    const id = String(body.id || '').trim();
+    const requestedStatus = String(body.status || '').trim().toUpperCase();
+    if (!id || !requestedStatus) {
       return NextResponse.json({ success: false, message: 'Thiếu id hoặc status.' }, { status: 400 });
     }
 
-    const { data, error } = await guard.supabase
+    const isAdmin = guard.session.role === 'ADMIN';
+    if (!isAdmin && requestedStatus !== 'CANCELLED') {
+      return NextResponse.json(
+        { success: false, message: 'Cư dân chỉ được phép hủy lịch đặt tiện ích của căn hộ mình.' },
+        { status: 403 }
+      );
+    }
+
+    let query = supabaseAdmin
       .from('facility_bookings')
       .update({
-        status: body.status,
-        notes: body.notes ?? undefined,
+        status: requestedStatus,
+        notes: typeof body.notes === 'string' ? body.notes.slice(0, 500) : undefined,
       })
-      .eq('id', body.id)
-      .select('*')
-      .maybeSingle();
+      .eq('id', id);
 
-    if (error) throw new Error(`Supabase facility_bookings update error: ${(error instanceof Error ? error.message : String(error))}`);
+    if (!isAdmin) {
+      const residentApt = (guard.session.apartment_code || '').trim();
+      if (!residentApt) {
+        return NextResponse.json({ success: false, message: 'Tài khoản chưa gán căn hộ.' }, { status: 403 });
+      }
+      query = query.ilike('apartment_code', residentApt);
+    }
+
+    const { data, error } = await query.select('*').maybeSingle();
+    if (error) throw new Error(`Supabase facility_bookings update error: ${error.message}`);
     if (!data) {
-      return NextResponse.json({ success: false, message: 'Không tìm thấy lượt đặt tiện ích.' }, { status: 404 });
+      return NextResponse.json({ success: false, message: 'Không tìm thấy lượt đặt tiện ích hợp lệ.' }, { status: 404 });
     }
     return NextResponse.json({ success: true, booking: data });
   } catch (error: unknown) {

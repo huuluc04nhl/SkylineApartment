@@ -722,6 +722,16 @@ export function cancelFacilityBookingWithRefund(
   saveAllFacilityBookings(updatedAll);
 
   if (typeof window !== 'undefined') {
+    fetch('/api/facilities/bookings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: bookingId,
+        status: 'CANCELLED',
+        notes: `${refundCalc.title}: ${refundCalc.reason} (Lý do: ${reason})`,
+      }),
+    }).catch((err) => console.warn('Sync cancel facility booking error:', err));
+
     window.dispatchEvent(
       new CustomEvent('skyline_facility_booked', {
         detail: { id: bookingId, status: 'CANCELLED', refundAmount: refundCalc.refundAmount },

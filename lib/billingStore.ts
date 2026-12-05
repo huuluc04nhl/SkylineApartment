@@ -14,7 +14,7 @@ import { BillRecord } from './db/schema';
 const billsCache: BillRecord[] = [];
 
 export interface ExtendedBill extends Bill {
-  payment_method?: 'VNPAY' | 'MOMO' | 'VIETQR' | 'BANK_TRANSFER';
+  payment_method?: 'VNPAY' | 'MOMO' | 'VIETQR' | 'BANK_TRANSFER' | 'CASH_OFFICE';
   payment_status?: string;
   transaction_ref?: string;
   paid_at?: string;
@@ -112,7 +112,7 @@ export const SKYLINE_BANK_INFO = {
 
 // Cấu hình ví điện tử MoMo Ban Quản Lý
 export const SKYLINE_MOMO_INFO = {
-  phoneNumber: '19008888',
+  phoneNumber: '19008899',
   receiverName: 'BAN QUAN LY SKYLINE APARTMENT',
 };
 

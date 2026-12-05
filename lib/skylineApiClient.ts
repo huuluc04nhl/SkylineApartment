@@ -91,13 +91,11 @@ export interface SkylineLoginResponse {
  */
 export async function skylineLogin(
   username: string,
-  password?: string,
-  isOtpAuth?: boolean
+  password?: string
 ): Promise<SkylineLoginResponse> {
   const payload = {
     username: username.trim(),
     password: password || '',
-    isOtpAuth: !!isOtpAuth,
     fbtoken: 'SKYLINE_FCM_TOKEN_' + Date.now(),
     system: 'SKYLINE',
     device: 'Web Browser (Skyline Smart Residence)',

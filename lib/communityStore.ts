@@ -366,6 +366,14 @@ export function toggleLikeCommunityPost(postId: string, aptCode: string): boolea
 
   posts[idx] = post;
   saveCommunityPosts(posts);
+
+  if (typeof window !== 'undefined') {
+    fetch('/api/community', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: postId, delta: exists ? -1 : 1 }),
+    }).catch((err) => console.warn('Sync community like error:', err));
+  }
   return !exists;
 }
 
@@ -466,5 +474,11 @@ export function deleteCommunityPost(postId: string): boolean {
   const filtered = posts.filter(p => p.id !== postId);
   if (filtered.length === posts.length) return false;
   saveCommunityPosts(filtered);
+
+  if (typeof window !== 'undefined') {
+    fetch(`/api/community?id=${encodeURIComponent(postId)}`, {
+      method: 'DELETE',
+    }).catch((err) => console.warn('Sync community delete error:', err));
+  }
   return true;
 }

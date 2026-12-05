@@ -109,6 +109,8 @@ function PortalContent() {
         tabParam = 'resident-finance';
       }
       if (tabParam === 'resident-request' || tabParam === 'tickets') tabParam = 'resident-tickets';
+      if (tabParam === 'resident-community') tabParam = 'resident-surveys';
+      if (tabParam === 'tech-kanban') tabParam = 'admin-kanban';
       if (tabParam === 'admin-building') tabParam = 'admin-apartments';
       if (tabParam === 'admin-visitor') tabParam = 'admin-visitors';
 
@@ -121,11 +123,13 @@ function PortalContent() {
           resolvedModule = 'admin-dashboard';
         }
       } else if (currentUser.role === 'TECHNICIAN') {
-        if (tabParam && tabParam.startsWith('admin-')) {
+        if (tabParam === 'admin-kanban' || tabParam === 'admin-devices') {
           resolvedModule = tabParam;
         } else {
           resolvedModule = 'admin-kanban';
         }
+      } else if (currentUser.role === 'RECEPTIONIST') {
+        resolvedModule = 'admin-visitors';
       } else {
         // OWNER or TENANT (Family)
         if (tabParam && tabParam.startsWith('resident-')) {
@@ -202,7 +206,7 @@ function PortalContent() {
 
   const handleSemanticSearchSelect = (targetModuleId: string) => {
     // Check permission boundary before switching
-    if (currentUser.role === 'TENANT' && (targetModuleId === 'resident-finance' || targetModuleId === 'resident-family')) {
+    if (currentUser.role === 'TENANT' && targetModuleId === 'resident-family') {
       setActiveModule(targetModuleId); // Will render Access Denied Screen inside viewport
       return;
     }
@@ -216,7 +220,7 @@ function PortalContent() {
         currentUser={currentUser}
         onSemanticSearchSelect={handleSemanticSearchSelect}
         onToggleMobileSidebar={
-          (currentUser.role === 'ADMIN' || currentUser.role === 'TECHNICIAN')
+          (currentUser.role === 'ADMIN' || currentUser.role === 'TECHNICIAN' || currentUser.role === 'RECEPTIONIST')
             ? () => setIsMobileSidebarOpen(!isMobileSidebarOpen)
             : undefined
         }
@@ -244,8 +248,8 @@ function PortalContent() {
           }`}
         >
           <div className="w-full max-w-7xl mx-auto space-y-4 sm:space-y-6">
-            {/* 1. ADMIN & TECHNICIAN ROLE MODULES */}
-            {(currentUser.role === 'ADMIN' || currentUser.role === 'TECHNICIAN') && (
+            {/* 1. ADMIN, TECHNICIAN & RECEPTIONIST ROLE MODULES */}
+            {currentUser.role === 'ADMIN' && (
               <>
                 {activeModule === 'admin-dashboard' && <AdminDashboard />}
                 {activeModule === 'admin-apartments' && <AdminBuildingApartmentManager />}
@@ -256,6 +260,19 @@ function PortalContent() {
                 {activeModule === 'admin-devices' && <DeviceHealth />}
                 {activeModule === 'admin-parking' && <SmartParking />}
                 {activeModule === 'admin-community' && <SurveysVoting currentUser={currentUser} />}
+              </>
+            )}
+
+            {currentUser.role === 'TECHNICIAN' && (
+              <>
+                {activeModule === 'admin-kanban' && <KanbanBoard />}
+                {activeModule === 'admin-devices' && <DeviceHealth />}
+              </>
+            )}
+
+            {currentUser.role === 'RECEPTIONIST' && (
+              <>
+                {activeModule === 'admin-visitors' && <AdminVisitorControl />}
               </>
             )}
 
@@ -294,7 +311,7 @@ function PortalContent() {
                   />
                 )}
                 {activeModule === 'resident-tickets' && <TicketService currentUser={currentUser} />}
-                {activeModule === 'resident-family' && <FamilyMembers currentUser={currentUser} />}
+                {activeModule === 'resident-finance' && <FinanceBilling currentUser={currentUser} />}
                 {activeModule === 'resident-ai-assistant' && (
                   <AiConciergePage
                     currentUser={currentUser}
@@ -305,7 +322,7 @@ function PortalContent() {
                 {/* Strictly Owner Only Features */}
                 {currentUser.role === 'OWNER' && (
                   <>
-                    {activeModule === 'resident-finance' && <FinanceBilling currentUser={currentUser} />}
+                    {activeModule === 'resident-family' && <FamilyMembers currentUser={currentUser} />}
                   </>
                 )}
 
@@ -315,26 +332,26 @@ function PortalContent() {
                 )}
 
                 {/* Resident Member Limited Warning if attempting to access Owner-only features */}
-                {currentUser.role === 'TENANT' && activeModule === 'resident-finance' && (
-                  <div className="p-10 bg-[#121820] border border-[#C5A880]/80 text-center space-y-4 max-w-2xl mx-auto my-12 shadow-2xl animate-fadeIn">
+                {currentUser.role === 'TENANT' && activeModule === 'resident-family' && (
+                  <div className="p-10 rounded-none bg-[#121820] border border-[#C5A880]/80 text-center space-y-4 max-w-2xl mx-auto my-12 shadow-2xl animate-fadeIn">
                     <ShieldAlert className="w-12 h-12 text-[#C5A880] mx-auto" />
                     <h3 className="font-serif text-xl font-bold text-white">
                       {t('Tính Năng Dành Riêng Cho Chủ Hộ Đứng Tên')}
                     </h3>
-                    <div className="p-4 bg-[#161B22] border border-[#222B35] text-xs text-gray-300 space-y-2 text-left">
+                    <div className="p-4 rounded-none bg-[#161B22] border border-[#222B35] text-xs text-gray-300 space-y-2 text-left">
                       <p>
                         <strong>{t('Quy định Phân quyền Cư dân Tòa nhà:')}</strong>
                       </p>
                       <p className="text-gray-400">
-                        • {t('Quyền Tài chính (Hóa đơn, thanh toán), Quyền Tự trị (Thêm/xóa thành viên) và Quyền Biểu quyết pháp lý (Bầu BQT, Đóng quỹ) thuộc độc quyền của Chủ hộ (Owner).', 'Financial Rights (Billing, Payments), Governance (Add/Remove members), and Voting Rights belong exclusively to the Apartment Owner.')}
+                        • {t('Quyền Quản lý Nhân khẩu (Thêm/xóa thành viên, xác nhận FaceID người nhà) và các cuộc Biểu quyết dành riêng cho Chủ hộ thuộc độc quyền của Chủ hộ (Owner).', 'Household Member Management (Add/Remove members, Family FaceID sponsorship) and Owner-only Legal Polls belong exclusively to the Apartment Owner.')}
                       </p>
                       <p className="text-gray-400">
-                        • {t('Tài khoản Người nhà / Thành viên gia đình được cấp quyền sinh hoạt tiện ích (Mã QR ra vào, FaceID, Smart Home phòng riêng, Quẹt thẻ tiện ích Sky Pool/Gym, Báo hỏng, Chatbot AI).', 'Family member accounts are granted amenity privileges (Entry QR pass, FaceID, Smart Home private room control, Sky Pool/Gym pass, Maintenance tickets, AI Chatbot).')}
+                        • {t('Tài khoản Người nhà / Khách thuê được cấp đầy đủ quyền tra cứu & thanh toán Hóa đơn, Mã QR đón khách, FaceID, Smart Home, Đặt tiện ích & dịch vụ, Báo hỏng, Diễn đàn và AI Concierge.', 'Family/Tenant accounts have full access to Billing & Payments, Visitor QR passes, FaceID, Smart Home, Amenities & Services, Maintenance tickets, Community Forum, and AI Concierge.')}
                       </p>
                     </div>
                     <button
                       onClick={() => setActiveModule('resident-home')}
-                      className="px-6 py-2.5 bg-[#C5A880] text-[#0D1117] text-xs font-bold uppercase tracking-wider hover:bg-white transition-colors shadow-lg"
+                      className="px-6 py-2.5 rounded-none bg-[#C5A880] text-[#0D1117] text-xs font-bold uppercase tracking-wider hover:bg-white transition-colors shadow-lg"
                     >
                       {t('Quay Lại Trang Chủ Cư Dân')}
                     </button>

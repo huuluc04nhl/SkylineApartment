@@ -15,12 +15,25 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const requestedApt = searchParams.get('aptCode') || undefined;
-    const effectiveApt =
-      guard.session.role === 'ADMIN'
-        ? requestedApt
-        : guard.session.apartment_code || undefined;
 
-    const bills = await listBillsWithDetailsDb(effectiveApt);
+    if (guard.session.role !== 'ADMIN') {
+      const residentApt = (guard.session.apartment_code || '').trim();
+      if (!residentApt) {
+        return NextResponse.json({
+          success: true,
+          bills: [],
+          bankInfo: SKYLINE_BANK_INFO,
+        });
+      }
+      const bills = await listBillsWithDetailsDb(residentApt);
+      return NextResponse.json({
+        success: true,
+        bills,
+        bankInfo: SKYLINE_BANK_INFO,
+      });
+    }
+
+    const bills = await listBillsWithDetailsDb(requestedApt);
 
     return NextResponse.json({
       success: true,

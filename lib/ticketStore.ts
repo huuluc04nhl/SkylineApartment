@@ -268,8 +268,9 @@ export async function syncTicketsWithServer(aptCode?: string, phone?: string): P
     throw new Error(`Không thể tải danh sách phiếu từ server (${res.status})`);
   }
   const data = await res.json();
-  notifyTicketsUpdated();
-  return Array.isArray(data?.tickets) ? data.tickets : [];
+  const serverList: ExtendedServiceRequest[] = Array.isArray(data?.tickets) ? data.tickets : [];
+  saveTickets(serverList);
+  return serverList;
 }
 
 /**

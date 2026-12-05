@@ -111,16 +111,23 @@ export async function listTicketsDb(
     .select('*')
     .order('created_at', { ascending: false });
 
+  const cleanCode = aptCode ? aptCode.trim().toUpperCase() : '';
+  const cleanPhone = phone ? phone.trim() : '';
+
   if (status) {
     query = query.eq('status', status);
   }
+  if (cleanCode && !cleanPhone) {
+    query = query.ilike('apartment_code', cleanCode);
+  } else if (cleanPhone && !cleanCode) {
+    query = query.eq('resident_phone', cleanPhone);
+  }
+
   const { data, error } = await query;
   if (error) throw new Error(`Supabase service_tickets select error: ${error.message}`);
 
   let list = (data ?? []).map((r) => serviceTicketRecordToRequest(rowToTicketRecord(r)));
-  if (aptCode || phone) {
-    const cleanCode = aptCode ? aptCode.trim().toUpperCase() : '';
-    const cleanPhone = phone ? phone.trim() : '';
+  if (cleanCode || cleanPhone) {
     list = list.filter((t) => {
       const matchApt = cleanCode && t.apt_code?.trim().toUpperCase() === cleanCode;
       const matchPhone = cleanPhone && t.resident_phone?.trim() === cleanPhone;

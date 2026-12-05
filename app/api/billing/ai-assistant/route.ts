@@ -64,7 +64,11 @@ export async function POST(req: Request) {
         }
 
         // Call Gemini with Tool Calling
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent`;
+        const geminiHeaders = {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': GEMINI_API_KEY,
+        };
         const systemPrompt = buildResidentSystemPrompt(user);
 
         const contents = [
@@ -79,7 +83,7 @@ export async function POST(req: Request) {
 
         let geminiRes = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: geminiHeaders,
           body: JSON.stringify({
             contents,
             tools: [{ functionDeclarations: GEMINI_BILLING_TOOL_DECLARATIONS }],
@@ -137,7 +141,7 @@ export async function POST(req: Request) {
 
           const followUpRes = await fetch(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: geminiHeaders,
             body: JSON.stringify({
               contents,
               tools: [{ functionDeclarations: GEMINI_BILLING_TOOL_DECLARATIONS }],

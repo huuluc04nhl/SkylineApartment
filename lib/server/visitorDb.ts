@@ -1,5 +1,6 @@
 import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { sanitizePostgrestValue } from '@/lib/server/postgrestSafe';
 import type { Database } from '@/lib/supabase/database.types';
 import {
   type GeneratedVisitorPass,
@@ -79,7 +80,7 @@ export async function findVisitorPassByIdOrPinDb(
   idOrPin: string,
   allowPinLookup = true
 ): Promise<GeneratedVisitorPass | null> {
-  const clean = extractPassLookupKey(idOrPin);
+  const clean = sanitizePostgrestValue(extractPassLookupKey(idOrPin));
   if (!clean) return null;
   let query = supabaseAdmin.from('visitor_passes').select('*');
   if (allowPinLookup) {

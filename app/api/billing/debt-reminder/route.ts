@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireAuth } from '@/lib/auth/guard';
 import { getBillWithDetailsByIdDb } from '@/lib/server/billingDb';
 import { generateJson } from '@/lib/server/ai/gemini';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -46,7 +47,8 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, message: 'Không tìm thấy hóa đơn' }, { status: 404 });
       }
 
-      // Record dispatch log into audit record
+      // Record dispatch log into persistent audit log & bill note
+      const sentAt = new Date().toISOString();
       const logRecord = {
         id: `REM-${Date.now()}`,
         bill_id,
@@ -57,8 +59,31 @@ export async function POST(req: Request) {
         content: final_content,
         sent_by_admin_id: admin.id,
         sent_by_admin_name: admin.full_name,
-        sent_at: new Date().toISOString(),
+        sent_at: sentAt,
       };
+
+      try {
+        await supabaseAdmin.from('ai_action_logs').insert({
+          feature: 'debt_reminder_sent',
+          entity_type: 'bill',
+          entity_id: bill.id,
+          input_summary: `${bill.apartment_code} - ${bill.billing_month} (${tone_level})`,
+          output: logRecord,
+          applied: true,
+          fallback: false,
+        });
+        if (bill.status !== 'Paid') {
+          await supabaseAdmin
+            .from('bills')
+            .update({
+              last_payment_error: `[REMINDER:${tone_level}@${sentAt}] ${final_content.slice(0, 500)}`,
+            })
+            .eq('id', bill.id)
+            .neq('status', 'Paid');
+        }
+      } catch (persistErr) {
+        console.warn('Persist debt reminder log error:', persistErr);
+      }
 
       return NextResponse.json({
         success: true,

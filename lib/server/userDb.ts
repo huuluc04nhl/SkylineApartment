@@ -1,5 +1,6 @@
 import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { sanitizePostgrestValue } from '@/lib/server/postgrestSafe';
 import type { Database } from '@/lib/supabase/database.types';
 import type { StoredUser, ApartmentMember } from '@/lib/userStore';
 
@@ -72,7 +73,7 @@ function mapMemberRow(r: MemberRow): ApartmentMember {
 }
 
 export async function findUserByIdentifierDb(identifier: string): Promise<StoredUser | null> {
-  const clean = identifier.trim();
+  const clean = sanitizePostgrestValue(identifier);
   if (!clean) return null;
 
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clean);
@@ -119,7 +120,7 @@ export async function updateUserProfileDb(
   identifier: string,
   updates: Partial<StoredUser>
 ): Promise<StoredUser | null> {
-  const clean = identifier.trim();
+  const clean = sanitizePostgrestValue(identifier);
   if (!clean) return null;
 
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clean);
@@ -157,11 +158,13 @@ export async function updateUserProfileDb(
   }
 
   const legacyId = profile?.legacy_user_id || (!isUuid ? clean : null);
-  if (legacyId) {
+  const safeLegacy = sanitizePostgrestValue(legacyId || '');
+  const safeEmail = sanitizePostgrestValue(profile?.email || clean);
+  if (safeLegacy) {
     const { data: existingUser } = await supabaseAdmin
       .from('users')
       .select('id')
-      .or(`id.eq.${legacyId},email.ilike.${profile?.email || clean}`)
+      .or(`id.eq.${safeLegacy},email.ilike.${safeEmail}`)
       .limit(1)
       .maybeSingle();
 
@@ -201,8 +204,8 @@ export async function registerOwnerUserDb(params: {
   pob?: string;
   avatarUrl?: string;
 }): Promise<StoredUser> {
-  const cleanEmail = params.email.trim().toLowerCase();
-  const cleanPhone = params.phone.trim();
+  const cleanEmail = sanitizePostgrestValue(params.email.trim().toLowerCase());
+  const cleanPhone = sanitizePostgrestValue(params.phone.trim());
   const cleanApt = params.apartmentCode.trim().toUpperCase();
   const legacyId = `user-owner-${Date.now()}`;
 
@@ -310,7 +313,8 @@ export async function updateApartmentMemberDb(
   updates: Partial<ApartmentMember>
 ): Promise<ApartmentMember[]> {
   const cleanCode = aptCode.trim().toUpperCase();
-  const cleanTarget = userIdOrPhone.trim();
+  const cleanTarget = sanitizePostgrestValue(userIdOrPhone);
+  if (!cleanTarget) return listApartmentMembersDb(cleanCode);
   const { data: existing } = await supabaseAdmin
     .from('apartment_members')
     .select('id')

@@ -45,13 +45,14 @@ export async function POST(request: Request) {
     guard.session.email ||
     guard.session.authUserId;
 
-  const aptCode = profile?.apartment_code || payload.apt;
+  const profileApt = (profile?.apartment_code || '').trim();
+  const tokenApt = (payload.apt || '').trim();
 
   if (!profile) {
-    if (aptCode) {
+    if (tokenApt) {
       await supabaseAdmin.from('smart_door_access_logs').insert({
         id: `CARD-LOG-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`,
-        apartment_code: aptCode,
+        apartment_code: tokenApt,
         user_name: payload.sub,
         role: payload.role,
         method: 'QR_CODE',
@@ -62,6 +63,31 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ success: false, status: 'ACCOUNT_NOT_FOUND', message: 'Tài khoản cư dân không còn hoạt động.' }, { status: 404 });
   }
+
+  if (
+    profile.role !== 'ADMIN' &&
+    (!profileApt || (tokenApt && profileApt.toUpperCase() !== tokenApt.toUpperCase()))
+  ) {
+    const logApt = profileApt || tokenApt;
+    if (logApt) {
+      await supabaseAdmin.from('smart_door_access_logs').insert({
+        id: `CARD-LOG-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`,
+        apartment_code: logApt,
+        user_name: profile.full_name || payload.sub,
+        role: profile.role || payload.role,
+        method: 'QR_CODE',
+        status: 'DENIED',
+        detail: `Quyền căn hộ đã thu hồi hoặc không khớp mã thẻ (Staff: ${staffActor})`,
+        timestamp: new Date().toISOString(),
+      });
+    }
+    return NextResponse.json(
+      { success: false, status: 'APARTMENT_REVOKED', message: 'Thẻ cư dân không còn gắn với căn hộ hợp lệ.' },
+      { status: 403 }
+    );
+  }
+
+  const aptCode = profileApt;
 
   // Dọn các jti đã hết hạn theo lô (LIMIT 200) và ghi nhận jti một lần (chống replay)
   const nowIso = new Date().toISOString();

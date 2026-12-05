@@ -13,10 +13,12 @@ export async function createClient(request: NextRequest) {
     },
   });
 
-  const isPortalRoute = request.nextUrl.pathname.startsWith("/portal");
+  const isProtectedRoute =
+    request.nextUrl.pathname.startsWith("/portal") ||
+    request.nextUrl.pathname.startsWith("/admin");
 
   if (!supabaseUrl || !supabaseKey) {
-    if (isPortalRoute) {
+    if (isProtectedRoute) {
       return NextResponse.redirect(new URL("/", request.url));
     }
     return supabaseResponse;
@@ -41,12 +43,12 @@ export async function createClient(request: NextRequest) {
     },
   });
 
-  // Làm mới token phiên Supabase Auth qua @supabase/ssr và chặn truy cập /portal khi chưa đăng nhập
+  // Làm mới token phiên Supabase Auth qua @supabase/ssr và chặn truy cập /portal hoặc /admin khi chưa đăng nhập
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (isPortalRoute && !user) {
+  if (isProtectedRoute && !user) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 

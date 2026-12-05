@@ -247,13 +247,16 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
     showToast('Đã gửi bình luận của bạn thành công!');
   };
 
-  // Handle Vote in Poll
-  const handleVote = (postId: string, optionId: string) => {
-    if (isTenant) {
+  // Handle Vote in Poll (hỗ trợ cả OWNER và TENANT khi cuộc biểu quyết có isOwnerOnly === false)
+  const handleVote = async (postId: string, optionId: string) => {
+    const targetPost = posts.find((p) => p.id === postId);
+    const pollIsOwnerOnly = Boolean(targetPost?.poll?.isOwnerOnly);
+
+    if (isTenant && pollIsOwnerOnly) {
       showToast(
         isEn
-          ? 'Family members have view access to the forum. Official voting is reserved for Apartment Owners.'
-          : 'Tài khoản Người nhà có quyền theo dõi diễn đàn. Quyền biểu quyết đại diện căn hộ thuộc độc quyền của Chủ Hộ.',
+          ? 'This legal poll is restricted to Apartment Owners.'
+          : 'Cuộc biểu quyết pháp lý này chỉ dành riêng cho Chủ Hộ.',
         'error'
       );
       return;
@@ -264,7 +267,7 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
       optionId,
       aptCode,
       voterName: userName,
-      isOwner,
+      isOwner: isOwner || (!pollIsOwnerOnly && isTenant),
     });
 
     if (res.success) {
@@ -903,28 +906,19 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
                       </div>
 
                       {/* Notice if user cannot vote */}
-                      {isTenant ? (
-                        <div className="p-2.5 bg-[#141B24] border border-[#C5A880]/30 text-gray-300 text-[11px] flex items-center gap-2">
-                          <Info className="w-3.5 h-3.5 flex-shrink-0 text-[#C5A880]" />
-                          <span>
-                            {isEn
-                              ? 'Family Member Mode: You have viewing access to the forum and poll statistics. Official voting is reserved for Apartment Owners.'
-                              : 'Chế độ Người nhà: Quý cư dân có quyền theo dõi thảo luận và thống kê biểu quyết. Quyền bỏ phiếu đại diện căn hộ thuộc về Chủ Hộ.'}
-                          </span>
-                        </div>
-                      ) : post.poll.isOwnerOnly && !isOwner && !isAdmin ? (
+                      {post.poll.isOwnerOnly && !isOwner && !isAdmin ? (
                         <div className="p-2.5 bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[11px] flex items-center gap-2">
                           <Lock className="w-3.5 h-3.5 flex-shrink-0" />
                           <span>
                             {isEn
                               ? <>Permission: This legal poll requires an <strong>Apartment Owner</strong> account. You are viewing in read-only mode.</>
-                              : <>{isEn ? <>Permissions: This legal vote requires a <strong>Primary Resident (Owner)</strong> account. Viewing in read-only mode.</> : <>Quyền hạn: Cuộc biểu quyết pháp lý này yêu cầu tài khoản <strong>Chủ Hộ</strong>. Bạn đang xem với quyền tham khảo.</>}</>}
+                              : <>Quyền hạn: Cuộc biểu quyết pháp lý này yêu cầu tài khoản <strong>Chủ Hộ</strong>. Bạn đang xem với quyền tham khảo.</>}
                           </span>
                         </div>
                       ) : null}
 
                       {/* Notice if results hidden before vote */}
-                      {post.poll.hideResultsBeforeVote && !userVote && !isTenant && (
+                      {post.poll.hideResultsBeforeVote && !userVote && (!post.poll.isOwnerOnly || isOwner) && (
                         <div className="p-2 bg-[#C5A880]/10 border border-[#C5A880]/30 text-[#C5A880] text-[11px] flex items-center gap-2">
                           <EyeOff className="w-3.5 h-3.5 flex-shrink-0 text-[#C5A880]" />
                           <span>{isEn ? 'Results are hidden until you cast your vote.' : 'Kết quả đang ẩn, Quý cư dân vui lòng bình chọn để xem tỉ lệ phiếu.'}</span>
@@ -935,9 +929,9 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
                       <div className="space-y-2.5 pt-1">
                         {post.poll.options.map(option => {
                           const isUserSelected = userVote?.optionId === option.id;
-                          const showResults = !post.poll?.hideResultsBeforeVote || !!userVote || isTenant || isAdmin;
+                          const canVote = (isOwner || (!post.poll?.isOwnerOnly && isTenant));
+                          const showResults = !post.poll?.hideResultsBeforeVote || !!userVote || !canVote || isAdmin;
                           const percentage = totalPollVotes > 0 ? Math.round((option.votes / totalPollVotes) * 100) : 0;
-                          const canVote = (!post.poll?.isOwnerOnly || isOwner) && !isTenant;
 
                           return (
                             <div

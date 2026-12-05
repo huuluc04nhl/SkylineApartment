@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/server/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { sanitizePostgrestValue } from '@/lib/server/postgrestSafe';
 import { updateUserProfileDb, updateApartmentMemberDb } from '@/lib/server/userDb';
 import { submitEkycRequestDb } from '@/lib/server/ekycDb';
 import { consumeFaceChallengeDb } from '@/lib/server/faceChallenge';
@@ -46,10 +47,14 @@ export async function GET(req: Request) {
       if (session.role !== 'ADMIN' && userId !== session.profile.id && userId !== session.authUserId) {
         return NextResponse.json({ success: false, message: 'Không có quyền xem hồ sơ này' }, { status: 403 });
       }
+      const safeUid = sanitizePostgrestValue(userId);
+      if (!safeUid) {
+        return NextResponse.json({ success: true, profile: null });
+      }
       const { data, error } = await supabaseAdmin
         .from('face_enrollments')
         .select('*')
-        .or(`user_id.eq.${userId},auth_user_id.eq.${userId}`)
+        .or(`user_id.eq.${safeUid},auth_user_id.eq.${safeUid}`)
         .maybeSingle();
       if (error) throw new Error(error instanceof Error ? error.message : String(error));
       return NextResponse.json({
@@ -99,9 +104,28 @@ export async function POST(req: Request) {
       submittedByRole,
     } = body;
 
-    const userId = requestedUserId || session.profile.id;
+    const isSelfTarget =
+      !requestedUserId ||
+      requestedUserId === session.profile.id ||
+      requestedUserId === session.authUserId;
+
+    if (!isSelfTarget && session.role !== 'ADMIN' && session.role !== 'OWNER') {
+      return NextResponse.json(
+        { success: false, message: 'Chỉ được đăng ký FaceID cho chính tài khoản của bạn.' },
+        { status: 403 }
+      );
+    }
+
+    const userId = isSelfTarget ? session.profile.id : String(requestedUserId).trim();
 
     if (action === 'CONFIRM_BY_OWNER') {
+      if (session.role !== 'OWNER' && session.role !== 'ADMIN') {
+        return NextResponse.json(
+          { success: false, message: 'Chỉ Chủ hộ hoặc Ban Quản Lý mới được xác nhận hồ sơ người nhà.' },
+          { status: 403 }
+        );
+      }
+
       const { data: existingProfile, error: findErr } = await supabaseAdmin
         .from('face_enrollments')
         .select('*')
@@ -116,6 +140,15 @@ export async function POST(req: Request) {
         );
       }
 
+      const ownerApt = (session.apartment_code || '').trim().toUpperCase();
+      const profileApt = (existingProfile.apartment_code || '').trim().toUpperCase();
+      if (session.role !== 'ADMIN' && (!ownerApt || ownerApt !== profileApt)) {
+        return NextResponse.json(
+          { success: false, message: 'Không có quyền xác nhận hồ sơ thuộc căn hộ khác.' },
+          { status: 403 }
+        );
+      }
+
       const { data: updatedProfile, error: updateErr } = await supabaseAdmin
         .from('face_enrollments')
         .update({ status: 'PENDING' })
@@ -125,7 +158,7 @@ export async function POST(req: Request) {
 
       if (updateErr) throw new Error(updateErr.message);
 
-      const targetApt = (apartmentCode || existingProfile.apartment_code || session.apartment_code || '').trim();
+      const targetApt = (existingProfile.apartment_code || session.apartment_code || '').trim();
       if (!targetApt) {
         return NextResponse.json({ success: false, message: 'Thiếu mã căn hộ hợp lệ.' }, { status: 400 });
       }
@@ -182,9 +215,36 @@ export async function POST(req: Request) {
     };
 
     const existingUser = session.profile;
-    const targetApt = (apartmentCode || existingUser.apartment_code || '').trim();
+    const targetApt = (
+      session.role === 'ADMIN'
+        ? apartmentCode || existingUser.apartment_code
+        : session.apartment_code || existingUser.apartment_code
+    )?.trim();
     if (!targetApt) {
       return NextResponse.json({ success: false, message: 'Thiếu mã căn hộ hợp lệ.' }, { status: 400 });
+    }
+
+    let resolvedTargetAuthId: string | null = isSelfTarget ? session.authUserId : null;
+    if (!isSelfTarget && session.role === 'OWNER') {
+      const { data: memberRow } = await supabaseAdmin
+        .from('apartment_members')
+        .select('id, user_id')
+        .ilike('apartment_code', targetApt)
+        .or(`id.eq.${sanitizePostgrestValue(userId)},user_id.eq.${sanitizePostgrestValue(userId)}`)
+        .limit(1)
+        .maybeSingle();
+      if (!memberRow) {
+        return NextResponse.json(
+          { success: false, message: 'Thành viên không thuộc căn hộ của bạn.' },
+          { status: 403 }
+        );
+      }
+      const { data: targetProf } = await supabaseAdmin
+        .from('profiles')
+        .select('id')
+        .eq('legacy_user_id', memberRow.user_id || userId)
+        .maybeSingle();
+      resolvedTargetAuthId = targetProf?.id || null;
     }
 
     // Chỉ đánh dấu livenessVerified=true khi có challengeToken hợp lệ đã tiêu thụ một lần
@@ -206,17 +266,19 @@ export async function POST(req: Request) {
       smile: smileVec.vector,
     };
 
-    const isPendingOwner = isFamilyMemberSelfEnroll || (submittedByRole === 'TENANT' && session.role !== 'OWNER');
+    const isPendingOwner =
+      session.role === 'TENANT' ||
+      Boolean(isFamilyMemberSelfEnroll && session.role !== 'OWNER' && session.role !== 'ADMIN');
     const finalStatus = isPendingOwner ? 'PENDING_OWNER' : 'PENDING';
-    const finalEmail = (email || session.email || '').toLowerCase();
-    const finalFullName = fullName || existingUser.fullname || 'Cư Dân Skyline';
-    const finalPhone = phone || existingUser.phone || '';
+    const finalEmail = (isSelfTarget ? session.email || email : email || '').toLowerCase();
+    const finalFullName = (isSelfTarget ? existingUser.fullname || fullName : fullName) || 'Cư Dân Skyline';
+    const finalPhone = (isSelfTarget ? existingUser.phone || phone : phone) || '';
     const finalFaceScore = typeof body.faceScore === 'number' ? body.faceScore : 95;
     const enrolledAt = new Date().toISOString();
 
     const { error: upsertErr } = await supabaseAdmin.from('face_enrollments').upsert({
       user_id: userId,
-      auth_user_id: session.authUserId,
+      auth_user_id: resolvedTargetAuthId,
       phone: finalPhone,
       email: finalEmail,
       full_name: finalFullName,

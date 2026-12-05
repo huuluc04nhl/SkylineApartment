@@ -170,12 +170,12 @@ export default function Sidebar({
         return [
           { id: 'resident-home', label: 'Trang Chủ', shortLabel: 'Trang Chủ', icon: QrCode },
           { id: 'resident-profile', label: 'Hồ Sơ', shortLabel: 'Hồ Sơ', icon: UserCheck },
-          { id: 'resident-family', label: 'Thành Viên', shortLabel: 'Thành Viên', icon: Users },
           { id: 'resident-smarthome', label: 'Nhà Thông Minh', shortLabel: 'Smart Home', icon: Cpu },
           { id: 'resident-facilities', label: 'Tiện Ích', shortLabel: 'Tiện Ích', icon: Waves },
           { id: 'resident-services', label: 'Dịch Vụ', shortLabel: 'Dịch Vụ', icon: Sparkles },
+          { id: 'resident-finance', label: 'Hóa Đơn', shortLabel: 'Hóa Đơn', icon: CreditCard },
           { id: 'resident-tickets', label: 'Báo Hỏng', shortLabel: 'Báo Hỏng', icon: Wrench },
-          { id: 'resident-surveys', label: 'Diễn Đàn Cư Dân', shortLabel: 'Diễn Đàn', icon: MessageSquareQuote },
+          { id: 'resident-surveys', label: 'Diễn Đàn & Biểu Quyết', shortLabel: 'Diễn Đàn', icon: MessageSquareQuote },
           { id: 'resident-ai-assistant', label: 'AI Concierge', shortLabel: 'AI Concierge', icon: Bot },
         ];
 
@@ -183,7 +183,11 @@ export default function Sidebar({
         return [
           { id: 'admin-kanban', label: 'Sửa Chữa', shortLabel: 'Sửa Chữa', icon: KanbanSquare },
           { id: 'admin-devices', label: 'Thiết Bị', shortLabel: 'Thiết Bị', icon: Activity },
-          { id: 'admin-apartments', label: 'Căn Hộ', shortLabel: 'Căn Hộ', icon: Building },
+        ];
+
+      case 'RECEPTIONIST':
+        return [
+          { id: 'admin-visitors', label: 'Kiểm Soát Khách & Sảnh', shortLabel: 'Khách Thăm', icon: QrCode },
         ];
 
       default:

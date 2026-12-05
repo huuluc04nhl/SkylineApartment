@@ -277,7 +277,10 @@ export function userRecordToUser(u: UserRecord): User {
 }
 
 export function apartmentRecordToApartment(a: ApartmentRecord): Apartment {
-  const blockCode = a.tower_code ? `BS-${a.block_id === 880 ? '07' : a.block_id === 881 ? '08' : a.block_id === 882 ? '09' : '10'}` : 'BS-07';
+  const blockCode =
+    a.tower_code && /^BS-\d{2}$/i.test(a.tower_code)
+      ? a.tower_code.toUpperCase()
+      : `BS-${a.block_id === 880 ? '07' : a.block_id === 883 ? '08' : a.block_id === 886 ? '09' : '10'}`;
   return {
     id: a.id,
     block_id: a.block_id,

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/server/auth';
 import { updateUserProfileDb } from '@/lib/server/userDb';
+import { normalizePhone, toLocalVnPhone } from '@/lib/server/phone';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 function formatToDateInput(d?: string): string {
   if (!d) return '';
@@ -30,21 +32,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, message: 'Chưa đăng nhập' }, { status: 401 });
     }
     const body = await req.json();
-    const { 
-      firstname, 
-      lastname, 
+    const {
+      firstname,
+      lastname,
       fullname,
       intro,
-      phone, 
+      phone,
       email,
       gender,
       website,
-      dob, 
-      pob, 
-      id_number, 
-      id_date, 
-      id_place, 
-      province, 
+      dob,
+      pob,
+      id_number,
+      id_date,
+      id_place,
+      province,
       license_plate,
     } = body;
 
@@ -56,6 +58,56 @@ export async function POST(req: Request) {
       computedLastname = parts.slice(0, -1).join(' ') || '';
     }
 
+    const cleanEmail = typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : undefined;
+    const rawPhone = typeof phone === 'string' && phone.trim() ? phone.trim() : undefined;
+    let finalPhone = rawPhone;
+
+    if (rawPhone) {
+      const normalized = normalizePhone(rawPhone);
+      if (!normalized) {
+        return NextResponse.json(
+          { success: false, message: 'Số điện thoại không đúng định dạng Việt Nam hợp lệ.' },
+          { status: 400 }
+        );
+      }
+      const localVn = toLocalVnPhone(normalized);
+      const variants = [localVn, normalized];
+      const { data: phoneConflicts } = await supabaseAdmin
+        .from('profiles')
+        .select('id')
+        .in('phone', variants)
+        .neq('id', session.authUserId)
+        .limit(1);
+      if (phoneConflicts && phoneConflicts.length > 0) {
+        return NextResponse.json(
+          { success: false, message: 'Số điện thoại này đã được đăng ký cho một tài khoản khác.' },
+          { status: 409 }
+        );
+      }
+      finalPhone = variants[0];
+    }
+
+    if (cleanEmail) {
+      const { data: emailConflicts } = await supabaseAdmin
+        .from('profiles')
+        .select('id')
+        .ilike('email', cleanEmail)
+        .neq('id', session.authUserId)
+        .limit(1);
+      if (emailConflicts && emailConflicts.length > 0) {
+        return NextResponse.json(
+          { success: false, message: 'Địa chỉ email này đã được sử dụng bởi tài khoản khác.' },
+          { status: 409 }
+        );
+      }
+      if (session.email && cleanEmail !== session.email.toLowerCase()) {
+        await supabaseAdmin.auth.admin.updateUserById(session.authUserId, {
+          email: cleanEmail,
+          email_confirm: true,
+        });
+      }
+    }
+
     const resolvedFullname = fullname || `${computedLastname} ${computedFirstname}`.trim();
     const updatedUser = await updateUserProfileDb(session.authUserId, {
       firstname: computedFirstname,
@@ -63,8 +115,8 @@ export async function POST(req: Request) {
       fullname: resolvedFullname,
       full_name: resolvedFullname,
       intro: intro,
-      phone: phone,
-      email: email,
+      phone: finalPhone,
+      email: cleanEmail,
       gender: gender !== undefined ? (Number(gender) as 0 | 1) : 1,
       website: website,
       dob: formatToDateInput(dob),

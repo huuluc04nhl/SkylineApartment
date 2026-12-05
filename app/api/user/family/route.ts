@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getAuthenticatedUser } from '@/lib/server/auth';
+import { requireAuth } from '@/lib/auth/guard';
 import { type ApartmentMember } from '@/lib/userStore';
 import {
   listApartmentMembersDb,
@@ -11,6 +11,15 @@ import {
 } from '@/lib/server/userDb';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { submitEkycRequestDb } from '@/lib/server/ekycDb';
+import { sanitizePostgrestValue } from '@/lib/server/postgrestSafe';
+
+function resolveTowerFromAptCode(aptCode: string): string {
+  const upper = (aptCode || '').toUpperCase();
+  if (upper.startsWith('BS08') || upper.startsWith('BS-08')) return 'The Tropical (BS-08)';
+  if (upper.startsWith('BS09') || upper.startsWith('BS-09')) return 'The Tropical (BS-09)';
+  if (upper.startsWith('BS10') || upper.startsWith('BS-10')) return 'The Tropical (BS-10)';
+  return 'The Tropical (BS-07)';
+}
 
 /**
  * Lọc tài khoản cư dân hợp lệ để thêm người nhà:
@@ -24,12 +33,13 @@ function isEligibleFamilyAccount(u: any, hostUser?: any): boolean {
   const email = (u.email || '').toLowerCase().trim();
   const role = (u.role || '').toUpperCase().trim();
 
-  // Loại trừ tài khoản quản lý / kỹ thuật
+  // Loại trừ tài khoản quản lý / kỹ thuật / chủ hộ khác
   if (
     role === 'ADMIN' ||
     role === 'TECHNICIAN' ||
     role === 'RECEPTIONIST' ||
-    role === 'STAFF'
+    role === 'STAFF' ||
+    role === 'OWNER'
   ) {
     return false;
   }
@@ -52,17 +62,20 @@ function isEligibleFamilyAccount(u: any, hostUser?: any): boolean {
  */
 export async function GET(req: Request) {
   try {
-    const session = await getAuthenticatedUser();
-    if (!session) {
-      return NextResponse.json({ success: false, message: 'Chưa đăng nhập' }, { status: 401 });
-    }
+    const guard = await requireAuth(['ADMIN', 'OWNER']);
+    if (!guard.ok) return guard.response;
+    const session = guard.session;
     const localUser = session.profile;
     if (!localUser) {
       return NextResponse.json({ success: false, message: 'Không tìm thấy hồ sơ người dùng.' }, { status: 404 });
     }
     const url = new URL(req.url);
     const paramApt = url.searchParams.get('apartment') || url.searchParams.get('aptCode');
-    const rawApt = (paramApt || localUser?.apartment_code || '').trim();
+    const rawApt = (
+      session.role === 'ADMIN'
+        ? paramApt || localUser?.apartment_code || ''
+        : session.apartment_code || ''
+    ).trim();
     if (!rawApt) {
       return NextResponse.json({ success: false, message: 'Thiếu mã căn hộ hợp lệ.' }, { status: 400 });
     }
@@ -101,28 +114,31 @@ export async function GET(req: Request) {
 
       const matchedList = dbUsers.filter((u) => {
         if (!isEligibleFamilyAccount(u, localUser)) return false;
+        // Không trả tài khoản đang thuộc căn hộ khác
+        if (u.apartment_code && u.apartment_code.trim().toUpperCase() !== aptCode.toUpperCase()) {
+          return false;
+        }
 
         const phoneDigits = (u.phone || '').replace(/\D/g, '');
         const idCardClean = (u.id_card_no || '').replace(/\s/g, '').toLowerCase();
         const username = (u.username || '').toLowerCase();
-        const fullName = (u.full_name || '').toLowerCase();
-        const fullNorm = normalize(u.full_name || '');
 
         return (
-          (qDigits.length >= 3 && phoneDigits.includes(qDigits)) ||
-          (qDigits.length >= 3 && idCardClean.includes(qDigits)) ||
-          username.includes(qRaw) ||
-          fullName.includes(qRaw) ||
-          (qNorm.length >= 2 && fullNorm.includes(qNorm))
+          (qDigits.length >= 6 && phoneDigits.includes(qDigits)) ||
+          (qDigits.length >= 6 && idCardClean === qDigits) ||
+          (qRaw.length >= 4 && username === qRaw)
         );
       }).map((matched) => {
         const cleanAvatar = matched.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(matched.full_name)}&background=1C2533&color=C5A880`;
+        const maskedCccd = matched.id_card_no
+          ? `${'*'.repeat(Math.max(0, matched.id_card_no.length - 4))}${matched.id_card_no.slice(-4)}`
+          : '';
         return {
           id: matched.id,
           username: matched.username,
           fullName: matched.full_name,
           phone: matched.phone,
-          idCard: matched.id_card_no || '',
+          idCard: session.role === 'ADMIN' ? (matched.id_card_no || '') : maskedCccd,
           avatarUrl: cleanAvatar,
           licensePlate: matched.license_plate || '',
           role: 'Family',
@@ -153,36 +169,9 @@ export async function GET(req: Request) {
       });
     }
 
-    // 2. Fetch current registered members for this apartment
+    // 2. Fetch current registered members for this apartment (KHÔNG trả danh sách PII toàn chung cư cho cư dân)
     const members = await listApartmentMembersDb(aptCode);
-
-    // 3. Eligible resident accounts registered in database
-    const { data: dbUsersData, error: usersErr } = await supabaseAdmin.from('users').select('*');
-    if (usersErr) throw new Error(`Supabase users select error: ${usersErr.message}`);
-    const dbUsers = dbUsersData || [];
-    const bqlAccounts = dbUsers
-      .filter((u) => isEligibleFamilyAccount(u, localUser))
-      .map((u) => {
-        const cleanAvatar = u.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.full_name)}&background=1C2533&color=C5A880`;
-        return {
-          id: u.id,
-          username: u.username,
-          fullName: u.full_name,
-          email: u.email,
-          phone: u.phone,
-          idCard: u.id_card_no || '',
-          idDate: u.id_date || '',
-          idPlace: u.id_place || '',
-          dob: u.dob || '',
-          gender: u.gender === 0 ? 'Nữ' : 'Nam',
-          pob: u.pob || '',
-          avatarUrl: cleanAvatar,
-          licensePlate: u.license_plate || '',
-          role: 'Family',
-          relationship: u.relationship || 'Người Thân',
-          isAdded: members.some((m) => m.username === u.username || m.phone === u.phone || m.id === u.id),
-        };
-      });
+    const bqlAccounts: unknown[] = [];
 
     const owner = {
       id: localUser.id || '',
@@ -219,12 +208,16 @@ export async function GET(req: Request) {
  */
 export async function POST(req: Request) {
   try {
-    const session = await getAuthenticatedUser();
-    if (!session) {
-      return NextResponse.json({ success: false, message: 'Chưa đăng nhập' }, { status: 401 });
-    }
+    const guard = await requireAuth(['ADMIN', 'OWNER']);
+    if (!guard.ok) return guard.response;
+    const session = guard.session;
     const currentUser = session.profile;
-    const rawApt = (currentUser?.apartment_code || '').trim();
+    const body = await req.json();
+    const rawApt = (
+      session.role === 'ADMIN'
+        ? body.apartmentCode || currentUser?.apartment_code || ''
+        : session.apartment_code || ''
+    ).trim();
     if (!rawApt) {
       return NextResponse.json({ success: false, message: 'Tài khoản chưa được gán căn hộ hợp lệ.' }, { status: 400 });
     }
@@ -232,7 +225,6 @@ export async function POST(req: Request) {
     const ownerName = currentUser?.fullname || currentUser?.full_name || 'Chủ Hộ';
     const ownerPhone = currentUser?.phone || '';
 
-    const body = await req.json();
     const {
       accountId,
       username,
@@ -267,19 +259,31 @@ export async function POST(req: Request) {
     // 1. Resolve user from Database
     let resolvedUser: any = undefined;
     if (identifier) {
-      const { data: candidates, error: candErr } = await supabaseAdmin
-        .from('users')
-        .select('*')
-        .or(`id.eq.${identifier},username.eq.${identifier},phone.eq.${identifier}`);
-      if (candErr) throw new Error(`Supabase user lookup error: ${candErr.message}`);
-      resolvedUser = (candidates || []).find((u) => isEligibleFamilyAccount(u, currentUser)) || candidates?.[0];
+      const safeIdent = sanitizePostgrestValue(String(identifier));
+      if (safeIdent) {
+        const { data: candidates, error: candErr } = await supabaseAdmin
+          .from('users')
+          .select('*')
+          .or(`id.eq.${safeIdent},username.eq.${safeIdent},phone.eq.${safeIdent}`);
+        if (candErr) throw new Error(`Supabase user lookup error: ${candErr.message}`);
+        resolvedUser = (candidates || []).find((u) => isEligibleFamilyAccount(u, currentUser)) || candidates?.[0];
+      }
     }
 
-    // Kiểm tra tính hợp lệ: Không cho phép thêm tài khoản admin/kỹ thuật hoặc chính chủ hộ
+    // Kiểm tra tính hợp lệ: Không cho phép thêm tài khoản admin/kỹ thuật/chủ hộ hoặc tài khoản đã thuộc căn hộ khác
     if (resolvedUser && !isEligibleFamilyAccount(resolvedUser, currentUser)) {
       return NextResponse.json(
         { success: false, message: 'Tài khoản Ban Quản Lý / Kỹ Thuật hoặc tài khoản Chủ Hộ không thể đăng ký làm người nhà.' },
         { status: 400 }
+      );
+    }
+    if (
+      resolvedUser?.apartment_code &&
+      resolvedUser.apartment_code.trim().toUpperCase() !== aptCode.toUpperCase()
+    ) {
+      return NextResponse.json(
+        { success: false, message: 'Tài khoản này đang gắn với một căn hộ khác, không thể tự ý chuyển căn hộ.' },
+        { status: 409 }
       );
     }
 
@@ -331,7 +335,7 @@ export async function POST(req: Request) {
 
       // Thông tin đồng bộ chuẩn phù hợp với Chủ Hộ bảo lãnh:
       apartmentCode: aptCode,
-      tower: 'The Tropical (BS-07)',
+      tower: resolveTowerFromAptCode(aptCode),
       sponsorName: ownerName,
       sponsorPhone: ownerPhone,
       residenceType: residenceType,
@@ -385,18 +389,19 @@ export async function POST(req: Request) {
  */
 export async function DELETE(req: Request) {
   try {
-    const session = await getAuthenticatedUser();
-    if (!session) {
-      return NextResponse.json({ success: false, message: 'Chưa đăng nhập' }, { status: 401 });
-    }
-    const currentUser = session.profile;
-    const rawApt = (currentUser?.apartment_code || '').trim();
+    const guard = await requireAuth(['ADMIN', 'OWNER']);
+    if (!guard.ok) return guard.response;
+    const session = guard.session;
+    const body = await req.json();
+    const rawApt = (
+      session.role === 'ADMIN'
+        ? body.apartmentCode || session.apartment_code || ''
+        : session.apartment_code || ''
+    ).trim();
     if (!rawApt) {
       return NextResponse.json({ success: false, message: 'Tài khoản chưa được gán căn hộ hợp lệ.' }, { status: 400 });
     }
     const aptCode = rawApt;
-
-    const body = await req.json();
     const { memberId } = body;
 
     if (!memberId) {
@@ -427,18 +432,19 @@ export async function DELETE(req: Request) {
  */
 export async function PUT(req: Request) {
   try {
-    const session = await getAuthenticatedUser();
-    if (!session) {
-      return NextResponse.json({ success: false, message: 'Chưa đăng nhập' }, { status: 401 });
-    }
-    const currentUser = session.profile;
-    const rawApt = (currentUser?.apartment_code || '').trim();
+    const guard = await requireAuth(['ADMIN', 'OWNER']);
+    if (!guard.ok) return guard.response;
+    const session = guard.session;
+    const body = await req.json();
+    const rawApt = (
+      session.role === 'ADMIN'
+        ? body.apartmentCode || session.apartment_code || ''
+        : session.apartment_code || ''
+    ).trim();
     if (!rawApt) {
       return NextResponse.json({ success: false, message: 'Tài khoản chưa được gán căn hộ hợp lệ.' }, { status: 400 });
     }
     const aptCode = rawApt;
-
-    const body = await req.json();
     const {
       memberId,
       relationship,

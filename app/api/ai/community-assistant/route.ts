@@ -29,7 +29,7 @@ async function callGemini(
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
       const payload = {
         contents: [
           {
@@ -46,7 +46,10 @@ async function callGemini(
 
       const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': GEMINI_API_KEY,
+        },
         body: JSON.stringify(payload),
         signal: controller.signal,
       });
@@ -205,6 +208,12 @@ Tác giả: ${authorRole || 'Cư dân'} (Căn hộ: ${aptCode || 'N/A'})`;
 
     // 2. ACTION: GENERATE COMMUNITY SENTIMENT REPORT FOR ADMIN
     if (action === 'COMMUNITY_REPORT') {
+      if (guard.session.role !== 'ADMIN') {
+        return NextResponse.json(
+          { success: false, message: 'Chỉ Ban Quản Lý mới có quyền tạo báo cáo cảm xúc cộng đồng.' },
+          { status: 403 }
+        );
+      }
       const postList = Array.isArray(posts) ? posts : [];
       if (postList.length === 0) {
         return NextResponse.json({
@@ -220,8 +229,8 @@ Tác giả: ${authorRole || 'Cư dân'} (Căn hộ: ${aptCode || 'N/A'})`;
         });
       }
 
-      const systemInstruction = `Bạn là Giám đốc Vận hành AI của VinHomes Manager - Chung Cư SKYLINE.
-Nhiệm vụ: Phân tích danh sách các bài viết diễn đàn cư dân gần đây để đưa ra Báo cáo Cảm xúc Cộng đồng và Đề xuất Chiến lược hành động (Actionable Recommendations) cho VinHomes Manager.
+      const systemInstruction = `Bạn là Giám đốc Vận hành AI của Ban Quản Lý Skyline - Chung Cư SKYLINE.
+Nhiệm vụ: Phân tích danh sách các bài viết diễn đàn cư dân gần đây để đưa ra Báo cáo Cảm xúc Cộng đồng và Đề xuất Chiến lược hành động (Actionable Recommendations) cho Ban Quản Lý Skyline.
 Định dạng JSON trả về:
 {
   "summary": "Tóm tắt 2-3 câu về tâm tư, nguyện vọng chung và xu hướng thảo luận nổi bật của cư dân",

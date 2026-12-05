@@ -220,6 +220,7 @@ export async function castVoteDb(params: {
   userId?: string | null;
   aptCode: string;
   voterName: string;
+  voterRole?: string;
   optionId: string;
 }): Promise<VotingTopicDto> {
   const cleanApt = params.aptCode.trim().toUpperCase();
@@ -238,6 +239,9 @@ export async function castVoteDb(params: {
   }
   if (topic.status === 'CLOSED' || new Date(topic.deadline) < new Date()) {
     throw new VoteValidationError('Cuộc biểu quyết này đã kết thúc thời gian bình chọn.', 400);
+  }
+  if ((topic.is_owner_only ?? true) && params.voterRole && params.voterRole !== 'OWNER') {
+    throw new VoteValidationError('Cuộc biểu quyết này chỉ dành riêng cho Chủ hộ.', 403);
   }
 
   const { data: opt, error: optCheckErr } = await supabaseAdmin

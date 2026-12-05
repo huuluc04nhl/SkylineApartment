@@ -117,6 +117,15 @@ vi.mock('@/lib/supabase/admin', () => ({
                   error: null,
                 }),
             }),
+            or: (expr: string) => ({
+              maybeSingle: async () => {
+                const ids = Array.from(expr.matchAll(/\.eq\.([^,]+)/g)).map((m) => m[1]);
+                const found = Array.from(dbState.face.values()).find(
+                  (r) => ids.includes(r.user_id) || ids.includes(r.auth_user_id)
+                );
+                return { data: found || null, error: null };
+              },
+            }),
           }),
           upsert: async (row: any) => {
             dbState.face.set(row.user_id, row);

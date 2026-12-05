@@ -12,12 +12,16 @@ export async function listBillsWithDetailsDb(aptCode?: string): Promise<BillReco
     billsQuery = billsQuery.ilike('apartment_code', aptCode.trim());
   }
 
-  const [{ data: bills, error: billsErr }, { data: details, error: detailsErr }] = await Promise.all([
-    billsQuery,
-    supabaseAdmin.from('bill_details').select('*'),
-  ]);
-
+  const { data: bills, error: billsErr } = await billsQuery;
   if (billsErr) throw new Error(`Supabase bills select error: ${billsErr.message}`);
+  if (!bills || bills.length === 0) return [];
+
+  const billIds = bills.map((b) => b.id);
+  const { data: details, error: detailsErr } = await supabaseAdmin
+    .from('bill_details')
+    .select('*')
+    .in('bill_id', billIds);
+
   if (detailsErr) throw new Error(`Supabase bill_details select error: ${detailsErr.message}`);
 
   const detailsByBill = new Map<string, BillRecord['details']>();
@@ -173,12 +177,20 @@ export async function confirmBillPaidByAdminDb(
     throw new BillingStatusError(400, 'Bắt buộc nhập ghi chú xác nhận thanh toán.');
   }
 
+  const existing = await getBillWithDetailsByIdDb(billId);
+  if (!existing) return null;
+
+  const resolvedMethod =
+    existing.payment_status === 'PENDING_VERIFICATION'
+      ? existing.payment_method || 'BANK_TRANSFER'
+      : 'CASH_OFFICE';
+
   const now = new Date().toISOString();
   const { data, error } = await supabaseAdmin
     .from('bills')
     .update({
       status: 'Paid',
-      payment_method: 'CASH_OFFICE',
+      payment_method: resolvedMethod,
       payment_status: 'CONFIRMED_BY_ADMIN',
       confirmed_by: confirmedBy,
       confirmed_at: now,
@@ -192,11 +204,11 @@ export async function confirmBillPaidByAdminDb(
 
   if (error) throw new Error(`Supabase bills confirm paid error: ${error.message}`);
   if (!data) {
-    const existing = await getBillWithDetailsByIdDb(billId);
-    if (!existing) return null;
+    const latest = await getBillWithDetailsByIdDb(billId);
+    if (!latest) return null;
     throw new BillingStatusError(
       409,
-      `Hóa đơn đang ở trạng thái ${existing.status}, không thể xác nhận thanh toán.`
+      `Hóa đơn đang ở trạng thái ${latest.status}, không thể xác nhận thanh toán.`
     );
   }
   return getBillWithDetailsByIdDb(billId);
@@ -297,4 +309,76 @@ export async function recordFailedBillIpnDb(
     .neq('status', 'Paid');
 
   if (error) throw new Error(`Supabase bills IPN failure log error: ${error.message}`);
+}
+
+export async function appendServiceChargeToBillDb(params: {
+  aptCode: string;
+  ownerName: string;
+  serviceName: string;
+  quantity: number;
+  unit: string;
+  unitPrice: number;
+  totalAmount: number;
+  bookingCode: string;
+}): Promise<string | null> {
+  const cleanApt = params.aptCode.trim().toUpperCase();
+  if (!cleanApt || params.totalAmount <= 0) return null;
+
+  const { data: openBills, error: findErr } = await supabaseAdmin
+    .from('bills')
+    .select('id, total_amount')
+    .ilike('apartment_code', cleanApt)
+    .in('status', ['Unpaid', 'Draft', 'Partial'])
+    .order('created_at', { ascending: false })
+    .limit(1);
+
+  if (findErr) throw new Error(`Supabase bills lookup error: ${findErr.message}`);
+
+  let targetBillId: string;
+  let nextTotal: number;
+
+  if (openBills && openBills.length > 0) {
+    targetBillId = openBills[0].id;
+    nextTotal = Number(openBills[0].total_amount || 0) + params.totalAmount;
+    const { error: updErr } = await supabaseAdmin
+      .from('bills')
+      .update({ total_amount: nextTotal })
+      .eq('id', targetBillId);
+    if (updErr) throw new Error(`Supabase bills add charge error: ${updErr.message}`);
+  } else {
+    const now = new Date();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const yyyy = now.getFullYear();
+    const billingMonth = `Tháng ${mm}/${yyyy}`;
+    targetBillId = `bill-${yyyy}-${mm}-${cleanApt.toLowerCase()}`;
+    const dueDate = new Date(yyyy, now.getMonth() + 1, 5, 23, 59, 59).toISOString();
+    nextTotal = params.totalAmount;
+
+    const { error: insBillErr } = await supabaseAdmin.from('bills').insert({
+      id: targetBillId,
+      apartment_code: cleanApt,
+      owner_name: params.ownerName || 'Cư dân Skyline',
+      billing_month: billingMonth,
+      due_date: dueDate,
+      total_amount: nextTotal,
+      status: 'Unpaid',
+      has_ai_anomaly: false,
+    });
+    if (insBillErr) throw new Error(`Supabase bills create period error: ${insBillErr.message}`);
+  }
+
+  const { error: detErr } = await supabaseAdmin.from('bill_details').insert({
+    id: `bd-srv-${params.bookingCode.toLowerCase()}-${Date.now()}`,
+    bill_id: targetBillId,
+    service_type: 'Resident_Service',
+    service_name: `${params.serviceName} (${params.bookingCode})`,
+    usage: params.quantity,
+    unit: params.unit || 'lần',
+    unit_price: params.unitPrice,
+    total_line_amount: params.totalAmount,
+    ai_anomaly: false,
+  });
+  if (detErr) throw new Error(`Supabase bill_details service insert error: ${detErr.message}`);
+
+  return targetBillId;
 }

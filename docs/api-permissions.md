@@ -12,7 +12,8 @@
 | Route / Action | PUBLIC (Ẩn danh) | OWNER / TENANT | TECHNICIAN | RECEPTIONIST | ADMIN |
 |---|---|---|---|---|---|
 | `POST /api/user/login` | Cho phép (tạo phiên) | Cho phép | Cho phép | Cho phép | Cho phép |
-| `POST /api/user/face-login` | Cho phép (rate limit IP, chỉ khớp `APPROVED`) | Cho phép | Cho phép | Cho phép | Cho phép |
+| `POST /api/auth/otp/send`, `POST /api/auth/otp/verify` | Cho phép (rate limit SĐT/IP, HMAC-SHA256 6 số) | Cho phép | Cho phép | Cho phép | `403` / Bỏ qua |
+| `POST /api/user/face-challenge`, `POST /api/user/face-login` | Cho phép (challenge 2 tư thế + ResNet-128 `d <= 0.5`) | **Chỉ `OWNER` / `TENANT`** | `403` | `403` | `403` |
 | `GET/POST /api/user/logout` | Cho phép | Cho phép | Cho phép | Cho phép | Cho phép |
 | `GET/POST /api/user` | `401` | Hồ sơ của mình | Hồ sơ của mình | Hồ sơ của mình | Hồ sơ của mình |
 | `GET /api/user/card-token` | `401` | Token thẻ HMAC của mình (60s) | Token thẻ của mình | Token thẻ của mình | Token thẻ của mình |
@@ -21,8 +22,9 @@
 | `POST /api/user/updatePass` | `401` | Đổi MK của mình | Đổi MK của mình | Đổi MK của mình | Đổi MK của mình |
 | `POST /api/user/updateInfo`, `updateAvatar`, `updateCccd` | `401` | Chỉ sửa của mình | Chỉ sửa của mình | Chỉ sửa của mình | Chỉ sửa của mình |
 | `GET/POST /api/user/face-enroll` | `401` | Chỉ hồ sơ của mình (OWNER duyệt người nhà) | Chỉ hồ sơ của mình | Chỉ hồ sơ của mình | Toàn bộ |
+| `GET/POST/PUT/DELETE /api/user/family` | `401` | **Chỉ `OWNER`** (`TENANT` bị `403`, khóa `apt_code` theo phiên) | `403` | `403` | Toàn bộ |
 | `POST /api/user/handover` | `401` | `403` | `403` | `403` | **Cho phép** (Bàn giao căn hộ) |
-| `GET /api/tickets` | `401` | Chỉ căn hộ của mình | Chỉ phiếu được gán | Cho phép xem | Toàn bộ |
+| `GET /api/tickets` | `401` | Chỉ căn hộ của mình | Chỉ phiếu được gán | `403` | Toàn bộ |
 | `POST /api/tickets` (tạo mới) | `401` | Chỉ tạo cho căn hộ của mình | `403` | `403` | Cho phép |
 | `POST /api/tickets` (`ASSIGN`, `ADMIN_REPLY`, `DELETE`) | `401` | `403` | `403` | `403` | **Cho phép** |
 | `POST /api/tickets` (`RESOLVE`, `REJECT_RESOLUTION`) | `401` | `403` | Chỉ phiếu được gán cho mình | `403` | **Cho phép** |
@@ -33,19 +35,19 @@
 | `GET /api/billing/anomalies`, `POST /api/billing/debt-reminder`, `admin-report`, `ai-assistant` | `401` | `403` | `403` | `403` | **Cho phép** |
 | `POST /api/billing/meter-ocr` | `401` | `403` | **Cho phép** | `403` | **Cho phép** |
 | `POST /api/billing/explain` | `401` | Chỉ hóa đơn căn hộ của mình | `403` | `403` | Cho phép |
-| `GET /api/apartments` | `401` | Cho phép xem | Cho phép xem | Cho phép xem | Toàn bộ |
+| `GET /api/apartments` | `401` | Chỉ căn hộ của mình | Cho phép xem (ẩn xe/BBBG) | Cho phép xem (ẩn xe/BBBG) | Toàn bộ |
 | `POST/PATCH/DELETE /api/apartments` | `401` | `403` | `403` | `403` | **Cho phép** |
-| `GET/POST/PATCH /api/community` | `401` | Cho phép | Cho phép | Cho phép | Cho phép |
-| `DELETE /api/community` | `401` | `403` | `403` | `403` | **Cho phép** |
-| `GET /api/devices` | `401` | Cho phép xem | Cho phép xem | Cho phép xem | Cho phép xem |
+| `GET/POST/PATCH /api/community` | `401` | Cho phép (chặn mục `'Thông báo'`) | Cho phép | Cho phép | Cho phép |
+| `DELETE /api/community` | `401` | Chỉ bài viết của căn hộ mình | `403` | `403` | **Cho phép** |
+| `GET /api/devices` | `401` | `403` | **Cho phép** | `403` | **Cho phép** |
 | `POST/PATCH/DELETE /api/devices` | `401` | `403` | **Cho phép** | `403` | **Cho phép** |
 | `GET /api/security-alerts` | `401` | `403` | **Cho phép** | **Cho phép** | **Cho phép** |
 | `POST /api/security-alerts` | `401` | `403` | **Cho phép** | `403` | **Cho phép** |
 | `GET /api/parking` | `401` | Cho phép xem | Cho phép xem | Cho phép xem | Cho phép xem |
 | `POST/PATCH /api/parking` | `401` | `403` | `403` | `403` | **Cho phép** |
 | `GET/POST/DELETE /api/facilities/bookings`, `/api/resident-services`, `GET/POST /api/smarthome` | `401` | Chỉ căn hộ của mình | `403` | `403` | Toàn bộ |
-| `GET /api/voting` | `401` | Cho phép xem | Cho phép xem | Cho phép xem | Toàn bộ |
-| `POST /api/voting` (bỏ phiếu) | `401` | **Chỉ `OWNER`** (`TENANT` bị `403`) | `403` | `403` | `403` |
+| `GET /api/voting` | `401` | Cho phép xem (ẩn danh sách phiếu căn khác) | Cho phép xem | Cho phép xem | Toàn bộ |
+| `POST /api/voting` (bỏ phiếu) | `401` | `OWNER` mọi chủ đề; `TENANT` khi `is_owner_only = false` (`403` nếu `true`) | `403` | `403` | `403` |
 | `PATCH/DELETE /api/voting` | `401` | `403` | `403` | `403` | **Cho phép** |
 | `POST /api/ai/concierge`, `community-assistant`, `ticket-assistant` | `401` | Cho phép | Cho phép | Cho phép | Cho phép |
 | `POST /api/ai/ocr-cccd` | `401` | Cho phép | `403` | `403` | Cho phép |

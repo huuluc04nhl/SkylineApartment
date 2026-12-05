@@ -14,10 +14,10 @@ ON CONFLICT (condo_code) DO NOTHING;
 -- 2. BLOCKS (The Tropical BS-07 đến BS-10)
 INSERT INTO blocks (id, condo_id, block_code, block_name, total_floors, manager_name, manager_phone)
 VALUES 
-(880, 1, 'BS-07', 'Chung Cư Tropical BS-07', 34, 'VinHomes Manager', '0900000001'),
-(883, 1, 'BS-08', 'Chung Cư Tropical BS-08', 39, 'VinHomes Manager', '0900000001'),
-(886, 1, 'BS-09', 'Chung Cư Tropical BS-09', 34, 'VinHomes Manager', '0900000001'),
-(889, 1, 'BS-10', 'Chung Cư Tropical BS-10', 34, 'VinHomes Manager', '0900000001')
+(880, 1, 'BS-07', 'Chung Cư Tropical BS-07', 34, 'Ban Quản Lý Skyline', '0900000001'),
+(883, 1, 'BS-08', 'Chung Cư Tropical BS-08', 39, 'Ban Quản Lý Skyline', '0900000001'),
+(886, 1, 'BS-09', 'Chung Cư Tropical BS-09', 34, 'Ban Quản Lý Skyline', '0900000001'),
+(889, 1, 'BS-10', 'Chung Cư Tropical BS-10', 34, 'Ban Quản Lý Skyline', '0900000001')
 ON CONFLICT (id) DO NOTHING;
 
 -- 3. FLOORS
@@ -95,7 +95,7 @@ ON CONFLICT (id) DO NOTHING;
 -- 5. USERS (Nhân sự BQL/KTV/Lễ tân để apartment_code = NULL theo chuẩn FK; mật khẩu chỉ nằm trong Supabase Auth)
 INSERT INTO users (id, username, role, full_name, phone, email, id_card_no, id_date, id_place, dob, pob, gender, apartment_code, relationship, license_plate)
 VALUES 
-('user-manager-1', 'admin.demo@skyline.example.com', 'ADMIN', 'VinHomes Manager', '0900000001', 'admin.demo@skyline.example.com', '079204000888', '2021-05-10', 'Cục Cảnh sát QLHC về TTXH', '1988-04-12', 'TP. Hồ Chí Minh', 1, NULL, 'Staff', NULL),
+('user-manager-1', 'admin.demo@skyline.example.com', 'ADMIN', 'Ban Quản Lý Skyline', '0900000001', 'admin.demo@skyline.example.com', '079204000888', '2021-05-10', 'Cục Cảnh sát QLHC về TTXH', '1988-04-12', 'TP. Hồ Chí Minh', 1, NULL, 'Staff', NULL),
 ('user-tech-1', '0900000002', 'TECHNICIAN', 'Kỹ Thuật Viên Mẫu 01', '0900000002', 'tech01.demo@skyline.example.com', '079201009999', '2020-05-18', 'Cục Cảnh sát QLHC về TTXH', '1990-09-12', 'Đà Nẵng', 1, NULL, 'Staff', NULL),
 ('user-tech-2', '0900000003', 'TECHNICIAN', 'Kỹ Thuật Viên Mẫu 02', '0900000003', 'tech02.demo@skyline.example.com', '079201009988', '2020-03-20', 'Cục Cảnh sát QLHC về TTXH', '1992-07-25', 'Hà Nội', 1, NULL, 'Staff', NULL),
 ('user-tech-3', '0900000004', 'TECHNICIAN', 'Kỹ Thuật Viên Mẫu 03', '0900000004', 'tech03.demo@skyline.example.com', '079201007766', '2021-04-15', 'Cục Cảnh sát QLHC về TTXH', '1993-06-18', 'Bình Định', 1, NULL, 'Staff', NULL),
@@ -139,9 +139,9 @@ ON CONFLICT (id) DO NOTHING;
 -- 7. TECHNICIANS
 INSERT INTO technicians (id, user_id, name, phone, email, specialty, base_salary, pay_per_ticket, bonus_per_fivestar, status)
 VALUES 
-('KTV-01', 'user-tech-1', 'Kỹ Thuật Viên Mẫu 01', '0900.000.002', 'tech01.demo@skyline.example.com', 'Điện Lạnh & Kỹ Thuật Tòa Nhà', 9500000, 180000, 50000, 'AVAILABLE'),
-('KTV-02', 'user-tech-2', 'Kỹ Thuật Viên Mẫu 02', '0900.000.003', 'tech02.demo@skyline.example.com', 'Cơ Điện & Nước', 8500000, 150000, 50000, 'AVAILABLE'),
-('KTV-03', 'user-tech-3', 'Kỹ Thuật Viên Mẫu 03', '0900.000.004', 'tech03.demo@skyline.example.com', 'Vệ Sinh & Cảnh Quan Chung Cư', 8000000, 120000, 50000, 'AVAILABLE')
+('KTV-01', 'user-tech-1', 'Kỹ Thuật Viên Mẫu 01', '0900000002', 'tech01.demo@skyline.example.com', 'Điện Lạnh & Kỹ Thuật Tòa Nhà', 9500000, 180000, 50000, 'AVAILABLE'),
+('KTV-02', 'user-tech-2', 'Kỹ Thuật Viên Mẫu 02', '0900000003', 'tech02.demo@skyline.example.com', 'Cơ Điện & Nước', 8500000, 150000, 50000, 'AVAILABLE'),
+('KTV-03', 'user-tech-3', 'Kỹ Thuật Viên Mẫu 03', '0900000004', 'tech03.demo@skyline.example.com', 'Vệ Sinh & Cảnh Quan Chung Cư', 8000000, 120000, 50000, 'AVAILABLE')
 ON CONFLICT (id) DO NOTHING;
 
 -- 8. EKYC_SUBMISSIONS
@@ -162,8 +162,8 @@ INSERT INTO service_tickets (
  'Nhà hàng - Vệ sinh bàn ghế nhà hàng tầng 1 sau sự kiện tiệc tối.', 
  'Nhà hàng', 2, '#3B82F6', '2026-08-28 18:00:00+07', 'Resolved', 
  'FEEDBACK', 'MANAGEMENT', NULL, NULL, 
- 'VinHomes Manager đã tiếp nhận phản ánh và đội ngũ tạp vụ đã hoàn tất vệ sinh, sắp xếp lại không gian nhà hàng tầng 1 sạch sẽ.', 
- '2026-08-28 16:30:00+07', 'VinHomes Manager', 
+ 'Ban Quản Lý Skyline đã tiếp nhận phản ánh và đội ngũ tạp vụ đã hoàn tất vệ sinh, sắp xếp lại không gian nhà hàng tầng 1 sạch sẽ.', 
+ '2026-08-28 16:30:00+07', 'Ban Quản Lý Skyline', 
  'KTV-01', 'Kỹ Thuật Viên Mẫu 01', '0900000002', 
  5, 'Khu vực nhà hàng đã được dọn sạch sẽ, cảm ơn BQL.', '2026-08-28 17:00:00+07', 
  NULL, NULL, FALSE, '2026-08-27 10:00:00+07', '2026-08-28 16:30:00+07'),
@@ -171,7 +171,7 @@ INSERT INTO service_tickets (
 ('TICK-924', 'CH-06', 'Chủ Hộ Mẫu CH-06', '0900000007', 
  'Hồ bơi - Kiểm tra chất lượng nước hồ bơi định kỳ và bảo dưỡng hệ thống lọc.', 
  'Hồ bơi', 2, '#06B6D4', '2026-08-28 12:00:00+07', 'Resolved', 
- 'REPAIR', 'TECHNICIAN', NULL, NULL, NULL, NULL, 'VinHomes Manager', 
+ 'REPAIR', 'TECHNICIAN', NULL, NULL, NULL, NULL, 'Ban Quản Lý Skyline', 
  'KTV-01', 'Kỹ Thuật Viên Mẫu 01', '0900000002', 
  5, 'Nước hồ bơi sạch và trong lành, quy trình bảo dưỡng rất chuẩn.', '2026-08-28 11:30:00+07', 
  NULL, NULL, TRUE, '2026-08-27 08:30:00+07', '2026-08-28 11:00:00+07'),
@@ -179,7 +179,7 @@ INSERT INTO service_tickets (
 ('TICK-921', 'CH-06', 'Chủ Hộ Mẫu CH-06', '0900000007', 
  'Vệ sinh Block 07 - Tập kết rác thải Block 07 và phun khử khuẩn khu kỹ thuật.', 
  'Vệ sinh', 3, '#10B981', '2026-08-27 17:00:00+07', 'Resolved', 
- 'REPAIR', 'TECHNICIAN', NULL, NULL, NULL, NULL, 'VinHomes Manager', 
+ 'REPAIR', 'TECHNICIAN', NULL, NULL, NULL, NULL, 'Ban Quản Lý Skyline', 
  'KTV-02', 'Kỹ Thuật Viên Mẫu 02', '0900000003', 
  5, 'Khu gom rác sạch sẽ, không còn mùi hôi, khử khuẩn chu đáo.', '2026-08-27 16:00:00+07', 
  NULL, NULL, TRUE, '2026-08-26 14:00:00+07', '2026-08-27 15:30:00+07')
@@ -209,8 +209,8 @@ ON CONFLICT (id) DO NOTHING;
 -- 11. METER_READINGS
 INSERT INTO meter_readings (id, apartment_code, meter_type, reading, previous_reading, consumption, period, image_url, confidence, verified_by, recorded_at, status)
 VALUES
-('mr-elec-2026-08-ch06', 'CH-06', 'ELECTRIC', 4285, 4000, 285, 'Tháng 08/2026', 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800', 0.96, 'Kỹ Thuật Viên Mẫu 02 (KTV)', '2026-08-01 09:30:00+07', 'CONFIRMED'),
-('mr-water-2026-08-ch06', 'CH-06', 'WATER', 156, 118, 38, 'Tháng 08/2026', 'https://images.unsplash.com/photo-1585338107529-13afc5f02586?w=800', 0.94, 'Kỹ Thuật Viên Mẫu 02 (KTV)', '2026-08-01 09:35:00+07', 'CONFIRMED'),
+('mr-elec-2026-08-ch06', 'CH-06', 'ELECTRIC', 4340, 4000, 340, 'Tháng 08/2026', 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800', 0.96, 'Kỹ Thuật Viên Mẫu 02 (KTV)', '2026-08-01 09:30:00+07', 'CONFIRMED'),
+('mr-water-2026-08-ch06', 'CH-06', 'WATER', 136, 118, 18, 'Tháng 08/2026', 'https://images.unsplash.com/photo-1585338107529-13afc5f02586?w=800', 0.94, 'Kỹ Thuật Viên Mẫu 02 (KTV)', '2026-08-01 09:35:00+07', 'CONFIRMED'),
 ('mr-elec-2026-07-ch06', 'CH-06', 'ELECTRIC', 4000, 3740, 260, 'Tháng 07/2026', NULL, 0.98, 'Kỹ Thuật Viên Mẫu 01 (KTV)', '2026-07-01 09:30:00+07', 'CONFIRMED')
 ON CONFLICT (id) DO NOTHING;
 
@@ -249,8 +249,8 @@ ON CONFLICT (id) DO NOTHING;
 -- 13. PARKING_SLOTS (chưa dùng trong TS)
 INSERT INTO parking_slots (id, slot_code, floor_number, vehicle_type, apartment_code, assigned_user_id, assigned_license_plate, rfid_card_code, status, monthly_fee)
 VALUES 
-('slot-b2-a15', 'Ô B2-A15', -2, 'CAR', 'CH-06', 'user-owner-1', '51K-889.99', 'RFID-A1205-01', 'OCCUPIED', 1200000),
-('slot-b1-m88', 'Khu B1-M88', -1, 'MOTORCYCLE', 'CH-06', 'user-owner-1', '59P1-886.79', 'RFID-A1205-02', 'OCCUPIED', 120000)
+('slot-b2-a15', 'Ô B2-A15', -2, 'CAR', 'CH-06', 'user-owner-1', '51K-889.99', 'RFID-BS07-CH06-01', 'OCCUPIED', 1200000),
+('slot-b1-m88', 'Khu B1-M88', -1, 'MOTORCYCLE', 'CH-06', 'user-owner-1', '59P1-886.79', 'RFID-BS07-CH06-02', 'OCCUPIED', 120000)
 ON CONFLICT (id) DO NOTHING;
 
 -- 14. FACILITIES & FACILITY_BOOKINGS
@@ -258,9 +258,13 @@ INSERT INTO facilities (id, name, category, floor_number, location_detail, opera
 VALUES 
 ('fac-1', 'Hồ Bơi Vô Cực Chân Mây (Skyline Horizon Pool)', 'Hồ bơi', 25, 'Tầng 25 (Sân Thượng Chung Cư)', '06:00 - 22:00', 'Miễn phí theo Thẻ cư dân (20 lượt/tháng)', 20, 4.9, 14, 40, 'https://images.unsplash.com/photo-1582719508461-905c673771fd?w=800'),
 ('fac-3', 'Trung Tâm Thể Hình Technogym (Fitness & Yoga)', 'Gym', 3, 'Tầng 3 (Khu Thể Thao Đa Năng)', 'Mở cửa 24/7', 'Miễn phí theo Thẻ cư dân', 30, 5.0, 8, 35, 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800'),
-('fac-sauna', 'Phòng Xông Hơi Đá Muối Himalaya (Private VIP)', 'Xông hơi', 3, 'Tầng 3 (Khu Chăm Sóc Sức Khỏe Riêng Tư)', '08:00 - 22:00', '500.000 đ / giờ (Phòng gia đình VIP)', 10, 5.0, 1, 4, 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=800'),
+('fac-sauna', 'Phòng Xông Hơi Đá Muối VIP', 'Xông hơi', 3, 'Tầng 3 (Khu Chăm Sóc Sức Khỏe Riêng Tư)', '08:00 - 22:00', '500.000 đ / giờ', 10, 5.0, 1, 6, 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=800'),
 ('fac-kids', 'Khu Vui Chơi Trẻ Em Sky Kids Zone', 'Khu trẻ em', 1, 'Tầng 1 (Sảnh Thương Mại Tòa Chung Cư)', '07:00 - 21:00', 'Miễn phí theo Thẻ cư dân (Có người lớn đi kèm)', 30, 4.9, 6, 25, 'https://images.unsplash.com/photo-1566454544259-f4b94c3d758c?w=800'),
-('fac-2', 'Vườn Tiệc Nướng BBQ Panoramic', 'BBQ', 25, 'Tầng 25 (Sân Thượng Khu Vườn Nhật Bản)', '17:00 - 23:00', '600.000 đ / ca (Bao gồm set bếp Weber & dọn dẹp)', 4, 4.8, 2, 6, 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800')
+('fac-bbq', 'Vườn Tiệc Nướng BBQ Sân Thượng', 'BBQ', 25, 'Tầng 25 (Sân Thượng Khu Vườn Nhật Bản)', '17:00 - 23:00', '600.000 đ / ca', 6, 4.9, 2, 20, 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800'),
+('fac-sports-malibu', 'Sân Thể Thao Malibu (Tennis & Bóng Rổ)', 'Thể thao', 1, 'Khu Thể Thao Ngoài Trời Malibu (Tầng 1)', '06:00 - 22:00', '150.000 đ / giờ (Phí giữ chỗ)', 15, 4.9, 2, 12, 'https://images.unsplash.com/photo-1622279457486-62dcc4a431d6?w=800'),
+('fac-cabana', 'Chòi Nghỉ Cabana Ven Hồ Bơi Resort', 'Nghỉ dưỡng', 25, 'Tầng 25 (Ven Hồ Bơi Vô Cực)', '07:00 - 21:00', 'Miễn phí theo Thẻ cư dân', 12, 4.9, 1, 8, 'https://images.unsplash.com/photo-1582719508461-905c673771fd?w=800'),
+('fac-yoga', 'Sân Yoga Ngoài Trời & Thiền Tĩnh', 'Yoga', 3, 'Tầng 3 (Vườn Thiền Nhiệt Đới)', '05:30 - 20:00', 'Miễn phí theo Thẻ cư dân', 20, 5.0, 2, 6, 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=800'),
+('fac-multipurpose-lawn', 'Sân Cỏ Đa Năng Y-01 Malibu', 'Sân cỏ', 1, 'Khuôn Viên Nội Khu The Tropical (Tầng 1)', '06:00 - 22:00', '200.000 đ / giờ (Phí giữ chỗ)', 10, 4.8, 0, 20, 'https://images.unsplash.com/photo-1529900748604-07564a03e7a6?w=800')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO facility_bookings (id, apartment_code, facility_id, booker_id, booker_name, ticket_code, booking_date, time_slot, guest_count, duration_hours, deposit_amount, pricing, payment_method, status, notes)

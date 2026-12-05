@@ -108,7 +108,7 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
       },
     });
     expect(resolveRes.ok(), await resolveRes.text()).toBeTruthy();
-    await techPage.goto('/portal?tab=tech-kanban');
+    await techPage.goto('/portal?tab=admin-kanban');
     await techPage.screenshot({
       path: path.join(SCREENSHOT_DIR, '02-ticket-lifecycle.png'),
       fullPage: true,
@@ -184,6 +184,9 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
     });
     expect(checkInRes.ok()).toBeTruthy();
     await receptionPage.goto('/portal?tab=admin-visitors');
+    await expect(
+      receptionPage.getByText(/Kiểm Soát Khách|Visitor|Quét|QR/i).first()
+    ).toBeVisible();
     await receptionPage.screenshot({
       path: path.join(SCREENSHOT_DIR, '04-visitor-checkin.png'),
       fullPage: true,
@@ -223,7 +226,7 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
     expect(secondVote.ok()).toBeFalsy();
     expect([400, 409]).toContain(secondVote.status());
 
-    await page.goto('/portal?tab=resident-community');
+    await page.goto('/portal?tab=resident-surveys');
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, '05-voting-double-block.png'),
       fullPage: true,

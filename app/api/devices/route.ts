@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const guard = await requireAuth();
+    const guard = await requireAuth(['ADMIN', 'TECHNICIAN']);
     if (!guard.ok) return guard.response;
 
     const { data, error } = await supabaseAdmin

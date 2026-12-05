@@ -42,7 +42,7 @@ async function callGeminiVision(base64Data: string, mimeType: string, meterHint?
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${apiKey}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent`;
 
   const prompt = `You are an automated high-precision utility meter reading system (đồng hồ điện và đồng hồ nước) for Skyline Smart Residence.
 Analyze the provided image of the utility meter.
@@ -63,7 +63,10 @@ Return ONLY a valid JSON object matching this schema without markdown codeblocks
   try {
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
       body: JSON.stringify({
         contents: [
           {

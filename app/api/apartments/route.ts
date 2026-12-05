@@ -22,8 +22,27 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const block = searchParams.get('block') || undefined;
-    const apartments = await listApartmentsDb(block);
-    return NextResponse.json({ success: true, apartments });
+    const allApartments = await listApartmentsDb(block);
+
+    const role = guard.session.role;
+    if (role === 'OWNER' || role === 'TENANT') {
+      const myApt = (guard.session.apartment_code || '').trim().toUpperCase();
+      const ownOnly = myApt
+        ? allApartments.filter((a) => a.apt_code.trim().toUpperCase() === myApt)
+        : [];
+      return NextResponse.json({ success: true, apartments: ownOnly });
+    }
+
+    if (role !== 'ADMIN') {
+      const sanitized = allApartments.map((a) => ({
+        ...a,
+        vehicles: [],
+        handover_protocol: null,
+      }));
+      return NextResponse.json({ success: true, apartments: sanitized });
+    }
+
+    return NextResponse.json({ success: true, apartments: allApartments });
   } catch (error: unknown) {
     return NextResponse.json(
       { success: false, message: (error instanceof Error ? error.message : String(error)) || 'Lỗi tải danh sách căn hộ.' },
