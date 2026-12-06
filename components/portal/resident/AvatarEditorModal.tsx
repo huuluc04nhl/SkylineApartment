@@ -31,10 +31,10 @@ interface AvatarEditorModalProps {
 }
 
 const PRESET_AVATARS = [
-  '/floorplans/1pn-3d.jpg',
-  '/floorplans/1pn-3d.jpg',
-  '/floorplans/1pn-3d.jpg',
-  '/floorplans/1pn-3d.jpg',
+  'https://ui-avatars.com/api/?name=Owner+VIP&background=141B24&color=C5A880&size=256',
+  'https://ui-avatars.com/api/?name=Skyline+Platinum&background=0E131B&color=E2C9A5&size=256',
+  'https://ui-avatars.com/api/?name=Resident+Member&background=1C2533&color=10B981&size=256',
+  'https://ui-avatars.com/api/?name=Beverly+Solari&background=0A0E14&color=C5A880&size=256',
 ];
 
 type FilterType = 'normal' | 'bright' | 'warm' | 'cool' | 'grayscale';

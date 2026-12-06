@@ -85,6 +85,8 @@ export interface ApartmentRecord {
   handover_date?: string | null;
   handover_protocol?: string | null;
   description?: string;
+  image_url?: string | null;
+  floor_plan_url?: string | null;
   vehicles?: Array<{
     id: string;
     type: 'CAR' | 'MOTORBIKE';

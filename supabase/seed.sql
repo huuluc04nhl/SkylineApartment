@@ -188,8 +188,8 @@ ON CONFLICT (id) DO NOTHING;
 -- 10. BILLS & BILL_DETAILS
 INSERT INTO bills (id, apartment_code, owner_name, billing_month, due_date, total_amount, status, payment_qr_url, has_ai_anomaly, created_at, paid_at)
 VALUES 
-('bill-2026-08-ch06', 'CH-06', 'Chủ Hộ Mẫu CH-06', 'Tháng 08/2026', '2026-08-30 23:59:59+07', 2505000, 'Unpaid', 'https://api.qrserver.com/v1/create-qr-code/?data=VNPAY_SKYLINE_CH06_2505000', TRUE, '2026-08-05 08:00:00+07', NULL),
-('bill-2026-07-ch06', 'CH-06', 'Chủ Hộ Mẫu CH-06', 'Tháng 07/2026', '2026-07-30 23:59:59+07', 2370000, 'Paid', 'https://api.qrserver.com/v1/create-qr-code/?data=VNPAY_SKYLINE_CH06_PAID_07', FALSE, '2026-07-05 08:00:00+07', '2026-07-28 14:20:00+07')
+('bill-2026-08-ch06', 'CH-06', 'Chủ Hộ Mẫu CH-06', 'Tháng 08/2026', '2026-08-30 23:59:59+07', 2505000, 'Unpaid', 'https://img.vietqr.io/image/970418-124000088899-compact2.png?amount=2505000&addInfo=SKYLINE%20CH06%20202608&accountName=BAN%20QUAN%20LY%20TOA%20NHA%20SKYLINE%20APARTMENT', TRUE, '2026-08-05 08:00:00+07', NULL),
+('bill-2026-07-ch06', 'CH-06', 'Chủ Hộ Mẫu CH-06', 'Tháng 07/2026', '2026-07-30 23:59:59+07', 2370000, 'Paid', 'https://img.vietqr.io/image/970418-124000088899-compact2.png?amount=2370000&addInfo=SKYLINE%20CH06%20202607&accountName=BAN%20QUAN%20LY%20TOA%20NHA%20SKYLINE%20APARTMENT', FALSE, '2026-07-05 08:00:00+07', '2026-07-28 14:20:00+07')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO bill_details (id, bill_id, service_type, service_name, usage, unit, unit_price, total_line_amount, ai_anomaly, anomaly_reason)
@@ -256,15 +256,15 @@ ON CONFLICT (id) DO NOTHING;
 -- 14. FACILITIES & FACILITY_BOOKINGS
 INSERT INTO facilities (id, name, category, floor_number, location_detail, operating_hours, pricing, max_quota_per_month, rating_score, current_occupancy, max_capacity, hero_image_url)
 VALUES 
-('fac-1', 'Hồ Bơi Vô Cực Chân Mây (Skyline Horizon Pool)', 'Hồ bơi', 25, 'Tầng 25 (Sân Thượng Chung Cư)', '06:00 - 22:00', 'Miễn phí theo Thẻ cư dân (20 lượt/tháng)', 20, 4.9, 14, 40, 'https://images.unsplash.com/photo-1582719508461-905c673771fd?w=800'),
-('fac-3', 'Trung Tâm Thể Hình Technogym (Fitness & Yoga)', 'Gym', 3, 'Tầng 3 (Khu Thể Thao Đa Năng)', 'Mở cửa 24/7', 'Miễn phí theo Thẻ cư dân', 30, 5.0, 8, 35, 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800'),
-('fac-sauna', 'Phòng Xông Hơi Đá Muối VIP', 'Xông hơi', 3, 'Tầng 3 (Khu Chăm Sóc Sức Khỏe Riêng Tư)', '08:00 - 22:00', '500.000 đ / giờ', 10, 5.0, 1, 6, 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=800'),
-('fac-kids', 'Khu Vui Chơi Trẻ Em Sky Kids Zone', 'Khu trẻ em', 1, 'Tầng 1 (Sảnh Thương Mại Tòa Chung Cư)', '07:00 - 21:00', 'Miễn phí theo Thẻ cư dân (Có người lớn đi kèm)', 30, 4.9, 6, 25, 'https://images.unsplash.com/photo-1566454544259-f4b94c3d758c?w=800'),
-('fac-bbq', 'Vườn Tiệc Nướng BBQ Sân Thượng', 'BBQ', 25, 'Tầng 25 (Sân Thượng Khu Vườn Nhật Bản)', '17:00 - 23:00', '600.000 đ / ca', 6, 4.9, 2, 20, 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800'),
-('fac-sports-malibu', 'Sân Thể Thao Malibu (Tennis & Bóng Rổ)', 'Thể thao', 1, 'Khu Thể Thao Ngoài Trời Malibu (Tầng 1)', '06:00 - 22:00', '150.000 đ / giờ (Phí giữ chỗ)', 15, 4.9, 2, 12, 'https://images.unsplash.com/photo-1622279457486-62dcc4a431d6?w=800'),
-('fac-cabana', 'Chòi Nghỉ Cabana Ven Hồ Bơi Resort', 'Nghỉ dưỡng', 25, 'Tầng 25 (Ven Hồ Bơi Vô Cực)', '07:00 - 21:00', 'Miễn phí theo Thẻ cư dân', 12, 4.9, 1, 8, 'https://images.unsplash.com/photo-1582719508461-905c673771fd?w=800'),
-('fac-yoga', 'Sân Yoga Ngoài Trời & Thiền Tĩnh', 'Yoga', 3, 'Tầng 3 (Vườn Thiền Nhiệt Đới)', '05:30 - 20:00', 'Miễn phí theo Thẻ cư dân', 20, 5.0, 2, 6, 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=800'),
-('fac-multipurpose-lawn', 'Sân Cỏ Đa Năng Y-01 Malibu', 'Sân cỏ', 1, 'Khuôn Viên Nội Khu The Tropical (Tầng 1)', '06:00 - 22:00', '200.000 đ / giờ (Phí giữ chỗ)', 10, 4.8, 0, 20, 'https://images.unsplash.com/photo-1529900748604-07564a03e7a6?w=800')
+('fac-1', 'Hồ Bơi Vô Cực Chân Mây (Skyline Horizon Pool)', 'Hồ bơi', 25, 'Tầng 25 (Sân Thượng Chung Cư)', '06:00 - 22:00', 'Miễn phí theo Thẻ cư dân (20 lượt/tháng)', 20, 4.9, 14, 40, 'https://jwmkauabwzubpaktldww.supabase.co/storage/v1/object/public/skyline-assets/facilities/fac-infinity-pool.jpg'),
+('fac-3', 'Trung Tâm Thể Hình Technogym (Fitness & Yoga)', 'Gym', 3, 'Tầng 3 (Khu Thể Thao Đa Năng)', 'Mở cửa 24/7', 'Miễn phí theo Thẻ cư dân', 30, 5.0, 8, 35, 'https://jwmkauabwzubpaktldww.supabase.co/storage/v1/object/public/skyline-assets/facilities/fac-gym.jpg'),
+('fac-sauna', 'Phòng Xông Hơi Đá Muối VIP', 'Xông hơi', 3, 'Tầng 3 (Khu Chăm Sóc Sức Khỏe Riêng Tư)', '08:00 - 22:00', '500.000 đ / giờ', 10, 5.0, 1, 6, 'https://jwmkauabwzubpaktldww.supabase.co/storage/v1/object/public/skyline-assets/facilities/fac-sauna.jpg'),
+('fac-kids', 'Khu Vui Chơi Trẻ Em Sky Kids Zone', 'Khu trẻ em', 1, 'Tầng 1 (Sảnh Thương Mại Tòa Chung Cư)', '07:00 - 21:00', 'Miễn phí theo Thẻ cư dân (Có người lớn đi kèm)', 30, 4.9, 6, 25, 'https://jwmkauabwzubpaktldww.supabase.co/storage/v1/object/public/skyline-assets/facilities/fac-kids.jpg'),
+('fac-bbq', 'Vườn Tiệc Nướng BBQ Sân Thượng', 'BBQ', 25, 'Tầng 25 (Sân Thượng Khu Vườn Nhật Bản)', '17:00 - 23:00', '600.000 đ / ca', 6, 4.9, 2, 20, 'https://jwmkauabwzubpaktldww.supabase.co/storage/v1/object/public/skyline-assets/facilities/fac-bbq.jpg'),
+('fac-sports-malibu', 'Sân Thể Thao Malibu (Tennis & Bóng Rổ)', 'Thể thao', 1, 'Khu Thể Thao Ngoài Trời Malibu (Tầng 1)', '06:00 - 22:00', '150.000 đ / giờ (Phí giữ chỗ)', 15, 4.9, 2, 12, 'https://jwmkauabwzubpaktldww.supabase.co/storage/v1/object/public/skyline-assets/facilities/fac-sports-malibu.jpg'),
+('fac-cabana', 'Chòi Nghỉ Cabana Ven Hồ Bơi Resort', 'Nghỉ dưỡng', 25, 'Tầng 25 (Ven Hồ Bơi Vô Cực)', '07:00 - 21:00', 'Miễn phí theo Thẻ cư dân', 12, 4.9, 1, 8, 'https://jwmkauabwzubpaktldww.supabase.co/storage/v1/object/public/skyline-assets/facilities/fac-cabana.jpg'),
+('fac-yoga', 'Sân Yoga Ngoài Trời & Thiền Tĩnh', 'Yoga', 3, 'Tầng 3 (Vườn Thiền Nhiệt Đới)', '05:30 - 20:00', 'Miễn phí theo Thẻ cư dân', 20, 5.0, 2, 6, 'https://jwmkauabwzubpaktldww.supabase.co/storage/v1/object/public/skyline-assets/facilities/fac-yoga.jpg'),
+('fac-multipurpose-lawn', 'Sân Cỏ Đa Năng Y-01 Malibu', 'Sân cỏ', 1, 'Khuôn Viên Nội Khu The Tropical (Tầng 1)', '06:00 - 22:00', '200.000 đ / giờ (Phí giữ chỗ)', 10, 4.8, 0, 20, 'https://jwmkauabwzubpaktldww.supabase.co/storage/v1/object/public/skyline-assets/facilities/fac-multipurpose-lawn.jpg')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO facility_bookings (id, apartment_code, facility_id, booker_id, booker_name, ticket_code, booking_date, time_slot, guest_count, duration_hours, deposit_amount, pricing, payment_method, status, notes)

@@ -1,8 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { SKYLINE_FACILITIES, Facility } from '@/lib/dataStore';
+import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { Star, Clock, Sparkles, ArrowRight } from 'lucide-react';
 import { useTheme } from '@/lib/themeContext';
 import { useLanguage } from '@/lib/languageContext';
@@ -11,6 +12,40 @@ export default function AmenitiesSection() {
   const { theme } = useTheme();
   const { t, isEn } = useLanguage();
   const isDark = theme === 'dark';
+  const [facilities, setFacilities] = useState<Facility[]>(SKYLINE_FACILITIES);
+
+  useEffect(() => {
+    let active = true;
+    try {
+      const sb = createSupabaseBrowserClient();
+      sb.from('facilities')
+        .select('*')
+        .order('rating_score', { ascending: false })
+        .limit(8)
+        .then(({ data }) => {
+          if (!active || !Array.isArray(data) || data.length === 0) return;
+          setFacilities(
+            data.map((f) => ({
+              id: f.id,
+              name: f.name,
+              category: f.category,
+              max_quota_per_month: f.max_quota_per_month ?? 20,
+              hero_image_url: f.hero_image_url || '/masterplan/the-tropical-masterplan.png',
+              rating_score: Number(f.rating_score ?? 4.9),
+              operating_hours: f.operating_hours,
+              pricing: f.pricing,
+              current_occupancy: f.current_occupancy ?? 0,
+              max_capacity: f.max_capacity ?? 40,
+            }))
+          );
+        });
+    } catch {
+      // Fallback to SKYLINE_FACILITIES
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <section id="amenities" className={`py-20 sm:py-24 border-b scroll-mt-20 relative overflow-hidden transition-colors duration-300 ${
@@ -52,7 +87,7 @@ export default function AmenitiesSection() {
 
         {/* Facilities Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {SKYLINE_FACILITIES.map((facility: Facility) => (
+          {facilities.map((facility: Facility) => (
             <div
               key={facility.id}
               className={`rounded-none overflow-hidden group transition-all duration-300 hover:-translate-y-1 ${

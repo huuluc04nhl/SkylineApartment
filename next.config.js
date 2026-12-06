@@ -3,7 +3,7 @@ const cspReportOnly = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://ui-avatars.com https://*.supabase.co",
+  "img-src 'self' data: blob: https://ui-avatars.com https://*.supabase.co https://img.vietqr.io",
   "font-src 'self' data:",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://sandbox.vnpayment.vn https://pay.vnpay.vn",
   "frame-src 'self' https://sandbox.vnpayment.vn https://pay.vnpay.vn",
@@ -18,6 +18,8 @@ const nextConfig = {
     unoptimized: true,
     remotePatterns: [
       { protocol: 'https', hostname: 'ui-avatars.com' },
+      { protocol: 'https', hostname: '*.supabase.co' },
+      { protocol: 'https', hostname: 'img.vietqr.io' },
     ],
   },
   async headers() {

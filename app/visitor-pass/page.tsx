@@ -3,6 +3,7 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import QrImage from '@/components/ui/QrImage';
 import { 
   ShieldCheck, 
   CheckCircle2, 
@@ -313,24 +314,48 @@ function VisitorPassViewer() {
 
             </div>
 
-            {/* Giant PIN Box for Reception Check-in */}
-            <div className="p-4 bg-gradient-to-r from-[#161D26] to-[#0E141D] border border-[#C5A880] text-center space-y-2 shadow-lg">
+            {/* QR Code + Giant PIN Box for Reception Check-in */}
+            <div className="p-5 bg-gradient-to-r from-[#161D26] to-[#0E141D] border border-[#C5A880] text-center space-y-3 shadow-lg rounded-none">
               <div className="text-[11px] uppercase tracking-wider font-semibold text-gray-300 flex items-center justify-center gap-1.5">
                 <QrCode className="w-3.5 h-3.5 text-[#C5A880]" />
-                <span>Mã PIN Tra Cứu Tại Bàn Lễ Tân / Bảo Vệ</span>
+                <span>Mã QR & Mã PIN Xuất Trình Tại Lễ Tân / Cổng An Ninh</span>
               </div>
-              <div className="font-mono text-4xl sm:text-5xl font-extrabold text-[#F0D4A3] tracking-[0.2em]">
-                {pass.pinCode}
-              </div>
-              <div className="flex items-center justify-center gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={handleCopyPin}
-                  className="px-3 py-1.5 bg-[#1C2533] hover:bg-[#2A374A] border border-[#C5A880] text-[#C5A880] hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  {copiedPin ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedPin ? 'Đã Sao Chép PIN' : 'Sao Chép Mã PIN'}</span>
-                </button>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-5 pt-1">
+                <div className="p-2.5 bg-white border border-[#C5A880]/60 rounded-none shadow-md shrink-0">
+                  <QrImage
+                    value={
+                      pass.qrData ||
+                      JSON.stringify({
+                        passId: pass.id,
+                        aptCode: pass.apartmentCode,
+                        visitor: pass.visitorName,
+                        pin: pass.pinCode,
+                        exp: pass.validUntil,
+                      })
+                    }
+                    size={180}
+                    alt="Mã QR Đón Khách"
+                    className="w-40 h-40 object-contain"
+                  />
+                </div>
+                <div className="space-y-2.5">
+                  <div className="text-[10px] uppercase tracking-widest text-gray-400 font-mono">
+                    Mã PIN 6 Số Tra Cứu Nhanh
+                  </div>
+                  <div className="font-mono text-4xl sm:text-5xl font-extrabold text-[#F0D4A3] tracking-[0.2em]">
+                    {pass.pinCode}
+                  </div>
+                  <div className="flex items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleCopyPin}
+                      className="px-3 py-1.5 bg-[#1C2533] hover:bg-[#2A374A] border border-[#C5A880] text-[#C5A880] hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer rounded-none"
+                    >
+                      {copiedPin ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedPin ? 'Đã Sao Chép PIN' : 'Sao Chép Mã PIN'}</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -357,11 +382,11 @@ function VisitorPassViewer() {
             {/* Action Buttons: Hotline & Receptionist Check-in */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
               <a
-                href="tel:19008888"
-                className="py-3 px-3 bg-[#161B22] border border-[#2D3748] hover:border-[#C5A880] text-gray-200 hover:text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+                href="tel:19008899"
+                className="py-3 px-3 bg-[#161B22] border border-[#2D3748] hover:border-[#C5A880] text-gray-200 hover:text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors rounded-none"
               >
                 <PhoneCall className="w-3.5 h-3.5 text-[#C5A880]" />
-                <span>Hotline Lễ Tân: 1900 8888</span>
+                <span>Hotline Lễ Tân: 1900 8899</span>
               </a>
 
               {canStaffCheckIn && !isCheckedIn && !isExpired ? (

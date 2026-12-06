@@ -17,6 +17,7 @@ import {
   Building
 } from 'lucide-react';
 import { generateVietQrUrl, SKYLINE_BANK_INFO } from '@/lib/billingStore';
+import QrImage from '@/components/ui/QrImage';
 import { useLanguage } from '@/lib/languageContext';
 import LanguageSwitcher from '@/components/shared/LanguageSwitcher';
 import { toast } from '@/components/ui/Toast';
@@ -424,12 +425,14 @@ function VnpayGatewayInner() {
           {/* TAB 2: VNPAY-QR */}
           {activeChannel === 'QR' && (
             <div className="space-y-4 text-center py-2">
-              <div className="p-4 bg-white rounded max-w-xs mx-auto flex flex-col items-center justify-center shadow-inner">
-                <img
-                  src={generateVietQrUrl({
+              <div className="p-4 bg-white rounded-none max-w-xs mx-auto flex flex-col items-center justify-center shadow-inner">
+                <QrImage
+                  externalImageUrl={generateVietQrUrl({
                     amount,
                     transferNote: `VNPAY ${aptCode.replace(/[^A-Za-z0-9]/g, '')} ${billId}`,
                   })}
+                  value={`SKYLINE_VNPAY|${SKYLINE_BANK_INFO.bankShortName}|${SKYLINE_BANK_INFO.accountNumber}|${amount}|VNPAY ${aptCode.replace(/[^A-Za-z0-9]/g, '')} ${billId}`}
+                  size={224}
                   alt="VNPAY-QR"
                   className="w-56 h-56 object-contain"
                 />

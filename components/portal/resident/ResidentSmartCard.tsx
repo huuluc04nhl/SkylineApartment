@@ -190,10 +190,10 @@ export default function ResidentSmartCard({
             <div className="px-3.5 sm:px-5 pb-3 sm:pb-4 space-y-1.5 sm:space-y-2 text-xs flex-1 flex flex-col justify-between">
               <div className="flex items-center justify-between gap-3 sm:gap-4 pt-1">
                 {/* Dynamic QR Code for Turnstiles */}
-                <div className="p-1.5 bg-white border border-gray-400 flex-shrink-0">
+                <div className="p-1.5 bg-white border border-gray-400 flex-shrink-0 rounded-none">
                   <QrImage
-                    value={cardToken}
-                    size={90}
+                    value={cardToken || `SKYLINE-CARD:${aptCode}:${currentUser.id || 'RESIDENT'}`}
+                    size={120}
                     alt="Card QR"
                     className="w-16 h-16 sm:w-18 sm:h-18 object-contain"
                   />
@@ -205,7 +205,7 @@ export default function ResidentSmartCard({
                   </div>
                   <div>{t('Phân Tầng:')} <strong>{t('Tầng 12 & Sky Pool T25')}</strong></div>
                   <div>{t('Bảo Mật:')} <strong>{t('Thẻ Chip Điện Tử Bảo Mật Cao')}</strong></div>
-                  <div>{t('Hotline BQL 24/7:')} <strong>1900 8899 66</strong></div>
+                  <div>{t('Hotline BQL 24/7:')} <strong>1900 8899</strong></div>
                 </div>
               </div>
 

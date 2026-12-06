@@ -252,9 +252,11 @@ export type Database = {
           created_at: string | null
           description: string | null
           floor_number: number
+          floor_plan_url: string | null
           handover_date: string | null
           handover_protocol: string | null
           id: string
+          image_url: string | null
           legal_status: string | null
           main_door_direction: string | null
           owner_id: string | null
@@ -279,9 +281,11 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           floor_number: number
+          floor_plan_url?: string | null
           handover_date?: string | null
           handover_protocol?: string | null
           id: string
+          image_url?: string | null
           legal_status?: string | null
           main_door_direction?: string | null
           owner_id?: string | null
@@ -305,9 +309,11 @@ export type Database = {
           created_at?: string | null
           description?: string | null
           floor_number?: number
+          floor_plan_url?: string | null
           handover_date?: string | null
           handover_protocol?: string | null
           id?: string
+          image_url?: string | null
           legal_status?: string | null
           main_door_direction?: string | null
           owner_id?: string | null
@@ -1375,6 +1381,55 @@ export type Database = {
             referencedColumns: ["apt_code"]
           },
         ]
+      }
+      resident_services: {
+        Row: {
+          badge: string | null
+          category: string
+          created_at: string
+          description: string
+          id: string
+          image_url: string
+          location: string
+          name: string
+          operating_hours: string
+          rating: number
+          review_count: number
+          sort_order: number
+          tagline: string
+        }
+        ComputedFields: never
+        Insert: {
+          badge?: string | null
+          category: string
+          created_at?: string
+          description: string
+          id: string
+          image_url: string
+          location: string
+          name: string
+          operating_hours: string
+          rating?: number
+          review_count?: number
+          sort_order?: number
+          tagline: string
+        }
+        Update: {
+          badge?: string | null
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          image_url?: string
+          location?: string
+          name?: string
+          operating_hours?: string
+          rating?: number
+          review_count?: number
+          sort_order?: number
+          tagline?: string
+        }
+        Relationships: []
       }
       resident_service_bookings: {
         Row: {

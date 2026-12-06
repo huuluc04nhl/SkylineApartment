@@ -120,8 +120,12 @@ export default function FinanceAnalyticsTabView({ ctx }: { ctx: FinanceContext }
                 {avgMonthlySpend.toLocaleString('vi-VN')} đ
               </div>
               <div className="mt-2 flex items-center gap-1.5 text-[11px] text-gray-400">
-                <span className="text-cyan-400 font-mono font-bold">{isEn ? 'Standard 2BR' : 'Chuẩn 2PN'}</span>
-                <span>{isEn ? 'Apartment 73.2 m²' : 'Căn hộ 73.2 m²'}</span>
+                <span className="text-cyan-400 font-mono font-bold">{`${t('Căn')} ${aptCode}`}</span>
+                <span>
+                  {mgmtDetails[0]?.usage
+                    ? `• ${mgmtDetails[0].usage} m²`
+                    : ''}
+                </span>
               </div>
             </div>
 
@@ -285,6 +289,57 @@ export default function FinanceAnalyticsTabView({ ctx }: { ctx: FinanceContext }
 
           {/* A3: Dự Báo Chi Phí Kỳ Tới & Gợi Ý Tiết Kiệm (Ước Tính) */}
           <CostForecastCard bills={bills} aptCode={aptCode} />
+
+          {/* Phân Bổ Nguồn Tiền Minh Bạch (chuyển từ tab Hóa đơn sang Thống kê để tránh rối bảng kê) */}
+          {currentBill && (() => {
+            const allocation = calculateBillFundAllocation(currentBill);
+            return (
+              <div className="p-5 bg-[#121820] border border-[#222B35] space-y-3.5 shadow-xl rounded-none">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#222B35] pb-3">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-[0.2em] text-[#C5A880] font-semibold flex items-center gap-1.5">
+                      <PieChart className="w-3.5 h-3.5" /> {t('Tách Bạch Quỹ Vận Hành', 'Transparent Fund Split')}
+                    </div>
+                    <h3 className="font-serif text-base text-white font-bold mt-0.5">
+                      {t('Phân Bổ Nguồn Tiền Kỳ', 'Fund Allocation for')} {t(currentBill.billing_month)}
+                    </h3>
+                  </div>
+                  <span className="text-[10px] text-emerald-400 bg-emerald-950/70 border border-emerald-500/40 px-2 py-0.5 font-mono uppercase">
+                    ✓ {t('Đúng Quy Định Chung Cư', 'Verified Allocation')}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                  <div className="p-3 bg-[#161B22] border border-cyan-500/30 space-y-1">
+                    <div className="flex items-center justify-between text-cyan-400 font-bold text-[11px]">
+                      <span>{t('Thu Hộ Điện & Nước (EVN / Cấp Nước)')}</span>
+                      <span className="font-mono">{allocation.stateUtilitiesPercent}%</span>
+                    </div>
+                    <div className="font-mono text-base font-bold text-white">
+                      {allocation.stateUtilitiesAmount.toLocaleString('vi-VN')} đ
+                    </div>
+                  </div>
+                  <div className="p-3 bg-[#161B22] border border-emerald-500/30 space-y-1">
+                    <div className="flex items-center justify-between text-emerald-400 font-bold text-[11px]">
+                      <span>{t('Vận Hành An Ninh, Vệ Sinh & Tiện Ích')}</span>
+                      <span className="font-mono">{allocation.operationsPercent}%</span>
+                    </div>
+                    <div className="font-mono text-base font-bold text-white">
+                      {allocation.operationsAmount.toLocaleString('vi-VN')} đ
+                    </div>
+                  </div>
+                  <div className="p-3 bg-[#161B22] border border-[#C5A880]/30 space-y-1">
+                    <div className="flex items-center justify-between text-[#C5A880] font-bold text-[11px]">
+                      <span>{t('Quỹ Bảo Dưỡng & Cáp Quang')}</span>
+                      <span className="font-mono">{allocation.maintenancePercent + allocation.taxesAndTelecomPercent}%</span>
+                    </div>
+                    <div className="font-mono text-base font-bold text-white">
+                      {(allocation.maintenanceAmount + allocation.taxesAndTelecomAmount).toLocaleString('vi-VN')} đ
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* 3. LỊCH SỬ & XU HƯỚNG CHI TIÊU THEO KỲ HÓA ĐƠN (MONTHLY TREND & COMPARISON) */}
           <div className="p-6 bg-[#121820] border border-[#222B35] space-y-5 shadow-xl">

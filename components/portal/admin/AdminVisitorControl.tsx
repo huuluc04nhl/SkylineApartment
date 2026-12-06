@@ -492,10 +492,10 @@ export default function AdminVisitorControl() {
   const openPassDetail = async (pass: GeneratedVisitorPass) => {
     setSelectedPassForDetail(pass);
     try {
-      const url = await QRCode.toDataURL(pass.qrData, {
+      const url = await QRCode.toDataURL(pass.qrData || pass.id, {
         width: 240,
-        margin: 1.5,
-        color: { dark: '#0D1117', light: '#FFFFFF' }
+        margin: 2,
+        color: { dark: '#0A0E14', light: '#FFFFFF' }
       });
       setDetailQrDataUrl(url);
     } catch {
@@ -544,10 +544,10 @@ export default function AdminVisitorControl() {
 
       const pass: GeneratedVisitorPass = json.pass;
       try {
-        const url = await QRCode.toDataURL(pass.qrData, {
+        const url = await QRCode.toDataURL(pass.qrData || pass.id, {
           width: 240,
-          margin: 1.5,
-          color: { dark: '#0D1117', light: '#FFFFFF' },
+          margin: 2,
+          color: { dark: '#0A0E14', light: '#FFFFFF' },
         });
         setCreatedQrUrl(url);
       } catch {

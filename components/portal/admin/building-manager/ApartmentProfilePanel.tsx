@@ -80,6 +80,21 @@ export default function ApartmentProfilePanel({
                   </span>
                 </div>
 
+                {/* Ảnh thực tế căn hộ từ Supabase Storage */}
+                {activeUnit.imageUrl && (
+                  <div className="relative h-28 w-full overflow-hidden border border-[#222B35] bg-[#0A0E14]">
+                    <img
+                      src={activeUnit.imageUrl}
+                      alt={`Căn ${activeUnit.code}`}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0E131B] via-transparent to-transparent" />
+                    <span className="absolute bottom-1.5 left-2 px-1.5 py-0.5 bg-[#0A0E14]/85 border border-[#C5A880]/40 text-[9.5px] font-mono text-[#C5A880]">
+                      {activeUnit.typeLabel}
+                    </span>
+                  </div>
+                )}
+
                 {/* 2. Thanh 4 thông số chính nhanh gọn */}
                 <div className="grid grid-cols-4 gap-1.5 p-2 bg-[#121820] border border-[#222B35] text-center font-mono">
                   <div className="p-1 bg-[#161B22]">

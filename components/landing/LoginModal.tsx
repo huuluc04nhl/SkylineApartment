@@ -79,16 +79,11 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [isConnectingCamera, setIsConnectingCamera] = useState(false);
   const [isShutterFlash, setIsShutterFlash] = useState(false);
-  const [uploadedFaceImage, setUploadedFaceImage] = useState<string | null>(null);
-  const [matchedFaceResult, setMatchedFaceResult] = useState<{ name: string; apt: string; score: number; bestAngle?: string } | null>(null);
+  const [matchedFaceResult, setMatchedFaceResult] = useState<{ name: string; apt: string; score: number } | null>(null);
   const [faceScanStatus, setFaceScanStatus] = useState<'IDLE' | 'SCANNING' | 'LIVENESS' | 'MATCHING' | 'SUCCESS' | 'FAILED'>('IDLE');
   const [scanStepText, setScanStepText] = useState<string>('');
   const [lighting, setLighting] = useState<LightingAnalysisResult | null>(null);
-
-  // 3.1 Device & Input Mode State (Laptop vs Mobile & Camera vs Upload)
   const [deviceType, setDeviceType] = useState<'LAPTOP' | 'MOBILE'>('LAPTOP');
-  const [faceInputMode, setFaceInputMode] = useState<'CAMERA' | 'UPLOAD'>('CAMERA');
-  const fileUploadInputRef = useRef<HTMLInputElement | null>(null);
 
   // Auto-detect device type (Laptop/Desktop vs Mobile)
   useEffect(() => {
@@ -212,11 +207,13 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
         return;
       }
 
-      setDevOtpCode(typeof data.devCode === 'string' ? data.devCode : '');
+      const echoedCode = typeof data.devCode === 'string' ? data.devCode : '';
+      setDevOtpCode(echoedCode);
       setIsOtpSent(true);
       setCountdown(60);
       setIsCounting(true);
-      setOtpCode('');
+      setOtpCode(echoedCode || '');
+      setSuccessMessage(data?.message || 'Nếu số điện thoại hợp lệ, mã đã được gửi.');
     } catch {
       setErrorMessage('Không gửi được tin nhắn, vui lòng thử lại');
     } finally {
@@ -352,12 +349,12 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
       } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
         setCameraError('Camera đang bị ứng dụng khác (Zoom, Teams, Meet...) chiếm dụng. Vui lòng tắt các ứng dụng đó rồi bấm "Thử Lại Camera".');
       } else {
-        setCameraError('Không thể kết nối Camera phần cứng trên thiết bị. Bạn có thể chuyển sang "Tải Ảnh Chân Dung" để xác thực.');
+        setCameraError('Không thể kết nối Camera phần cứng trên thiết bị. Vui lòng kiểm tra kết nối Camera và bấm "Thử lại Camera".');
       }
     } finally {
       setIsConnectingCamera(false);
     }
-  }, [deviceType]);
+  }, []);
 
   // Gracefully stop all tracks and reset references
   const stopCamera = useCallback(() => {
@@ -388,8 +385,7 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
   // Manage camera lifecycle strictly according to modal state & active tab
   useEffect(() => {
     let timer: NodeJS.Timeout;
-    if (authMethod === 'FACE_ID' && isOpen && faceInputMode === 'CAMERA') {
-      // Small timeout to allow modal animation to mount DOM elements smoothly
+    if (authMethod === 'FACE_ID' && isOpen) {
       timer = setTimeout(() => {
         startCamera();
       }, 60);
@@ -400,12 +396,12 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
       clearTimeout(timer);
       stopCamera();
     };
-  }, [authMethod, isOpen, faceInputMode, startCamera, stopCamera]);
+  }, [authMethod, isOpen, startCamera, stopCamera]);
 
   // Browser tab visibility change listener (fixes black camera when switching browser tabs)
   useEffect(() => {
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible' && authMethod === 'FACE_ID' && isOpen && faceInputMode === 'CAMERA') {
+      if (document.visibilityState === 'visible' && authMethod === 'FACE_ID' && isOpen) {
         if (videoRef.current && streamRef.current) {
           if (videoRef.current.paused) {
             videoRef.current.play().catch(() => { });
@@ -417,11 +413,11 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
     };
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [authMethod, isOpen, faceInputMode, startCamera]);
+  }, [authMethod, isOpen, startCamera]);
 
   // Real-time environmental lighting analysis (cycle: 380ms)
   useEffect(() => {
-    if (authMethod !== 'FACE_ID' || !isOpen || faceInputMode !== 'CAMERA' || !isCameraActive) {
+    if (authMethod !== 'FACE_ID' || !isOpen || !isCameraActive) {
       setLighting(null);
       return;
     }
@@ -438,29 +434,7 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
     }, 380);
 
     return () => clearInterval(interval);
-  }, [authMethod, isOpen, faceInputMode, isCameraActive]);
-
-  // Handle uploaded face image file
-  const handleFacePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      setErrorMessage('Vui lòng chọn tệp hình ảnh hợp lệ (JPG, PNG, WebP).');
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const base64 = event.target?.result as string;
-      setUploadedFaceImage(base64);
-      setFaceInputMode('UPLOAD');
-      stopCamera();
-      setFaceScanStatus('IDLE');
-      setErrorMessage(null);
-    };
-    reader.readAsDataURL(file);
-  };
+  }, [authMethod, isOpen, isCameraActive]);
 
   // 3. Main FaceID Biometric Scan & Recognition Execution (1:1 Neural ResNet-128 + 2-Pose Challenge)
   const handleStartFaceScan = async () => {
@@ -635,12 +609,23 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
           name: result.user.full_name || '',
           apt: cleanApt,
           score: result.matchScore || 0,
-          bestAngle: '',
         });
 
         setTimeout(() => {
           stopCamera();
-          if (result.user) handleRoleRedirect(result.user);
+          if (result.user) {
+            onClose();
+            const role = result.user.role;
+            const redirectTab =
+              role === 'ADMIN'
+                ? 'admin-dashboard'
+                : role === 'TECHNICIAN'
+                  ? 'admin-kanban'
+                  : role === 'RECEPTIONIST'
+                    ? 'admin-visitors'
+                    : 'resident-home';
+            router.push(`/portal?tab=${redirectTab}`);
+          }
         }, 500);
       } else {
         setFaceScanStatus('FAILED');
@@ -684,7 +669,7 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
             {t('Cổng SKYLINE Smart Residence')}
           </h3>
           <p className="text-[11px] text-gray-400 font-light">
-            {t('Cổng đăng nhập hệ thống dành cho Cư Dân & VinHomes Manager')}
+            {t('Cổng đăng nhập hệ thống dành cho Cư Dân & Ban Quản Lý')}
           </p>
         </div>
 
@@ -731,7 +716,7 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
               setErrorMessage(null);
               setSuccessMessage(null);
               setFaceScanStatus('IDLE');
-              setFaceInputMode('CAMERA');
+              setMatchedFaceResult(null);
             }}
             className={`py-2 px-1 text-center font-medium transition-all rounded-none flex flex-col items-center justify-center gap-1 relative min-w-0 ${authMethod === 'FACE_ID'
               ? 'bg-[#C5A880] text-[#0D1117] font-bold shadow'
@@ -757,7 +742,7 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
                 onClick={() => {
                   setFaceScanStatus('IDLE');
                   setErrorMessage(null);
-                  if (faceInputMode === 'CAMERA' && !isCameraActive) {
+                  if (!isCameraActive) {
                     startCamera();
                   }
                 }}
@@ -958,26 +943,16 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
         )}
 
         {/* ------------------------------------------------------------- */}
-        {/* TAB 3: BIOMETRIC FACEID SCAN (SOLVED BLACK SCREEN & RELIABLE) */}
+        {/* TAB 3: BIOMETRIC FACEID SCAN (MINIMALIST & STREAMLINED)       */}
         {/* ------------------------------------------------------------- */}
         {authMethod === 'FACE_ID' && (
-          <div className="space-y-3.5 animate-fadeIn">
-            {/* Hidden canvas for capturing video frames */}
+          <div className="space-y-3 animate-fadeIn">
             <canvas ref={canvasRef} className="hidden" />
 
-            {/* Hidden file input for portrait photo */}
-            <input
-              ref={fileUploadInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleFacePhotoUpload}
-              className="hidden"
-            />
-
             {/* Bước 1: Nhập SĐT hoặc Email trước khi quét FaceID */}
-            <div className="space-y-1.5">
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-gray-300">
-                {t('Số điện thoại hoặc Email tài khoản')}
+            <div className="space-y-1">
+              <label className="block text-[11px] font-medium text-gray-300">
+                {t('Số điện thoại hoặc Email tài khoản:')}
               </label>
               <input
                 type="text"
@@ -985,266 +960,146 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
                 onChange={(e) => setAccount(e.target.value)}
                 placeholder={t('VD: owner.ch06@skyline.example.com hoặc 0900000007')}
                 disabled={faceScanStatus === 'SCANNING' || faceScanStatus === 'LIVENESS' || faceScanStatus === 'MATCHING'}
-                className="w-full px-3.5 py-2.5 bg-[#121820] border border-[#222B35] focus:border-[#C5A880] rounded-none text-xs text-white placeholder-gray-500 outline-none transition-colors"
+                className="w-full px-3 py-2.5 bg-[#141B24] border border-[#222B35] focus:border-[#C5A880] rounded-none text-xs text-white placeholder-gray-500 outline-none transition-colors"
               />
             </div>
 
-            {/* Mode Indicator */}
-            <div className="p-2.5 bg-[#121820] border border-[#222B35] rounded-none text-xs flex items-center justify-between select-none">
-              <div className="flex items-center gap-2 text-[#C5A880] font-semibold text-[11px]">
-                {deviceType === 'MOBILE' ? <Smartphone className="w-3.5 h-3.5 text-[#C5A880]" /> : <Camera className="w-3.5 h-3.5 text-[#C5A880]" />}
-                <span>{t('Nhận Diện Khuôn Mặt Trực Tiếp')}</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-[10px] font-mono text-emerald-400">
-                <span className={`w-2 h-2 rounded-none ${isCameraActive ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
-                <span>{isCameraActive ? t('Camera Sẵn Sàng') : t('Đang Kết Nối')}</span>
-              </div>
-            </div>
-
-            {/* Central Biometric Viewport - Always Keeps Video Mounted to Avoid Black Screen */}
-            <div className={`relative w-full h-64 sm:h-72 bg-[#06090E] border rounded-none overflow-hidden transition-all duration-300 flex items-center justify-center ${faceScanStatus === 'SUCCESS'
-              ? 'border-emerald-500/80 shadow-[0_0_25px_rgba(16,185,129,0.35)]'
-              : faceScanStatus === 'FAILED'
-                ? 'border-rose-500/80 shadow-[0_0_20px_rgba(244,63,94,0.3)]'
-                : 'border-[#C5A880]/40 shadow-[0_0_20px_rgba(197,168,128,0.1)]'
-              }`}>
-
-              {/* Shutter Flash Animation when capturing */}
+            {/* Central Biometric Viewport */}
+            <div className={`relative w-full h-60 sm:h-64 bg-[#0A0E14] border rounded-none overflow-hidden transition-all duration-300 flex items-center justify-center ${
+              faceScanStatus === 'SUCCESS'
+                ? 'border-emerald-500/80'
+                : faceScanStatus === 'FAILED'
+                  ? 'border-rose-500/80'
+                  : 'border-[#C5A880]/40'
+            }`}>
               {isShutterFlash && (
                 <div className="absolute inset-0 bg-white z-30 pointer-events-none animate-fadeOut" />
               )}
 
-              {/* Camera Mode: Video element is ALWAYS in DOM so videoRef is never null */}
-              {faceInputMode === 'CAMERA' ? (
-                <>
-                  <video
-                    ref={setVideoElementRef}
-                    autoPlay
-                    playsInline
-                    muted
-                    onLoadedMetadata={() => {
-                      setIsCameraActive(true);
-                      videoRef.current?.play().catch(() => { });
-                    }}
-                    className={`w-full h-full object-cover transform scale-x-[-1] transition-opacity duration-300 ${isCameraActive && !cameraError ? 'opacity-100' : 'opacity-0'
-                      }`}
-                  />
+              <video
+                ref={setVideoElementRef}
+                autoPlay
+                playsInline
+                muted
+                onLoadedMetadata={() => {
+                  setIsCameraActive(true);
+                  videoRef.current?.play().catch(() => { });
+                }}
+                className={`w-full h-full object-cover transform scale-x-[-1] transition-opacity duration-300 ${
+                  isCameraActive && !cameraError ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
 
-                  {/* Connecting / Loading Overlay */}
-                  {(!isCameraActive || isConnectingCamera) && !cameraError && (
-                    <div className="absolute inset-0 bg-[#06090E] flex flex-col items-center justify-center p-6 text-center space-y-3 z-10 animate-fadeIn">
-                      <div className="w-14 h-14 rounded-none bg-[#161B22] border border-[#C5A880]/50 flex items-center justify-center text-[#C5A880]">
-                        <Camera className="w-6 h-6 animate-pulse" />
-                      </div>
-                      <div className="text-xs text-gray-300 font-medium">
-                        {t('Đang kết nối Camera')} {deviceType === 'MOBILE' ? t('điện thoại') : t('laptop')}...
-                      </div>
-                      <div className="text-[11px] text-gray-500">
-                        {t('Vui lòng cho phép quyền Camera trên trình duyệt nếu có yêu cầu')}
-                      </div>
-                    </div>
-                  )}
+              {/* Connecting Overlay */}
+              {(!isCameraActive || isConnectingCamera) && !cameraError && (
+                <div className="absolute inset-0 bg-[#0A0E14] flex flex-col items-center justify-center p-5 text-center space-y-2 z-10">
+                  <Camera className="w-6 h-6 text-[#C5A880] animate-pulse" />
+                  <div className="text-xs text-gray-300 font-medium">
+                    {t('Đang kết nối Camera...')}
+                  </div>
+                </div>
+              )}
 
-                  {/* Camera Error Overlay with Quick Fallback Actions */}
-                  {cameraError && (
-                    <div className="absolute inset-0 bg-[#06090E]/95 flex flex-col items-center justify-center p-6 text-center space-y-3 z-10 animate-fadeIn">
-                      <div className="w-12 h-12 rounded-none bg-rose-950/50 border border-rose-500/60 flex items-center justify-center text-rose-400">
-                        <VideoOff className="w-6 h-6" />
-                      </div>
-                      <div className="text-xs text-rose-300 max-w-xs leading-relaxed">
-                        {cameraError}
-                      </div>
-                      <div className="flex gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={startCamera}
-                          className="px-3 py-1.5 bg-[#C5A880] text-[#0D1117] text-xs font-bold rounded-none hover:bg-white transition-all flex items-center gap-1.5"
-                        >
-                          <RefreshCw className="w-3.5 h-3.5" /> {t('Thử lại Camera')}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </>
-              ) : uploadedFaceImage ? (
-                /* Upload Mode with Preview */
-                <div className="relative w-full h-full">
-                  <img
-                    src={uploadedFaceImage}
-                    alt="Face Preview"
-                    className="w-full h-full object-cover"
-                  />
+              {/* Camera Error Overlay */}
+              {cameraError && (
+                <div className="absolute inset-0 bg-[#0A0E14]/95 flex flex-col items-center justify-center p-5 text-center space-y-2.5 z-10">
+                  <VideoOff className="w-6 h-6 text-rose-400" />
+                  <div className="text-xs text-rose-300 max-w-xs leading-relaxed">
+                    {cameraError}
+                  </div>
                   <button
                     type="button"
-                    onClick={() => fileUploadInputRef.current?.click()}
-                    className="absolute top-3 right-3 px-2.5 py-1 bg-black/75 hover:bg-black text-[11px] text-[#C5A880] rounded-none border border-white/20 backdrop-blur transition-all flex items-center gap-1.5"
+                    onClick={startCamera}
+                    className="px-3 py-1.5 bg-[#C5A880] text-[#0A0E14] text-xs font-bold rounded-none hover:bg-white transition-all flex items-center gap-1.5"
                   >
-                    <RefreshCw className="w-3 h-3" /> {t('Đổi ảnh')}
+                    <RefreshCw className="w-3.5 h-3.5" /> {t('Thử lại Camera')}
                   </button>
                 </div>
-              ) : (
-                /* Upload Dropzone Placeholder */
-                <div
-                  onClick={() => fileUploadInputRef.current?.click()}
-                  className="w-full h-full flex flex-col items-center justify-center p-6 text-center space-y-3 cursor-pointer hover:bg-[#0E1520] transition-colors"
-                >
-                  <div className="w-14 h-14 rounded-none bg-[#161B22] border border-[#C5A880]/40 flex items-center justify-center text-[#C5A880]">
-                    <Upload className="w-6 h-6" />
-                  </div>
-                  <div className="text-xs font-medium text-gray-300">
-                    {t('Bấm vào đây để chọn ảnh khuôn mặt')}
-                  </div>
-                  <div className="text-[11px] text-gray-500">
-                    {t('Hỗ trợ định dạng ảnh rõ nét (JPG, PNG, WebP)')}
-                  </div>
-                </div>
               )}
 
-              {/* Real-time Environmental Lighting Indicator */}
-              {faceInputMode === 'CAMERA' && isCameraActive && lighting && faceScanStatus === 'IDLE' && (
-                <div className="absolute top-3 right-3 z-20 pointer-events-none flex items-center gap-1.5 px-2.5 py-1 bg-black/85 backdrop-blur border border-[#222B35] text-[10px] font-mono">
-                  {lighting.status === 'TOO_DARK' ? (
-                    <Moon className="w-3 h-3 text-rose-400 animate-pulse" />
-                  ) : lighting.status === 'TOO_BRIGHT' ? (
-                    <Sun className="w-3 h-3 text-amber-400 animate-pulse" />
-                  ) : (
-                    <SunMedium className="w-3 h-3 text-emerald-400" />
-                  )}
-                  <span className={
-                    lighting.status === 'TOO_DARK' ? 'text-rose-400 font-semibold' :
-                      lighting.status === 'TOO_BRIGHT' ? 'text-amber-400 font-semibold' :
-                        'text-emerald-400 font-semibold'
-                  }>
-                    {lighting.label} ({lighting.scorePercent}%)
-                  </span>
-                </div>
-              )}
-
-              {/* Clean Biometric Face Guide Oval (Không rườm rà đường kẻ) */}
+              {/* Biometric Face Guide Oval */}
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
-                <div className={`w-36 h-48 sm:w-40 sm:h-52 border rounded-[50%] transition-all duration-300 ${faceScanStatus === 'SUCCESS'
-                  ? 'border-emerald-400 shadow-[0_0_20px_rgba(52,211,153,0.5)]'
-                  : faceScanStatus === 'FAILED'
-                    ? 'border-rose-400 shadow-[0_0_15px_rgba(244,63,94,0.3)]'
-                    : (faceScanStatus === 'SCANNING' || faceScanStatus === 'LIVENESS' || faceScanStatus === 'MATCHING')
-                      ? 'border-[#C5A880] shadow-[0_0_15px_rgba(197,168,128,0.35)] animate-pulse'
-                      : lighting?.status === 'TOO_DARK'
-                        ? 'border-rose-500/60'
-                        : lighting?.status === 'TOO_BRIGHT'
-                          ? 'border-amber-500/60'
-                          : 'border-[#C5A880]/35'
-                  }`} />
+                <div className={`w-36 h-48 sm:w-40 sm:h-50 border rounded-[50%] transition-all duration-300 ${
+                  faceScanStatus === 'SUCCESS'
+                    ? 'border-emerald-400'
+                    : faceScanStatus === 'FAILED'
+                      ? 'border-rose-400'
+                      : (faceScanStatus === 'SCANNING' || faceScanStatus === 'LIVENESS' || faceScanStatus === 'MATCHING')
+                        ? 'border-[#C5A880] animate-pulse'
+                        : 'border-[#C5A880]/40'
+                }`} />
               </div>
 
-              {/* Minimalist Floating Status */}
-              <div className="absolute bottom-3 inset-x-4 flex justify-center pointer-events-none z-20">
-                <div className="px-3 py-1 bg-black/85 backdrop-blur border border-white/10 rounded-none text-xs font-medium flex items-center gap-1.5 shadow-lg">
-                  {(faceScanStatus === 'SCANNING' || faceScanStatus === 'LIVENESS' || faceScanStatus === 'MATCHING') && (
-                    <span className="text-[#C5A880] font-semibold flex items-center gap-1.5">
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#C5A880]" />
-                      <span>{scanStepText || t('Đang kiểm tra')}</span>
-                    </span>
-                  )}
-                  {faceScanStatus === 'IDLE' && (
+              {/* Single Concise Guidance Pill (no duplicate spinner or duplicate error text) */}
+              {faceScanStatus !== 'FAILED' && !cameraError && isCameraActive && (
+                <div className="absolute bottom-3 inset-x-4 flex justify-center pointer-events-none z-20">
+                  <div className="px-3 py-1 bg-[#0E131B]/85 backdrop-blur-xl border border-[#C5A880]/30 rounded-none text-[11px] font-medium flex items-center gap-1.5 shadow-lg">
+                    {(faceScanStatus === 'SCANNING' || faceScanStatus === 'LIVENESS' || faceScanStatus === 'MATCHING') && (
+                      <span className="text-[#C5A880] font-semibold">
+                        {scanStepText || t('Đang kiểm tra')}
+                      </span>
+                    )}
+                    {faceScanStatus === 'IDLE' && (
                       <span className={
-                        lighting?.status === 'TOO_DARK' ? 'text-rose-300 flex items-center gap-1.5' :
-                          lighting?.status === 'TOO_BRIGHT' ? 'text-amber-300 flex items-center gap-1.5' :
-                            'text-gray-300'
+                        lighting?.status === 'TOO_DARK'
+                          ? 'text-rose-300 flex items-center gap-1.5'
+                          : lighting?.status === 'TOO_BRIGHT'
+                            ? 'text-amber-300 flex items-center gap-1.5'
+                            : 'text-gray-300'
                       }>
-                        {faceInputMode === 'CAMERA' ? (
-                          lighting?.status === 'TOO_DARK' ? (
-                            <>
-                              <Moon className="w-3 h-3 text-rose-400" />
-                              <span>{t('Ánh sáng yếu')} ({lighting.scorePercent}%) - {t('Cần thêm ánh sáng')}</span>
-                            </>
-                          ) : lighting?.status === 'TOO_BRIGHT' ? (
-                            <>
-                              <Sun className="w-3 h-3 text-amber-400" />
-                              <span>{t('Ánh sáng chói - Tránh ngược sáng')}</span>
-                            </>
-                          ) : isCameraActive ? (
-                            t('Căn khuôn mặt vào khung elip')
-                          ) : (
-                            t('Đang kết nối camera...')
-                          )
+                        {lighting?.status === 'TOO_DARK' ? (
+                          <>
+                            <Moon className="w-3 h-3 text-rose-400" />
+                            <span>{t('Ánh sáng yếu — vui lòng thêm ánh sáng')}</span>
+                          </>
+                        ) : lighting?.status === 'TOO_BRIGHT' ? (
+                          <>
+                            <Sun className="w-3 h-3 text-amber-400" />
+                            <span>{t('Ngược sáng — vui lòng tránh ánh sáng gắt')}</span>
+                          </>
                         ) : (
-                          uploadedFaceImage ? t('Ảnh đã sẵn sàng quét FaceID') : t('Chọn ảnh chân dung để quét')
+                          t('Căn khuôn mặt vào khung để quét')
                         )}
                       </span>
                     )}
                     {faceScanStatus === 'SUCCESS' && (
                       <span className="text-emerald-400 font-semibold flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                        {t('Xác thực thành công')}
+                        <span>
+                          {matchedFaceResult?.name
+                            ? `${t('Xin chào')}, ${matchedFaceResult.name}`
+                            : t('Xác thực thành công')}
+                        </span>
                       </span>
                     )}
-                    {faceScanStatus === 'FAILED' && (
-                      <span className="text-rose-400 font-semibold flex items-center gap-1.5">
-                        <AlertCircle className="w-3.5 h-3.5 text-rose-400" />
-                        {errorMessage ? t(errorMessage) : t('Xác thực khuôn mặt không thành công')}
-                      </span>
-                    )}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
-            {/* Success Info Card */}
-            {faceScanStatus === 'SUCCESS' && matchedFaceResult && (
-              <div className="p-3 bg-emerald-950/40 border border-emerald-500/40 rounded-none flex items-center justify-between text-xs animate-fadeIn shadow-lg">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-none bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-400">
-                    <CheckCircle2 className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="font-bold text-white text-[13px]">
-                      {matchedFaceResult.name}
-                    </div>
-                    <div className="text-[11px] text-gray-400 flex items-center gap-1.5 flex-wrap">
-                      <span>{t('Căn hộ')}: <span className="text-emerald-300 font-mono font-semibold">{matchedFaceResult.apt}</span></span>
-                      {matchedFaceResult.bestAngle && (
-                        <span className="text-[10px] px-1.5 py-0.5 bg-[#C5A880]/20 text-[#D8BC95] border border-[#C5A880]/30 font-medium">
-                          {t('Mẫu')}: {matchedFaceResult.bestAngle}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <div className="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-none text-[10px] font-mono font-bold">
-                  {matchedFaceResult.score}% {t('KHỚP')}
-                </div>
-              </div>
-            )}
-
-            {/* Primary Action Button - Duy nhất hiển thị vòng xoay loading tại đây */}
+            {/* Single Primary Action Button */}
             <button
               type="button"
-              onClick={() => {
-                if (faceInputMode === 'UPLOAD' && !uploadedFaceImage) {
-                  fileUploadInputRef.current?.click();
-                } else {
-                  handleStartFaceScan();
-                }
-              }}
-              disabled={faceScanStatus === 'SCANNING' || faceScanStatus === 'LIVENESS' || faceScanStatus === 'MATCHING'}
-              className={`w-full py-3 text-xs uppercase tracking-widest font-bold transition-all flex items-center justify-center gap-2 rounded-none shadow-lg ${faceScanStatus === 'IDLE' || faceScanStatus === 'FAILED'
-                ? 'bg-[#C5A880] hover:bg-white text-[#0D1117] active:scale-[0.99]'
-                : 'bg-[#C5A880] text-[#0D1117] opacity-90 cursor-wait'
-                }`}
+              onClick={handleStartFaceScan}
+              disabled={faceScanStatus === 'SCANNING' || faceScanStatus === 'LIVENESS' || faceScanStatus === 'MATCHING' || faceScanStatus === 'SUCCESS'}
+              className={`w-full py-3 text-xs uppercase tracking-widest font-bold transition-all flex items-center justify-center gap-2 rounded-none shadow-lg ${
+                faceScanStatus === 'IDLE' || faceScanStatus === 'FAILED'
+                  ? 'bg-[#C5A880] hover:bg-white text-[#0A0E14] cursor-pointer'
+                  : 'bg-[#C5A880] text-[#0A0E14] opacity-90 cursor-wait'
+              }`}
             >
               {faceScanStatus === 'SCANNING' || faceScanStatus === 'LIVENESS' || faceScanStatus === 'MATCHING' ? (
                 <>
-                  <RefreshCw className="w-4 h-4 animate-spin text-[#0D1117]" />
+                  <RefreshCw className="w-4 h-4 animate-spin text-[#0A0E14]" />
                   <span>{faceScanStatus === 'MATCHING' ? t('Đang kiểm tra') : (scanStepText || t('Đang kiểm tra'))}</span>
                 </>
               ) : (
                 <>
                   <ScanFace className="w-4 h-4" />
                   <span>
-                    {faceInputMode === 'UPLOAD' && !uploadedFaceImage
-                      ? t('Chọn Ảnh Để Nhận Diện')
-                      : faceScanStatus === 'FAILED'
-                        ? t('Quét Lại Khuôn Mặt')
-                        : t('Bắt Đầu Nhận Diện Khuôn Mặt')}
+                    {faceScanStatus === 'FAILED'
+                      ? t('Quét Lại Khuôn Mặt')
+                      : t('Bắt Đầu Nhận Diện Khuôn Mặt')}
                   </span>
                 </>
               )}

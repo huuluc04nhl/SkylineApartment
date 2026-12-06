@@ -6,6 +6,7 @@ import { QrCode } from 'lucide-react';
 
 interface QrImageProps {
   value: string;
+  externalImageUrl?: string;
   size?: number;
   alt?: string;
   className?: string;
@@ -13,16 +14,22 @@ interface QrImageProps {
 
 export default function QrImage({
   value,
+  externalImageUrl,
   size = 140,
   alt = 'QR Code',
   className = 'w-28 h-28 object-contain',
 }: QrImageProps) {
   const [dataUrl, setDataUrl] = useState<string>('');
   const [hasError, setHasError] = useState<boolean>(false);
+  const [extFailed, setExtFailed] = useState<boolean>(false);
+
+  useEffect(() => {
+    setExtFailed(false);
+  }, [externalImageUrl]);
 
   useEffect(() => {
     let active = true;
-    const trimmed = (value || '').trim();
+    const trimmed = String(value ?? '').trim();
     if (!trimmed) {
       setDataUrl('');
       setHasError(true);
@@ -32,10 +39,10 @@ export default function QrImage({
     setHasError(false);
     QRCode.toDataURL(trimmed, {
       width: size,
-      margin: 1.5,
+      margin: 2,
       errorCorrectionLevel: 'M',
       color: {
-        dark: '#0D1117',
+        dark: '#0A0E14',
         light: '#FFFFFF',
       },
     })
@@ -54,12 +61,23 @@ export default function QrImage({
     };
   }, [value, size]);
 
+  if (externalImageUrl && !extFailed) {
+    return (
+      <img
+        src={externalImageUrl}
+        alt={alt}
+        className={className}
+        onError={() => setExtFailed(true)}
+      />
+    );
+  }
+
   if (hasError || !dataUrl) {
     return (
       <div
         role="img"
         aria-label={alt}
-        className={`${className} bg-[#121820] border border-[#222B35] flex flex-col items-center justify-center text-[#C5A880] gap-1 p-2 text-center`}
+        className={`${className} bg-[#141B24] border border-[#222B35] rounded-none flex flex-col items-center justify-center text-[#C5A880] gap-1 p-2 text-center`}
       >
         <QrCode className="w-6 h-6 opacity-80" />
         <span className="text-[9px] font-mono text-gray-400">QR</span>

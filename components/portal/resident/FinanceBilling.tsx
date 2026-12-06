@@ -62,7 +62,7 @@ import {
 import { exportInvoicePdf } from '@/lib/pdfExport';
 import { useLanguage } from '@/lib/languageContext';
 import { toast } from '@/components/ui/Toast';
-import { useAsyncResource } from '@/lib/hooks/useAsyncResource';
+import QrImage from '@/components/ui/QrImage';
 import { ResourceSkeleton, ResourceError, ResourceEmpty } from '@/components/ui/ResourceState';
 import BillingAiAssistantDrawer from './BillingAiAssistantDrawer';
 import InvoiceExplanationModal, { InvoiceExplanationData } from './InvoiceExplanationModal';
@@ -91,6 +91,8 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
   const residentPhone = currentUser?.phone || '';
 
   const [bills, setBills] = useState<ExtendedBill[]>([]);
+  const [isLoadingBills, setIsLoadingBills] = useState<boolean>(true);
+  const [billsLoadError, setBillsLoadError] = useState<string | null>(null);
   const [selectedBillId, setSelectedBillId] = useState<string>('');
   const [cycleMode, setCycleMode] = useState<'MONTH' | 'QUARTER'>('MONTH');
   const [selectedQuarterId, setSelectedQuarterId] = useState<string>('Q4_2026');
@@ -178,6 +180,8 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
   };
 
   const fetchServerBills = async (): Promise<ExtendedBill[]> => {
+    setIsLoadingBills(true);
+    setBillsLoadError(null);
     try {
       const res = await fetch('/api/billing', { credentials: 'include' });
       if (res.ok) {
@@ -185,14 +189,18 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
         if (Array.isArray(json?.bills)) {
           const serverBills = json.bills as ExtendedBill[];
           setBills(serverBills);
+          setIsLoadingBills(false);
           return serverBills;
         }
+      } else {
+        setBillsLoadError(`Không thể tải hóa đơn tài chính (HTTP ${res.status})`);
       }
     } catch {
-      // Fallback below
+      setBillsLoadError('Không thể kết nối máy chủ hóa đơn.');
     }
     const localList = getBills(aptCode, residentName);
     setBills(localList);
+    setIsLoadingBills(false);
     return localList;
   };
 
@@ -469,6 +477,13 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
       const totalEstimate = qBills.reduce((s, b) => s + (b.total_amount || 0), 0);
       const paidAmount = qBills.filter((b) => b.status === 'Paid').reduce((s, b) => s + (b.total_amount || 0), 0);
       const remainingAmount = Math.max(0, totalEstimate - paidAmount);
+      const unpaidMgmtTotal = qBills
+        .filter((b) => b.status !== 'Paid')
+        .flatMap((b) => b.details || [])
+        .filter((d) => d.service_type === 'Management_Fee')
+        .reduce((s, d) => s + (d.total_line_amount || 0), 0);
+      const discountPrepay = Math.round(unpaidMgmtTotal * 0.05);
+      const prepayTotal = Math.max(0, remainingAmount - discountPrepay);
       return {
         id: qId,
         name: `Quý ${qLabel.replace('Q', '')}/${yearLabel}`,
@@ -487,8 +502,8 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
         totalEstimate,
         paidAmount,
         remainingAmount,
-        discountPrepay: 0,
-        prepayTotal: remainingAmount,
+        discountPrepay,
+        prepayTotal,
       };
     });
   })();
@@ -563,7 +578,9 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
     {
       id: 'Management_Fee',
       name: 'Phí Quản Lý Vận Hành',
-      subtext: `Diện tích thông thủy 73.2 m² x 10.000 đ/m²`,
+      subtext: mgmtDetails[0]?.usage
+        ? `Diện tích tính phí ${mgmtDetails[0].usage} m² x ${(mgmtDetails[0].unit_price || 10000).toLocaleString('vi-VN')} đ/m²`
+        : 'Theo diện tích thông thủy căn hộ',
       amount: totalMgmt,
       percent: totalSpendAll > 0 ? (totalMgmt / totalSpendAll) * 100 : 0,
       icon: Building,
@@ -707,24 +724,26 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
     URL.revokeObjectURL(url);
   };
 
-  const billingResource = useAsyncResource(async () => {
-    const res = await fetch('/api/billing', { credentials: 'include' });
-    if (!res.ok) throw new Error(`Không thể tải hóa đơn tài chính (HTTP ${res.status})`);
-    const json = await res.json();
-    return Array.isArray(json?.bills) ? json.bills : [];
-  }, []);
+  const billingResource = {
+    data: bills,
+    loading: isLoadingBills,
+    error: billsLoadError,
+    retry: refreshBills,
+  };
 
   const financeCtx: FinanceContext = { t, isEn, currentUser, aptCode, SKYLINE_BANK_INFO, generateVietQrUrl, bills, setBills, selectedBillId, setSelectedBillId, cycleMode, setCycleMode, selectedQuarterId, setSelectedQuarterId, showVietQrModal, setShowVietQrModal, showAiAssistant, setShowAiAssistant, showExplainModal, setShowExplainModal, explainData, setExplainData, isExplaining, setIsExplaining, isRedirectingVnpay, setIsRedirectingVnpay, copiedField, setCopiedField, redirectBanner, setRedirectBanner, paymentSuccessToast, setPaymentSuccessToast, isExportingInvoicePdf, setIsExportingInvoicePdf, activeTab, setActiveTab, analyticsCategory, setAnalyticsCategory, residentName, residentPhone, triggerPaymentSuccessToast, handleExportInvoicePdf, handleExplainBill, copyToClipboard, refreshBills, currentBill, billAmountFormatted, handleConfirmVietQrPaid, handleOpenVnpaySandbox, getItemIcon, getItemName, sortedBills, newestBillsFirst, quarters: quarters as FinanceQuarterSummary[], currentQuarter, totalSpendAll, avgMonthlySpend, paidCount, onTimeRate, allDetails, electricityDetails, waterDetails, mgmtDetails, parkingDetails, internetDetails, serviceDetails, facilityDetails, sumCategory, totalElec, totalWater, totalMgmt, totalParking, totalInternet, totalLivingServices, totalFacility, totalKwh, totalM3, categoryStats, highestCategory, maxBillAmount, handleExportExpenseCsv, billingResource };
   if (missingApartment) return <MissingApartmentNotice />;
+  if (isLoadingBills && bills.length === 0) {
+    return <ResourceSkeleton label="Đang tải dữ liệu hóa đơn..." />;
+  }
+  if (billsLoadError && bills.length === 0) {
+    return <ResourceError message={billsLoadError} onRetry={refreshBills} />;
+  }
+  if (bills.length === 0) {
+    return <ResourceEmpty message="Căn hộ hiện chưa có hóa đơn phí dịch vụ nào được phát hành." />;
+  }
   return (
     <div className="space-y-6 w-full animate-fadeIn relative">
-      {billingResource.loading && <ResourceSkeleton label="Đang tải dữ liệu hóa đơn..." />}
-      {!billingResource.loading && billingResource.error && (
-        <ResourceError message={billingResource.error} onRetry={billingResource.retry} />
-      )}
-      {!billingResource.loading && !billingResource.error && bills.length === 0 && (
-        <ResourceEmpty message="Chưa có hóa đơn phí dịch vụ nào." />
-      )}
       {/* Toast Báo Kết Quả Thanh Toán Thành Công */}
       {paymentSuccessToast && (
         <div className="fixed top-6 right-6 z-[9999] max-w-md w-full bg-[#121820] border-2 border-[#10B981] p-4 shadow-2xl animate-fadeIn text-white">
@@ -945,15 +964,18 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
         </div>
       </div>
 
-      {/* VIEW 1: BILLING & PAYMENT */}
-      <FinanceBillingTabView ctx={financeCtx} />
-      <FinanceAnalyticsTabView ctx={financeCtx} />
+      {/* SUB-VIEW SWITCHER: chỉ mount đúng tab đang mở, tránh trùng lặp component */}
+      {activeTab === 'BILLING' ? (
+        <FinanceBillingTabView ctx={financeCtx} />
+      ) : (
+        <FinanceAnalyticsTabView ctx={financeCtx} />
+      )}
       {/* ========================================================================= */}
       {/* MODAL QUÉT MÃ VIETQR NAPAS 24/7 (CHUYỂN KHOẢN TẤT CẢ NGÂN HÀNG)          */}
       {/* ========================================================================= */}
       {showVietQrModal && currentBill && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[#121820] border border-[#C5A880] max-w-md w-full p-6 space-y-4 shadow-2xl animate-fadeIn text-white">
+        <div className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-[#121820] border border-[#C5A880] max-w-md w-full p-6 space-y-4 shadow-2xl animate-fadeIn text-white rounded-none">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
               <div className="flex items-center gap-2">
                 <QrCode className="w-5 h-5 text-[#C5A880]" />
@@ -970,13 +992,15 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
               </button>
             </div>
 
-            {/* Khối hiển thị ảnh QR Napas 24/7 */}
-            <div className="p-4 bg-white rounded flex flex-col items-center justify-center text-center shadow-inner">
-              <img
-                src={generateVietQrUrl({
+            {/* Khối hiển thị ảnh QR Napas 24/7 (tự động fallback sang QR cục bộ nếu mạng chậm) */}
+            <div className="p-4 bg-white rounded-none flex flex-col items-center justify-center text-center shadow-inner">
+              <QrImage
+                externalImageUrl={generateVietQrUrl({
                   amount: currentBill.total_amount,
                   transferNote: `SKYLINE ${aptCode.replace(/[^A-Za-z0-9]/g, '')} ${currentBill.billing_month.replace(/[^A-Za-z0-9]/g, '')}`,
                 })}
+                value={`VIETQR|${SKYLINE_BANK_INFO.bankShortName}|${SKYLINE_BANK_INFO.accountNumber}|${currentBill.total_amount}|SKYLINE ${aptCode.replace(/[^A-Za-z0-9]/g, '')} ${currentBill.billing_month.replace(/[^A-Za-z0-9]/g, '')}`}
+                size={224}
                 alt="VietQR Napas 24/7"
                 className="w-56 h-56 object-contain"
               />

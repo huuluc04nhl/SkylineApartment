@@ -48,6 +48,7 @@ import {
   Bus
 } from 'lucide-react';
 import { useLanguage } from '@/lib/languageContext';
+import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import ConfirmDeleteModal from '@/components/portal/shared/ConfirmDeleteModal';
 
 interface ResidentServicesProps {
@@ -64,6 +65,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
   const [activeTab, setActiveTab] = useState<'CATALOG' | 'HISTORY'>('CATALOG');
   const [selectedCategory, setSelectedCategory] = useState<'ALL' | ServiceCategory>('ALL');
   const [bookings, setBookings] = useState<ServiceBooking[]>([]);
+  const [servicesCatalog, setServicesCatalog] = useState<ResidentServiceItem[]>(RESIDENT_SERVICES_CATALOG);
 
   // Booking Modal State
   const [selectedService, setSelectedService] = useState<ResidentServiceItem | null>(null);
@@ -92,9 +94,46 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
     return () => window.removeEventListener('skyline_services_updated', handleUpdate);
   }, [aptCode]);
 
+  useEffect(() => {
+    let active = true;
+    try {
+      const sb = createSupabaseBrowserClient();
+      sb.from('resident_services')
+        .select('*')
+        .order('sort_order', { ascending: true })
+        .then(({ data }) => {
+          if (!active || !Array.isArray(data) || data.length === 0) return;
+          const byId = new Map(data.map((r) => [r.id, r]));
+          setServicesCatalog(
+            RESIDENT_SERVICES_CATALOG.map((item) => {
+              const dbRow = byId.get(item.id);
+              if (!dbRow) return item;
+              return {
+                ...item,
+                name: dbRow.name || item.name,
+                tagline: dbRow.tagline || item.tagline,
+                description: dbRow.description || item.description,
+                rating: Number(dbRow.rating ?? item.rating),
+                reviewCount: dbRow.review_count ?? item.reviewCount,
+                location: dbRow.location || item.location,
+                imageUrl: dbRow.image_url || item.imageUrl,
+                badge: dbRow.badge ?? item.badge,
+                operatingHours: dbRow.operating_hours || item.operatingHours,
+              };
+            })
+          );
+        });
+    } catch {
+      // Fallback to RESIDENT_SERVICES_CATALOG
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const filteredServices = selectedCategory === 'ALL'
-    ? RESIDENT_SERVICES_CATALOG
-    : RESIDENT_SERVICES_CATALOG.filter(s => s.category === selectedCategory);
+    ? servicesCatalog
+    : servicesCatalog.filter(s => s.category === selectedCategory);
 
   const handleOpenBooking = (service: ResidentServiceItem, pkg?: ServicePackageOption) => {
     setSelectedService(service);

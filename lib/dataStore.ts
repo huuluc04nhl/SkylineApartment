@@ -276,6 +276,42 @@ export function userRecordToUser(u: UserRecord): User {
   };
 }
 
+export const SUPABASE_ASSETS_BASE =
+  'https://jwmkauabwzubpaktldww.supabase.co/storage/v1/object/public/skyline-assets';
+
+export function getApartmentImagesByType(aptType?: string | null): {
+  imageUrl: string;
+  floorPlanUrl: string;
+} {
+  switch (aptType) {
+    case 'STUDIO':
+      return {
+        imageUrl: `${SUPABASE_ASSETS_BASE}/apartments/apt-studio.jpg`,
+        floorPlanUrl: `${SUPABASE_ASSETS_BASE}/floorplans/1pn-3d.jpg`,
+      };
+    case '2PN':
+      return {
+        imageUrl: `${SUPABASE_ASSETS_BASE}/apartments/apt-2pn.jpg`,
+        floorPlanUrl: `${SUPABASE_ASSETS_BASE}/floorplans/2pn-3d.jpg`,
+      };
+    case '3PN':
+      return {
+        imageUrl: `${SUPABASE_ASSETS_BASE}/apartments/apt-3pn.jpg`,
+        floorPlanUrl: `${SUPABASE_ASSETS_BASE}/floorplans/3pn-3d.jpg`,
+      };
+    case 'DUPLEX_PENTHOUSE':
+      return {
+        imageUrl: `${SUPABASE_ASSETS_BASE}/apartments/apt-duplex.jpg`,
+        floorPlanUrl: `${SUPABASE_ASSETS_BASE}/floorplans/duplex-3d.jpg`,
+      };
+    default:
+      return {
+        imageUrl: `${SUPABASE_ASSETS_BASE}/apartments/apt-1pn.jpg`,
+        floorPlanUrl: `${SUPABASE_ASSETS_BASE}/floorplans/1pn-3d.jpg`,
+      };
+  }
+}
+
 export function apartmentRecordToApartment(a: ApartmentRecord): Apartment {
   const blockCode =
     a.tower_code && /^BS-\d{2}$/i.test(a.tower_code)
@@ -295,8 +331,8 @@ export function apartmentRecordToApartment(a: ApartmentRecord): Apartment {
     price_vnd: a.price_vnd,
     bedrooms: a.bedrooms,
     bathrooms: a.bathrooms,
-    thumbnail_url: '/floorplans/1pn-3d.jpg',
-    floor_plan_url: '/models/floorplans/skyline-floorplan-ch06.svg',
+    thumbnail_url: a.image_url || getApartmentImagesByType(a.apt_type).imageUrl,
+    floor_plan_url: a.floor_plan_url || getApartmentImagesByType(a.apt_type).floorPlanUrl,
     smart_widgets: [
       { id: 'w1', name: 'Đèn phòng khách', type: 'light', status: 'on', x: 25, y: 30 },
       { id: 'w2', name: 'Điều hòa Daikin Inverter', type: 'ac', status: 24, x: 60, y: 40 },
@@ -415,4 +451,101 @@ export function votingTopicRecordToSurvey(v: VotingTopicRecord): Survey {
 // LIVE REPOSITORY ADAPTERS DIRECTLY WIRED TO DATABASE
 // ============================================================================
 
-export const SKYLINE_FACILITIES: Facility[] = [];
+export const SKYLINE_FACILITIES: Facility[] = [
+  {
+    id: 'fac-1',
+    name: 'Hồ Bơi Vô Cực Chân Mây (Skyline Horizon Pool)',
+    category: 'Hồ bơi',
+    max_quota_per_month: 20,
+    hero_image_url: `${SUPABASE_ASSETS_BASE}/facilities/fac-infinity-pool.jpg`,
+    rating_score: 4.9,
+    operating_hours: '06:00 - 22:00',
+    pricing: 'Miễn phí theo Thẻ cư dân',
+    current_occupancy: 14,
+    max_capacity: 40,
+  },
+  {
+    id: 'fac-pool-resort',
+    name: 'Bể Bơi Nhiệt Đới Resort',
+    category: 'Hồ bơi',
+    max_quota_per_month: 30,
+    hero_image_url: `${SUPABASE_ASSETS_BASE}/facilities/fac-pool-resort.jpg`,
+    rating_score: 5.0,
+    operating_hours: '06:00 - 22:00',
+    pricing: 'Miễn phí theo Thẻ cư dân',
+    current_occupancy: 12,
+    max_capacity: 45,
+  },
+  {
+    id: 'fac-gym',
+    name: 'Trung Tâm Thể Hình Technogym 24/7',
+    category: 'Gym',
+    max_quota_per_month: 30,
+    hero_image_url: `${SUPABASE_ASSETS_BASE}/facilities/fac-gym.jpg`,
+    rating_score: 5.0,
+    operating_hours: 'Mở cửa 24/7',
+    pricing: 'Miễn phí theo Thẻ cư dân',
+    current_occupancy: 8,
+    max_capacity: 35,
+  },
+  {
+    id: 'fac-sauna',
+    name: 'Phòng Xông Hơi Đá Muối Himalaya VIP',
+    category: 'Xông hơi',
+    max_quota_per_month: 10,
+    hero_image_url: `${SUPABASE_ASSETS_BASE}/facilities/fac-sauna.jpg`,
+    rating_score: 5.0,
+    operating_hours: '08:00 - 22:00',
+    pricing: '500.000 đ / giờ',
+    current_occupancy: 1,
+    max_capacity: 6,
+  },
+  {
+    id: 'fac-sports-malibu',
+    name: 'Sân Thể Thao Malibu (Tennis & Bóng Rổ)',
+    category: 'Thể thao',
+    max_quota_per_month: 15,
+    hero_image_url: `${SUPABASE_ASSETS_BASE}/facilities/fac-sports-malibu.jpg`,
+    rating_score: 4.9,
+    operating_hours: '06:00 - 22:00',
+    pricing: '150.000 đ / giờ',
+    current_occupancy: 2,
+    max_capacity: 12,
+  },
+  {
+    id: 'fac-yoga',
+    name: 'Sân Yoga Ngoài Trời & Thiền Tĩnh',
+    category: 'Yoga',
+    max_quota_per_month: 20,
+    hero_image_url: `${SUPABASE_ASSETS_BASE}/facilities/fac-yoga.jpg`,
+    rating_score: 5.0,
+    operating_hours: '05:30 - 20:00',
+    pricing: 'Miễn phí theo Thẻ cư dân',
+    current_occupancy: 2,
+    max_capacity: 10,
+  },
+  {
+    id: 'fac-bbq',
+    name: 'Vườn Tiệc Nướng BBQ Sân Thượng',
+    category: 'BBQ',
+    max_quota_per_month: 6,
+    hero_image_url: `${SUPABASE_ASSETS_BASE}/facilities/fac-bbq.jpg`,
+    rating_score: 4.9,
+    operating_hours: '17:00 - 23:00',
+    pricing: '600.000 đ / ca',
+    current_occupancy: 2,
+    max_capacity: 20,
+  },
+  {
+    id: 'fac-kids',
+    name: 'Khu Vui Chơi Trẻ Em Sky Kids Zone',
+    category: 'Khu trẻ em',
+    max_quota_per_month: 30,
+    hero_image_url: `${SUPABASE_ASSETS_BASE}/facilities/fac-kids.jpg`,
+    rating_score: 4.9,
+    operating_hours: '07:00 - 21:00',
+    pricing: 'Miễn phí theo Thẻ cư dân',
+    current_occupancy: 6,
+    max_capacity: 25,
+  },
+];

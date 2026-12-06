@@ -89,7 +89,7 @@ export async function POST(request: Request) {
 
     // 1. Generate ephemeral QR token
     if (action === 'GENERATE' || action === 'CREATE') {
-      const guard = await requireAuth(['ADMIN', 'OWNER', 'TENANT']);
+      const guard = await requireAuth(['ADMIN', 'RECEPTIONIST', 'OWNER', 'TENANT']);
       if (!guard.ok) return guard.response;
 
       const {
@@ -105,11 +105,8 @@ export async function POST(request: Request) {
         note,
       } = body;
 
-      const effectiveApt = (
-        guard.session.role === 'ADMIN'
-          ? apartmentCode
-          : guard.session.apartment_code
-      )?.trim();
+      const isStaff = guard.session.role === 'ADMIN' || guard.session.role === 'RECEPTIONIST';
+      const effectiveApt = (isStaff ? apartmentCode : guard.session.apartment_code)?.trim();
       if (!effectiveApt) {
         return NextResponse.json({ success: false, message: 'Thiếu mã căn hộ hợp lệ.' }, { status: 400 });
       }
@@ -125,8 +122,8 @@ export async function POST(request: Request) {
 
       const pass = await createVisitorPassDb({
         apartmentCode: effectiveApt,
-        hostName: guard.session.role === 'ADMIN' ? hostName || sessionName : sessionName || hostName,
-        hostPhone: guard.session.role === 'ADMIN' ? hostPhone || sessionPhone : sessionPhone || hostPhone,
+        hostName: isStaff ? hostName || sessionName : sessionName || hostName,
+        hostPhone: isStaff ? hostPhone || sessionPhone : sessionPhone || hostPhone,
         towerName: typeof towerName === 'string' ? towerName : undefined,
         visitorName: visitorName || 'Khách Thăm Nhà',
         phoneNumber,

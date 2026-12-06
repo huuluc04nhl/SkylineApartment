@@ -40,7 +40,7 @@ import {
   Coins,
   Trees
 } from 'lucide-react';
-import { User } from '@/lib/dataStore';
+import { User, SUPABASE_ASSETS_BASE } from '@/lib/dataStore';
 import SkylineLogo from '@/components/shared/SkylineLogo';
 import ResidentSmartCard from './ResidentSmartCard';
 import { useLanguage } from '@/lib/languageContext';
@@ -87,8 +87,33 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
   const [turnstileMethod, setTurnstileMethod] = useState<'NFC' | 'FACE_ID'>('NFC');
   const [isTurnstileScanning, setIsTurnstileScanning] = useState(false);
   const [turnstileSuccessMsg, setTurnstileSuccessMsg] = useState<string | null>(null);
+  const [dbFacilityImages, setDbFacilityImages] = useState<Record<string, string>>({});
 
-  // 14 tiện ích chuẩn phân khu The Tropical Vinhomes Grand Park
+  useEffect(() => {
+    let active = true;
+    try {
+      const sb = createSupabaseBrowserClient();
+      sb.from('facilities')
+        .select('id, hero_image_url')
+        .then(({ data }) => {
+          if (!active || !Array.isArray(data)) return;
+          const map: Record<string, string> = {};
+          for (const row of data) {
+            if (row.id && row.hero_image_url) {
+              map[row.id] = row.hero_image_url;
+            }
+          }
+          setDbFacilityImages(map);
+        });
+    } catch {
+      // Fallback to SUPABASE_ASSETS_BASE URLs
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // 14 tiện ích chuẩn phân khu The Tropical Vinhomes Grand Park (đồng bộ ảnh Supabase Storage)
   const amenitiesList = [
     // ===== SPORTS =====
     {
@@ -99,7 +124,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       hours: '06:00 - 22:00',
       density: 'Ozone xử lý • 29°C',
       temp: 'Chuẩn Resort 5★',
-      image: '/masterplan/vinhomes-amenities-map.jpg',
+      image: dbFacilityImages['fac-pool-resort'] || `${SUPABASE_ASSETS_BASE}/facilities/fac-pool-resort.jpg`,
       icon: Waves,
       accessType: 'FREE_ENTRY',
       accessBadge: 'Vào Tự Do (NFC / FaceID)',
@@ -113,7 +138,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       hours: '06:00 - 21:30',
       density: 'Phong cách Bờ Tây nước Mỹ',
       temp: 'Ozone lọc 3 cấp',
-      image: '/masterplan/vinhomes-amenities-map.jpg',
+      image: dbFacilityImages['fac-pool-malibu'] || `${SUPABASE_ASSETS_BASE}/facilities/fac-pool-malibu.jpg`,
       icon: Waves,
       accessType: 'FREE_ENTRY',
       accessBadge: 'Vào Tự Do (NFC / FaceID)',
@@ -127,7 +152,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       hours: 'Mở cửa 24/7',
       density: '38% (Bình thường)',
       temp: '22°C • Điều hòa ion',
-      image: '/masterplan/vinhomes-amenities-map.jpg',
+      image: dbFacilityImages['fac-gym'] || `${SUPABASE_ASSETS_BASE}/facilities/fac-gym.jpg`,
       icon: Dumbbell,
       accessType: 'FREE_ENTRY',
       accessBadge: 'Vào Tự Do 24/7',
@@ -141,7 +166,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       hours: '06:00 - 21:30',
       density: 'Máy tập đa năng ngoài trời',
       temp: 'Trời thoáng mát',
-      image: '/masterplan/vinhomes-amenities-map.jpg',
+      image: dbFacilityImages['fac-gym-outdoor'] || `${SUPABASE_ASSETS_BASE}/facilities/fac-gym-outdoor.jpg`,
       icon: Dumbbell,
       accessType: 'FREE_ENTRY',
       accessBadge: 'Vào Tự Do (Không cần thẻ)',
@@ -155,7 +180,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       hours: '06:00 - 21:30',
       density: 'Sân Tennis ATP + Sân Bóng Rổ FIBA',
       temp: 'Đèn chiếu sáng ban đêm',
-      image: '/masterplan/vinhomes-amenities-map.jpg',
+      image: dbFacilityImages['fac-sports-malibu'] || `${SUPABASE_ASSETS_BASE}/facilities/fac-sports-malibu.jpg`,
       icon: Flame,
       accessType: 'BOOKING_REQUIRED',
       accessBadge: 'Đặt Sân Giữ Chỗ (Tab Đặt Chỗ)',
@@ -169,7 +194,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       hours: '06:00 - 20:00',
       density: 'Không gian tĩnh lặng, thảm tập outdoor',
       temp: 'Cây xanh bóng mát tự nhiên',
-      image: '/masterplan/vinhomes-amenities-map.jpg',
+      image: dbFacilityImages['fac-yoga'] || `${SUPABASE_ASSETS_BASE}/facilities/fac-yoga.jpg`,
       icon: Smile,
       accessType: 'BOOKING_REQUIRED',
       accessBadge: 'Đăng Ký Khung Giờ (Tab Đặt Chỗ)',
@@ -183,7 +208,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       hours: '09:00 - 21:00 (Theo giờ đặt)',
       density: 'Phòng riêng gia đình',
       temp: '48°C • Tinh dầu thảo mộc Himalaya',
-      image: '/masterplan/vinhomes-amenities-map.jpg',
+      image: dbFacilityImages['fac-sauna'] || `${SUPABASE_ASSETS_BASE}/facilities/fac-sauna.jpg`,
       icon: Flame,
       accessType: 'BOOKING_REQUIRED',
       accessBadge: 'Đặt Phòng VIP (Tối Đa 2 Người)',
@@ -193,11 +218,11 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       id: 'fac-kids',
       name: 'Khu Vui Chơi Trẻ Em',
       category: 'WELLNESS',
-      location: 'Tầng 1 (Sảnh Chung Cư A) & Ngoài Trời',
+      location: 'Tầng 1 (Sảnh Chung Cư BS-07) & Ngoài Trời',
       hours: '07:00 - 21:00',
       density: '30% (Vừa)',
       temp: '24°C • Sàn kháng khuẩn nhập khẩu',
-      image: '/masterplan/vinhomes-amenities-map.jpg',
+      image: dbFacilityImages['fac-kids'] || `${SUPABASE_ASSETS_BASE}/facilities/fac-kids.jpg`,
       icon: Smile,
       accessType: 'FREE_ENTRY',
       accessBadge: 'Vào Tự Do (Trẻ Em & Gia Đình)',
@@ -212,7 +237,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       hours: '00:00 - 24:00 (Mở cửa cả ngày)',
       density: 'Shophouse & Cà phê nhiệt đới',
       temp: 'Bóng cọ tự nhiên thoáng mát',
-      image: '/masterplan/vinhomes-amenities-map.jpg',
+      image: dbFacilityImages['fac-rodeo-street'] || `${SUPABASE_ASSETS_BASE}/facilities/fac-rodeo-street.jpg`,
       icon: UtensilsCrossed,
       accessType: 'FREE_ENTRY',
       accessBadge: 'Không Gian Công Cộng',
@@ -226,7 +251,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       hours: '06:00 - 22:00',
       density: 'Cảnh quan cây xanh Bờ Tây',
       temp: 'Hệ thống tưới nhỏ giọt tự động',
-      image: '/masterplan/vinhomes-amenities-map.jpg',
+      image: dbFacilityImages['fac-california-garden'] || `${SUPABASE_ASSETS_BASE}/facilities/fac-california-garden.jpg`,
       icon: Trees,
       accessType: 'FREE_ENTRY',
       accessBadge: 'Không Gian Xanh Công Cộng',
@@ -240,7 +265,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       hours: '06:00 - 23:00',
       density: 'Hệ thống thác nước tự động',
       temp: 'Âm thanh suối tự nhiên',
-      image: '/masterplan/vinhomes-amenities-map.jpg',
+      image: dbFacilityImages['fac-stream-waterfall'] || `${SUPABASE_ASSETS_BASE}/facilities/fac-stream-waterfall.jpg`,
       icon: Waves,
       accessType: 'FREE_ENTRY',
       accessBadge: 'Không Gian Công Cộng',
@@ -254,7 +279,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       hours: '08:00 - 21:00 (Đặt trước)',
       density: 'Chòi riêng tư, view hồ bơi',
       temp: 'Mái lá tự nhiên chống nắng',
-      image: '/masterplan/vinhomes-amenities-map.jpg',
+      image: dbFacilityImages['fac-cabana'] || `${SUPABASE_ASSETS_BASE}/facilities/fac-cabana.jpg`,
       icon: Smile,
       accessType: 'BOOKING_REQUIRED',
       accessBadge: 'Đặt Chòi Riêng (Tối Đa 4 Người)',
@@ -269,7 +294,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       hours: '17:00 - 23:00 (Theo ca)',
       density: 'Sẵn sàng 4/6 khu bếp Weber',
       temp: 'View Panorama 360° toàn khu',
-      image: '/masterplan/vinhomes-amenities-map.jpg',
+      image: dbFacilityImages['fac-bbq'] || `${SUPABASE_ASSETS_BASE}/facilities/fac-bbq.jpg`,
       icon: UtensilsCrossed,
       accessType: 'BOOKING_REQUIRED',
       accessBadge: 'Đăng Ký Theo Ca Tiệc',
@@ -283,7 +308,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       hours: '07:00 - 21:00',
       density: '800m² cỏ nhân tạo thế hệ 4',
       temp: 'Hệ thống thoát nước tự động',
-      image: '/masterplan/vinhomes-amenities-map.jpg',
+      image: dbFacilityImages['fac-multipurpose-lawn'] || `${SUPABASE_ASSETS_BASE}/facilities/fac-multipurpose-lawn.jpg`,
       icon: Flame,
       accessType: 'BOOKING_REQUIRED',
       accessBadge: 'Đặt Sân Nhóm (≤ 20 Người)',

@@ -29,6 +29,7 @@ import {
 import { useTheme } from '@/lib/themeContext';
 import { useAuth } from '@/lib/authContext';
 import { useLanguage } from '@/lib/languageContext';
+import { SUPABASE_ASSETS_BASE } from '@/lib/dataStore';
 
 interface FloorPlanExplorerProps {
   onOpenLogin?: () => void;
@@ -64,6 +65,7 @@ export interface ApartmentData {
   isRealResident?: boolean;
   residentName?: string;
   render3DUrl: string;
+  interiorUrl: string;
   features: string[];
   featuresEn?: string[];
   hotspots: RoomHotspot[];
@@ -85,8 +87,9 @@ export const APARTMENT_MODELS: Record<ApartmentCategory, ApartmentData> = {
     priceBillion: 2.31,
     statusLabel: 'Đã Bàn Giao Cư Dân',
     isRealResident: true,
-    residentName: 'Trần Hữu Lực (Chủ Hộ)',
-    render3DUrl: '/floorplans/1pn-3d.jpg',
+    residentName: 'Chủ Hộ Mẫu CH-06',
+    render3DUrl: `${SUPABASE_ASSETS_BASE}/floorplans/1pn-3d.jpg`,
+    interiorUrl: `${SUPABASE_ASSETS_BASE}/apartments/apt-1pn.jpg`,
     features: [
       'Căn hộ tiêu chuẩn 1PN - 1WC bàn giao thực tế tại Chung Cư BS-07',
       'Ban công kính tràn viền kết nối trực tiếp phòng khách đón trọn gió mát',
@@ -165,8 +168,9 @@ export const APARTMENT_MODELS: Record<ApartmentCategory, ApartmentData> = {
     priceBillion: 2.75,
     statusLabel: 'Đã Bàn Giao Cư Dân',
     isRealResident: true,
-    residentName: 'Trần Hữu Lực (Chủ Hộ)',
-    render3DUrl: '/floorplans/2pn-3d.jpg',
+    residentName: 'Chủ Hộ Mẫu CH-01',
+    render3DUrl: `${SUPABASE_ASSETS_BASE}/floorplans/2pn-3d.jpg`,
+    interiorUrl: `${SUPABASE_ASSETS_BASE}/apartments/apt-2pn.jpg`,
     features: [
       'Thiết kế tối ưu 2 phòng ngủ ngập tràn ánh sáng tự nhiên từ mọi góc',
       'Phòng khách liên thông phòng ăn tạo cảm giác rộng rãi và thoáng đãng',
@@ -244,7 +248,8 @@ export const APARTMENT_MODELS: Record<ApartmentCategory, ApartmentData> = {
     viewDesc: 'View sông Sài Gòn & Quảng trường Grand Park lung linh',
     priceBillion: 4.68,
     statusLabel: 'Sẵn Sàng Bàn Giao',
-    render3DUrl: '/floorplans/3pn-3d.jpg',
+    render3DUrl: `${SUPABASE_ASSETS_BASE}/floorplans/3pn-3d.jpg`,
+    interiorUrl: `${SUPABASE_ASSETS_BASE}/apartments/apt-3pn.jpg`,
     features: [
       'Căn góc 2 mặt thoáng, ban công góc kép 270° ngắm toàn cảnh đại đô thị',
       'Đại sảnh phòng khách nối liền bàn ăn 6-8 người và khu bếp tiện nghi',
@@ -332,7 +337,8 @@ export const APARTMENT_MODELS: Record<ApartmentCategory, ApartmentData> = {
     viewDesc: 'View triệu đô Panorama 360° ôm trọn sông Đồng Nai và toàn thành phố',
     priceBillion: 12.80,
     statusLabel: 'Phiên Bản Giới Hạn',
-    render3DUrl: '/floorplans/duplex-3d.jpg',
+    render3DUrl: `${SUPABASE_ASSETS_BASE}/floorplans/duplex-3d.jpg`,
+    interiorUrl: `${SUPABASE_ASSETS_BASE}/apartments/apt-duplex.jpg`,
     features: [
       'Thiết kế thông tầng Duplex trần cao 6.5m với đèn chùm pha lê cao cấp',
       'Hồ bơi Jacuzzi chân mây và sân vườn thượng uyển riêng trên cao',
@@ -438,6 +444,7 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
   }, [userAptCategory]);
 
   const currentApartment = APARTMENT_MODELS[selectedCategory];
+  const [viewMode, setViewMode] = useState<'3D' | 'INTERIOR'>('3D');
 
   // Người dùng đang xem đúng loại căn hộ mà họ sở hữu
   const isUserOwnsThisApt = Boolean(isOwnerOrResident && userAptCategory === selectedCategory);
@@ -510,7 +517,7 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
                       ? 'border-[#2A374A] hover:border-[#C5A880] text-gray-300 hover:text-white' 
                       : 'border-gray-300 hover:border-gray-500 text-gray-700 bg-white'
                   }`}
-                  title={t('Hotline VinHomes Manager')}
+                  title={t('Hotline Ban Quản Lý Skyline')}
                 >
                   <Phone className="w-3.5 h-3.5 text-[#C5A880]" />
                   <span>{process.env.NEXT_PUBLIC_HOTLINE || '1900 8899'}</span>
@@ -527,7 +534,7 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
                   </div>
                   <div className="text-[10px] text-[#C5A880] font-mono uppercase font-bold">
                     {isAdmin 
-                      ? 'VinHomes Manager' 
+                      ? 'Ban Quản Lý Skyline' 
                       : isTechnician 
                         ? t('Kỹ Thuật Viên Vận Hành') 
                         : `${t('Chủ Hộ Căn')} ${currentUser?.apartment_code || ''}`}
@@ -632,19 +639,40 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
                 <span className="w-2 h-2 rounded-full bg-[#C5A880] animate-pulse" />
                 <span className="truncate">{t(currentApartment.subtitle)}</span>
               </div>
-              <div className={`text-[10px] font-mono px-2.5 py-0.5 rounded-none shrink-0 border ${
-                isDark 
-                  ? 'text-[#C5A880] bg-[#070A10] border-[#1E293B]' 
-                  : 'text-amber-800 bg-white border-gray-200 shadow-sm'
-              }`}>
-                {t('Click nhãn phòng để xem chi tiết')}
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('3D')}
+                  className={`text-[10px] font-mono px-2.5 py-1 rounded-none border transition-colors cursor-pointer ${
+                    viewMode === '3D'
+                      ? 'bg-[#C5A880] text-[#0A0E17] border-[#C5A880] font-bold'
+                      : isDark
+                        ? 'text-gray-300 bg-[#070A10] border-[#1E293B] hover:border-[#C5A880]/50'
+                        : 'text-gray-700 bg-white border-gray-200 hover:border-gray-400'
+                  }`}
+                >
+                  {t('Mặt Bằng 3D', '3D Layout')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('INTERIOR')}
+                  className={`text-[10px] font-mono px-2.5 py-1 rounded-none border transition-colors cursor-pointer ${
+                    viewMode === 'INTERIOR'
+                      ? 'bg-[#C5A880] text-[#0A0E17] border-[#C5A880] font-bold'
+                      : isDark
+                        ? 'text-gray-300 bg-[#070A10] border-[#1E293B] hover:border-[#C5A880]/50'
+                        : 'text-gray-700 bg-white border-gray-200 hover:border-gray-400'
+                  }`}
+                >
+                  {t('Ảnh Nội Thất', 'Interior Photo')}
+                </button>
               </div>
             </div>
 
-            {/* KHUNG ẢNH 3D ISOMETRIC CUTAWAY */}
-            <div className="relative flex-1 min-h-[360px] sm:min-h-[420px] md:min-h-[460px] bg-[#05070A] overflow-hidden group">
+            {/* KHUNG ẢNH 3D ISOMETRIC CUTAWAY HOẶC NỘI THẤT THỰC TẾ */}
+            <div className="relative flex-1 min-h-[360px] sm:min-h-[420px] md:min-h-[460px] bg-[#0A0E14] overflow-hidden group">
               <Image
-                src={currentApartment.render3DUrl}
+                src={viewMode === 'INTERIOR' ? currentApartment.interiorUrl : currentApartment.render3DUrl}
                 alt={t(currentApartment.name)}
                 width={1000}
                 height={700}
@@ -667,7 +695,7 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
               </div>
 
               {/* NHÃN PHÒNG TRÊN PHỐI CẢNH */}
-              {currentApartment.hotspots.map((spot) => {
+              {viewMode === '3D' && currentApartment.hotspots.map((spot) => {
                 const isActive = activeHotspotId === spot.id;
                 return (
                   <button

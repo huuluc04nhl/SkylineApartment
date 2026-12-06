@@ -104,7 +104,7 @@ export function calculateBillFundAllocation(bill: ExtendedBill | Bill): BillFund
 export const SKYLINE_BANK_INFO = {
   bankName: 'Ngân hàng TMCP Đầu tư và Phát triển Việt Nam (BIDV)',
   bankShortName: 'BIDV',
-  bankBin: 'BIDV', // BIDV Napas BIN
+  bankBin: '970418', // BIDV Napas 6-digit BIN
   accountNumber: '124000088899',
   accountHolder: 'BAN QUAN LY TOA NHA SKYLINE APARTMENT',
   branch: 'Chi nhánh TP. Hồ Chí Minh',

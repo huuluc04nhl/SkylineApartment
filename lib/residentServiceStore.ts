@@ -14,6 +14,8 @@
  */
 
 import { addServiceChargeToBill } from './billingStore';
+import { SUPABASE_ASSETS_BASE } from './dataStore';
+import { createSupabaseBrowserClient } from './supabase/browser';
 
 export type ServiceCategory =
   | 'LAUNDRY'
@@ -85,7 +87,7 @@ export const RESIDENT_SERVICES_CATALOG: ResidentServiceItem[] = [
     rating: 4.9,
     reviewCount: 142,
     location: 'Sảnh Đón & Tầng B1',
-    imageUrl: '/masterplan/vinhomes-amenities-map.jpg',
+    imageUrl: `${SUPABASE_ASSETS_BASE}/services/srv-laundry.jpg`,
     badge: 'Giao Nhận Tận Cửa',
     operatingHours: '07:30 - 21:30 Hàng Ngày',
     packages: [
@@ -126,7 +128,7 @@ export const RESIDENT_SERVICES_CATALOG: ResidentServiceItem[] = [
     rating: 5.0,
     reviewCount: 218,
     location: 'Đội Buồng Phòng Skyline',
-    imageUrl: '/masterplan/vinhomes-amenities-map.jpg',
+    imageUrl: `${SUPABASE_ASSETS_BASE}/services/srv-housekeeping.jpg`,
     badge: 'Được Đặt Nhiều Nhất',
     operatingHours: '08:00 - 20:00 Hàng Ngày',
     packages: [
@@ -175,7 +177,7 @@ export const RESIDENT_SERVICES_CATALOG: ResidentServiceItem[] = [
     rating: 4.95,
     reviewCount: 96,
     location: 'Hồ Bơi Tầng 25 & Gym Tầng 3',
-    imageUrl: '/masterplan/vinhomes-amenities-map.jpg',
+    imageUrl: `${SUPABASE_ASSETS_BASE}/services/srv-pt.jpg`,
     badge: 'Chuyên Gia 1-Kèm-1',
     operatingHours: '06:00 - 21:00 Hàng Ngày',
     packages: [
@@ -224,7 +226,7 @@ export const RESIDENT_SERVICES_CATALOG: ResidentServiceItem[] = [
     rating: 4.88,
     reviewCount: 84,
     location: 'Khu Vực Kỹ Thuật Hầm B2',
-    imageUrl: '/masterplan/vinhomes-amenities-map.jpg',
+    imageUrl: `${SUPABASE_ASSETS_BASE}/services/srv-carcare.jpg`,
     badge: 'Tiện Lợi Dưới Hầm',
     operatingHours: '07:00 - 19:30 Hàng Ngày',
     packages: [
@@ -265,7 +267,7 @@ export const RESIDENT_SERVICES_CATALOG: ResidentServiceItem[] = [
     rating: 4.97,
     reviewCount: 163,
     location: 'Tầng 3 (Khu Wellness & Spa)',
-    imageUrl: '/masterplan/vinhomes-amenities-map.jpg',
+    imageUrl: `${SUPABASE_ASSETS_BASE}/services/srv-spa.jpg`,
     badge: 'Được Yêu Thích Nhất',
     operatingHours: '09:00 - 21:00 Hàng Ngày',
     packages: [
@@ -314,7 +316,7 @@ export const RESIDENT_SERVICES_CATALOG: ResidentServiceItem[] = [
     rating: 4.88,
     reviewCount: 211,
     location: 'Tầng 1 (Skyline Kitchen & Café)',
-    imageUrl: '/masterplan/vinhomes-amenities-map.jpg',
+    imageUrl: `${SUPABASE_ASSETS_BASE}/services/srv-restaurant.jpg`,
     badge: 'Giao Trong 30 Phút',
     operatingHours: '06:30 - 22:00 Hàng Ngày',
     packages: [
@@ -363,7 +365,7 @@ export const RESIDENT_SERVICES_CATALOG: ResidentServiceItem[] = [
     rating: 4.82,
     reviewCount: 129,
     location: 'Sảnh Đón Tầng 1 / Trạm VinBus Nội Khu',
-    imageUrl: '/masterplan/vinhomes-amenities-map.jpg',
+    imageUrl: `${SUPABASE_ASSETS_BASE}/services/srv-transport.jpg`,
     badge: 'Di Chuyển Xanh',
     operatingHours: '05:30 - 23:30 Hàng Ngày',
     packages: [

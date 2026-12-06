@@ -91,21 +91,28 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
             onPayVietQr={() => setShowVietQrModal(true)}
           />
 
-          {/* Cảnh báo rò rỉ / biến động tiêu thụ */}
-      {currentBill?.has_ai_anomaly && (
-        <div className="p-4 bg-amber-950/40 border border-amber-500 flex items-start gap-3 animate-fadeIn">
-          <AlertTriangle className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
-          <div className="space-y-1 text-xs text-gray-200">
-            <div className="text-amber-300 font-bold uppercase tracking-wider flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-amber-400" /> Cảnh Báo Tiêu Thụ Nước Bất Thường
-            </div>
-            <p className="text-gray-300">
-              {isEn ? <>Continuous flow detected between <strong>02:00 - 04:00 AM</strong> (+115% compared to last month).</> : <>Hệ thống phát hiện dòng chảy liên tục khung giờ <strong>02:00 - 04:00 sáng</strong> (+115% so với tháng trước).</>}
-              Vui lòng kiểm tra van xả bồn cầu hoặc thiết bị vệ sinh trong căn hộ để tránh phát sinh chi phí lãng phí nước sạch.
-            </p>
-          </div>
-        </div>
-      )}
+          {/* Cảnh báo tiêu thụ bất thường đọc trực tiếp từ dữ liệu dòng hóa đơn */}
+          {currentBill?.has_ai_anomaly && (() => {
+            const anomalies = (currentBill.details || []).filter((d) => d.ai_anomaly);
+            if (anomalies.length === 0) return null;
+            return (
+              <div className="p-3.5 bg-amber-950/40 border border-amber-500/70 rounded-none flex items-start gap-3 animate-fadeIn">
+                <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+                <div className="space-y-1 text-xs text-gray-200">
+                  <div className="text-amber-300 font-bold uppercase tracking-wider flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                    <span>{t('Cảnh Báo Biến Động Tiêu Thụ Bất Thường', 'Unusual Consumption Alert')}</span>
+                  </div>
+                  {anomalies.map((item) => (
+                    <p key={item.id} className="text-gray-300 leading-relaxed">
+                      <strong className="text-white">{getItemName(item)}:</strong>{' '}
+                      {item.anomaly_reason || t('Mức sử dụng tăng đột biến so với chu kỳ trước. Vui lòng kiểm tra thiết bị trong căn hộ.')}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
       {/* Segmented Cycle Selector: Theo Tháng vs Theo Quý */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#222B35] pb-3">
@@ -198,7 +205,12 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
             <div>
               <div className="text-xs text-gray-400">{t('Quyết toán theo quý:')} <strong className="text-white">{currentQuarter.name} ({currentQuarter.periodText})</strong></div>
               <div className="text-xs text-gray-400 mt-0.5">
-                {t('Phân kỳ quản lý:')} <strong className="text-emerald-400">{currentQuarter.status === 'Active' ? t('Đang Mở Thu Phí Kỳ Tháng 11/2026') : t('Đã Quyết Toán Đầy Đủ 100%')}</strong>
+                {t('Phân kỳ quản lý:')}{' '}
+                <strong className="text-emerald-400">
+                  {currentQuarter.status === 'Active'
+                    ? `${t('Đang mở thu phí')} (${currentQuarter.months.filter((m) => m.status !== 'Paid').length} ${t('kỳ chờ nộp')})`
+                    : t('Đã Quyết Toán Đầy Đủ 100%')}
+                </strong>
               </div>
               <div className="text-[11px] text-gray-400 mt-0.5">
                 {t('Chính sách ưu đãi:')} <strong className="text-gray-200">{t('Chiết khấu 5% Phí Quản Lý Vận Hành khi thanh toán trước theo quý')}</strong>
@@ -248,7 +260,9 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                 {currentQuarter.remainingAmount.toLocaleString('vi-VN')} đ
               </div>
               <div className="text-[10px] text-gray-400 mt-0.5">
-                {currentQuarter.remainingAmount > 0 ? t('Bao gồm Tháng 11 đến hạn') : t('Không có dư nợ')}
+                {currentQuarter.remainingAmount > 0
+                  ? `${currentQuarter.months.filter((m) => m.status !== 'Paid').map((m) => m.name).join(', ')}`
+                  : t('Không có dư nợ')}
               </div>
             </div>
           </div>
@@ -343,8 +357,8 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
           </div>
 
           {/* Platinum Resident Incentive Banner for Active Quarter */}
-          {currentQuarter.id === 'Q4_2026' && currentQuarter.remainingAmount > 0 && (
-            <div className="p-4 bg-gradient-to-r from-[#121820] to-[#1C2533] border border-[#C5A880] space-y-3">
+          {currentQuarter.status === 'Active' && currentQuarter.remainingAmount > 0 && (
+            <div className="p-4 bg-gradient-to-r from-[#121820] to-[#1C2533] border border-[#C5A880] space-y-3 rounded-none">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start gap-3">
                   <div className="w-8 h-8 bg-amber-500/20 text-[#C5A880] border border-[#C5A880]/50 flex items-center justify-center shrink-0">
@@ -352,12 +366,13 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                   </div>
                   <div>
                     <div className="text-xs font-bold uppercase tracking-wider text-[#C5A880]">
-                      {t('Đặc Quyền Skyline Platinum: Đóng Phí Trọn Quý 4')}
+                      {`${t('Ưu Đãi Thanh Toán Trọn Gói')} ${currentQuarter.name}`}
                     </div>
                     <p className="text-[11px] text-gray-300 mt-0.5">
-                      {t('Thanh toán trước trọn gói Quý 4 nhận ngay chiết khấu 5% Phí Quản Lý Vận Hành. Tổng tiết kiệm:')}{' '}
-                      <strong className="text-emerald-400 font-mono">113.400 đ</strong>. {t('Số tiền sau ưu đãi:')}{' '}
-                      <strong className="text-[#C5A880] font-mono">4.821.600 đ</strong>.
+                      {t('Chiết khấu 5% Phí Quản Lý Vận Hành khi tất toán quý. Tiết kiệm:')}{' '}
+                      <strong className="text-emerald-400 font-mono">{currentQuarter.discountPrepay.toLocaleString('vi-VN')} đ</strong>.{' '}
+                      {t('Số tiền sau ưu đãi:')}{' '}
+                      <strong className="text-[#C5A880] font-mono">{currentQuarter.prepayTotal.toLocaleString('vi-VN')} đ</strong>.
                     </p>
                   </div>
                 </div>
@@ -366,19 +381,19 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                   <button
                     type="button"
                     onClick={() => handleOpenVnpaySandbox()}
-                    className="px-3.5 py-2 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 shadow cursor-pointer"
+                    className="px-3.5 py-2 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 shadow cursor-pointer rounded-none"
                   >
                     <CreditCard className="w-3.5 h-3.5" />
-                    <span>{t('Thanh Toán Tháng 11 (2.485k)')}</span>
+                    <span>{t('Thanh Toán VNPAY')}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setShowVietQrModal(true)}
-                    className="px-3.5 py-2 bg-[#161B22] border border-[#C5A880] hover:bg-[#C5A880] hover:text-[#0D1117] text-[#C5A880] text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer"
+                    className="px-3.5 py-2 bg-[#161B22] border border-[#C5A880] hover:bg-[#C5A880] hover:text-[#0D1117] text-[#C5A880] text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer rounded-none"
                   >
                     <QrCode className="w-3.5 h-3.5" />
-                    <span>{t('Gói Trọn Quý 4 (-5%)')}</span>
+                    <span>{t('Quét Mã VietQR')}</span>
                   </button>
                 </div>
               </div>
@@ -495,120 +510,22 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                     );
                   })}
                 </tbody>
+                <tfoot>
+                  <tr className="border-t border-[#222B35] bg-[#0E131B]">
+                    <td colSpan={3} className="py-3 px-4 text-xs text-gray-300">
+                      <span className="inline-flex items-center gap-1.5">
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>{t('Tổng cộng bảng kê kỳ này (đã bao gồm thuế GTGT & quỹ vận hành)')}</span>
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono font-bold text-base text-[#C5A880]">
+                      {currentBill.total_amount.toLocaleString('vi-VN')} đ
+                    </td>
+                  </tr>
+                </tfoot>
               </table>
-
-              {/* Dòng Tổng Kết Cuối Bảng */}
-              <div className="p-4 bg-[#0D1117] border-t border-[#222B35] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <div className="text-xs text-gray-300 font-semibold flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>{t('Đã bao gồm thuế GTGT và các khoản quỹ theo quy định chung cư')}</span>
-                  </div>
-                  <div className="text-[11px] text-gray-400">
-                    {t('Hạn chót thanh toán kỳ này:')}{' '}
-                    <span className="text-amber-400 font-mono font-semibold">
-                      {new Date(currentBill.due_date).toLocaleDateString(isEn ? 'en-US' : 'vi-VN')}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="text-left sm:text-right">
-                  <div className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">
-                    {t('Tổng Cộng Cần Thanh Toán', 'Total Due')}:
-                  </div>
-                  <div className="font-serif text-2xl font-bold text-[#C5A880] font-mono">
-                    {currentBill.total_amount.toLocaleString('vi-VN')} đ
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
-
-          {/* Minh Bạch Nguồn Tiền Thanh Toán (Phân bổ tiền đóng rõ ràng) */}
-          {(() => {
-            const allocation = calculateBillFundAllocation(currentBill);
-            return (
-              <div className="p-4 bg-[#0D1117] border border-[#C5A880]/50 space-y-3.5 shadow-lg">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#222B35] pb-2.5">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 bg-[#1C2533] border border-[#C5A880]/70 flex items-center justify-center text-[#C5A880]">
-                      <PieChart className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h4 className="font-serif font-bold text-white text-sm">
-                        {t('Minh Bạch Nguồn Tiền Thanh Toán', 'Clear Payment Fund Allocation')}
-                      </h4>
-                      <p className="text-[11px] text-gray-400">
-                        {t('Khoản tiền đóng của căn hộ được tự động phân bổ vào từng mục tiêu cụ thể:', 'Your payment is automatically allocated into specific transparent funds:')}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 self-start sm:self-auto">
-                    <span className="text-[10px] text-emerald-400 bg-emerald-950/70 border border-emerald-500/50 px-2 py-0.5 font-semibold uppercase tracking-wider">
-                      ✓ {t('Tách Bạch Quỹ • Đúng Quy Định', 'Separate Funds • Verified')}
-                    </span>
-                  </div>
-                </div>
-
-                {/* 3 Khối nguồn tiền rõ ràng */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                  {/* Túi 1: Thu hộ Điện Nước Nhà Nước */}
-                  <div className="p-3 bg-[#121820] border border-cyan-500/40 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-1.5">
-                        <Droplets className="w-3.5 h-3.5" /> {t('Thu Hộ Điện & Nước', 'State Utility Collection')}
-                      </span>
-                      <span className="font-mono text-cyan-400 font-bold text-xs bg-cyan-950/60 px-1.5 py-0.5 border border-cyan-500/40">
-                        {allocation.stateUtilitiesPercent}%
-                      </span>
-                    </div>
-                    <div className="font-mono text-base font-bold text-white">
-                      {allocation.stateUtilitiesAmount.toLocaleString('vi-VN')} đ
-                    </div>
-                    <p className="text-[11px] text-gray-300 leading-relaxed">
-                      {t('Chung cư chỉ thu hộ và chuyển 100% về Điện lực EVN và Cấp nước. Ban Quản Lý không giữ lại khoản này.', 'Collected on behalf and remitted 100% to EVN Power and City Water. Management keeps 0% of this fund.')}
-                    </p>
-                  </div>
-
-                  {/* Túi 2: Chi phí duy trì tòa nhà & Tiện ích cư dân */}
-                  <div className="p-3 bg-[#121820] border border-emerald-500/40 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-                        <Building className="w-3.5 h-3.5" /> {t('Duy Trì Tòa Nhà & Tiện Ích', 'Building Operations & Amenities')}
-                      </span>
-                      <span className="font-mono text-emerald-400 font-bold text-xs bg-emerald-950/60 px-1.5 py-0.5 border border-emerald-500/40">
-                        {allocation.operationsPercent}%
-                      </span>
-                    </div>
-                    <div className="font-mono text-base font-bold text-white">
-                      {allocation.operationsAmount.toLocaleString('vi-VN')} đ
-                    </div>
-                    <p className="text-[11px] text-gray-300 leading-relaxed">
-                      {t('Trực tiếp chi trả an ninh 24/7, vệ sinh sảnh, chiếu sáng công cộng, bảo trì thang máy, hồ bơi & phòng gym.', 'Directly funds 24/7 security, janitorial, hallway lighting, elevators, swimming pool & gym operations.')}
-                    </p>
-                  </div>
-
-                  {/* Túi 3: Quỹ bảo dưỡng & Cáp quang */}
-                  <div className="p-3 bg-[#121820] border border-[#C5A880]/40 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-bold text-[#C5A880] uppercase tracking-wider flex items-center gap-1.5">
-                        <ShieldCheck className="w-3.5 h-3.5" /> {t('Quỹ Bảo Dưỡng & Mạng', 'Maintenance Fund & Network')}
-                      </span>
-                      <span className="font-mono text-[#C5A880] font-bold text-xs bg-[#C5A880]/10 px-1.5 py-0.5 border border-[#C5A880]/40">
-                        {allocation.maintenancePercent + allocation.taxesAndTelecomPercent}%
-                      </span>
-                    </div>
-                    <div className="font-mono text-base font-bold text-white">
-                      {(allocation.maintenanceAmount + allocation.taxesAndTelecomAmount).toLocaleString('vi-VN')} đ
-                    </div>
-                    <p className="text-[11px] text-gray-300 leading-relaxed">
-                      {t('Tích lũy vào tài khoản riêng để đại tu thiết bị chung (máy phát, cáp thang máy) và đường truyền cáp quang.', 'Reserved for long-term repairs of shared assets (generators, elevator cables) and VNPT fiber connection.')}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
 
           {/* KHỐI HÀNH ĐỘNG THANH TOÁN THỰC TẾ & MINH BẠCH */}
           {currentBill.status === 'Unpaid' ? (
@@ -709,14 +626,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
             </div>
           )}
         </div>
-      ) : (
-        <div className="p-12 bg-[#121820] border border-[#222B35] text-center text-gray-400 text-xs">
-          Căn hộ hiện chưa có hóa đơn nào được phát hành.
-        </div>
-      )}
-
-      {/* A3: Dự Báo Chi Phí Kỳ Tới & Gợi Ý Tiết Kiệm Năng Lượng */}
-      <CostForecastCard bills={bills} aptCode={aptCode} />
+      ) : null}
       </div>
       )}
 

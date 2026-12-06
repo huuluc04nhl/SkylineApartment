@@ -5,6 +5,7 @@
  */
 
 import { ApartmentRecord, TowerId } from './db/schema';
+import { getApartmentImagesByType } from './dataStore';
 
 const apartmentsByCode = new Map<string, ApartmentRecord>();
 import {
@@ -117,6 +118,8 @@ export interface ApartmentUnit {
   billing?: ApartmentBilling;
   maintenanceHistory?: ApartmentMaintenanceRecord[];
   description?: string;
+  imageUrl?: string;
+  floorPlanUrl?: string;
   handoverDate?: string;
   wing?: 'NORTH' | 'SOUTH' | 'WEST' | 'CENTRAL' | 'EAST';
   wingLabel?: string;
@@ -263,6 +266,8 @@ export function recordToApartmentUnit(rec: ApartmentRecord): ApartmentUnit {
       dueDate: '25/10/2026'
     },
     description: rec.description || `Căn hộ ${rec.type_label} tầng ${rec.floor_number} tòa ${blockTitle}.`,
+    imageUrl: rec.image_url || getApartmentImagesByType(rec.apt_type).imageUrl,
+    floorPlanUrl: rec.floor_plan_url || getApartmentImagesByType(rec.apt_type).floorPlanUrl,
     wing: rec.wing,
     wingLabel: rec.wing === 'NORTH' ? 'Cánh Bắc' : rec.wing === 'SOUTH' ? 'Cánh Nam' : rec.wing === 'WEST' ? 'Cánh Tây' : 'Khu Trung Tâm',
     createdAt: '2026-09-21 09:00:00',

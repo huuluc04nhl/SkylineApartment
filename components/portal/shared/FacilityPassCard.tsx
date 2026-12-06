@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import QrImage from '@/components/ui/QrImage';
 import { Calendar, Clock, Users, QrCode, CheckCircle2, XCircle, ArrowUpRight, Flame, Sparkles } from 'lucide-react';
 import { FacilityBooking } from '@/lib/facilityStore';
 import { useLanguage } from '@/lib/languageContext';
@@ -122,12 +123,24 @@ export default function FacilityPassCard({
         </div>
       </div>
 
-      {/* Ticket Barcode & Code */}
-      <div className="pt-2 border-t border-white/10 flex items-center justify-between relative z-10">
-        <div>
-          <div className="text-[9px] text-gray-500 font-mono uppercase">{t('Mã Vé Điện Tử', 'Smart Ticket Code')}</div>
-          <div className="text-xs font-mono font-bold text-[#C5A880] tracking-wider">
-            {booking.ticketCode}
+      {/* Ticket QR & Code */}
+      <div className="pt-2.5 border-t border-white/10 flex items-center justify-between gap-3 relative z-10">
+        <div className="flex items-center gap-2.5">
+          {booking.ticketCode && (
+            <div className="p-1 bg-white rounded-none shrink-0">
+              <QrImage
+                value={booking.ticketCode}
+                size={68}
+                alt={booking.ticketCode}
+                className="w-12 h-12 object-contain"
+              />
+            </div>
+          )}
+          <div>
+            <div className="text-[9px] text-gray-400 font-mono uppercase">{t('Mã Vé Điện Tử', 'Smart Ticket Code')}</div>
+            <div className="text-xs font-mono font-bold text-[#C5A880] tracking-wider">
+              {booking.ticketCode}
+            </div>
           </div>
         </div>
 
