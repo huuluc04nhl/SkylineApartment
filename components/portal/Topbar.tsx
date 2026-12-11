@@ -135,7 +135,7 @@ export default function Topbar({
     <header className="h-16 bg-[#0D1117] border-b border-[#222B35] px-3 sm:px-6 flex items-center justify-between text-white fixed top-0 left-0 right-0 z-40 select-none shadow-md">
       {/* Left: Mobile Menu Trigger + Brand / Home Link */}
       <div className="flex items-center gap-2 sm:gap-4 flex-shrink-0">
-        {onToggleMobileSidebar && (currentUser.role === 'ADMIN' || currentUser.role === 'TECHNICIAN') && (
+        {onToggleMobileSidebar && (currentUser.role === 'ADMIN' || currentUser.role === 'TECHNICIAN' || currentUser.role === 'RECEPTIONIST') && (
           <button
             onClick={onToggleMobileSidebar}
             className="md:hidden p-2 -ml-1 text-gray-300 hover:text-[#C5A880] focus:outline-none flex items-center justify-center active:scale-95"
@@ -255,7 +255,7 @@ export default function Topbar({
                 </div>
                 <div className="p-2 bg-[#1C2533] border-l-2 border-[#C5A880] space-y-0.5">
                   <div className="text-[#C5A880] font-semibold text-[11px]">{t('Hóa đơn T08 đã phát hành')}</div>
-                  <div className="text-gray-400 text-[10px]">{t('Căn CH-06: 2.505.000 đ • Hạn: 30/08')}</div>
+                  <div className="text-gray-400 text-[10px]">{t('Căn CH-06: 2.193.000 đ • Hạn: 30/08')}</div>
                 </div>
               </div>
             </div>
@@ -283,7 +283,7 @@ export default function Topbar({
                 {userName}
               </div>
               <div className="text-[9px] text-[#C5A880] font-mono uppercase font-bold tracking-wider">
-                {isAdmin ? 'VinHomes Manager' : `${t('Căn')} ${currentUser.apartment_code || t('Chưa gán căn hộ', 'Unassigned')} (${t(currentUser.role)})`}
+                {isAdmin ? 'Ban Quản Lý Skyline' : `${t('Căn')} ${currentUser.apartment_code || t('Chưa gán căn hộ', 'Unassigned')} (${t(currentUser.role)})`}
               </div>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-gray-400 ml-1" />
@@ -314,7 +314,7 @@ export default function Topbar({
                         ? 'bg-amber-950 text-amber-300 border-amber-600' 
                         : 'bg-blue-950 text-blue-300 border-blue-600'
                     }`}>
-                      {isAdmin ? `🛡️ VinHomes Manager` : isOwner ? `👑 ${t('role.owner', 'Chủ Hộ Căn Hộ')}` : `👤 ${t('role.family', 'Người Nhà Căn Hộ')}`}
+                      {isAdmin ? `🛡️ Ban Quản Lý Skyline` : isOwner ? `👑 ${t('role.owner', 'Chủ Hộ Căn Hộ')}` : `👤 ${t('role.family', 'Người Nhà Căn Hộ')}`}
                     </span>
                   </div>
                 </div>

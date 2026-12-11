@@ -95,19 +95,39 @@ export async function GET(req: Request) {
       });
     }
 
-    // 1. If searching for an account by Phone / CCCD / Email / Name
+    // 1. If searching for an account by exact Phone / CCCD / Email / Username
     if (searchQuery) {
-      const normalize = (str: string) =>
-        (str || '')
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '')
-          .toLowerCase();
-
       const qRaw = searchQuery.toLowerCase().trim();
-      const qNorm = normalize(searchQuery);
       const qDigits = searchQuery.replace(/\D/g, '');
+      const safeRaw = sanitizePostgrestValue(qRaw);
+      const safeDigits = sanitizePostgrestValue(qDigits);
 
-      const { data: dbUsersData, error: usersErr } = await supabaseAdmin.from('users').select('*');
+      if (qDigits.length < 9 && qRaw.length < 4) {
+        return NextResponse.json({
+          success: true,
+          found: false,
+          message: 'Vui lòng nhập đầy đủ số điện thoại (10 số), số CCCD (12 số) hoặc tên tài khoản chính xác để tìm kiếm.',
+        });
+      }
+
+      const orFilters: string[] = [];
+      if (safeDigits.length >= 9) {
+        orFilters.push(`phone.eq.${safeDigits}`, `id_card_no.eq.${safeDigits}`);
+        if (safeDigits.startsWith('84') && safeDigits.length === 11) {
+          orFilters.push(`phone.eq.0${safeDigits.slice(2)}`, `phone.eq.+${safeDigits}`);
+        } else if (safeDigits.startsWith('0') && safeDigits.length === 10) {
+          orFilters.push(`phone.eq.+84${safeDigits.slice(1)}`);
+        }
+      }
+      if (safeRaw.length >= 4) {
+        orFilters.push(`username.ilike.${safeRaw}`, `email.ilike.${safeRaw}`);
+      }
+
+      const { data: dbUsersData, error: usersErr } = await supabaseAdmin
+        .from('users')
+        .select('*')
+        .or(orFilters.join(','))
+        .limit(10);
       if (usersErr) throw new Error(`Supabase users select error: ${usersErr.message}`);
       const dbUsers = dbUsersData || [];
       const currentMembers = await listApartmentMembersDb(aptCode);
@@ -122,11 +142,12 @@ export async function GET(req: Request) {
         const phoneDigits = (u.phone || '').replace(/\D/g, '');
         const idCardClean = (u.id_card_no || '').replace(/\s/g, '').toLowerCase();
         const username = (u.username || '').toLowerCase();
+        const email = (u.email || '').toLowerCase();
 
         return (
-          (qDigits.length >= 6 && phoneDigits.includes(qDigits)) ||
-          (qDigits.length >= 6 && idCardClean === qDigits) ||
-          (qRaw.length >= 4 && username === qRaw)
+          (qDigits.length >= 9 && (phoneDigits === qDigits || phoneDigits.endsWith(qDigits.slice(-9)))) ||
+          (qDigits.length >= 9 && idCardClean === qDigits) ||
+          (qRaw.length >= 4 && (username === qRaw || email === qRaw))
         );
       }).map((matched) => {
         const cleanAvatar = matched.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(matched.full_name)}&background=1C2533&color=C5A880`;
@@ -315,6 +336,7 @@ export async function POST(req: Request) {
     // 4. Register in apartment member store (Initial status pending BQL approval)
     const newMember: ApartmentMember = {
       id: resolvedUser?.id || `mem-${Date.now()}`,
+      userId: resolvedUser?.id || undefined,
       username: resolvedUser?.username || username || finalPhone,
       fullName: finalFullName,
       role: 'Family',
@@ -468,13 +490,31 @@ export async function PUT(req: Request) {
     if (phone !== undefined && phone.trim()) updates.phone = phone.trim();
     if (idCard !== undefined && idCard.trim()) updates.idCard = idCard.trim();
 
+    // 0. Verify target member belongs to this apartment before updating anything (prevent IDOR!)
+    const currentMembers = await listApartmentMembersDb(aptCode);
+    const targetMember = currentMembers.find(
+      (m) => m.id === memberId || m.userId === memberId || m.phone === memberId
+    );
+    if (!targetMember) {
+      return NextResponse.json(
+        { success: false, message: 'Không tìm thấy thành viên thuộc căn hộ của bạn.' },
+        { status: 404 }
+      );
+    }
+
     // 1. Update apartment member in Supabase
     const updated = await updateApartmentMemberDb(aptCode, memberId, updates);
 
-    // 2. Also update in user/profiles if matched
+    // 2. Also update in user/profiles ONLY if matched user is a TENANT of this apartment
     try {
-      const liveUser = await findUserByIdentifierDb(memberId);
-      if (liveUser && liveUser.id) {
+      const targetLookupId = targetMember.userId || targetMember.id;
+      const liveUser = targetLookupId ? await findUserByIdentifierDb(targetLookupId) : null;
+      if (
+        liveUser &&
+        liveUser.id &&
+        liveUser.role === 'TENANT' &&
+        (!liveUser.apartment_code || liveUser.apartment_code.trim().toUpperCase() === aptCode.toUpperCase())
+      ) {
         await updateUserProfileDb(liveUser.id, {
           relationship: updates.relationship || liveUser.relationship,
           license_plate: updates.licensePlate !== undefined ? updates.licensePlate : liveUser.license_plate,
@@ -483,8 +523,8 @@ export async function PUT(req: Request) {
           id_card_no: updates.idCard || liveUser.id_card_no,
         });
       }
-    } catch (e) {
-      // ignore
+    } catch {
+      // ignore optional sync error
     }
 
     return NextResponse.json({

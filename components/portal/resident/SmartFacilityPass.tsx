@@ -184,7 +184,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       icon: Flame,
       accessType: 'BOOKING_REQUIRED',
       accessBadge: 'Đặt Sân Giữ Chỗ (Tab Đặt Chỗ)',
-      price: 'Miễn phí theo Thẻ Cư Dân (Tối đa 2 ca/tuần)'
+      price: '150.000 đ / giờ'
     },
     {
       id: 'fac-yoga',
@@ -312,7 +312,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       icon: Flame,
       accessType: 'BOOKING_REQUIRED',
       accessBadge: 'Đặt Sân Nhóm (≤ 20 Người)',
-      price: 'Miễn phí theo Thẻ Cư Dân (Đăng ký ca 2 giờ)'
+      price: '200.000 đ / giờ'
     },
   ];
 
@@ -582,6 +582,8 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
 
   const filteredLogs = accessLogs.filter(log => {
     if (logFilter === 'ALL') return true;
+    if (logFilter === 'fac-pool') return log.facilityId.startsWith('fac-pool');
+    if (logFilter === 'fac-gym') return log.facilityId.startsWith('fac-gym');
     return log.facilityId === logFilter;
   });
 

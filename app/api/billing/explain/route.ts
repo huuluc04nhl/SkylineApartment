@@ -2,10 +2,21 @@ import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/guard';
 import { checkRateLimit } from '@/lib/server/rateLimit';
 import { getBillWithDetailsByIdDb, listBillsWithDetailsDb } from '@/lib/server/billingDb';
-import { GEMINI_API_KEY } from '@/lib/geminiClient';
 import { InvoiceExplanationSchema } from '@/lib/billingAiService';
 
 export const runtime = 'nodejs';
+
+function parseBillingPeriodKey(billingMonth: string): number {
+  const m = (billingMonth || '').match(/(\d{1,2})\D+(\d{4})/);
+  if (m) {
+    return Number(m[2]) * 100 + Number(m[1]);
+  }
+  const yFirst = (billingMonth || '').match(/(\d{4})\D+(\d{1,2})/);
+  if (yFirst) {
+    return Number(yFirst[1]) * 100 + Number(yFirst[2]);
+  }
+  return 0;
+}
 
 export async function POST(req: Request) {
   try {
@@ -47,10 +58,13 @@ export async function POST(req: Request) {
       );
     }
 
-    // Lấy 3 kỳ hóa đơn gần nhất của căn hộ này
-    const aptBills = (await listBillsWithDetailsDb(currentBill.apartment_code))
-      .sort((a, b) => b.billing_month.localeCompare(a.billing_month))
-      .slice(0, 3);
+    // Lấy toàn bộ kỳ hóa đơn của căn hộ này, sắp xếp mới nhất -> cũ nhất theo (năm, tháng)
+    const sortedBills = (await listBillsWithDetailsDb(currentBill.apartment_code)).sort(
+      (a, b) => parseBillingPeriodKey(b.billing_month) - parseBillingPeriodKey(a.billing_month)
+    );
+    const currentIdx = sortedBills.findIndex((b) => b.id === currentBill.id);
+    const startIdx = currentIdx >= 0 ? currentIdx : 0;
+    const aptBills = sortedBills.slice(startIdx, startIdx + 3);
 
     // Tính toán số liệu so sánh toán học chính xác (Code tính, AI không bịa)
     const comparison3Periods = aptBills.map(b => {
@@ -68,7 +82,7 @@ export async function POST(req: Request) {
       };
     });
 
-    const previousBill = aptBills[1]; // kỳ liền kề trước đó
+    const previousBill = currentIdx >= 0 ? sortedBills[currentIdx + 1] : aptBills[1];
     const curElec = currentBill.details.find(d => d.service_type === 'Electricity')?.usage || 0;
     const prevElec = previousBill?.details.find(d => d.service_type === 'Electricity')?.usage || 0;
 
@@ -77,7 +91,10 @@ export async function POST(req: Request) {
 
     const elecChangePct = prevElec > 0 ? Math.round(((curElec - prevElec) / prevElec) * 100) : 0;
     const waterChangePct = prevWater > 0 ? Math.round(((curWater - prevWater) / prevWater) * 100) : 0;
-    const totalChangePct = previousBill ? Math.round(((currentBill.total_amount - previousBill.total_amount) / previousBill.total_amount) * 100) : 0;
+    const totalChangePct =
+      previousBill && previousBill.total_amount > 0
+        ? Math.round(((currentBill.total_amount - previousBill.total_amount) / previousBill.total_amount) * 100)
+        : 0;
 
     // Highlights
     const highlights = [
@@ -100,8 +117,8 @@ export async function POST(req: Request) {
       {
         category: 'Phí Quản Lý Vận Hành',
         changePercent: 0,
-        reason: 'Phí quản lý duy trì cố định theo diện tích thông thủy (18.000 đ/m²), không biến động qua các tháng.',
-        suggestion: 'Đã bao gồm an ninh 24/7, vệ sinh sảnh, bảo trì thang máy và sử dụng miễn phí hồ bơi vô cực & gym.',
+        reason: 'Phí quản lý duy trì cố định theo diện tích thông thủy của căn hộ, không biến động qua các tháng.',
+        suggestion: 'Đã bao gồm an ninh 24/7, vệ sinh sảnh, bảo trì thang máy và sử dụng miễn phí hồ bơi Resort & Gym.',
       },
     ];
 

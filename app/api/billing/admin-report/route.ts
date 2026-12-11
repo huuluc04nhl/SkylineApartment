@@ -11,29 +11,44 @@ const QuerySchema = z.object({
 });
 
 // Tool implementations (Deterministic, pure code calculations)
+function matchesTower(aptCode: string, tower: string): boolean {
+  const upper = (aptCode || '').trim().toUpperCase();
+  const compactTower = tower.replace('-', '');
+  if (tower === 'BS-07') {
+    return (
+      upper.startsWith('BS-07') ||
+      upper.startsWith('BS07') ||
+      (!upper.startsWith('BS-') && !upper.startsWith('BS0'))
+    );
+  }
+  return upper.startsWith(tower) || upper.startsWith(compactTower);
+}
+
 async function queryTowerDebtSummary(towerCode?: string) {
-  const allBills = await listBillsWithDetailsDb();
+  const allBills = (await listBillsWithDetailsDb()).filter((b) => b.status !== 'Draft');
   const targetTower = towerCode ? towerCode.toUpperCase().trim() : null;
 
   const towers = ['BS-07', 'BS-08', 'BS-09', 'BS-10'];
   const relevantTowers = targetTower && towers.includes(targetTower) ? [targetTower] : towers;
 
   const result = relevantTowers.map(tower => {
-    const towerBills = allBills.filter(b => b.apartment_code.startsWith(tower));
+    const towerBills = allBills.filter(b => matchesTower(b.apartment_code, tower));
     const totalBilled = towerBills.reduce((s, b) => s + b.total_amount, 0);
     const paidBills = towerBills.filter(b => b.status === 'Paid');
     const totalCollected = paidBills.reduce((s, b) => s + b.total_amount, 0);
     const totalDebt = totalBilled - totalCollected;
     const rate = totalBilled > 0 ? ((totalCollected / totalBilled) * 100).toFixed(1) + '%' : '0%';
+    const distinctUnits = new Set(towerBills.map((b) => b.apartment_code)).size;
+    const unpaidUnits = new Set(towerBills.filter((b) => b.status !== 'Paid').map((b) => b.apartment_code)).size;
 
     return {
       tower,
-      total_units: towerBills.length,
+      total_units: distinctUnits,
       total_billed: totalBilled,
       total_collected: totalCollected,
       total_debt: totalDebt,
       collection_rate: rate,
-      unpaid_count: towerBills.length - paidBills.length
+      unpaid_count: unpaidUnits
     };
   });
 
@@ -49,7 +64,9 @@ async function queryTowerDebtSummary(towerCode?: string) {
 
 async function queryTopDebtors(limit: number = 5) {
   const allBills = await listBillsWithDetailsDb();
-  const unpaid = allBills.filter(b => b.status === 'Unpaid');
+  const unpaid = allBills.filter(
+    (b) => b.status === 'Unpaid' || b.status === 'Overdue' || b.status === 'Partial'
+  );
 
   // Aggregate by apartment
   const aptMap = new Map<string, { apt_code: string; owner_name: string; total_debt: number; bill_count: number; oldest_due_date: string }>();
@@ -100,7 +117,7 @@ export async function POST(req: Request) {
     const guard = await requireAuth(['ADMIN']);
     if (!guard.ok) return guard.response;
 
-    const json = await req.json();
+    const json = await req.json().catch(() => ({}));
     const parsed = QuerySchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json({ success: false, message: 'Câu hỏi không hợp lệ' }, { status: 400 });

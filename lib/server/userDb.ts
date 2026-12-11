@@ -51,6 +51,7 @@ function mapRowsToStoredUser(profile?: ProfileRow | null, userRow?: UserRow | nu
 function mapMemberRow(r: MemberRow): ApartmentMember {
   return {
     id: r.id,
+    userId: r.user_id ?? undefined,
     username: r.phone || r.email || r.id,
     fullName: r.full_name,
     role: ((r.role as ApartmentMember['role']) || 'Family'),
@@ -154,17 +155,21 @@ export async function updateUserProfileDb(
     if (updates.role !== undefined) profPatch.role = updates.role;
     if (updates.relationship !== undefined) profPatch.relationship = updates.relationship;
 
-    await supabaseAdmin.from('profiles').update(profPatch).eq('id', profile.id);
+    const { error: profErr } = await supabaseAdmin.from('profiles').update(profPatch).eq('id', profile.id);
+    if (profErr) throw new Error(`Supabase profiles update error: ${profErr.message}`);
   }
 
   const legacyId = profile?.legacy_user_id || (!isUuid ? clean : null);
   const safeLegacy = sanitizePostgrestValue(legacyId || '');
-  const safeEmail = sanitizePostgrestValue(profile?.email || clean);
-  if (safeLegacy) {
+  const safeEmail = sanitizePostgrestValue(profile?.email || (!isUuid && clean.includes('@') ? clean : ''));
+  if (safeLegacy || safeEmail) {
+    const orParts: string[] = [];
+    if (safeLegacy) orParts.push(`id.eq.${safeLegacy}`);
+    if (safeEmail) orParts.push(`email.ilike.${safeEmail}`);
     const { data: existingUser } = await supabaseAdmin
       .from('users')
       .select('id')
-      .or(`id.eq.${safeLegacy},email.ilike.${safeEmail}`)
+      .or(orParts.join(','))
       .limit(1)
       .maybeSingle();
 
@@ -174,19 +179,26 @@ export async function updateUserProfileDb(
       if (updates.phone !== undefined) userPatch.phone = updates.phone;
       if (updates.email !== undefined) userPatch.email = updates.email;
       if (updates.gender !== undefined) userPatch.gender = updates.gender;
-      if (updates.dob !== undefined) userPatch.dob = updates.dob;
+      if (updates.dob !== undefined) userPatch.dob = updates.dob ? updates.dob : null;
       if (updates.pob !== undefined) userPatch.pob = updates.pob;
       if (updates.id_number !== undefined || updates.id_card_no !== undefined) {
         userPatch.id_card_no = updates.id_number ?? updates.id_card_no;
       }
-      if (updates.id_date !== undefined) userPatch.id_date = updates.id_date;
+      if (updates.id_date !== undefined) userPatch.id_date = updates.id_date ? updates.id_date : null;
       if (updates.id_place !== undefined) userPatch.id_place = updates.id_place;
       if (updates.license_plate !== undefined) userPatch.license_plate = updates.license_plate;
       if (updates.avatar_url !== undefined) {
         userPatch.avatar_url = updates.avatar_url ?? null;
       }
+      if (updates.apartment_code !== undefined) {
+        userPatch.apartment_code = updates.apartment_code || null;
+      }
+      if (updates.relationship !== undefined) {
+        userPatch.relationship = updates.relationship;
+      }
       if (Object.keys(userPatch).length > 0) {
-        await supabaseAdmin.from('users').update(userPatch).eq('id', existingUser.id);
+        const { error: uErr } = await supabaseAdmin.from('users').update(userPatch).eq('id', existingUser.id);
+        if (uErr) throw new Error(`Supabase users update error: ${uErr.message}`);
       }
     }
   }
@@ -286,6 +298,7 @@ export async function upsertApartmentMemberDb(
   const id = member.id || `mem-${Date.now()}`;
   const { error } = await supabaseAdmin.from('apartment_members').upsert({
     id,
+    user_id: member.userId ?? null,
     apartment_code: cleanCode,
     full_name: member.fullName,
     phone: member.phone,
@@ -345,11 +358,53 @@ export async function removeApartmentMemberDb(
   memberId: string
 ): Promise<ApartmentMember[]> {
   const cleanCode = aptCode.trim().toUpperCase();
+  const { data: targetRow } = await supabaseAdmin
+    .from('apartment_members')
+    .select('id, user_id, phone, email')
+    .ilike('apartment_code', cleanCode)
+    .eq('id', memberId)
+    .maybeSingle();
+
   const { error } = await supabaseAdmin
     .from('apartment_members')
     .delete()
     .ilike('apartment_code', cleanCode)
     .eq('id', memberId);
   if (error) throw new Error(`Supabase apartment_members delete error: ${error.message}`);
+
+  if (targetRow) {
+    const conds: string[] = [];
+    const safeUid = sanitizePostgrestValue(targetRow.user_id || targetRow.id || '');
+    const safePhone = sanitizePostgrestValue(targetRow.phone || '');
+    if (safeUid) conds.push(`legacy_user_id.eq.${safeUid}`, `id.eq.${safeUid}`);
+    if (safePhone) conds.push(`phone.eq.${safePhone}`);
+
+    if (conds.length > 0) {
+      await supabaseAdmin
+        .from('profiles')
+        .update({ apartment_code: null, updated_at: new Date().toISOString() })
+        .eq('role', 'TENANT')
+        .ilike('apartment_code', cleanCode)
+        .or(conds.filter((c) => !c.startsWith('id.eq.') || /^[0-9a-f-]{36}$/i.test(safeUid)).join(','));
+    }
+
+    const userConds: string[] = [];
+    if (safeUid) userConds.push(`id.eq.${safeUid}`);
+    if (safePhone) userConds.push(`phone.eq.${safePhone}`);
+    if (userConds.length > 0) {
+      await supabaseAdmin
+        .from('users')
+        .update({ apartment_code: null })
+        .eq('role', 'TENANT')
+        .ilike('apartment_code', cleanCode)
+        .or(userConds.join(','));
+      await supabaseAdmin
+        .from('face_enrollments')
+        .update({ status: 'REVOKED' })
+        .ilike('apartment_code', cleanCode)
+        .or(userConds.map((c) => c.replace(/^id\.eq\./, 'user_id.eq.')).join(','));
+    }
+  }
+
   return listApartmentMembersDb(cleanCode);
 }

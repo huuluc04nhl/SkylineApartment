@@ -207,8 +207,8 @@ export const BUILDING_3D_UNITS: {
   },
   'BS-08': {
     name: 'Chung Cư BS-08 (The Tropical)',
-    totalFloors: 30,
-    floors: Array.from({ length: 30 }, (_, i) => ({
+    totalFloors: 39,
+    floors: Array.from({ length: 39 }, (_, i) => ({
       floor: i + 1,
       levelLabel: i === 0 ? 'Tầng Sảnh (Lobby / G)' : `Tầng ${(i + 1).toString().padStart(2, '0')}`,
       heightMeters: Number(((i + 1) * 3.4).toFixed(1)),
@@ -219,8 +219,8 @@ export const BUILDING_3D_UNITS: {
   },
   'BS-09': {
     name: 'Chung Cư BS-09 (The Tropical)',
-    totalFloors: 39,
-    floors: Array.from({ length: 39 }, (_, i) => ({
+    totalFloors: 34,
+    floors: Array.from({ length: 34 }, (_, i) => ({
       floor: i + 1,
       levelLabel: i === 0 ? 'Tầng Sảnh (Lobby / G)' : `Tầng ${(i + 1).toString().padStart(2, '0')}`,
       heightMeters: Number(((i + 1) * 3.4).toFixed(1)),
@@ -231,8 +231,8 @@ export const BUILDING_3D_UNITS: {
   },
   'BS-10': {
     name: 'Chung Cư BS-10 (The Tropical)',
-    totalFloors: 30,
-    floors: Array.from({ length: 30 }, (_, i) => ({
+    totalFloors: 34,
+    floors: Array.from({ length: 34 }, (_, i) => ({
       floor: i + 1,
       levelLabel: i === 0 ? 'Tầng Sảnh (Lobby / G)' : `Tầng ${(i + 1).toString().padStart(2, '0')}`,
       heightMeters: Number(((i + 1) * 3.4).toFixed(1)),
@@ -326,42 +326,42 @@ export const LOBBY_ZONES_DETAIL: Record<string, { title: string; status: string;
     status: 'Trực 24/7',
     desc: 'Đón tiếp cư dân, hướng dẫn khách đến thăm, tiếp nhận bàn giao bưu phẩm và điều phối các yêu cầu hỗ trợ khẩn cấp.',
     staff: '2 Lễ tân chuyên nghiệp',
-    hotline: '028.7300.8888 (Nhánh 1)'
+    hotline: '1900 8899 (Nhánh 1)'
   },
   BQL_OFFICE: {
     title: 'Văn Phòng Ban Quản Lý (BQL)',
     status: '08:00 - 17:30 (T2 - T7)',
     desc: 'Tiếp nhận ý kiến cư dân, cấp thẻ ra vào, đăng ký gửi xe hầm B1-B2, hỗ trợ thủ tục bàn giao căn hộ và hồ sơ thi công.',
     staff: 'Trưởng ban & 3 Chuyên viên BQL',
-    hotline: '028.7300.8888 (Nhánh 2)'
+    hotline: '1900 8899 (Nhánh 2)'
   },
   ELEVATOR_LOBBY: {
     title: 'Sảnh Chờ 6 Thang Máy & Cổng FaceID',
     status: 'Hoạt động liên tục',
     desc: 'Hệ thống kiểm soát an ninh AI thông minh nhận diện khuôn mặt tự động gọi tầng thang máy cho cư dân, 6 thang khách tốc độ cao 3.5m/s.',
     staff: 'Hệ thống AI tự động',
-    hotline: 'Kỹ Thuật Thang: 1900.6368'
+    hotline: '1900 8899 (Nhánh 3)'
   },
   LOUNGE: {
     title: 'Resident Lounge Tiếp Khách Sang Trọng',
     status: '06:00 - 22:30',
     desc: 'Không gian tiếp khách sang trọng chuẩn resort nhiệt đới, trang bị điều hòa trung tâm, wifi tốc độ cao và bàn ghế thư giãn.',
     staff: 'Nhân viên sảnh phục vụ',
-    hotline: '028.7300.8888 (Nhánh 3)'
+    hotline: '1900 8899 (Nhánh 1)'
   },
   MAIL_LOCKER: {
     title: 'Phòng Hòm Thư & Tủ Smart Locker',
     status: 'Mở cửa 24/7',
     desc: 'Hòm thư bưu điện riêng cho từng căn hộ (T1 đến T34) và hệ thống tủ gửi đồ thông minh mở bằng mã QR hoặc mã OTP.',
     staff: 'Tự phục vụ bằng mã số',
-    hotline: 'Hỗ trợ Locker: 1900.2244'
+    hotline: '1900 8899 (Nhánh 2)'
   },
   DROP_OFF: {
     title: 'Ram Dốc Lối Xuống Hầm Xe B1 - B2',
     status: 'Thông suốt 24/7',
     desc: 'Lối ram dốc 2 chiều rộng 7m dẫn xuống hầm B1 (xe máy & sạc xe điện) và hầm B2 (ô tô), barrier tự động nhận diện biển số.',
     staff: '2 Nhân viên điều phối giao thông',
-    hotline: 'Đội An Ninh Hầm: Nhánh 4'
+    hotline: '1900 8899 (Nhánh 4)'
   }
 };
 

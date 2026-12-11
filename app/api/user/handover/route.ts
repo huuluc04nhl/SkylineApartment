@@ -83,7 +83,7 @@ export async function POST(req: Request) {
     const finalProtocol: ApartmentHandoverProtocol = {
       protocolCode,
       handoverDate: handoverProtocol?.handoverDate || todayStr,
-      handoverOfficer: handoverProtocol?.handoverOfficer || 'VinHomes Manager',
+      handoverOfficer: handoverProtocol?.handoverOfficer || 'Ban Quản Lý Skyline',
       keysCount: Number(handoverProtocol?.keysCount) || 3,
       cardsCount: Number(handoverProtocol?.cardsCount) || 2,
       initialElectricMeter: Number(handoverProtocol?.initialElectricMeter) || 0,

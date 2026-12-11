@@ -106,10 +106,24 @@ export default function BillingStudio() {
     return true;
   });
 
-  const handlePublishAll = () => {
-    publishAllBills();
-    setIsPublishedAll(true);
-    setActionSuccessMsg('Đã phát hành hóa đơn cho toàn bộ căn hộ.');
+  const handlePublishAll = async () => {
+    try {
+      const res = await fetch('/api/billing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ action: 'PUBLISH_ALL' }),
+      });
+      const json = await res.json().catch(() => ({}));
+      publishAllBills();
+      await refreshBills();
+      setIsPublishedAll(true);
+      setActionSuccessMsg(json?.message || 'Đã phát hành hóa đơn cho toàn bộ căn hộ.');
+    } catch {
+      publishAllBills();
+      setIsPublishedAll(true);
+      setActionSuccessMsg('Đã phát hành hóa đơn cho toàn bộ căn hộ.');
+    }
     setTimeout(() => {
       setIsPublishedAll(false);
       setActionSuccessMsg(null);

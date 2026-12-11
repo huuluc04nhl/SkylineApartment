@@ -47,6 +47,7 @@ import { User } from '@/lib/dataStore';
 import { getApartmentByCode } from '@/lib/apartmentStore';
 import { 
   getSmartHomeState, 
+  syncSmartHomeFromDb,
   saveSmartHomeState, 
   applyScene, 
   getAutomationRules, 
@@ -146,6 +147,11 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
 
   // Lắng nghe dữ liệu
   useEffect(() => {
+    if (aptCode) {
+      syncSmartHomeFromDb(aptCode)
+        .then((next) => setSmartState(next))
+        .catch(() => {});
+    }
     const loadRealData = () => {
       const profile = getEnrolledFaceProfile(currentUser.id) || 
                       getEnrolledFaceProfile(currentUser.username) || 

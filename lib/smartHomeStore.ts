@@ -168,13 +168,15 @@ export function getSmartHomeState(aptCode: string = ''): SmartHomeState {
 }
 
 export async function syncSmartHomeFromDb(aptCode: string = ''): Promise<SmartHomeState> {
-  if (typeof window === 'undefined') return getSmartHomeState(aptCode);
-  const res = await fetch(`/api/smarthome?aptCode=${encodeURIComponent(aptCode)}`);
+  if (typeof window === 'undefined' || !aptCode) return getSmartHomeState(aptCode);
+  const res = await fetch(`/api/smarthome?aptCode=${encodeURIComponent(aptCode)}`, { credentials: 'include' });
   if (!res.ok) {
     throw new Error(`Không thể tải trạng thái SmartHome (${res.status})`);
   }
   const data = await res.json();
   const devices: any[] = Array.isArray(data?.devices) ? data.devices : [];
+  const pins: any[] = Array.isArray(data?.guestPins) ? data.guestPins : [];
+  const logs: any[] = Array.isArray(data?.doorAccessLogs) ? data.doorAccessLogs : [];
   const current = getSmartHomeState(aptCode);
   const next: SmartHomeState = { ...current };
   for (const d of devices) {
@@ -185,7 +187,31 @@ export async function syncSmartHomeFromDb(aptCode: string = ''): Promise<SmartHo
     }
     if (d.device_type === 'curtain') next.curtainsOpen = d.status === 'open';
   }
+  if (pins.length > 0) {
+    next.guestPins = pins.map((p: any) => ({
+      id: p.id,
+      pin: p.pin_code || p.pin || '',
+      label: p.label || 'Mã khách',
+      createdAt: p.created_at ? new Date(p.created_at).toLocaleString('vi-VN') : '',
+      expiresAt: p.expires_at ? new Date(p.expires_at).toLocaleString('vi-VN') : '',
+      status: (p.status || 'ACTIVE') as GuestPin['status'],
+      maxUses: p.max_uses ?? 1,
+      usedCount: p.used_count ?? 0,
+    }));
+  }
+  if (logs.length > 0) {
+    next.doorAccessLogs = logs.map((l: any) => ({
+      id: l.id,
+      timestamp: l.timestamp ? new Date(l.timestamp).toLocaleString('vi-VN') : '',
+      userName: l.user_name || 'Cư dân',
+      role: l.role || 'Cư dân',
+      method: (l.method || 'REMOTE_APP') as SmartDoorAccessLog['method'],
+      status: (l.status === 'DENIED' ? 'DENIED' : 'SUCCESS') as 'SUCCESS' | 'DENIED',
+      detail: l.detail || '',
+    }));
+  }
   inMemorySmartHomeMap.set(aptCode, next);
+  window.dispatchEvent(new CustomEvent('skyline_smarthome_update', { detail: next }));
   return next;
 }
 
@@ -259,6 +285,25 @@ export function createGuestPin(
     guestPins: updatedPins,
     doorAccessLogs: updatedLogs
   });
+
+  if (typeof window !== 'undefined') {
+    fetch('/api/smarthome', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        apartmentCode: aptCode,
+        guestPin: {
+          ...newPin,
+          expiresAt: expireTime.toISOString(),
+        },
+        doorLog: {
+          ...newLog,
+          timestamp: now.toISOString(),
+        },
+      }),
+    }).catch(() => {});
+  }
 
   return { state: updated, newPin };
 }
@@ -386,6 +431,20 @@ export function addDoorAccessLog(aptCode: string, log: Omit<SmartDoorAccessLog, 
     timestamp: timeStr,
     ...log
   };
+  if (typeof window !== 'undefined') {
+    fetch('/api/smarthome', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        apartmentCode: aptCode,
+        doorLog: {
+          ...entry,
+          timestamp: now.toISOString(),
+        },
+      }),
+    }).catch(() => {});
+  }
   return saveSmartHomeState(aptCode, {
     doorAccessLogs: [entry, ...current.doorAccessLogs].slice(0, 20)
   });

@@ -205,26 +205,26 @@ export default function ResidentAllServicesModal({
           {
             id: 'resident-family',
             label: t('Thành Viên Gia Đình'),
-            desc: t('Quản lý người nhà, biển số xe & bảo lãnh FaceID'),
+            desc: isOwner ? t('Quản lý người nhà, biển số xe & bảo lãnh FaceID') : t('Chỉ dành cho Chủ Hộ'),
             icon: Users,
             iconColor: 'text-purple-400',
+            ownerOnly: true,
             action: () => {
-              onNavigate('resident-family');
-              onClose();
+              if (isOwner) {
+                onNavigate('resident-family');
+                onClose();
+              }
             }
           },
           {
             id: 'resident-surveys',
             label: t('Khảo Sát & Biểu Quyết'),
-            desc: isOwner ? t('Lấy ý kiến BQT, biểu quyết cư dân trực tuyến') : t('Chỉ dành cho Chủ Hộ'),
+            desc: t('Bảng tin cộng đồng, khảo sát & biểu quyết cư dân trực tuyến'),
             icon: Vote,
             iconColor: 'text-indigo-400',
-            ownerOnly: true,
             action: () => {
-              if (isOwner) {
-                onNavigate('resident-surveys');
-                onClose();
-              }
+              onNavigate('resident-surveys');
+              onClose();
             }
           },
           {

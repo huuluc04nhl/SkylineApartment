@@ -58,6 +58,9 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
 
   // 1. Unified Credentials state (Email / Username / Password)
   const [account, setAccount] = useState(defaultAccount);
+  useEffect(() => {
+    if (defaultAccount) setAccount(defaultAccount);
+  }, [defaultAccount]);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 

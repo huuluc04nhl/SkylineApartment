@@ -99,6 +99,33 @@ export async function POST(req: Request) {
     const maxGuests = limitRule?.maxGuests ?? 20;
     const guestCount = Math.min(maxGuests, Math.max(1, Math.floor(Number(body.guestCount) || 1)));
 
+    // Kiểm tra quyền sở hữu nếu bookingId đã tồn tại (chặn IDOR ghi đè vé căn hộ khác)
+    const { data: existingBooking } = await supabaseAdmin
+      .from('facility_bookings')
+      .select('id, apartment_code, status')
+      .eq('id', bookingId)
+      .maybeSingle();
+    if (existingBooking) {
+      if (
+        guard.session.role !== 'ADMIN' &&
+        String(existingBooking.apartment_code || '').trim().toUpperCase() !== aptCode
+      ) {
+        return NextResponse.json(
+          { success: false, message: 'Không có quyền cập nhật lịch đặt tiện ích của căn hộ khác.' },
+          { status: 403 }
+        );
+      }
+      if (
+        guard.session.role !== 'ADMIN' &&
+        (existingBooking.status === 'CHECKED_IN' || existingBooking.status === 'COMPLETED')
+      ) {
+        return NextResponse.json(
+          { success: false, message: 'Lượt đặt đã sử dụng, không thể chỉnh sửa.' },
+          { status: 409 }
+        );
+      }
+    }
+
     // Kiểm tra trùng khung giờ & sức chứa trên DB thật
     const { data: activeDayBookings, error: slotErr } = await supabaseAdmin
       .from('facility_bookings')
@@ -203,6 +230,11 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ success: false, message: 'Thiếu id hoặc status.' }, { status: 400 });
     }
 
+    const ALLOWED_BOOKING_STATUSES = ['PENDING', 'CONFIRMED', 'CHECKED_IN', 'COMPLETED', 'CANCELLED'];
+    if (!ALLOWED_BOOKING_STATUSES.includes(requestedStatus)) {
+      return NextResponse.json({ success: false, message: 'Trạng thái không hợp lệ.' }, { status: 400 });
+    }
+
     const isAdmin = guard.session.role === 'ADMIN';
     if (!isAdmin && requestedStatus !== 'CANCELLED') {
       return NextResponse.json(
@@ -224,7 +256,7 @@ export async function PATCH(req: Request) {
       if (!residentApt) {
         return NextResponse.json({ success: false, message: 'Tài khoản chưa gán căn hộ.' }, { status: 403 });
       }
-      query = query.ilike('apartment_code', residentApt);
+      query = query.ilike('apartment_code', residentApt).in('status', ['PENDING', 'CONFIRMED']);
     }
 
     const { data, error } = await query.select('*').maybeSingle();

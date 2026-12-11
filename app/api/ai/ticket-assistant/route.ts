@@ -596,8 +596,8 @@ Chỉ trả về nội dung đã viết lại, không giải thích thêm hay d�
       const cleanContent = (content || '').split('•')[0].trim() || content;
 
       try {
-        const systemPrompt = `Bạn là VinHomes Manager - Ban Quản Lý Chung Cư The Tropical (BS-07, BS-08, BS-09, BS-10) thuộc phân khu Beverly Solari (Vinhomes Grand Park, TP. Thủ Đức, TP.HCM).
-Nhiệm vụ: Soạn thảo thư phản hồi chính thức từ VinHomes Manager gửi đến cư dân dựa trên NỘI DUNG PHẢN ÁNH CỤ THỂ của họ.
+        const systemPrompt = `Bạn là Ban Quản Lý Skyline - Ban Quản Lý Chung Cư The Tropical (BS-07, BS-08, BS-09, BS-10) thuộc phân khu Beverly Solari (Vinhomes Grand Park, TP. Thủ Đức, TP.HCM).
+Nhiệm vụ: Soạn thảo thư phản hồi chính thức từ Ban Quản Lý Skyline gửi đến cư dân dựa trên NỘI DUNG PHẢN ÁNH CỤ THỂ của họ.
 Độ dài: 80–120 từ. Chỉ trả về nội dung thư, KHÔNG thêm tiêu đề hay dấu ngoặc kép.`;
 
         const userPrompt = `Cư dân ${resident} tại ${apt} gửi phản ánh (hạng mục: ${category || 'Phản ánh dịch vụ'}):

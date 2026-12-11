@@ -180,10 +180,11 @@ export async function verifyVisitorQrDb(
   }
 
   const expired = new Date(dbPass.validUntil).getTime() < Date.now() || dbPass.status === 'EXPIRED';
+  const singleUsed = dbPass.entryType === 'SINGLE' && dbPass.status === 'COMPLETED';
   await insertGateLogDb({
     pass: dbPass,
     action: 'SCAN',
-    result: expired ? 'EXPIRED' : 'VALID',
+    result: expired ? 'EXPIRED' : singleUsed ? 'INVALID' : 'VALID',
     checkpoint,
     actorName,
     scannedAt,
@@ -215,6 +216,19 @@ export async function verifyVisitorQrDb(
       scanResult: 'EXPIRED',
       title: 'Thẻ khách đã hết hạn',
       message: `Thẻ ${dbPass.id} của khách ${dbPass.visitorName} đã hết hạn hiệu lực.`,
+      canEnter: false,
+      scannedAt,
+      checkpoint,
+      host: hostInfo,
+      visitor: visitorInfo,
+    };
+  }
+
+  if (singleUsed) {
+    return {
+      scanResult: 'INVALID',
+      title: 'Thẻ vào 1 lần đã sử dụng',
+      message: `Thẻ ${dbPass.id} (SINGLE) đã hoàn tất lượt ra vào trước đó.`,
       canEnter: false,
       scannedAt,
       checkpoint,
@@ -255,6 +269,18 @@ export async function checkInVisitorPassDb(
       scannedAt: now,
     });
     throw new Error('Thẻ khách đã hết hạn hiệu lực, không thể check-in.');
+  }
+
+  if (pass.entryType === 'SINGLE' && pass.status === 'COMPLETED') {
+    await insertGateLogDb({
+      pass,
+      action: 'CHECK_IN',
+      result: 'INVALID',
+      checkpoint,
+      actorName,
+      scannedAt: now,
+    });
+    throw new Error('Thẻ khách vào 1 lần (SINGLE) đã hoàn tất lượt thăm, không thể check-in lại.');
   }
 
   const { data, error } = await supabaseAdmin

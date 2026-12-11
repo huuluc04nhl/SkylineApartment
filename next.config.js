@@ -6,7 +6,7 @@ const cspReportOnly = [
   "img-src 'self' data: blob: https://ui-avatars.com https://*.supabase.co https://img.vietqr.io",
   "font-src 'self' data:",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://sandbox.vnpayment.vn https://pay.vnpay.vn",
-  "frame-src 'self' https://sandbox.vnpayment.vn https://pay.vnpay.vn",
+  "frame-src 'self' https://sandbox.vnpayment.vn https://pay.vnpay.vn https://www.youtube.com https://www.youtube-nocookie.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self' https://sandbox.vnpayment.vn https://pay.vnpay.vn",

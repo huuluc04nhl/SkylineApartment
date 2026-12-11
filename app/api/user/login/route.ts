@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { findUserByIdentifierDb } from '@/lib/server/userDb';
 import { checkRateLimit, resetRateLimit, extractClientIp } from '@/lib/server/rateLimit';
+import { normalizePhone, toLocalVnPhone } from '@/lib/server/phone';
 
 const INVALID_CREDENTIALS_MESSAGE = 'Thông tin đăng nhập không chính xác.';
 
@@ -26,25 +27,40 @@ async function resolveEmailForLogin(identifier: string): Promise<string | null> 
     return identifier.toLowerCase();
   }
 
-  // Đăng nhập bằng SĐT: tra email tương ứng ở server (service role), không lộ tồn tại tài khoản
+  // Đăng nhập bằng SĐT: tra email tương ứng ở server (service role), hỗ trợ cả 0... và +84...
   const cleanPhone = identifier.replace(/[\s.-]/g, '');
-  const { data: profileMatch } = await supabaseAdmin
-    .from('profiles')
-    .select('email')
-    .eq('phone', cleanPhone)
-    .maybeSingle();
+  const normalizedE164 = normalizePhone(cleanPhone);
+  const candidates = Array.from(
+    new Set(
+      [cleanPhone, normalizedE164, normalizedE164 ? toLocalVnPhone(normalizedE164) : null].filter(
+        Boolean
+      ) as string[]
+    )
+  );
 
-  if (profileMatch?.email) {
-    return profileMatch.email.toLowerCase();
+  for (const phoneVariant of candidates) {
+    const { data: profileMatch } = await supabaseAdmin
+      .from('profiles')
+      .select('email')
+      .eq('phone', phoneVariant)
+      .maybeSingle();
+    if (profileMatch?.email) {
+      return profileMatch.email.toLowerCase();
+    }
   }
 
-  const { data: userMatch } = await supabaseAdmin
-    .from('users')
-    .select('email')
-    .eq('phone', cleanPhone)
-    .maybeSingle();
+  for (const phoneVariant of candidates) {
+    const { data: userMatch } = await supabaseAdmin
+      .from('users')
+      .select('email')
+      .eq('phone', phoneVariant)
+      .maybeSingle();
+    if (userMatch?.email) {
+      return userMatch.email.toLowerCase();
+    }
+  }
 
-  return userMatch?.email ? userMatch.email.toLowerCase() : null;
+  return null;
 }
 
 export async function POST(req: Request) {

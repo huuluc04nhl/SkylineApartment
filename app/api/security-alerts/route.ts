@@ -33,12 +33,22 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ success: false, message: 'Thiếu id cảnh báo.' }, { status: 400 });
     }
 
-    const { data, error } = await supabaseAdmin
+    const ALLOWED_STATUSES = ['Active', 'Investigating', 'Resolved', 'Dismissed'];
+    const nextStatus = String(body.status || 'Resolved').trim();
+    if (!ALLOWED_STATUSES.includes(nextStatus)) {
+      return NextResponse.json({ success: false, message: 'Trạng thái cảnh báo không hợp lệ.' }, { status: 400 });
+    }
+
+    let query = supabaseAdmin
       .from('security_alerts')
-      .update({ status: String(body.status || 'Resolved') })
-      .eq('id', id)
-      .select('*')
-      .maybeSingle();
+      .update({ status: nextStatus })
+      .eq('id', id);
+
+    if (guard.session.role !== 'ADMIN') {
+      query = query.neq('alert_type', 'BILLING_ANOMALY');
+    }
+
+    const { data, error } = await query.select('*').maybeSingle();
     if (error) throw new Error((error instanceof Error ? error.message : String(error)));
     if (!data) {
       return NextResponse.json({ success: false, message: 'Không tìm thấy cảnh báo.' }, { status: 404 });

@@ -93,7 +93,7 @@ export async function deleteCommunityPostDb(id: string): Promise<boolean> {
 export async function countEligibleApartmentsDb(): Promise<number> {
   const { count, error } = await supabaseAdmin
     .from('apartments')
-    .select('apt_code', { count: 'exact', head: true })
+    .select('code', { count: 'exact', head: true })
     .not('owner_id', 'is', null);
   if (error) throw new Error(`Supabase apartments count error: ${error.message}`);
   return count ?? 0;

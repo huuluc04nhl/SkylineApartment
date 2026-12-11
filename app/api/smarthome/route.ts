@@ -1,7 +1,18 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/guard';
+import { supabaseAdmin } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
+
+function toSafeIsoTimestamp(val: unknown, fallbackMsOffset = 0): string {
+  if (typeof val === 'string' && val.trim()) {
+    const parsed = Date.parse(val);
+    if (!Number.isNaN(parsed)) {
+      return new Date(parsed).toISOString();
+    }
+  }
+  return new Date(Date.now() + fallbackMsOffset).toISOString();
+}
 
 export async function GET(req: Request) {
   try {
@@ -64,48 +75,65 @@ export async function POST(req: Request) {
     }
 
     if (Array.isArray(body.devices) && body.devices.length > 0) {
-      const { error } = await guard.supabase.from('smart_devices').upsert(
-        body.devices.map((d: any) => ({
-          id: d.id,
+      const { error } = await supabaseAdmin.from('smart_devices').upsert(
+        body.devices.map((d: any) => {
+          const numVal = Number(d.set_value ?? 0);
+          return {
+            id: d.id,
+            apartment_code: aptCode,
+            name: d.name,
+            device_type: d.device_type,
+            status: String(d.status),
+            set_value: Number.isFinite(numVal) ? numVal : 0,
+            last_active: new Date().toISOString(),
+          };
+        })
+      );
+      if (error) throw new Error(error.message);
+    }
+
+    if (Array.isArray(body.rules) && body.rules.length > 0) {
+      const { error } = await supabaseAdmin.from('smart_automation_rules').upsert(
+        body.rules.map((r: any) => ({
+          id: r.id,
           apartment_code: aptCode,
-          name: d.name,
-          device_type: d.device_type,
-          status: String(d.status),
-          set_value: Number(d.set_value ?? 0),
-          last_active: new Date().toISOString(),
+          name: String(r.name || 'Quy tắc tự động'),
+          trigger_condition: String(r.trigger_condition || r.trigger || ''),
+          action_summary: String(r.action_summary || r.action || ''),
+          is_enabled: Boolean(r.is_enabled ?? r.enabled ?? true),
         }))
       );
-      if (error) throw new Error((error instanceof Error ? error.message : String(error)));
+      if (error) throw new Error(error.message);
     }
 
     if (body.guestPin) {
       const p = body.guestPin;
-      const { error } = await guard.supabase.from('smart_guest_pins').upsert({
+      const { error } = await supabaseAdmin.from('smart_guest_pins').upsert({
         id: p.id,
         apartment_code: aptCode,
-        pin_code: p.pin,
-        label: p.label,
+        pin_code: String(p.pin || p.pin_code || ''),
+        label: String(p.label || 'Khách thăm'),
         status: p.status || 'ACTIVE',
-        max_uses: p.maxUses ?? 5,
-        used_count: p.usedCount ?? 0,
-        expires_at: p.expiresAt,
+        max_uses: Number.isFinite(Number(p.maxUses)) ? Number(p.maxUses) : 5,
+        used_count: Number.isFinite(Number(p.usedCount)) ? Number(p.usedCount) : 0,
+        expires_at: toSafeIsoTimestamp(p.expiresAt, 24 * 3600 * 1000),
       });
-      if (error) throw new Error((error instanceof Error ? error.message : String(error)));
+      if (error) throw new Error(error.message);
     }
 
     if (body.doorLog) {
       const l = body.doorLog;
-      const { error } = await guard.supabase.from('smart_door_access_logs').insert({
-        id: l.id,
+      const { error } = await supabaseAdmin.from('smart_door_access_logs').insert({
+        id: l.id || `DOOR-${Date.now()}`,
         apartment_code: aptCode,
-        user_name: l.userName,
-        role: l.role,
-        method: l.method,
-        status: l.status,
-        detail: l.detail,
-        timestamp: l.timestamp || new Date().toISOString(),
+        user_name: String(l.userName || l.user_name || 'Cư dân'),
+        role: String(l.role || guard.session.role),
+        method: String(l.method || 'APP_REMOTE'),
+        status: String(l.status || 'SUCCESS'),
+        detail: l.detail ? String(l.detail) : null,
+        timestamp: toSafeIsoTimestamp(l.timestamp),
       });
-      if (error) throw new Error((error instanceof Error ? error.message : String(error)));
+      if (error) throw new Error(error.message);
     }
 
     return NextResponse.json({ success: true });

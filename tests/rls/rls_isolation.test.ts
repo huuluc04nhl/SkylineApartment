@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterAll } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
 import fs from 'fs';
 import path from 'path';
@@ -34,6 +34,20 @@ const hasLiveSupabase =
   serviceKey !== 'test-service-role-key';
 
 describe.skipIf(!hasLiveSupabase)('Supabase RLS cross-apartment isolation', () => {
+  afterAll(async () => {
+    const admin = createClient(url, serviceKey);
+    const { data: testProfs } = await admin.from('profiles').select('id').ilike('email', '%@skyline.test');
+    if (testProfs && testProfs.length > 0) {
+      await admin.from('profiles').delete().in('id', testProfs.map((p) => p.id));
+    }
+    const { data: authList } = await admin.auth.admin.listUsers({ perPage: 200 });
+    for (const u of authList?.users || []) {
+      if ((u.email || '').toLowerCase().endsWith('@skyline.test')) {
+        await admin.from('profiles').delete().eq('id', u.id);
+        await admin.auth.admin.deleteUser(u.id);
+      }
+    }
+  }, 20000);
   it('prevents resident in CH-06 from reading BS-07-0202 bills & tickets and vice versa', async () => {
     const admin = createClient(url, serviceKey);
     const ts = Date.now();
@@ -336,6 +350,7 @@ describe.skipIf(!hasLiveSupabase)('Supabase RLS cross-apartment isolation', () =
     } finally {
       await admin.from('face_enrollments').delete().in('user_id', [faceUserIdA, faceUserIdB]);
       await admin.from('users').delete().in('id', [faceUserIdA, faceUserIdB]);
+      await admin.from('profiles').delete().in('id', [uidA, uidB]);
       await admin.auth.admin.deleteUser(uidA);
       await admin.auth.admin.deleteUser(uidB);
     }

@@ -12,7 +12,7 @@ interface MeterOcrModalProps {
 
 export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrModalProps) {
   useEscapeKey(isOpen, onClose);
-  const [aptCode, setAptCode] = useState('');
+  const [aptCode, setAptCode] = useState('CH-06');
   const [meterType, setMeterType] = useState<'ELECTRIC' | 'WATER'>('ELECTRIC');
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -112,13 +112,13 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
         body: JSON.stringify({
           action: 'save',
           apartment_code: aptCode,
-          meter_type: ocrResult.confidence < 0.85 ? meterType : ocrResult.confidence > 0 ? meterType : 'ELECTRIC',
+          meter_type: meterType,
           reading: Number(editReading),
           confidence: ocrResult.confidence,
           source: Number(editReading) === ocrResult.reading ? 'ocr' : 'manual',
           period: '2026-09',
           is_confirmed: isHumanConfirmed,
-          image_url: imagePreview?.slice(0, 50) + '...'
+          image_url: imagePreview && imagePreview.startsWith('http') ? imagePreview : undefined
         })
       });
 

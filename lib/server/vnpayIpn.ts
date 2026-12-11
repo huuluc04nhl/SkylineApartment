@@ -125,19 +125,22 @@ export async function handleVnpayIpn(
 
     // 6. Cập nhật gạch nợ nguyên tử
     if (isPaymentSuccess) {
-      const { updated } = await markBillPaidByIpnDb(billId, vnp_TransactionNo, vnp_BankCode);
+      const { updated, bill: latestBill } = await markBillPaidByIpnDb(billId, vnp_TransactionNo, vnp_BankCode);
       if (!updated) {
-        await savePaymentTransaction({
-          billId,
-          txnRef: vnp_TxnRef,
-          amount: vnp_Amount,
-          status: 'DUPLICATE_SUCCESS',
-          vnpTransactionNo: vnp_TransactionNo,
-          vnpResponseCode: vnp_ResponseCode,
-          bankCode: vnp_BankCode,
-          rawPayload: queryParams,
-        });
-        return { RspCode: '02', Message: 'Order already confirmed' };
+        if (latestBill?.status === 'Paid') {
+          await savePaymentTransaction({
+            billId,
+            txnRef: vnp_TxnRef,
+            amount: vnp_Amount,
+            status: 'DUPLICATE_SUCCESS',
+            vnpTransactionNo: vnp_TransactionNo,
+            vnpResponseCode: vnp_ResponseCode,
+            bankCode: vnp_BankCode,
+            rawPayload: queryParams,
+          });
+          return { RspCode: '02', Message: 'Order already confirmed' };
+        }
+        return { RspCode: '99', Message: 'Failed to confirm order' };
       }
 
       await savePaymentTransaction({

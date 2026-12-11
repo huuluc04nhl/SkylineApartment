@@ -51,7 +51,7 @@ export default function EkycApproval() {
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = useState<string>('Ảnh chụp CCCD bị lóa sáng/mờ nét, vui lòng chụp lại rõ nét');
   const [revokingId, setRevokingId] = useState<string | null>(null);
-  const [revokeReason, setRevokeReason] = useState<string>('VinHomes Manager tạm thu hồi quyền ra vào FaceID để đối soát lại hồ sơ');
+  const [revokeReason, setRevokeReason] = useState<string>('Ban Quản Lý Skyline tạm thu hồi quyền ra vào FaceID để đối soát lại hồ sơ');
   const [justApprovedId, setJustApprovedId] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
@@ -271,7 +271,7 @@ export default function EkycApproval() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#222B35] pb-4">
         <div>
           <div className="text-[10px] uppercase tracking-[0.25em] text-[#C5A880] font-semibold flex items-center gap-1.5">
-            <UserCheck className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Xác Thực Cư Dân • VinHomes Manager', 'Resident Verification • VinHomes Manager')}
+            <UserCheck className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Xác Thực Cư Dân • Ban Quản Lý Skyline', 'Resident Verification • Ban Quản Lý Skyline')}
           </div>
           <h2 className="font-serif text-2xl text-white font-bold mt-1">
             {t('Xác Thực Căn Cước Công Dân & Kích Hoạt Quyền Ra Vào', 'Citizen ID Verification & Access Activation')}
@@ -489,7 +489,7 @@ export default function EkycApproval() {
                       {req.idCardFrontUrl && (
                         <div
                           onClick={() => setZoomImage({ url: req.idCardFrontUrl!, title: `${t('Mặt trước CCCD')} - ${req.fullName}` })}
-                          className="w-14 h-9 bg-black border border-gray-700 hover:border-[#C5A880] overflow-hidden cursor-pointer relative group"
+                          className="w-14 h-9 bg-[#0A0E14] border border-gray-700 hover:border-[#C5A880] overflow-hidden cursor-pointer relative group"
                           title={t('Xem mặt trước CCCD')}
                         >
                           <img src={req.idCardFrontUrl} alt={isEn ? 'Front' : 'Trước'} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
@@ -499,7 +499,7 @@ export default function EkycApproval() {
                       {req.idCardBackUrl && (
                         <div
                           onClick={() => setZoomImage({ url: req.idCardBackUrl!, title: `${t('Mặt sau CCCD')} - ${req.fullName}` })}
-                          className="w-14 h-9 bg-black border border-gray-700 hover:border-[#C5A880] overflow-hidden cursor-pointer relative group"
+                          className="w-14 h-9 bg-[#0A0E14] border border-gray-700 hover:border-[#C5A880] overflow-hidden cursor-pointer relative group"
                           title={t('Xem mặt sau CCCD')}
                         >
                           <img src={req.idCardBackUrl} alt="Sau" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
@@ -538,7 +538,7 @@ export default function EkycApproval() {
                             type="button"
                             onClick={() => {
                               setRevokingId(req.id);
-                              setRevokeReason('VinHomes Manager tạm thu hồi quyền ra vào FaceID để đối soát lại hồ sơ.');
+                              setRevokeReason('Ban Quản Lý Skyline tạm thu hồi quyền ra vào FaceID để đối soát lại hồ sơ.');
                             }}
                             className="text-rose-400 hover:text-rose-300 underline cursor-pointer"
                           >
@@ -753,7 +753,7 @@ export default function EkycApproval() {
                             ].map((s, idx) => (
                               <div key={idx} 
                                    onClick={() => s.img && setZoomImage({ url: s.img, title: `${s.label} - ${inspectingRequest.fullName}` })}
-                                   className="border border-[#263140] bg-black aspect-square overflow-hidden relative group cursor-pointer">
+                                   className="border border-[#263140] bg-[#0A0E14] aspect-square overflow-hidden relative group cursor-pointer">
                                 {s.img ? (
                                   <img src={s.img} alt={s.label} className="w-full h-full object-cover" />
                                 ) : (
@@ -1013,7 +1013,7 @@ export default function EkycApproval() {
                     disabled={isProcessing}
                     onClick={() => {
                       setRevokingId(inspectingRequest.id);
-                      setRevokeReason('VinHomes Manager tạm thu hồi quyền ra vào FaceID để đối soát lại hồ sơ.');
+                      setRevokeReason('Ban Quản Lý Skyline tạm thu hồi quyền ra vào FaceID để đối soát lại hồ sơ.');
                     }}
                     className="h-8 px-4 bg-rose-950/80 hover:bg-rose-900 border border-rose-600/80 text-rose-300 hover:text-rose-100 text-xs font-semibold rounded-none transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow disabled:opacity-50 whitespace-nowrap"
                   >
@@ -1167,7 +1167,7 @@ export default function EkycApproval() {
                 className="w-full bg-[#161B22] border border-[#2D3748] p-2.5 text-white rounded-none outline-none focus:border-rose-500"
               >
                 <option value="Chuyển nơi cư trú / Không còn sinh sống tại căn hộ">{t('Chuyển nơi cư trú / Không còn sinh sống tại căn hộ', 'Relocated / No longer resident in unit')}</option>
-                <option value="VinHomes Manager tạm thu hồi quyền ra vào FaceID để đối soát lại hồ sơ">{t('VinHomes Manager tạm thu hồi để đối soát lại hồ sơ', 'Management temporary suspension for auditing')}</option>
+                <option value="Ban Quản Lý Skyline tạm thu hồi quyền ra vào FaceID để đối soát lại hồ sơ">{t('Ban Quản Lý Skyline tạm thu hồi để đối soát lại hồ sơ', 'Management temporary suspension for auditing')}</option>
                 <option value="Phát hiện thông tin CCCD hoặc ảnh khuôn mặt có sai lệch">{t('Phát hiện thông tin CCCD có sai lệch', 'Discrepancy detected in ID information')}</option>
                 <option value="Vi phạm quy định vận hành an ninh toà nhà">{t('Vi phạm quy định vận hành an ninh toà nhà', 'Violation of building security regulations')}</option>
               </select>

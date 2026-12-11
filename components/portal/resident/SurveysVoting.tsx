@@ -49,6 +49,7 @@ import {
   CommunityPost, 
   PostCategory, 
   getCommunityPosts, 
+  syncCommunityPostsFromApi,
   createCommunityPostWithAi,
   fetchCommunitySentimentReport,
   CommunitySentimentReport,
@@ -187,6 +188,7 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
 
   useEffect(() => {
     loadPosts();
+    void syncCommunityPostsFromApi();
     const handleUpdate = () => loadPosts();
     window.addEventListener('skyline_community_updated', handleUpdate);
     return () => window.removeEventListener('skyline_community_updated', handleUpdate);
@@ -247,7 +249,7 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
     showToast('Đã gửi bình luận của bạn thành công!');
   };
 
-  // Handle Vote in Poll (hỗ trợ cả OWNER và TENANT khi cuộc biểu quyết có isOwnerOnly === false)
+  // Handle Vote in Poll (hỗ trợ cả OWNER và TENANT khi cuộc biểu quyết có isOwnerOnly === false + đồng bộ /api/voting)
   const handleVote = async (postId: string, optionId: string) => {
     const targetPost = posts.find((p) => p.id === postId);
     const pollIsOwnerOnly = Boolean(targetPost?.poll?.isOwnerOnly);
@@ -260,6 +262,27 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
         'error'
       );
       return;
+    }
+
+    if (postId.startsWith('vote-')) {
+      try {
+        const apiRes = await fetch('/api/voting', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ action: 'VOTE', topicId: postId, optionId }),
+        });
+        const json = await apiRes.json().catch(() => ({}));
+        if (!apiRes.ok) {
+          showToast(json?.message || 'Không thể ghi nhận biểu quyết.', 'error');
+          return;
+        }
+        await syncCommunityPostsFromApi();
+        showToast(json?.message || `Lá phiếu của Căn ${aptCode} đã được ghi nhận!`, 'success');
+        return;
+      } catch {
+        // Fallback to local vote
+      }
     }
 
     const res = castCommunityPollVote({
@@ -296,7 +319,7 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
   // Handle Open AI Sentiment Report Modal (Admin / Management only)
   const handleOpenReportModal = async () => {
     if (!isAdmin) {
-      showToast(isEn ? 'This analytics report is reserved for VinHomes Manager.' : 'Báo cáo quản trị này dành riêng cho VinHomes Manager.', 'error');
+      showToast(isEn ? 'This analytics report is reserved for Skyline Management.' : 'Báo cáo quản trị này dành riêng cho Ban Quản Lý Skyline.', 'error');
       return;
     }
     setIsReportModalOpen(true);
@@ -391,20 +414,41 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
 
     setIsSubmittingWithAi(true);
     try {
-      await createCommunityPostWithAi({
-        category: createCategory,
-        code: createCategory === 'VOTING' ? `BQ-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}` : undefined,
-        authorName: userName,
-        authorRole: currentUser?.role || 'OWNER',
-        aptCode,
-        avatarUrl: userAvatar,
-        title: createTitle.trim(),
-        content: effectiveContent,
-        images: createImages.length > 0 ? createImages : undefined,
-        tags: tagsArray.length > 0 ? tagsArray : (isPollActive ? ['Bình chọn', 'Cư dân'] : ['Cộng đồng', 'Skyline']),
-        isPinned: isAdmin && createIsPinned,
-        poll: pollData,
-      });
+      if (isAdmin && isPollActive) {
+        const validOptions = pollOptions.filter(o => o.trim().length > 0);
+        const deadlineStr = pollNoDeadline
+          ? new Date(Date.now() + 365 * 86400000).toISOString()
+          : pollDeadline;
+        await fetch('/api/voting', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            title: createTitle.trim(),
+            description: effectiveContent,
+            legalType: tagsArray[0] || 'Quy Chế Chung Cư',
+            deadline: deadlineStr,
+            isOwnerOnly: pollIsOwnerOnly,
+            options: validOptions,
+          }),
+        }).catch(() => {});
+        await syncCommunityPostsFromApi();
+      } else {
+        await createCommunityPostWithAi({
+          category: createCategory,
+          code: createCategory === 'VOTING' ? `BQ-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}` : undefined,
+          authorName: userName,
+          authorRole: currentUser?.role || 'OWNER',
+          aptCode,
+          avatarUrl: userAvatar,
+          title: createTitle.trim(),
+          content: effectiveContent,
+          images: createImages.length > 0 ? createImages : undefined,
+          tags: tagsArray.length > 0 ? tagsArray : (isPollActive ? ['Bình chọn', 'Cư dân'] : ['Cộng đồng', 'Skyline']),
+          isPinned: isAdmin && createIsPinned,
+          poll: pollData,
+        });
+      }
 
       setIsCreateModalOpen(false);
       setCreateTitle('');
@@ -430,12 +474,9 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
 
   return (
     <div className="space-y-6 select-none animate-fadeIn pb-16">
-      {votingResource.loading && <ResourceSkeleton label="Đang tải danh sách biểu quyết & cộng đồng..." />}
-      {!votingResource.loading && votingResource.error && (
+      {votingResource.loading && posts.length === 0 && <ResourceSkeleton label="Đang tải danh sách biểu quyết & cộng đồng..." />}
+      {!votingResource.loading && votingResource.error && posts.length === 0 && (
         <ResourceError message={votingResource.error} onRetry={votingResource.retry} />
-      )}
-      {!votingResource.loading && !votingResource.error && posts.length === 0 && (
-        <ResourceEmpty message="Chưa có cuộc biểu quyết hoặc bài viết cộng đồng nào." />
       )}
       {/* Toast Notification */}
       {toastMsg && (
@@ -701,7 +742,7 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
                         <span className="text-sm font-bold text-white tracking-wide">{post.authorName}</span>
                         {isBql ? (
                           <span className="px-2 py-0.5 bg-[#C5A880] text-[#0A0E14] text-[9px] font-bold uppercase tracking-wider">
-                            {t('VinHomes Manager')}
+                            {t('Ban Quản Lý Skyline')}
                           </span>
                         ) : post.authorRole === 'OWNER' ? (
                           <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[9px] font-semibold uppercase tracking-wider">
@@ -1670,7 +1711,7 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
                     <span>
                       {isEn
                         ? 'Actionable Recommendations for Management'
-                        : 'Đề Xuất Hành Động Cho VinHomes Manager (Actionable Recommendations)'}
+                        : 'Đề Xuất Hành Động Cho Ban Quản Lý Skyline (Actionable Recommendations)'}
                     </span>
                   </div>
                   <div className="space-y-2">

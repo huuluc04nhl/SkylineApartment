@@ -439,7 +439,7 @@ export default function AvatarEditorModal({
                   <span>{cameraError}</span>
                 </div>
               ) : (
-                <div className="relative w-72 h-72 rounded-none overflow-hidden border-4 border-[#C5A880] shadow-2xl bg-black">
+                <div className="relative w-72 h-72 rounded-none overflow-hidden border-4 border-[#C5A880] shadow-2xl bg-[#0A0E14]">
                   <video
                     ref={videoRef}
                     autoPlay
@@ -563,7 +563,7 @@ export default function AvatarEditorModal({
                         ref={previewCanvasRef}
                         width={128}
                         height={128}
-                        className="w-28 h-28 rounded-none border-2 border-[#C5A880] shadow-xl bg-black"
+                        className="w-28 h-28 rounded-none border-2 border-[#C5A880] shadow-xl bg-[#0A0E14]"
                       />
                       <span className="absolute -bottom-1 -right-1 p-1 bg-[#C5A880] text-[#0D1117] rounded-none shadow">
                         <Check className="w-3.5 h-3.5 stroke-[3]" />

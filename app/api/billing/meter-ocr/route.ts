@@ -117,7 +117,10 @@ export async function POST(req: Request) {
       );
     }
 
-    const json = await req.json();
+    const json = await req.json().catch(() => null);
+    if (!json || typeof json !== 'object') {
+      return NextResponse.json({ success: false, message: 'Payload JSON không hợp lệ.' }, { status: 400 });
+    }
 
     // Check if saving confirmed reading
     if (json.action === 'save') {
@@ -129,7 +132,8 @@ export async function POST(req: Request) {
         );
       }
 
-      const { apartment_code, meter_type, reading, confidence, source, period, is_confirmed } = parsedSave.data;
+      const { meter_type, reading, confidence, source, period, image_url, is_confirmed } = parsedSave.data;
+      const apartment_code = parsedSave.data.apartment_code.trim().toUpperCase();
 
       // Enforcement: if confidence < 0.85, is_confirmed MUST be true
       if (confidence < 0.85 && !is_confirmed) {
@@ -156,6 +160,7 @@ export async function POST(req: Request) {
         previous_reading: prevVal,
         consumption,
         period,
+        image_url: image_url || undefined,
         confidence,
         source,
         verified_by: `${staff.full_name} (${staff.role})`,
@@ -181,7 +186,8 @@ export async function POST(req: Request) {
       );
     }
 
-    const { image, apt_code, meter_type_hint, period } = parsedInput.data;
+    const { image, meter_type_hint } = parsedInput.data;
+    const apt_code = parsedInput.data.apt_code.trim().toUpperCase();
 
     let base64Clean = image;
     let mimeType = 'image/jpeg';
@@ -221,7 +227,7 @@ export async function POST(req: Request) {
         confidence: Number(result.confidence.toFixed(2)),
         notes: result.notes || '',
         previous_reading: lastReading,
-        consumption_estimate: lastReading ? Math.max(0, result.reading - lastReading) : undefined,
+        consumption_estimate: lastReading !== undefined ? Math.max(0, result.reading - lastReading) : undefined,
         needs_confirmation: needsConfirmation,
         confirmation_rule: 'Nếu độ tin cậy dưới 85%, bắt buộc cán bộ Ban Quản Lý phải kiểm tra và xác nhận thủ công trước khi ghi nhận vào hệ thống.'
       }

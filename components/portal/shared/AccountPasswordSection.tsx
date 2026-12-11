@@ -223,7 +223,6 @@ export default function AccountPasswordSection({
     }
   };
 
-  if (missingApartment && (currentUser.role === 'OWNER' || currentUser.role === 'TENANT')) return <MissingApartmentNotice />;
   return (
     <div className={`space-y-6 animate-fadeIn ${isModal ? '' : 'w-full'}`}>
       {/* Top Banner: Sovereign Account Identification */}
@@ -257,10 +256,10 @@ export default function AccountPasswordSection({
               <span>•</span>
               <span className="text-[#C5A880] font-medium truncate">
                 {isAdmin 
-                  ? 'VinHomes Manager' 
+                  ? 'Ban Quản Lý Skyline' 
                   : isOwner 
-                  ? (isEn ? `Apartment Owner (Unit ${aptCode})` : `Chủ Hộ (Căn ${aptCode})`) 
-                  : (isEn ? `Resident (Unit ${aptCode})` : `Cư Dân (Căn ${aptCode})`)}
+                  ? (isEn ? `Apartment Owner (Unit ${aptCode || 'Unassigned'})` : `Chủ Hộ (Căn ${aptCode || 'Chưa gán'})`) 
+                  : (isEn ? `Resident (Unit ${aptCode || 'Unassigned'})` : `Cư Dân (Căn ${aptCode || 'Chưa gán'})`)}
               </span>
             </div>
           </div>

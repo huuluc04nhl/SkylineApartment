@@ -508,37 +508,39 @@ export function useProfileEkyc(currentUser: User) {
       };
 
       const req = submitEkycRequest(reqPayload);
-      setCurrentEkyc(req);
-      setEkycStatus('PENDING');
-      setIsEditingLegal(false);
 
       // Đồng bộ tới máy chủ cho Ban Quản Lý thẩm định tức thì
-      try {
-        const res = await fetch('/api/ekyc', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'SUBMIT',
-            ...reqPayload,
-          }),
+      const res = await fetch('/api/ekyc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'SUBMIT',
+          ...reqPayload,
+        }),
+      });
+      const resJson = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setEkycFeedback({
+          type: 'error',
+          message: resJson?.message || 'Không thể gửi hồ sơ e-KYC lên máy chủ. Vui lòng thử lại.',
         });
-        const resJson = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          console.warn('Server sync message:', resJson?.message);
-        }
-      } catch (apiErr) {
-        console.warn('Sync ekyc submit API error:', apiErr);
+        return;
       }
+
+      setCurrentEkyc(resJson?.ekyc || req);
+      setEkycStatus(resJson?.ekyc?.status === 'PENDING_OWNER' ? 'PENDING_OWNER' : 'PENDING');
+      setIsEditingLegal(false);
 
       // Phát sự kiện đồng bộ thời gian thực cho BQL
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('skyline_ekyc_updated', { detail: req }));
+        window.dispatchEvent(new CustomEvent('skyline_ekyc_updated', { detail: resJson?.ekyc || req }));
         window.dispatchEvent(new CustomEvent('skyline_faceid_enrolled', { detail: enrolledFaceProfile }));
       }
 
       setEkycFeedback({
         type: 'success',
-        message: 'Đã gửi toàn bộ hồ sơ (CCCD 2 mặt & 4 góc khuôn mặt) tới VinHomes Manager thành công! Ban Quản Lý sẽ tiến hành đối soát và phê duyệt kích hoạt quyền ra vào chung cư.'
+        message: 'Đã gửi toàn bộ hồ sơ (CCCD 2 mặt & 4 góc khuôn mặt) tới Ban Quản Lý Skyline thành công! Ban Quản Lý sẽ tiến hành đối soát và phê duyệt kích hoạt quyền ra vào chung cư.'
       });
     } finally {
       setIsScanningOcr(false);

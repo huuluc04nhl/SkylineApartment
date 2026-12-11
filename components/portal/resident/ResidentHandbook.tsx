@@ -139,7 +139,7 @@ const HANDBOOK_SECTIONS: HandbookSection[] = [
           'Buổi tối & Đêm (sau 17:00 đến 08:00 sáng): Tuyệt đối không thực hiện khoan cắt, đục phá tường.',
           'Thứ 7, Chủ Nhật & Các ngày Lễ Tết: CẤM TUYỆT ĐỐI mọi hoạt động khoan tường, gõ búa, cắt gạch thi công.'
         ],
-        importantNotice: 'Mọi hoạt động sửa chữa, cải tạo nội thất căn hộ cần nộp bản vẽ thi công và ký quỹ an toàn kỹ thuật với VinHomes Manager trước khi tiến hành.'
+        importantNotice: 'Mọi hoạt động sửa chữa, cải tạo nội thất căn hộ cần nộp bản vẽ thi công và ký quỹ an toàn kỹ thuật với Ban Quản Lý Skyline trước khi tiến hành.'
       },
       {
         heading: 'Nội Quy Tiếng Ồn Sinh Hoạt & Âm Thanh',
@@ -302,10 +302,10 @@ export default function ResidentHandbook({ currentUser, onNavigate }: ResidentHa
       if (data.reply) {
         setAiAnswer(data.reply);
       } else {
-        setAiAnswer(isEn ? 'The AI system is currently busy. Please check the regulation cards below or call VinHomes Manager Hotline 1900 8899.' : 'Dạ hiện tại hệ thống kết nối AI đang bận. Quý cư dân có thể tra cứu nhanh các thẻ bên dưới hoặc gọi hotline VinHomes Manager 1900 8899 ạ!');
+        setAiAnswer(isEn ? 'The AI system is currently busy. Please check the regulation cards below or call Ban Quản Lý Skyline Hotline 1900 8899.' : 'Dạ hiện tại hệ thống kết nối AI đang bận. Quý cư dân có thể tra cứu nhanh các thẻ bên dưới hoặc gọi hotline Ban Quản Lý Skyline 1900 8899 ạ!');
       }
     } catch (e) {
-      setAiAnswer(isEn ? 'The AI system is currently busy. Please check the regulation cards below or call VinHomes Manager Hotline 1900 8899.' : 'Dạ hiện tại hệ thống kết nối AI đang bận. Quý cư dân có thể tra cứu nhanh các thẻ bên dưới hoặc gọi hotline VinHomes Manager 1900 8899 ạ!');
+      setAiAnswer(isEn ? 'The AI system is currently busy. Please check the regulation cards below or call Ban Quản Lý Skyline Hotline 1900 8899.' : 'Dạ hiện tại hệ thống kết nối AI đang bận. Quý cư dân có thể tra cứu nhanh các thẻ bên dưới hoặc gọi hotline Ban Quản Lý Skyline 1900 8899 ạ!');
     } finally {
       setIsAiLoading(false);
     }
@@ -337,10 +337,10 @@ export default function ResidentHandbook({ currentUser, onNavigate }: ResidentHa
           <a
             href="tel:19008899"
             className="px-3.5 py-2 bg-[#0D1117] hover:bg-[#1C2533] border border-[#C5A880]/60 text-[#C5A880] text-xs font-bold font-mono transition-all flex items-center gap-2 shadow"
-            title={isEn ? 'Call Management Hotline' : 'Gọi ngay tổng đài VinHomes Manager'}
+            title={isEn ? 'Call Management Hotline' : 'Gọi ngay tổng đài Ban Quản Lý Skyline'}
           >
             <PhoneCall className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-            <span>VinHomes Manager: 1900 8899</span>
+            <span>Ban Quản Lý Skyline: 1900 8899</span>
           </a>
           <a
             href="tel:02873009988"

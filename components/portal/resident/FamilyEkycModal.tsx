@@ -172,12 +172,12 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
                       onChange={(e) => setEkycRelationship(e.target.value)}
                       className="w-full bg-[#161B22] border border-[#2D3748] p-2.5 text-white rounded-none focus:border-[#C5A880] outline-none"
                     >
-                      <option value="{t('Vợ / Chồng', 'Spouse')}">{t('Vợ / Chồng', 'Spouse')}</option>
-                      <option value="{t('Con Cái', 'Children')}">{t('Con Cái', 'Children')}</option>
-                      <option value="{t('Bố / Mẹ', 'Parents')}">{t('Bố / Mẹ', 'Parents')}</option>
-                      <option value="{t('Anh / Chị / Em', 'Siblings')}">{t('Anh / Chị / Em', 'Siblings')}</option>
-                      <option value="{t('Người Thân Cùng Căn Hộ', 'Co-resident Relatives')}">{t('Người Thân Cùng Căn Hộ', 'Co-resident Relatives')}</option>
-                      <option value="{t('Người Nhà / Thành Viên Khác', 'Other Family Members')}">{t('Người Nhà / Thành Viên Khác', 'Other Family Members')}</option>
+                      <option value="Vợ / Chồng">{t('Vợ / Chồng', 'Spouse')}</option>
+                      <option value="Con Cái">{t('Con Cái', 'Children')}</option>
+                      <option value="Bố / Mẹ">{t('Bố / Mẹ', 'Parents')}</option>
+                      <option value="Anh / Chị / Em">{t('Anh / Chị / Em', 'Siblings')}</option>
+                      <option value="Người Thân Cùng Căn Hộ">{t('Người Thân Cùng Căn Hộ', 'Co-resident Relatives')}</option>
+                      <option value="Người Nhà / Thành Viên Khác">{t('Người Nhà / Thành Viên Khác', 'Other Family Members')}</option>
                     </select>
                   </div>
 
@@ -389,7 +389,7 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
                       {ekycFrontImage ? (
                         <img
                           src={ekycFrontImage}
-                          alt="{t('CCCD Mặt Trước', 'National ID Front')}"
+                          alt={t('CCCD Mặt Trước', 'National ID Front')}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                         />
                       ) : (
@@ -443,7 +443,7 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
                       {ekycBackImage ? (
                         <img
                           src={ekycBackImage}
-                          alt="{t('CCCD Mặt Sau', 'National ID Back')}"
+                          alt={t('CCCD Mặt Sau', 'National ID Back')}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                         />
                       ) : (

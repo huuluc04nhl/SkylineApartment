@@ -1100,7 +1100,7 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
                     }`}
                   >
                     <Phone className="w-3.5 h-3.5 text-[#C5A880]" />
-                    <span>{t('Hotline VinHomes Manager')}: {process.env.NEXT_PUBLIC_HOTLINE || '1900 8899'}</span>
+                    <span>{t('Hotline Ban Quản Lý Skyline')}: {process.env.NEXT_PUBLIC_HOTLINE || '1900 8899'}</span>
                   </a>
 
                   <div className={`p-2.5 border rounded-none text-[11px] leading-relaxed flex items-start gap-2 ${

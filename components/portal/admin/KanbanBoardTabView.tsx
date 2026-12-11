@@ -256,7 +256,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                           </div>
                           <div className="flex items-center gap-1.5">
                             <span className="font-mono text-[10px] px-1.5 py-0.5 bg-[#141B24] border border-[#222B35] text-gray-300">
-                              {ticket.apt_code.startsWith('Khu') || ticket.apt_code.startsWith('Block') || ticket.apt_code.startsWith('Tiện') ? ticket.apt_code : `Căn ${ticket.apt_code}`}
+                              {(ticket.apt_code || '').startsWith('Khu') || (ticket.apt_code || '').startsWith('Block') || (ticket.apt_code || '').startsWith('Tiện') ? ticket.apt_code : `Căn ${ticket.apt_code || ''}`}
                             </span>
                             <button
                               onClick={() => handleDeleteTicket(ticket)}
@@ -432,7 +432,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                         {/* Apartment & Resident Info */}
                         <div className="text-xs text-gray-300 font-medium flex items-center justify-between">
                           <span className="text-white font-semibold">
-                            {ticket.apt_code.startsWith('Khu') || ticket.apt_code.startsWith('Block') || ticket.apt_code.startsWith('Tiện') ? ticket.apt_code : `Căn ${ticket.apt_code}`} • {ticket.resident_name}
+                            {(ticket.apt_code || '').startsWith('Khu') || (ticket.apt_code || '').startsWith('Block') || (ticket.apt_code || '').startsWith('Tiện') ? ticket.apt_code : `Căn ${ticket.apt_code || ''}`} • {ticket.resident_name}
                           </span>
                           {ticket.resident_phone && (
                             <span className="font-mono text-gray-500 text-[11px] font-normal">{ticket.resident_phone}</span>
@@ -615,7 +615,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                         {/* Apartment & Resident Info */}
                         <div className="text-xs text-gray-300 font-medium flex items-center justify-between">
                           <span className="text-white font-semibold">
-                            {ticket.apt_code.startsWith('Khu') || ticket.apt_code.startsWith('Block') || ticket.apt_code.startsWith('Tiện') ? ticket.apt_code : `Căn ${ticket.apt_code}`} • {ticket.resident_name}
+                            {(ticket.apt_code || '').startsWith('Khu') || (ticket.apt_code || '').startsWith('Block') || (ticket.apt_code || '').startsWith('Tiện') ? ticket.apt_code : `Căn ${ticket.apt_code || ''}`} • {ticket.resident_name}
                           </span>
                           {ticket.resident_phone && (
                             <span className="font-mono text-gray-500 text-[11px] font-normal">{ticket.resident_phone}</span>
@@ -747,7 +747,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                             </td>
                             <td className="py-3 px-3.5 whitespace-nowrap">
                               <div className="font-semibold text-white">
-                                {ticket.apt_code.startsWith('Khu') || ticket.apt_code.startsWith('Block') || ticket.apt_code.startsWith('Tiện') ? ticket.apt_code : `Căn ${ticket.apt_code}`}
+                                {(ticket.apt_code || '').startsWith('Khu') || (ticket.apt_code || '').startsWith('Block') || (ticket.apt_code || '').startsWith('Tiện') ? ticket.apt_code : `Căn ${ticket.apt_code || ''}`}
                               </div>
                               <div className="text-[11px] text-gray-400">
                                 {ticket.resident_name} {ticket.resident_phone ? `(${ticket.resident_phone})` : ''}

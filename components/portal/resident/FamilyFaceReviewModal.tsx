@@ -81,7 +81,15 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
   return (
     <>
       {confirmTargetMember && (() => {
-        const enrolled = getEnrolledFaceProfile(confirmTargetMember.phone || confirmTargetMember.id || confirmTargetMember.username || '');
+        const targetUid =
+          confirmTargetMember.userId ||
+          confirmTargetMember.id ||
+          confirmTargetMember.phone ||
+          confirmTargetMember.username ||
+          '';
+        const enrolled =
+          getEnrolledFaceProfile(targetUid) ||
+          getEnrolledFaceProfile(confirmTargetMember.phone || '');
         const samples = enrolled?.samples;
 
         const handleConfirmAndSendToBql = async () => {
@@ -89,7 +97,7 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
           try {
             // 1. Xác nhận FaceID trong hồ sơ sinh trắc học
             await skylineConfirmFamilyFaceIdByOwner(
-              confirmTargetMember.id || confirmTargetMember.phone || '', 
+              targetUid, 
               aptCode,
               confirmTargetMember.phone
             );
@@ -99,9 +107,10 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
               await fetch('/api/ekyc', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
                 body: JSON.stringify({
                   action: 'CONFIRM_BY_OWNER',
-                  userId: confirmTargetMember.id || confirmTargetMember.phone,
+                  userId: targetUid,
                   phone: confirmTargetMember.phone,
                 }),
               });
@@ -196,7 +205,7 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
                         <span>{t('1. Chính Diện', '1. Front View')}</span>
                         <ZoomIn className="w-3 h-3 text-gray-500 group-hover:text-[#C5A880]" />
                       </div>
-                      <div className="aspect-square bg-black border border-gray-800 overflow-hidden relative">
+                      <div className="aspect-square bg-[#0A0E14] border border-gray-800 overflow-hidden relative">
                         <img src={samples.front} alt="Front" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                       </div>
                     </div>
@@ -209,7 +218,7 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
                         <span>{t('2. Quay Trái', '2. Turn Left')}</span>
                         <ZoomIn className="w-3 h-3 text-gray-500 group-hover:text-[#C5A880]" />
                       </div>
-                      <div className="aspect-square bg-black border border-gray-800 overflow-hidden relative">
+                      <div className="aspect-square bg-[#0A0E14] border border-gray-800 overflow-hidden relative">
                         <img src={samples.left} alt="Left" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                       </div>
                     </div>
@@ -222,7 +231,7 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
                         <span>{t('3. Quay Phải', '3. Turn Right')}</span>
                         <ZoomIn className="w-3 h-3 text-gray-500 group-hover:text-[#C5A880]" />
                       </div>
-                      <div className="aspect-square bg-black border border-gray-800 overflow-hidden relative">
+                      <div className="aspect-square bg-[#0A0E14] border border-gray-800 overflow-hidden relative">
                         <img src={samples.right} alt="Right" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                       </div>
                     </div>
@@ -235,7 +244,7 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
                         <span>{t('4. Mỉm Cười', '4. Smile')}</span>
                         <ZoomIn className="w-3 h-3 text-gray-500 group-hover:text-[#C5A880]" />
                       </div>
-                      <div className="aspect-square bg-black border border-gray-800 overflow-hidden relative">
+                      <div className="aspect-square bg-[#0A0E14] border border-gray-800 overflow-hidden relative">
                         <img src={samples.smile} alt="Smile" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                       </div>
                     </div>
@@ -269,7 +278,7 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
                 <button
                   type="button"
                   onClick={handleConfirmAndSendToBql}
-                  disabled={isConfirmingFace || !samples}
+                  disabled={isConfirmingFace}
                   className="w-full sm:w-auto px-5 py-2 bg-gradient-to-r from-amber-500 to-[#C5A880] hover:brightness-110 text-[#0D1117] text-xs font-bold uppercase tracking-wider rounded-none flex items-center justify-center gap-1.5 transition-all shadow active:scale-95 disabled:opacity-50 cursor-pointer"
                 >
                   {isConfirmingFace ? (
@@ -333,7 +342,7 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
 
             {/* Target Member Mini Summary */}
             <div className="p-2.5 bg-[#161D26] border border-[#222B35] flex items-center gap-2.5 text-xs">
-              <div className="w-9 h-9 rounded-none overflow-hidden border border-gray-700 bg-black flex-shrink-0">
+              <div className="w-9 h-9 rounded-none overflow-hidden border border-gray-700 bg-[#0A0E14] flex-shrink-0">
                 <img
                   src={removeTargetMember.avatarUrl || getInitialsAvatar('Skyline Resident')}
                   alt={removeTargetMember.fullName}
@@ -402,7 +411,7 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
               </button>
             </div>
 
-            <div className="w-full aspect-square bg-black border border-gray-800 overflow-hidden flex items-center justify-center shadow-inner">
+            <div className="w-full aspect-square bg-[#0A0E14] border border-gray-800 overflow-hidden flex items-center justify-center shadow-inner">
               <img
                 src={selectedAnglePreview.src}
                 alt={selectedAnglePreview.title}

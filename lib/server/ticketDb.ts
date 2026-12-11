@@ -127,7 +127,13 @@ export async function listTicketsDb(
   if (error) throw new Error(`Supabase service_tickets select error: ${error.message}`);
 
   let list = (data ?? []).map((r) => serviceTicketRecordToRequest(rowToTicketRecord(r)));
-  if (cleanCode || cleanPhone) {
+  if (cleanCode && cleanPhone) {
+    list = list.filter(
+      (t) =>
+        t.apt_code?.trim().toUpperCase() === cleanCode &&
+        t.resident_phone?.trim() === cleanPhone
+    );
+  } else if (cleanCode || cleanPhone) {
     list = list.filter((t) => {
       const matchApt = cleanCode && t.apt_code?.trim().toUpperCase() === cleanCode;
       const matchPhone = cleanPhone && t.resident_phone?.trim() === cleanPhone;
@@ -461,6 +467,21 @@ export async function insertTicketEventDb(params: {
   if (error) throw new Error(`Supabase ticket_events insert error: ${error.message}`);
 }
 
+function normalizeScheduledIso(raw?: string): string {
+  if (raw && typeof raw === 'string') {
+    const trimmed = raw.trim();
+    const parsed = Date.parse(trimmed);
+    if (!Number.isNaN(parsed)) {
+      return new Date(parsed).toISOString();
+    }
+    const minMatch = trimmed.match(/(\d+)\s*phút/i);
+    if (minMatch) {
+      return new Date(Date.now() + Number(minMatch[1]) * 60_000).toISOString();
+    }
+  }
+  return new Date(Date.now() + 30 * 60_000).toISOString();
+}
+
 export async function assignTicketRpcDb(params: {
   ticketId: string;
   technicianId: string;
@@ -474,7 +495,7 @@ export async function assignTicketRpcDb(params: {
   const { error } = await supabaseAdmin.rpc('assign_ticket_tx', {
     p_ticket_id: params.ticketId,
     p_technician_id: params.technicianId,
-    p_scheduled_time: params.scheduledTime || new Date().toISOString(),
+    p_scheduled_time: normalizeScheduledIso(params.scheduledTime),
     p_actor_id: params.actorId,
     p_actor_name: params.actorName,
     p_actor_role: params.actorRole,

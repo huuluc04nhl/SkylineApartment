@@ -525,7 +525,7 @@ export function assignApartmentResident(
   const finalProtocol: ApartmentHandoverProtocol = protocol || owner.handoverProtocol || {
     protocolCode: `BBBG-TROPICAL-${codeClean}-${dateCode}`,
     handoverDate: owner.handoverDate || todayStr,
-    handoverOfficer: 'VinHomes Manager',
+    handoverOfficer: 'Ban Quản Lý Skyline',
     keysCount: 3,
     cardsCount: 2,
     initialElectricMeter: 0,
@@ -657,7 +657,7 @@ export function removeFamilyMemberByBql(
 export function approveFamilyMemberByBql(
   aptCode: string,
   memberId: string,
-  approverName: string = 'VinHomes Manager'
+  approverName: string = 'Ban Quản Lý Skyline'
 ): boolean {
   updateApartmentMember(aptCode, memberId, {
     faceStatus: 'Đã Kích Hoạt FaceID',
@@ -690,9 +690,9 @@ export function rejectFamilyMemberByBql(
   aptCode: string,
   memberId: string,
   reason?: string,
-  approverName: string = 'VinHomes Manager'
+  approverName: string = 'Ban Quản Lý Skyline'
 ): boolean {
-  const finalReason = reason || 'VinHomes Manager yêu cầu chụp lại ảnh CCCD và các góc FaceID rõ nét hơn.';
+  const finalReason = reason || 'Ban Quản Lý Skyline yêu cầu chụp lại ảnh CCCD và các góc FaceID rõ nét hơn.';
 
   updateApartmentMember(aptCode, memberId, {
     faceStatus: 'BQL Yêu Cầu Chụp Lại',

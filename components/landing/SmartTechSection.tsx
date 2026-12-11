@@ -238,7 +238,9 @@ export default function SmartTechSection() {
                   <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded-none border ${
                     isActive
                       ? 'bg-[#C5A880] text-[#0A0E14] border-[#C5A880]'
-                      : 'bg-black/30 border-white/10 text-[#C5A880]'
+                      : isDark
+                        ? 'bg-[#0A0E14]/50 border-white/10 text-[#C5A880]'
+                        : 'bg-amber-50 border-[#C5A880]/40 text-[#9A7B4F]'
                   }`}>
                     {m.timeSlot}
                   </span>
@@ -248,7 +250,7 @@ export default function SmartTechSection() {
                 </div>
                 <div>
                   <div className={`text-xs sm:text-sm font-serif font-bold line-clamp-2 leading-tight min-h-[2.25rem] flex items-center ${
-                    isActive ? 'text-white' : 'text-gray-300'
+                    isActive ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-800'
                   }`} title={m.periodName}>
                     {m.periodName}
                   </div>
@@ -281,13 +283,13 @@ export default function SmartTechSection() {
                   <div className="text-[11px] font-mono uppercase tracking-widest text-[#C5A880] font-bold">
                     {t('Khung Giờ', 'Timeslot')} {current.timeLabel} • {current.periodName}
                   </div>
-                  <h3 className="text-xl sm:text-2xl lg:text-3xl font-serif font-bold text-white leading-snug">
+                  <h3 className={`text-xl sm:text-2xl lg:text-3xl font-serif font-bold leading-snug ${isDark ? 'text-white' : 'text-gray-900'}`}>
                     {current.headline}
                   </h3>
                 </div>
               </div>
 
-              <p className="text-sm sm:text-base text-gray-300 font-light leading-relaxed">
+              <p className={`text-sm sm:text-base font-light leading-relaxed ${isDark ? 'text-gray-300' : 'text-gray-600'}`}>
                 {current.story}
               </p>
 
@@ -296,12 +298,12 @@ export default function SmartTechSection() {
                 {current.techSpecs.map((spec, sIdx) => (
                   <div 
                     key={sIdx}
-                    className="p-3 bg-[#141B24] border border-white/5 rounded-none space-y-1 min-w-0"
+                    className={`p-3 border rounded-none space-y-1 min-w-0 ${isDark ? 'bg-[#141B24] border-white/5' : 'bg-slate-50 border-gray-200'}`}
                   >
-                    <div className="text-[10px] text-gray-400 uppercase font-mono tracking-wider break-words leading-tight">
+                    <div className={`text-[10px] uppercase font-mono tracking-wider break-words leading-tight ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
                       {spec.label}
                     </div>
-                    <div className="text-sm sm:text-base font-serif font-bold text-[#C5A880] break-words leading-snug">
+                    <div className={`text-sm sm:text-base font-serif font-bold break-words leading-snug ${isDark ? 'text-[#C5A880]' : 'text-[#8C6D46]'}`}>
                       {spec.value}
                     </div>
                   </div>
@@ -312,12 +314,14 @@ export default function SmartTechSection() {
               <div className="pt-2 flex items-center gap-4">
                 <Link
                   href={handlePortalRedirect(current.portalTab)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#C5A880] hover:bg-white text-[#0A0E14] text-xs uppercase font-bold tracking-wider transition-all rounded-none shadow hover:shadow-lg active:scale-95 whitespace-nowrap"
+                  className={`inline-flex items-center gap-2 px-5 py-2.5 text-xs uppercase font-bold tracking-wider transition-all rounded-none shadow hover:shadow-lg active:scale-95 whitespace-nowrap ${
+                    isDark ? 'bg-[#C5A880] hover:bg-white text-[#0A0E14]' : 'bg-[#0A0E14] hover:bg-[#C5A880] text-white hover:text-[#0A0E14]'
+                  }`}
                 >
                   <span>{current.actionText}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
-                <span className="text-[11px] text-gray-400 font-mono hidden sm:inline">
+                <span className={`text-[11px] font-mono hidden sm:inline ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
                   {t('Tích hợp 4 chung cư The Tropical', 'Integrated across 4 towers of The Tropical')}
                 </span>
               </div>
@@ -325,17 +329,19 @@ export default function SmartTechSection() {
 
             {/* Right: High-Tech Telemetry Mockup Frame */}
             <div className="lg:col-span-5">
-              <div className="border border-[#C5A880]/35 bg-[#141B24] p-5 sm:p-6 rounded-none shadow-2xl space-y-5 relative overflow-hidden">
+              <div className={`border p-5 sm:p-6 rounded-none shadow-2xl space-y-5 relative overflow-hidden ${
+                isDark ? 'border-[#C5A880]/35 bg-[#141B24]' : 'border-[#C5A880]/40 bg-slate-50'
+              }`}>
                 {/* Ambient glow */}
                 <div className="absolute top-0 right-0 w-32 h-32 bg-[#C5A880]/10 rounded-none blur-2xl pointer-events-none" />
 
                 {/* Widget Header */}
-                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                <div className={`flex items-center justify-between border-b pb-3 ${isDark ? 'border-white/10' : 'border-gray-200'}`}>
                   <div>
-                    <div className="text-[9px] font-mono font-bold uppercase tracking-widest text-[#C5A880]">
+                    <div className={`text-[9px] font-mono font-bold uppercase tracking-widest ${isDark ? 'text-[#C5A880]' : 'text-[#9A7B4F]'}`}>
                       {current.visualWidget.badge}
                     </div>
-                    <div className="text-sm font-serif font-bold text-white mt-0.5">
+                    <div className={`text-sm font-serif font-bold mt-0.5 ${isDark ? 'text-white' : 'text-gray-900'}`}>
                       {current.visualWidget.title}
                     </div>
                   </div>
@@ -345,7 +351,7 @@ export default function SmartTechSection() {
                   </div>
                 </div>
 
-                <div className="text-xs text-gray-400 font-light break-words">
+                <div className={`text-xs font-light break-words ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
                   {current.visualWidget.subtitle}
                 </div>
 
@@ -356,9 +362,11 @@ export default function SmartTechSection() {
                     return (
                       <div 
                         key={dIdx}
-                        className="flex items-start gap-2.5 p-3 bg-[#0E131B] border border-white/5 rounded-none text-xs text-gray-300"
+                        className={`flex items-start gap-2.5 p-3 border rounded-none text-xs ${
+                          isDark ? 'bg-[#0E131B] border-white/5 text-gray-300' : 'bg-white border-gray-200 text-gray-700'
+                        }`}
                       >
-                        <ItemIcon className="w-4 h-4 text-[#C5A880] flex-shrink-0 mt-0.5" />
+                        <ItemIcon className={`w-4 h-4 flex-shrink-0 mt-0.5 ${isDark ? 'text-[#C5A880]' : 'text-[#9A7B4F]'}`} />
                         <span className="leading-relaxed break-words">{item.text}</span>
                       </div>
                     );
@@ -366,7 +374,9 @@ export default function SmartTechSection() {
                 </div>
 
                 {/* Footer Security Badge */}
-                <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-gray-400 font-mono">
+                <div className={`pt-2 border-t flex items-center justify-between text-[10px] font-mono ${
+                  isDark ? 'border-white/5 text-gray-400' : 'border-gray-200 text-gray-500'
+                }`}>
                   <span className="flex items-center gap-1">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                     {t('Mã hóa bảo mật 256-bit', '256-bit Secure Encryption')}

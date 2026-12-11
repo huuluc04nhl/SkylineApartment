@@ -101,10 +101,16 @@ export async function POST(req: Request) {
         );
       }
       if (session.email && cleanEmail !== session.email.toLowerCase()) {
-        await supabaseAdmin.auth.admin.updateUserById(session.authUserId, {
+        const { error: authUpdateErr } = await supabaseAdmin.auth.admin.updateUserById(session.authUserId, {
           email: cleanEmail,
           email_confirm: true,
         });
+        if (authUpdateErr) {
+          return NextResponse.json(
+            { success: false, message: `Không thể cập nhật email đăng nhập: ${authUpdateErr.message}` },
+            { status: 400 }
+          );
+        }
       }
     }
 

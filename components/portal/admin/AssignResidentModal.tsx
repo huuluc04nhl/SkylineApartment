@@ -81,7 +81,7 @@ export default function AssignResidentModal({
   // Section 2: Biên bản bàn giao kỹ thuật & chỉ số
   const todayStr = new Date().toLocaleDateString('vi-VN');
   const [handoverDate, setHandoverDate] = useState(todayStr);
-  const [handoverOfficer, setHandoverOfficer] = useState('VinHomes Manager');
+  const [handoverOfficer, setHandoverOfficer] = useState('Ban Quản Lý Skyline');
   const [keysCount, setKeysCount] = useState<number>(3);
   const [cardsCount, setCardsCount] = useState<number>(2);
   const [initialElectricMeter, setInitialElectricMeter] = useState<number>(15.0);
@@ -121,7 +121,7 @@ export default function AssignResidentModal({
     const protocol = unit.owner?.handoverProtocol;
     if (protocol) {
       setHandoverDate(protocol.handoverDate || todayStr);
-      setHandoverOfficer(protocol.handoverOfficer || 'VinHomes Manager');
+      setHandoverOfficer(protocol.handoverOfficer || 'Ban Quản Lý Skyline');
       setKeysCount(protocol.keysCount || 3);
       setCardsCount(protocol.cardsCount || 2);
       setInitialElectricMeter(protocol.initialElectricMeter || 15.0);
@@ -129,7 +129,7 @@ export default function AssignResidentModal({
       setHandoverNotes(protocol.notes || 'Đã kiểm tra hệ thống điều hòa, thiết bị vệ sinh, điện nước, khóa cửa và PCCC hoạt động tốt.');
     } else {
       setHandoverDate(todayStr);
-      setHandoverOfficer('VinHomes Manager');
+      setHandoverOfficer('Ban Quản Lý Skyline');
       setKeysCount(3);
       setCardsCount(2);
       setInitialElectricMeter(15.0);
@@ -168,7 +168,7 @@ export default function AssignResidentModal({
     const protocol: ApartmentHandoverProtocol = {
       protocolCode: generatedProtocolCode,
       handoverDate: handoverDate.trim() || todayStr,
-      handoverOfficer: handoverOfficer.trim() || 'VinHomes Manager',
+      handoverOfficer: handoverOfficer.trim() || 'Ban Quản Lý Skyline',
       keysCount: Number(keysCount) || 3,
       cardsCount: Number(cardsCount) || 2,
       initialElectricMeter: Number(initialElectricMeter) || 0,

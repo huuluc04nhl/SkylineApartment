@@ -196,20 +196,42 @@ export default function AdminDashboard() {
     return () => clearInterval(interval);
   }, [isEn]);
 
-  // Lấy dữ liệu thật từ apartmentStore & visitorStore
-  const apartments = useMemo(() => {
+  // Lấy dữ liệu thật từ /api/apartments, /api/billing & /api/visitor (có fallback từ store)
+  const [apartments, setApartments] = useState<any[]>(() => {
     try {
       return getApartmentUnits();
     } catch {
       return [];
     }
-  }, []);
-
+  });
+  const [bills, setBills] = useState<any[]>(() => {
+    try {
+      return getBills();
+    } catch {
+      return [];
+    }
+  });
   const [visitorPasses, setVisitorPasses] = useState<GeneratedVisitorPass[]>([]);
   const [auditLogs, setAuditLogs] = useState<GateAuditLog[]>([]);
 
   useEffect(() => {
     let active = true;
+    fetch('/api/apartments', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !Array.isArray(json?.apartments) || json.apartments.length === 0) return;
+        setApartments(json.apartments);
+      })
+      .catch(() => {});
+
+    fetch('/api/billing', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !Array.isArray(json?.bills)) return;
+        setBills(json.bills);
+      })
+      .catch(() => {});
+
     fetch('/api/visitor', { credentials: 'include' })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
@@ -242,34 +264,37 @@ export default function AdminDashboard() {
   const maintPct = totalUnits > 0 ? ((maintenanceUnits / totalUnits) * 100).toFixed(1) : '0';
   const vacantPct = totalUnits > 0 ? ((vacantUnits / totalUnits) * 100).toFixed(1) : '0';
 
-  // Lấy dữ liệu thật từ billingStore
-  const bills = useMemo(() => {
-    try {
-      return getBills();
-    } catch {
-      return [];
-    }
-  }, []);
+  const activeBills = useMemo(() => bills.filter((b) => b.status !== 'Draft'), [bills]);
 
   const totalPaidRevenue = useMemo(() => {
-    return bills.filter(b => b.status === 'Paid').reduce((sum, b) => sum + (b.total_amount || 0), 0);
-  }, [bills]);
+    return activeBills.filter(b => b.status === 'Paid').reduce((sum, b) => sum + (b.total_amount || 0), 0);
+  }, [activeBills]);
 
   const totalExpectedRevenue = useMemo(() => {
-    return bills.reduce((sum, b) => sum + (b.total_amount || 0), 0);
-  }, [bills]);
+    return activeBills.reduce((sum, b) => sum + (b.total_amount || 0), 0);
+  }, [activeBills]);
 
   const collectionRate = useMemo(() => {
     return totalExpectedRevenue > 0 ? ((totalPaidRevenue / totalExpectedRevenue) * 100).toFixed(1) : '100';
   }, [totalPaidRevenue, totalExpectedRevenue]);
 
-  // Lấy dữ liệu phương tiện xe thực tế từ apartmentStore
+  // Lấy dữ liệu phương tiện xe thực tế
   const registeredCars = useMemo(() => {
-    return apartments.reduce((sum, apt) => sum + (apt.vehicles?.filter(v => v.type === 'CAR').length || 0), 0);
+    return apartments.reduce((sum, apt) => {
+      if (Array.isArray(apt.vehicles)) {
+        return sum + apt.vehicles.filter((v: any) => v.type === 'CAR').length;
+      }
+      return sum + (apt.owner_id ? 1 : 0);
+    }, 0);
   }, [apartments]);
 
   const registeredMotos = useMemo(() => {
-    return apartments.reduce((sum, apt) => sum + (apt.vehicles?.filter(v => v.type === 'MOTORBIKE').length || 0), 0);
+    return apartments.reduce((sum, apt) => {
+      if (Array.isArray(apt.vehicles)) {
+        return sum + apt.vehicles.filter((v: any) => v.type === 'MOTORBIKE').length;
+      }
+      return sum + (apt.owner_id ? 1 : 0);
+    }, 0);
   }, [apartments]);
 
   const currentFloorData = FLOOR_THREAT_DATABASE[selectedFloor] || FLOOR_THREAT_DATABASE['B1'];
@@ -573,7 +598,7 @@ export default function AdminDashboard() {
             </div>
 
             {/* Live Camera Frame */}
-            <div className="relative border border-red-500/40 h-36 overflow-hidden shadow-lg bg-black">
+            <div className="relative border border-red-500/40 h-36 overflow-hidden shadow-lg bg-[#0A0E14]">
               <Image
                 src={activeThreat.snapshot}
                 alt={activeThreat.title}

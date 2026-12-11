@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/server/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { sanitizePostgrestValue } from '@/lib/server/postgrestSafe';
-import { updateUserProfileDb, updateApartmentMemberDb } from '@/lib/server/userDb';
+import { sanitizePostgrestValue, validateSafeImageInput } from '@/lib/server/postgrestSafe';
+import { updateApartmentMemberDb } from '@/lib/server/userDb';
 import { submitEkycRequestDb } from '@/lib/server/ekycDb';
 import { consumeFaceChallengeDb } from '@/lib/server/faceChallenge';
 import {
@@ -44,12 +44,17 @@ export async function GET(req: Request) {
     const userId = searchParams.get('userId');
 
     if (userId) {
-      if (session.role !== 'ADMIN' && userId !== session.profile.id && userId !== session.authUserId) {
-        return NextResponse.json({ success: false, message: 'Không có quyền xem hồ sơ này' }, { status: 403 });
-      }
       const safeUid = sanitizePostgrestValue(userId);
       if (!safeUid) {
         return NextResponse.json({ success: true, profile: null });
+      }
+      if (
+        session.role !== 'ADMIN' &&
+        session.role !== 'OWNER' &&
+        userId !== session.profile.id &&
+        userId !== session.authUserId
+      ) {
+        return NextResponse.json({ success: false, message: 'Không có quyền xem hồ sơ này' }, { status: 403 });
       }
       const { data, error } = await supabaseAdmin
         .from('face_enrollments')
@@ -57,6 +62,16 @@ export async function GET(req: Request) {
         .or(`user_id.eq.${safeUid},auth_user_id.eq.${safeUid}`)
         .maybeSingle();
       if (error) throw new Error(error instanceof Error ? error.message : String(error));
+      if (
+        data &&
+        session.role === 'OWNER' &&
+        userId !== session.profile.id &&
+        userId !== session.authUserId &&
+        String(data.apartment_code || '').trim().toUpperCase() !==
+          String(session.apartment_code || '').trim().toUpperCase()
+      ) {
+        return NextResponse.json({ success: false, message: 'Không có quyền xem hồ sơ này' }, { status: 403 });
+      }
       return NextResponse.json({
         success: true,
         profile: sanitizeFaceEnrollmentRow(data as Record<string, unknown> | null),
@@ -64,7 +79,9 @@ export async function GET(req: Request) {
     }
 
     let query = supabaseAdmin.from('face_enrollments').select('*');
-    if (session.role !== 'ADMIN') {
+    if (session.role === 'OWNER' && session.apartment_code) {
+      query = query.ilike('apartment_code', session.apartment_code.trim());
+    } else if (session.role !== 'ADMIN') {
       query = query.eq('auth_user_id', session.authUserId);
     }
     const { data, error } = await query;
@@ -166,6 +183,26 @@ export async function POST(req: Request) {
         faceStatus: 'Đang Chờ BQL Phê Duyệt',
       });
 
+      try {
+        const samplesObj = (updatedProfile.samples as Record<string, string> | null) || undefined;
+        await submitEkycRequestDb({
+          userId: existingProfile.user_id,
+          fullName: existingProfile.full_name || 'Thành Viên Gia Đình',
+          roleLabel: `Người Nhà (Căn ${targetApt}) - Chủ Hộ Xác Nhận`,
+          apartmentCode: targetApt,
+          phone: existingProfile.phone || '',
+          email: existingProfile.email || undefined,
+          idCardNo: '',
+          avatarUrl: existingProfile.avatar_url || samplesObj?.front || '',
+          faceSamples: samplesObj as any,
+          faceScore: existingProfile.face_score ?? 95,
+          status: 'PENDING',
+          allowApartmentOverride: session.role === 'ADMIN',
+        });
+      } catch (e) {
+        console.warn('Sync eKYC on CONFIRM_BY_OWNER error:', e);
+      }
+
       return NextResponse.json({
         success: true,
         message: `Chủ hộ đã xác nhận hồ sơ FaceID cho thành viên "${existingProfile.full_name}" và gửi Ban Quản Lý phê duyệt thành công!`,
@@ -203,8 +240,10 @@ export async function POST(req: Request) {
       if (!str || typeof str !== 'string') return '';
       const trimmed = str.trim();
       if (!trimmed) return '';
-      if (trimmed.startsWith('data:image/')) return trimmed;
-      return `data:image/jpeg;base64,${trimmed}`;
+      const candidate = trimmed.startsWith('data:image/') || trimmed.startsWith('https://')
+        ? trimmed
+        : `data:image/jpeg;base64,${trimmed}`;
+      return validateSafeImageInput(candidate).ok ? candidate : '';
     };
 
     const normalizedSamples = {
@@ -225,10 +264,21 @@ export async function POST(req: Request) {
     }
 
     let resolvedTargetAuthId: string | null = isSelfTarget ? session.authUserId : null;
+    let targetMemberRow: {
+      id: string;
+      user_id: string | null;
+      full_name: string;
+      phone: string;
+      email: string | null;
+      id_card: string | null;
+      id_date: string | null;
+      id_place: string | null;
+      avatar_url: string | null;
+    } | null = null;
     if (!isSelfTarget && session.role === 'OWNER') {
       const { data: memberRow } = await supabaseAdmin
         .from('apartment_members')
-        .select('id, user_id')
+        .select('id, user_id, full_name, phone, email, id_card, id_date, id_place, avatar_url')
         .ilike('apartment_code', targetApt)
         .or(`id.eq.${sanitizePostgrestValue(userId)},user_id.eq.${sanitizePostgrestValue(userId)}`)
         .limit(1)
@@ -239,6 +289,7 @@ export async function POST(req: Request) {
           { status: 403 }
         );
       }
+      targetMemberRow = memberRow;
       const { data: targetProf } = await supabaseAdmin
         .from('profiles')
         .select('id')
@@ -270,9 +321,15 @@ export async function POST(req: Request) {
       session.role === 'TENANT' ||
       Boolean(isFamilyMemberSelfEnroll && session.role !== 'OWNER' && session.role !== 'ADMIN');
     const finalStatus = isPendingOwner ? 'PENDING_OWNER' : 'PENDING';
-    const finalEmail = (isSelfTarget ? session.email || email : email || '').toLowerCase();
-    const finalFullName = (isSelfTarget ? existingUser.fullname || fullName : fullName) || 'Cư Dân Skyline';
-    const finalPhone = (isSelfTarget ? existingUser.phone || phone : phone) || '';
+    const finalEmail = (isSelfTarget ? session.email || email : email || targetMemberRow?.email || '').toLowerCase();
+    const finalFullName =
+      (isSelfTarget ? existingUser.fullname || fullName : fullName || targetMemberRow?.full_name) ||
+      'Cư Dân Skyline';
+    const finalPhone =
+      (isSelfTarget ? existingUser.phone || phone : phone || targetMemberRow?.phone) || '';
+    const finalAvatar = isSelfTarget
+      ? existingUser.avatar_url || normalizedSamples.front || null
+      : targetMemberRow?.avatar_url || normalizedSamples.front || null;
     const finalFaceScore = typeof body.faceScore === 'number' ? body.faceScore : 95;
     const enrolledAt = new Date().toISOString();
 
@@ -283,7 +340,7 @@ export async function POST(req: Request) {
       email: finalEmail,
       full_name: finalFullName,
       apartment_code: targetApt,
-      avatar_url: existingUser.avatar_url || null,
+      avatar_url: finalAvatar,
       descriptor: finalDescriptor,
       descriptor_model: DESCRIPTOR_MODEL,
       face_score: finalFaceScore,
@@ -304,24 +361,24 @@ export async function POST(req: Request) {
       faceStatus: isPendingOwner ? 'Chờ Chủ Hộ Xác Nhận' : 'Đang Chờ BQL Phê Duyệt',
     });
 
-    await updateUserProfileDb(userId, {});
-
     if (!isPendingOwner) {
       try {
         await submitEkycRequestDb({
           userId,
           fullName: finalFullName,
-          roleLabel: existingUser?.role === 'OWNER' ? 'Chủ Hộ' : 'Cư Dân',
+          roleLabel: isSelfTarget && existingUser?.role === 'OWNER' ? 'Chủ Hộ' : 'Người Nhà / Cư Dân',
           apartmentCode: targetApt,
           phone: finalPhone,
-          idCardNo: existingUser?.id_card_no || '',
-          idDate: existingUser?.id_date || '',
-          idPlace: existingUser?.id_place || '',
-          avatarUrl: existingUser?.avatar_url || '',
-          idCardFrontUrl: existingUser?.cccd_front_url || '',
-          idCardBackUrl: existingUser?.cccd_back_url || '',
+          email: finalEmail || undefined,
+          idCardNo: isSelfTarget ? existingUser?.id_card_no || '' : targetMemberRow?.id_card || '',
+          idDate: isSelfTarget ? existingUser?.id_date || '' : targetMemberRow?.id_date || '',
+          idPlace: isSelfTarget ? existingUser?.id_place || '' : targetMemberRow?.id_place || '',
+          avatarUrl: finalAvatar || '',
+          idCardFrontUrl: isSelfTarget ? existingUser?.cccd_front_url || '' : '',
+          idCardBackUrl: isSelfTarget ? existingUser?.cccd_back_url || '' : '',
           faceSamples: normalizedSamples,
           faceScore: finalFaceScore,
+          allowApartmentOverride: session.role === 'ADMIN',
         });
       } catch (e) {
         console.warn('Sync ekyc request error:', e);

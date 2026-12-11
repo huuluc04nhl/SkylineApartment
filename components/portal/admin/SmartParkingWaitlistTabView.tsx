@@ -203,7 +203,7 @@ export default function SmartParkingWaitlistTabView({ ctx }: { ctx: SmartParking
                           <button
                             type="button"
                             onClick={() => {
-                              const slot = item.requestedZone === 'FIXED_B2' ? 'B2-A08' : item.requestedZone === 'FLOATING_B2' ? 'B2-B12' : 'HUB-15';
+                              const slot = computeOptimalSlot('CAR', item.requestedZone, 'SOUTH');
                               handleApproveWaitlistEntry(item, slot);
                             }}
                             className="px-2.5 py-1 bg-emerald-950/50 hover:bg-emerald-900 border border-emerald-500/60 text-emerald-300 text-[11px] font-mono font-semibold transition-colors rounded-none flex items-center gap-1"

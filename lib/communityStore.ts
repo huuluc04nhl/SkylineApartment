@@ -152,6 +152,16 @@ export function analyzePostWithAi(text: string): {
  * Lấy toàn bộ danh sách bài viết diễn đàn thực tế
  */
 export function communityRecordToPost(r: CommunityPostRecord): CommunityPost {
+  const rawCat = String(r.category || '').trim();
+  const upperCat = rawCat.toUpperCase();
+  const normalizedCat: PostCategory =
+    upperCat === 'ANNOUNCEMENT' || rawCat === 'Thông báo'
+      ? 'ANNOUNCEMENT'
+      : upperCat === 'VOTING' || rawCat === 'Biểu quyết'
+      ? 'VOTING'
+      : upperCat === 'MARKETPLACE' || rawCat === 'Rao vặt'
+      ? 'MARKETPLACE'
+      : 'DISCUSSION';
   return {
     id: r.id,
     title: r.title,
@@ -160,7 +170,7 @@ export function communityRecordToPost(r: CommunityPostRecord): CommunityPost {
     authorRole: r.author_role as any,
     aptCode: r.apt_code,
     avatarUrl: r.avatar_url,
-    category: (r.category === 'Thông báo' ? 'ANNOUNCEMENT' : r.category === 'Biểu quyết' ? 'VOTING' : r.category === 'Rao vặt' ? 'MARKETPLACE' : 'DISCUSSION') as any,
+    category: normalizedCat,
     tags: r.tags || [],
     isPinned: r.is_pinned || false,
     likes: [],
@@ -169,6 +179,35 @@ export function communityRecordToPost(r: CommunityPostRecord): CommunityPost {
     aiSentiment: r.ai_sentiment || 0.8,
     aiSentimentLabel: r.ai_sentiment > 0.6 ? 'Tích cực' : r.ai_sentiment < 0 ? 'Bức xúc' : 'Trung lập',
     createdAt: r.created_at
+  };
+}
+
+function votingTopicToCommunityPost(t: any): CommunityPost {
+  return {
+    id: t.id,
+    code: t.code,
+    category: 'VOTING',
+    authorName: t.createdBy || 'Ban Quản Lý Skyline',
+    authorRole: 'ADMIN',
+    aptCode: 'BQL_OFFICE',
+    title: t.title,
+    content: t.description || t.summaryReport || '',
+    tags: [t.legalType || 'Biểu quyết', 'Chính thức'],
+    isPinned: true,
+    createdAt: t.createdAt || new Date().toISOString(),
+    likes: [],
+    comments: [],
+    aiModeration: 'Clean',
+    aiSentiment: 0.85,
+    aiSentimentLabel: 'Tích cực',
+    poll: {
+      deadline: t.deadline || '',
+      isOwnerOnly: Boolean(t.isOwnerOnly ?? true),
+      status: t.status === 'CLOSED' ? 'CLOSED' : 'OPEN',
+      totalEligibleApartments: Number(t.totalEligibleApartments) || 1,
+      options: Array.isArray(t.options) ? t.options : [],
+      voters: Array.isArray(t.voters) ? t.voters : [],
+    },
   };
 }
 
@@ -181,14 +220,37 @@ export function getCommunityPosts(): CommunityPost[] {
 export async function syncCommunityPostsFromApi(): Promise<CommunityPost[]> {
   if (typeof window === 'undefined') return inMemoryCommunityPosts;
   try {
-    const res = await fetch('/api/community', { credentials: 'include' });
-    if (res.ok) {
-      const data = await res.json();
+    const [postsRes, votingRes] = await Promise.all([
+      fetch('/api/community', { credentials: 'include' }),
+      fetch('/api/voting', { credentials: 'include' }).catch(() => null),
+    ]);
+    let dbPosts: CommunityPost[] = [];
+    if (postsRes.ok) {
+      const data = await postsRes.json();
       if (Array.isArray(data?.posts)) {
-        inMemoryCommunityPosts = data.posts.map(communityRecordToPost);
-        window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: inMemoryCommunityPosts }));
+        dbPosts = data.posts.map(communityRecordToPost);
       }
     }
+    let votingPosts: CommunityPost[] = [];
+    if (votingRes && votingRes.ok) {
+      const vData = await votingRes.json();
+      if (Array.isArray(vData?.topics)) {
+        votingPosts = vData.topics.map(votingTopicToCommunityPost);
+      }
+    }
+    const existingById = new Map(inMemoryCommunityPosts.map((p) => [p.id, p]));
+    const mergedMap = new Map<string, CommunityPost>();
+    for (const vp of votingPosts) {
+      mergedMap.set(vp.id, vp);
+    }
+    for (const dp of dbPosts) {
+      const localExisting = existingById.get(dp.id);
+      mergedMap.set(dp.id, localExisting?.poll ? { ...dp, poll: localExisting.poll, comments: localExisting.comments } : dp);
+    }
+    inMemoryCommunityPosts = Array.from(mergedMap.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: inMemoryCommunityPosts }));
   } catch (err) {
     console.warn('syncCommunityPostsFromApi error:', err);
   }
@@ -431,26 +493,42 @@ export function castCommunityPollVote(params: {
   const cleanApt = params.aptCode.trim().toUpperCase();
   const poll = { ...post.poll };
   const voters = Array.isArray(poll.voters) ? [...poll.voters] : [];
-  const existingVoterIdx = voters.findIndex(v => v.aptCode.trim().toUpperCase() === cleanApt);
 
-  if (existingVoterIdx !== -1) {
-    const oldOptionId = voters[existingVoterIdx].optionId;
-    if (oldOptionId === params.optionId) {
-      return { success: false, message: `Căn hộ ${cleanApt} đã chọn phương án này trước đó.` };
+  if (poll.allowMultipleAnswers) {
+    const exactIdx = voters.findIndex(
+      (v) => v.aptCode.trim().toUpperCase() === cleanApt && v.optionId === params.optionId
+    );
+    if (exactIdx !== -1) {
+      voters.splice(exactIdx, 1);
+    } else {
+      voters.push({
+        aptCode: cleanApt,
+        voterName: params.voterName,
+        optionId: params.optionId,
+        votedAt: new Date().toISOString(),
+      });
     }
-    voters[existingVoterIdx] = {
-      aptCode: cleanApt,
-      voterName: params.voterName,
-      optionId: params.optionId,
-      votedAt: new Date().toISOString(),
-    };
   } else {
-    voters.push({
-      aptCode: cleanApt,
-      voterName: params.voterName,
-      optionId: params.optionId,
-      votedAt: new Date().toISOString(),
-    });
+    const existingVoterIdx = voters.findIndex(v => v.aptCode.trim().toUpperCase() === cleanApt);
+    if (existingVoterIdx !== -1) {
+      const oldOptionId = voters[existingVoterIdx].optionId;
+      if (oldOptionId === params.optionId) {
+        return { success: false, message: `Căn hộ ${cleanApt} đã chọn phương án này trước đó.` };
+      }
+      voters[existingVoterIdx] = {
+        aptCode: cleanApt,
+        voterName: params.voterName,
+        optionId: params.optionId,
+        votedAt: new Date().toISOString(),
+      };
+    } else {
+      voters.push({
+        aptCode: cleanApt,
+        voterName: params.voterName,
+        optionId: params.optionId,
+        votedAt: new Date().toISOString(),
+      });
+    }
   }
 
   poll.voters = voters;

@@ -329,7 +329,7 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                     {/* 4 Angle Samples Gallery */}
                     <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
                       <div className="space-y-1">
-                        <div className={`relative aspect-square border ${enrolledFaceProfile.status === 'PENDING' ? 'border-amber-500/60' : 'border-emerald-500/60'} bg-black overflow-hidden group`}>
+                        <div className={`relative aspect-square border ${enrolledFaceProfile.status === 'PENDING' ? 'border-amber-500/60' : 'border-emerald-500/60'} bg-[#0A0E14] overflow-hidden group`}>
                           <img 
                             src={enrolledFaceProfile.samples.front} 
                             alt="Front" 
@@ -342,7 +342,7 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                       </div>
 
                       <div className="space-y-1">
-                        <div className={`relative aspect-square border ${enrolledFaceProfile.status === 'PENDING' ? 'border-amber-500/60' : 'border-emerald-500/60'} bg-black overflow-hidden group`}>
+                        <div className={`relative aspect-square border ${enrolledFaceProfile.status === 'PENDING' ? 'border-amber-500/60' : 'border-emerald-500/60'} bg-[#0A0E14] overflow-hidden group`}>
                           <img 
                             src={enrolledFaceProfile.samples.left} 
                             alt="Left" 
@@ -355,7 +355,7 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                       </div>
 
                       <div className="space-y-1">
-                        <div className={`relative aspect-square border ${enrolledFaceProfile.status === 'PENDING' ? 'border-amber-500/60' : 'border-emerald-500/60'} bg-black overflow-hidden group`}>
+                        <div className={`relative aspect-square border ${enrolledFaceProfile.status === 'PENDING' ? 'border-amber-500/60' : 'border-emerald-500/60'} bg-[#0A0E14] overflow-hidden group`}>
                           <img 
                             src={enrolledFaceProfile.samples.right} 
                             alt="Right" 
@@ -368,7 +368,7 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                       </div>
 
                       <div className="space-y-1">
-                        <div className={`relative aspect-square border ${enrolledFaceProfile.status === 'PENDING' ? 'border-amber-500/60' : 'border-emerald-500/60'} bg-black overflow-hidden group`}>
+                        <div className={`relative aspect-square border ${enrolledFaceProfile.status === 'PENDING' ? 'border-amber-500/60' : 'border-emerald-500/60'} bg-[#0A0E14] overflow-hidden group`}>
                           <img 
                             src={enrolledFaceProfile.samples.smile} 
                             alt="Closer" 
@@ -545,7 +545,7 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                 <p className="text-xs text-gray-400 max-w-2xl leading-relaxed hidden sm:block">
                   {isEn
                     ? 'When scanning ID or taking face photos, each record is saved independently. Once both steps are complete, click below to submit your dossier to Management for review and access authorization.'
-                    : 'Thông tin CCCD và hình ảnh khuôn mặt được lưu tự động. Sau khi hoàn tất cả 2 mục, bạn chỉ cần bấm nút bên dưới để gửi VinHomes Manager kích hoạt quyền mở cửa.'}
+                    : 'Thông tin CCCD và hình ảnh khuôn mặt được lưu tự động. Sau khi hoàn tất cả 2 mục, bạn chỉ cần bấm nút bên dưới để gửi Ban Quản Lý Skyline kích hoạt quyền mở cửa.'}
                 </p>
               </div>
 
@@ -654,12 +654,12 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                 {isScanningOcr
                   ? (isEn ? 'Submitting Dossier...' : 'Đang Gửi Chốt Hồ Sơ...')
                   : ekycStatus === 'VERIFIED'
-                  ? (isEn ? 'Resubmit Update to VinHomes Manager' : 'Gửi Cập Nhật Lại Cho VinHomes Manager')
+                  ? (isEn ? 'Resubmit Update to Ban Quản Lý Skyline' : 'Gửi Cập Nhật Lại Cho Ban Quản Lý Skyline')
                   : ekycStatus === 'REJECTED'
-                  ? (isEn ? 'Resubmit for VinHomes Manager Review' : 'Gửi Lại VinHomes Manager Thẩm Định')
+                  ? (isEn ? 'Resubmit for Ban Quản Lý Skyline Review' : 'Gửi Lại Ban Quản Lý Skyline Thẩm Định')
                   : ekycStatus === 'PENDING'
                   ? (isEn ? 'Resubmit / Update Dossier' : 'Gửi Lại / Cập Nhật Chốt Hồ Sơ')
-                  : (isEn ? 'Submit Dossier to VinHomes Manager' : 'Gửi Hồ Sơ Cho VinHomes Manager Xác Nhận')}
+                  : (isEn ? 'Submit Dossier to Ban Quản Lý Skyline' : 'Gửi Hồ Sơ Cho Ban Quản Lý Skyline Xác Nhận')}
               </button>
             </div>
           </div>

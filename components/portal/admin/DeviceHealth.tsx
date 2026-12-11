@@ -161,7 +161,7 @@ export default function DeviceHealth() {
       try {
         await createTicketAsync({
           apt_code: device.location.includes('BS-') ? device.location.split(' ')[0] : 'Kỹ Thuật BMS',
-          resident_name: 'VinHomes Manager',
+          resident_name: 'Ban Quản Lý Skyline',
           resident_phone: '1900 8899',
           content: `[BMS PREVENTIVE WORK ORDER] ${device.name} (${device.location}). Scope: ${notes}`,
           ticket_type: 'REPAIR',
@@ -236,7 +236,7 @@ export default function DeviceHealth() {
   };
 
   // Lưu Thêm Mới
-  const handleSaveAddDevice = (e: React.FormEvent) => {
+  const handleSaveAddDevice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formName.trim()) {
       appToast.warning(t('Vui lòng nhập tên thiết bị!', 'Please enter equipment name!'));
@@ -256,33 +256,50 @@ export default function DeviceHealth() {
     setDevices(nextList);
     saveStoredDevices(nextList);
     setIsAddModalOpen(false);
+    try {
+      await fetch('/api/devices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(newDev),
+      });
+    } catch (err) {
+      console.warn('POST /api/devices error:', err);
+    }
     showToast(t('Đã Thêm Thiết Bị!', 'Equipment Added!'), t(`Thiết bị "${newDev.name}" đã được ghi nhận vào hệ thống quản lý hạ tầng.`, `Equipment "${newDev.name}" has been recorded into the BMS system.`));
   };
 
   // Lưu Chỉnh Sửa
-  const handleSaveEditDevice = (e: React.FormEvent) => {
+  const handleSaveEditDevice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingDevice || !formName.trim()) return;
 
-    const updatedList = devices.map(d => {
-      if (d.id === editingDevice.id) {
-        return {
-          ...d,
-          name: formName.trim(),
-          category: formCategory,
-          location: formLocation.trim(),
-          health_score: Number(formHealthScore),
-          predict_date: formPredictDate,
-          last_maintenance: formLastMaintenance,
-          status: formStatus,
-        };
-      }
-      return d;
-    });
+    const patch = {
+      id: editingDevice.id,
+      name: formName.trim(),
+      category: formCategory,
+      location: formLocation.trim(),
+      health_score: Number(formHealthScore),
+      predict_date: formPredictDate,
+      last_maintenance: formLastMaintenance,
+      status: formStatus,
+    };
+
+    const updatedList = devices.map(d => (d.id === editingDevice.id ? { ...d, ...patch } : d));
 
     setDevices(updatedList);
     saveStoredDevices(updatedList);
     setEditingDevice(null);
+    try {
+      await fetch('/api/devices', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(patch),
+      });
+    } catch (err) {
+      console.warn('PATCH /api/devices error:', err);
+    }
     showToast(t('Cập Nhật Thành Công!', 'Updated Successfully!'), t(`Đã lưu các thay đổi cho thiết bị #${editingDevice.id.toUpperCase()}.`, `Saved changes for equipment #${editingDevice.id.toUpperCase()}.`));
   };
 
@@ -301,6 +318,10 @@ export default function DeviceHealth() {
         const filtered = devices.filter(d => d.id !== device.id);
         setDevices(filtered);
         saveStoredDevices(filtered);
+        fetch(`/api/devices?id=${encodeURIComponent(device.id)}`, {
+          method: 'DELETE',
+          credentials: 'include',
+        }).catch((err) => console.warn('DELETE /api/devices error:', err));
         showToast(t('Đã Xóa Thiết Bị', 'Equipment Deleted'), t(`Thiết bị #${device.id.toUpperCase()} đã được gỡ khỏi danh sách quản lý.`, `Equipment #${device.id.toUpperCase()} removed from registry.`), 'info');
       }
     });

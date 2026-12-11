@@ -454,13 +454,13 @@ ${bookingsStr}
 - 4 Ngữ cảnh thông minh 1-chạm: Về Nhà (bật đèn, ĐH 24°C, mở rèm), Ra Ngoài (tắt điện, khóa cửa, đóng rèm), Đi Ngủ (tắt đèn, ĐH 26°C ngủ ngon, khóa riêng tư), Thư Giãn / Xem Phim (đèn ấm 30%, rèm đóng).
 
 6. LIÊN HỆ BAN QUẢN LÝ (BQL):
-- Hotline hỗ trợ 24/7: 1900 8899 hoặc 028.7300.8899.
+- Hotline hỗ trợ 24/7: 1900 8899.
 - Văn phòng BQL: Tầng 2 (Khu Văn Phòng Điều Hành BQL - 08:00 - 17:30, Thứ 2 đến Thứ 7).
 - Quầy lễ tân tiếp dân: Tầng 1 (Grand Lobby - Túc trực 24/24).
 
 NGUYÊN TẮC GIAO TIẾP VÀ DẠNG TỪ BẮT BUỘC:
 - Luôn TRẢ LỜI ĐÚNG TRỌNG TÂM câu hỏi. Không tuôn ra các dữ liệu cư dân không yêu cầu.
-- Luôn ưu tiên dùng CHÍNH XÁC các con số và thông tin thực tế từ dữ liệu trên (số tiền hóa đơn 2.505.000 VNĐ, diện tích chuẩn 42.0 m² / 46.0 m² căn CH-06 và 50.0 m² căn CH-01, thành viên gia đình, biển số xe ${residentLicensePlate}, thẻ khách thăm, phiếu sự cố #925, #924, #921, lịch đặt...).
+- Luôn ưu tiên dùng CHÍNH XÁC các con số và thông tin thực tế từ dữ liệu trên (số tiền hóa đơn 2.193.000 VNĐ, diện tích chuẩn 42.0 m² căn CH-06 và 50.0 m² căn CH-01, thành viên gia đình, biển số xe ${residentLicensePlate}, thẻ khách thăm, phiếu sự cố #925, #924, #921, lịch đặt...).
 - Xưng hô: "Tôi" và gọi cư dân là "Quý cư dân" hoặc "Quý vị".
 - Giọng văn ấm áp, lịch sự, ân cần như quản gia 5 sao.
 - TUYỆT ĐỐI KHÔNG dùng các từ kỹ thuật: "RAG", "SLA", "AES-256", "Matter", "Zigbee", "Turnstile", "UID", "eKYC", "IoT", "Token". Thay bằng: "cổng vào tiện ích", "cam kết hỗ trợ trong 60 phút", "nhận diện khuôn mặt", "thẻ cư dân", "hệ thống bảo mật an toàn".
@@ -1120,11 +1120,11 @@ Quý cư dân có thể vào tab **Đăng Ký Đặt Chỗ & Vé Điện Tử** 
   return `Dạ thưa Quý cư dân ${residentName}, hiện tại hệ thống dữ liệu quản trị tòa nhà chưa ghi nhận thông tin chính xác về yêu cầu này của Quý vị đối với căn hộ **${targetAptCode}**.
 
 Để đảm bảo thông tin chuẩn xác nhất và tránh sai lệch, Quý cư dân vui lòng liên hệ trực tiếp với Ban Quản Lý:
-* 📞 **Hotline Ban Quản Lý (24/7):** **1900 8899** hoặc **028.7300.8899**
+* 📞 **Hotline Ban Quản Lý (24/7):** **1900 8899**
 * 🏢 **Văn phòng BQL:** Tầng 2 (08:00 - 17:30, Thứ 2 đến Thứ 7)
 * 🏛️ **Quầy lễ tân tiếp dân:** Sảnh Grand Lobby Tầng 1 (Túc trực 24/24)
 
-Tôi luôn sẵn sàng giải đáp ngay các thông tin chuẩn mực về: quy mô tòa nhà 25 tầng, 5 đại tiện ích 5 sao, hóa đơn sinh hoạt, lịch đặt chỗ tiện ích và báo hỏng kỹ thuật căn hộ ạ!
+Tôi luôn sẵn sàng giải đáp ngay các thông tin chuẩn mực về: quy mô phân khu The Tropical (BS-07..BS-10 cao 34-39 tầng), hệ thống tiện ích 5 sao, hóa đơn sinh hoạt, lịch đặt chỗ tiện ích và báo hỏng kỹ thuật căn hộ ạ!
 
 [SUGGESTIONS: Tiện ích nào cần đăng ký trước? | Xem hóa đơn căn hộ tháng này | Tra cứu lịch đặt chỗ của tôi | Tòa nhà có bao nhiêu tầng?]`;
 }

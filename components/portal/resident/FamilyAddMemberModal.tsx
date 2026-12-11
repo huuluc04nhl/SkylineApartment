@@ -493,16 +493,16 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                       onChange={(e) => setDirectRelationship(e.target.value)}
                       className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white rounded-none focus:border-[#C5A880] outline-none"
                     >
-                      <option value="{t('Vợ / Chồng', 'Spouse')}">{t('Vợ / Chồng', 'Spouse')}</option>
-                      <option value="{t('Con ruột', 'Biological child')}">{t('Con ruột', 'Biological child')}</option>
-                      <option value="{t('Con nuôi', 'Adopted child')}">{t('Con nuôi', 'Adopted child')}</option>
-                      <option value="{t('Bố / Mẹ', 'Parents')} ruột">{t('Bố / Mẹ', 'Parents')} ruột</option>
-                      <option value="{t('Bố / Mẹ', 'Parents')} vợ / chồng">{t('Bố / Mẹ', 'Parents')} vợ / chồng</option>
-                      <option value="{t('Anh / Chị / Em', 'Siblings')} ruột">{t('Anh / Chị / Em', 'Siblings')} ruột</option>
-                      <option value="{t('Cháu ruột', 'Niece / Nephew')}">{t('Cháu ruột', 'Niece / Nephew')}</option>
-                      <option value="{t('Người thân khác', 'Other relative')}">{t('Người thân khác', 'Other relative')}</option>
-                      <option value="{t('Người giúp việc / Bảo mẫu', 'Housekeeper / Nanny')}">{t('Người giúp việc / Bảo mẫu', 'Housekeeper / Nanny')}</option>
-                      <option value="{t('Lái xe riêng', 'Private driver')}">{t('Lái xe riêng', 'Private driver')}</option>
+                      <option value="Vợ / Chồng">{t('Vợ / Chồng', 'Spouse')}</option>
+                      <option value="Con ruột">{t('Con ruột', 'Biological child')}</option>
+                      <option value="Con nuôi">{t('Con nuôi', 'Adopted child')}</option>
+                      <option value="Bố / Mẹ ruột">{t('Bố / Mẹ', 'Parents')} ruột</option>
+                      <option value="Bố / Mẹ vợ / chồng">{t('Bố / Mẹ', 'Parents')} vợ / chồng</option>
+                      <option value="Anh / Chị / Em ruột">{t('Anh / Chị / Em', 'Siblings')} ruột</option>
+                      <option value="Cháu ruột">{t('Cháu ruột', 'Niece / Nephew')}</option>
+                      <option value="Người thân khác">{t('Người thân khác', 'Other relative')}</option>
+                      <option value="Người giúp việc / Bảo mẫu">{t('Người giúp việc / Bảo mẫu', 'Housekeeper / Nanny')}</option>
+                      <option value="Lái xe riêng">{t('Lái xe riêng', 'Private driver')}</option>
                     </select>
                   </div>
 
@@ -532,9 +532,9 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                       onChange={(e) => setDirectResidenceType(e.target.value)}
                       className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white rounded-none focus:border-[#C5A880] outline-none"
                     >
-                      <option value="{t('Thường trú cùng chủ hộ', 'Permanent resident with owner')}">{t('Thường trú cùng chủ hộ', 'Permanent resident with owner')}</option>
-                      <option value="{t('Tạm trú dài hạn', 'Long-term temporary resident')}">{t('Tạm trú dài hạn', 'Long-term temporary resident')}</option>
-                      <option value="{t('Lưu trú có thời hạn', 'Fixed-term stay')}">{t('Lưu trú có thời hạn', 'Fixed-term stay')}</option>
+                      <option value="Thường trú cùng chủ hộ">{t('Thường trú cùng chủ hộ', 'Permanent resident with owner')}</option>
+                      <option value="Tạm trú dài hạn">{t('Tạm trú dài hạn', 'Long-term temporary resident')}</option>
+                      <option value="Lưu trú có thời hạn">{t('Lưu trú có thời hạn', 'Fixed-term stay')}</option>
                     </select>
                   </div>
 
@@ -545,11 +545,11 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                       onChange={(e) => setDirectRelationshipProof(e.target.value)}
                       className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white rounded-none focus:border-[#C5A880] outline-none"
                     >
-                      <option value="{t('Sổ Hộ Khẩu / Xác nhận CT07', 'Household Registry / CT07')}">{t('Sổ Hộ Khẩu / Xác nhận CT07', 'Household Registry / CT07')}</option>
-                      <option value="{t('Giấy chứng nhận kết hôn', 'Marriage Certificate')}">{t('Giấy chứng nhận kết hôn', 'Marriage Certificate')}</option>
-                      <option value="{t('Giấy khai sinh', 'Birth Certificate')}">{t('Giấy khai sinh', 'Birth Certificate')}</option>
-                      <option value="{t('Hợp đồng lao động bảo mẫu / lái xe', 'Labor Contract for Nanny / Driver')}">{t('Hợp đồng lao động bảo mẫu / lái xe', 'Labor Contract for Nanny / Driver')}</option>
-                      <option value="{t('Văn bản bảo lãnh của chủ hộ', 'Owner Sponsorship Letter')}">{t('Văn bản bảo lãnh của chủ hộ', 'Owner Sponsorship Letter')}</option>
+                      <option value="Sổ Hộ Khẩu / Xác nhận CT07">{t('Sổ Hộ Khẩu / Xác nhận CT07', 'Household Registry / CT07')}</option>
+                      <option value="Giấy chứng nhận kết hôn">{t('Giấy chứng nhận kết hôn', 'Marriage Certificate')}</option>
+                      <option value="Giấy khai sinh">{t('Giấy khai sinh', 'Birth Certificate')}</option>
+                      <option value="Hợp đồng lao động bảo mẫu / lái xe">{t('Hợp đồng lao động bảo mẫu / lái xe', 'Labor Contract for Nanny / Driver')}</option>
+                      <option value="Văn bản bảo lãnh của chủ hộ">{t('Văn bản bảo lãnh của chủ hộ', 'Owner Sponsorship Letter')}</option>
                     </select>
                   </div>
 
@@ -668,16 +668,16 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                       onChange={(e) => setNewRelationship(e.target.value)}
                       className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white rounded-none focus:border-[#C5A880] outline-none"
                     >
-                      <option value="{t('Vợ / Chồng', 'Spouse')}">{t('Vợ / Chồng', 'Spouse')}</option>
-                      <option value="{t('Con ruột', 'Biological child')}">{t('Con ruột', 'Biological child')}</option>
-                      <option value="{t('Con nuôi', 'Adopted child')}">{t('Con nuôi', 'Adopted child')}</option>
-                      <option value="{t('Bố / Mẹ', 'Parents')} ruột">{t('Bố / Mẹ', 'Parents')} ruột</option>
-                      <option value="{t('Bố / Mẹ', 'Parents')} vợ / chồng">{t('Bố / Mẹ', 'Parents')} vợ / chồng</option>
-                      <option value="{t('Anh / Chị / Em', 'Siblings')} ruột">{t('Anh / Chị / Em', 'Siblings')} ruột</option>
-                      <option value="{t('Cháu ruột', 'Niece / Nephew')}">{t('Cháu ruột', 'Niece / Nephew')}</option>
-                      <option value="{t('Người thân khác', 'Other relative')}">{t('Người thân khác', 'Other relative')}</option>
-                      <option value="{t('Người giúp việc / Bảo mẫu', 'Housekeeper / Nanny')}">{t('Người giúp việc / Bảo mẫu', 'Housekeeper / Nanny')}</option>
-                      <option value="{t('Lái xe riêng', 'Private driver')}">{t('Lái xe riêng', 'Private driver')}</option>
+                      <option value="Vợ / Chồng">{t('Vợ / Chồng', 'Spouse')}</option>
+                      <option value="Con ruột">{t('Con ruột', 'Biological child')}</option>
+                      <option value="Con nuôi">{t('Con nuôi', 'Adopted child')}</option>
+                      <option value="Bố / Mẹ ruột">{t('Bố / Mẹ', 'Parents')} ruột</option>
+                      <option value="Bố / Mẹ vợ / chồng">{t('Bố / Mẹ', 'Parents')} vợ / chồng</option>
+                      <option value="Anh / Chị / Em ruột">{t('Anh / Chị / Em', 'Siblings')} ruột</option>
+                      <option value="Cháu ruột">{t('Cháu ruột', 'Niece / Nephew')}</option>
+                      <option value="Người thân khác">{t('Người thân khác', 'Other relative')}</option>
+                      <option value="Người giúp việc / Bảo mẫu">{t('Người giúp việc / Bảo mẫu', 'Housekeeper / Nanny')}</option>
+                      <option value="Lái xe riêng">{t('Lái xe riêng', 'Private driver')}</option>
                     </select>
                   </div>
 
@@ -688,9 +688,9 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                       onChange={(e) => setNewResidenceType(e.target.value)}
                       className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white rounded-none focus:border-[#C5A880] outline-none"
                     >
-                      <option value="{t('Thường trú cùng chủ hộ', 'Permanent resident with owner')}">{t('Thường trú cùng chủ hộ', 'Permanent resident with owner')}</option>
-                      <option value="{t('Tạm trú dài hạn', 'Long-term temporary resident')}">{t('Tạm trú dài hạn', 'Long-term temporary resident')}</option>
-                      <option value="{t('Lưu trú có thời hạn', 'Fixed-term stay')}">{t('Lưu trú có thời hạn', 'Fixed-term stay')}</option>
+                      <option value="Thường trú cùng chủ hộ">{t('Thường trú cùng chủ hộ', 'Permanent resident with owner')}</option>
+                      <option value="Tạm trú dài hạn">{t('Tạm trú dài hạn', 'Long-term temporary resident')}</option>
+                      <option value="Lưu trú có thời hạn">{t('Lưu trú có thời hạn', 'Fixed-term stay')}</option>
                     </select>
                   </div>
 
@@ -701,11 +701,11 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                       onChange={(e) => setNewRelationshipProof(e.target.value)}
                       className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white rounded-none focus:border-[#C5A880] outline-none"
                     >
-                      <option value="{t('Sổ Hộ Khẩu / Xác nhận CT07', 'Household Registry / CT07')}">{t('Sổ Hộ Khẩu / Xác nhận CT07', 'Household Registry / CT07')}</option>
-                      <option value="{t('Giấy chứng nhận kết hôn', 'Marriage Certificate')}">{t('Giấy chứng nhận kết hôn', 'Marriage Certificate')}</option>
-                      <option value="{t('Giấy khai sinh', 'Birth Certificate')}">{t('Giấy khai sinh', 'Birth Certificate')}</option>
-                      <option value="{t('Hợp đồng lao động bảo mẫu / lái xe', 'Labor Contract for Nanny / Driver')}">{t('Hợp đồng lao động bảo mẫu / lái xe', 'Labor Contract for Nanny / Driver')}</option>
-                      <option value="{t('Văn bản bảo lãnh của chủ hộ', 'Owner Sponsorship Letter')}">{t('Văn bản bảo lãnh của chủ hộ', 'Owner Sponsorship Letter')}</option>
+                      <option value="Sổ Hộ Khẩu / Xác nhận CT07">{t('Sổ Hộ Khẩu / Xác nhận CT07', 'Household Registry / CT07')}</option>
+                      <option value="Giấy chứng nhận kết hôn">{t('Giấy chứng nhận kết hôn', 'Marriage Certificate')}</option>
+                      <option value="Giấy khai sinh">{t('Giấy khai sinh', 'Birth Certificate')}</option>
+                      <option value="Hợp đồng lao động bảo mẫu / lái xe">{t('Hợp đồng lao động bảo mẫu / lái xe', 'Labor Contract for Nanny / Driver')}</option>
+                      <option value="Văn bản bảo lãnh của chủ hộ">{t('Văn bản bảo lãnh của chủ hộ', 'Owner Sponsorship Letter')}</option>
                     </select>
                   </div>
 

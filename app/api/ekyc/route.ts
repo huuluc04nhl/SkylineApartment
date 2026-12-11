@@ -151,6 +151,7 @@ export async function POST(req: Request) {
         status: targetStatus,
         isSimulation: false,
         algorithm: serverBio.isSimulation ? 'MANUAL_BQL_VERIFICATION' : 'PERCEPTUAL_COSINE_SIMILARITY',
+        allowApartmentOverride: sessionRole === 'ADMIN',
       });
 
       // Synchronize apartment member face status
@@ -160,7 +161,7 @@ export async function POST(req: Request) {
           avatarUrl: avatarUrl,
           idCard: idCardNo,
         });
-        await updateEnrolledFaceStatusDb(effectiveUserId, targetStatus);
+        await updateEnrolledFaceStatusDb(effectiveUserId, targetStatus, resolvedApt);
       } catch (memErr) {
         console.warn('Sync member face status on submit error:', memErr);
       }

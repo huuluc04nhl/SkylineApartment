@@ -4,6 +4,7 @@ import { sanitizePostgrestValue } from '@/lib/server/postgrestSafe';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { findUserByIdentifierDb } from '@/lib/server/userDb';
 import { checkRateLimit, resetRateLimit, getClientIp } from '@/lib/server/rateLimit';
+import { normalizePhone, toLocalVnPhone } from '@/lib/server/phone';
 import { consumeFaceChallengeDb } from '@/lib/server/faceChallenge';
 import {
   DESCRIPTOR_MODEL,
@@ -43,13 +44,23 @@ async function findProfileByIdentifier(rawIdentifier: string) {
   }
 
   const cleanPhone = clean.replace(/[\s.-]/g, '');
-  const { data: byPhone, error: phoneErr } = await supabaseAdmin
-    .from('profiles')
-    .select('*')
-    .eq('phone', cleanPhone)
-    .maybeSingle();
-  if (phoneErr) throw new Error(`Lỗi truy vấn profiles: ${phoneErr.message}`);
-  if (byPhone) return byPhone;
+  const normalizedE164 = normalizePhone(cleanPhone);
+  const phoneCandidates = Array.from(
+    new Set(
+      [cleanPhone, normalizedE164, normalizedE164 ? toLocalVnPhone(normalizedE164) : null].filter(
+        Boolean
+      ) as string[]
+    )
+  );
+  for (const phoneVariant of phoneCandidates) {
+    const { data: byPhone, error: phoneErr } = await supabaseAdmin
+      .from('profiles')
+      .select('*')
+      .eq('phone', phoneVariant)
+      .maybeSingle();
+    if (phoneErr) throw new Error(`Lỗi truy vấn profiles: ${phoneErr.message}`);
+    if (byPhone) return byPhone;
+  }
 
   const { data: byLegacy, error: legacyErr } = await supabaseAdmin
     .from('profiles')

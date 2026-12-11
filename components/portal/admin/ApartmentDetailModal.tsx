@@ -137,7 +137,7 @@ export default function ApartmentDetailModal({
 
   // 1. BQL Duyệt Người Nhà
   const handleApproveMember = (memberId: string, memberName: string) => {
-    approveFamilyMemberByBql(unit.code, memberId, 'VinHomes Manager');
+    approveFamilyMemberByBql(unit.code, memberId, 'Ban Quản Lý Skyline');
     refreshMembers();
     onRefresh();
     showToast(`✓ Đã phê duyệt và kích hoạt quyền FaceID cho "${memberName}" thành công!`);
@@ -146,7 +146,7 @@ export default function ApartmentDetailModal({
   // 2. BQL Yêu Cầu Chụp Lại / Từ Chối
   const handleConfirmRejectMember = () => {
     if (!rejectingMember) return;
-    rejectFamilyMemberByBql(unit.code, rejectingMember.id, rejectReasonInput, 'VinHomes Manager');
+    rejectFamilyMemberByBql(unit.code, rejectingMember.id, rejectReasonInput, 'Ban Quản Lý Skyline');
     showToast(`✓ Đã gửi yêu cầu bổ sung hồ sơ tới "${rejectingMember.fullName}".`);
     setRejectingMember(null);
     refreshMembers();
@@ -568,7 +568,7 @@ export default function ApartmentDetailModal({
                         <button
                           type="button"
                           onClick={() => setIsConfirmingEvict(false)}
-                          className="px-3 py-1.5 bg-black/50 hover:bg-black text-gray-300 hover:text-white border border-gray-600 text-[11px] transition-colors"
+                          className="px-3 py-1.5 bg-black/50 hover:bg-[#0A0E14] text-gray-300 hover:text-white border border-gray-600 text-[11px] transition-colors"
                         >
                           {t('Hủy Bỏ', 'Cancel')}
                         </button>
@@ -690,7 +690,7 @@ export default function ApartmentDetailModal({
                                       type="button"
                                       onClick={() => {
                                         setRejectingMember(member);
-                                        setRejectReasonInput('VinHomes Manager tạm khóa / thu hồi quyền FaceID theo quy định');
+                                        setRejectReasonInput('Ban Quản Lý Skyline tạm khóa / thu hồi quyền FaceID theo quy định');
                                       }}
                                       className="px-2.5 py-1.5 bg-[#161B22] hover:bg-[#1E2631] text-amber-400 border border-amber-600/60 font-semibold text-xs rounded-none transition-colors cursor-pointer"
                                     >
@@ -1139,7 +1139,7 @@ export default function ApartmentDetailModal({
                     'Ảnh chụp CCCD bị mờ/lóa sáng, đề nghị quét lại rõ nét',
                     'Ảnh chân dung nghiêng/không khớp với thẻ CCCD',
                     'Chưa đủ giấy tờ chứng minh quan hệ cư trú theo quy định',
-                    'VinHomes Manager tạm khóa / thu hồi quyền FaceID theo quy định'
+                    'Ban Quản Lý Skyline tạm khóa / thu hồi quyền FaceID theo quy định'
                   ].map((preset, idx) => (
                     <button
                       key={idx}

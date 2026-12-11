@@ -59,6 +59,8 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
   const [isAptDetailOpen, setIsAptDetailOpen] = useState(false);
   const [pendingConfirmCount, setPendingConfirmCount] = useState(0);
   const [userFaceStatus, setUserFaceStatus] = useState<'NONE' | 'PENDING_OWNER' | 'PENDING' | 'ACTIVE'>('NONE');
+  const [communityFeed, setCommunityFeed] = useState(() => getCommunityPosts());
+  const [latestBillTotal, setLatestBillTotal] = useState<number>(2193000);
 
   const checkFaceStatuses = () => {
     const p = getEnrolledFaceProfile(currentUser.phone || currentUser.id || currentUser.username || '');
@@ -67,8 +69,6 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
       else if (p.status === 'PENDING_OWNER') setUserFaceStatus('PENDING_OWNER');
       else if (p.status === 'PENDING') setUserFaceStatus('PENDING');
       else setUserFaceStatus('NONE');
-    } else {
-      setUserFaceStatus('NONE');
     }
 
     if (isOwner) {
@@ -80,7 +80,7 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
           prof.userId !== currentUser.id && 
           prof.phone !== currentUser.phone
         ).length;
-        setPendingConfirmCount(count);
+        if (count > 0) setPendingConfirmCount(count);
       } catch (e) {
         console.warn('Lỗi tải số lượng yêu cầu e-KYC chờ duyệt:', e);
       }
@@ -89,9 +89,58 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
 
   useEffect(() => {
     checkFaceStatuses();
+    let active = true;
+    fetch('/api/user/face-enroll', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !Array.isArray(json?.profiles)) return;
+        const profiles = json.profiles as any[];
+        const own = profiles.find(
+          (pr) => pr.user_id === currentUser.id || pr.phone === currentUser.phone
+        ) || (!isOwner ? profiles[0] : null);
+        if (own) {
+          if (own.status === 'APPROVED' || own.status === 'ACTIVE') setUserFaceStatus('ACTIVE');
+          else if (own.status === 'PENDING_OWNER') setUserFaceStatus('PENDING_OWNER');
+          else if (own.status === 'PENDING') setUserFaceStatus('PENDING');
+        }
+        if (isOwner) {
+          const pendingCnt = profiles.filter(
+            (pr) =>
+              pr.status === 'PENDING_OWNER' &&
+              pr.user_id !== currentUser.id &&
+              pr.phone !== currentUser.phone
+          ).length;
+          setPendingConfirmCount(pendingCnt);
+        }
+      })
+      .catch(() => {});
+
+    void syncCommunityPostsFromApi().then((list) => {
+      if (active) setCommunityFeed(list);
+    });
+
+    if (aptCode && isOwner) {
+      fetch(`/api/billing?aptCode=${encodeURIComponent(aptCode)}`, { credentials: 'include' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (!active || !Array.isArray(json?.bills) || json.bills.length === 0) return;
+          const unpaid = json.bills.find((b: any) => b.status === 'Unpaid' || b.status === 'Overdue') || json.bills[0];
+          if (typeof unpaid?.total_amount === 'number') {
+            setLatestBillTotal(unpaid.total_amount);
+          }
+        })
+        .catch(() => {});
+    }
+
     const handleFaceUpdate = () => checkFaceStatuses();
+    const handleCommunityUpdate = () => setCommunityFeed(getCommunityPosts());
     window.addEventListener('skyline_faceid_enrolled', handleFaceUpdate);
-    return () => window.removeEventListener('skyline_faceid_enrolled', handleFaceUpdate);
+    window.addEventListener('skyline_community_updated', handleCommunityUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener('skyline_faceid_enrolled', handleFaceUpdate);
+      window.removeEventListener('skyline_community_updated', handleCommunityUpdate);
+    };
   }, [aptCode, isOwner, currentUser]);
 
   useEffect(() => {
@@ -171,7 +220,7 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
                 {userFaceStatus === 'PENDING' && (
                   <div className="h-8 flex items-center gap-1.5 px-2.5 bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 text-[11px] font-mono font-medium shadow-sm animate-pulse">
                     <Clock className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>{t('FaceID: Chờ VinHomes Manager Phê Duyệt')}</span>
+                    <span>{t('FaceID: Chờ Ban Quản Lý Skyline Phê Duyệt')}</span>
                   </div>
                 )}
                 {userFaceStatus === 'NONE' && (
@@ -229,7 +278,7 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
                 {isEn ? `${pendingConfirmCount} FaceID profiles awaiting confirmation` : `Có ${pendingConfirmCount} hồ sơ FaceID cần xác nhận`}
               </div>
               <p className="text-xs text-gray-300 mt-0.5">
-                {t('Người nhà đã quét FaceID. Vui lòng xác nhận bảo lãnh để gửi VinHomes Manager duyệt.')}
+                {t('Người nhà đã quét FaceID. Vui lòng xác nhận bảo lãnh để gửi Ban Quản Lý Skyline duyệt.')}
               </p>
             </div>
           </div>
@@ -530,7 +579,9 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
                 </div>
                 <div className="font-serif text-sm font-bold text-white group-hover:text-emerald-400 flex items-center justify-between">
                   <span>{t('Hóa Đơn Dịch Vụ')}</span>
-                  <span className="text-[10px] font-mono bg-emerald-950 text-emerald-300 px-1.5 py-0.5 border border-emerald-500">{isEn ? '2,465,000 VND' : '2.465.000 đ'}</span>
+                  <span className="text-[10px] font-mono bg-emerald-950 text-emerald-300 px-1.5 py-0.5 border border-emerald-500">
+                    {isEn ? `${latestBillTotal.toLocaleString('en-US')} VND` : `${latestBillTotal.toLocaleString('vi-VN')} đ`}
+                  </span>
                 </div>
                 <p className="text-[11px] text-gray-400">
                   {t('Thanh toán tiền điện, nước và phí quản lý.')}
@@ -600,16 +651,24 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
             </div>
 
             <div className="space-y-3">
-              {getCommunityPosts().map((post) => (
-                <div key={post.id} className="p-3.5 bg-[#161B22] border border-[#222B35] space-y-1.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-white text-xs">{t(post.authorName)}</span>
-                    <span className="text-[10px] text-gray-400 font-mono">{t(post.createdAt)}</span>
-                  </div>
-                  <h4 className="font-semibold text-gray-200">{t(post.title)}</h4>
-                  <p className="text-gray-400 text-[11px] font-light leading-relaxed">{t(post.content)}</p>
+              {communityFeed.length === 0 ? (
+                <div className="p-4 bg-[#161B22] border border-[#222B35] text-xs text-gray-400 text-center">
+                  {t('Chưa có thông báo mới từ Ban Quản Lý.')}
                 </div>
-              ))}
+              ) : (
+                communityFeed.slice(0, 4).map((post) => (
+                  <div key={post.id} className="p-3.5 bg-[#161B22] border border-[#222B35] space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-white text-xs">{t(post.authorName)}</span>
+                      <span className="text-[10px] text-gray-400 font-mono">
+                        {post.createdAt ? new Date(post.createdAt).toLocaleDateString('vi-VN') : ''}
+                      </span>
+                    </div>
+                    <h4 className="font-semibold text-gray-200">{t(post.title)}</h4>
+                    <p className="text-gray-400 text-[11px] font-light leading-relaxed line-clamp-2">{t(post.content)}</p>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>

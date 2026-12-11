@@ -200,7 +200,7 @@ export async function POST(req: Request) {
           technicianId: String(body.technicianId),
           scheduledTime: body.scheduledTime,
           autoDispatched: Boolean(body.autoDispatched),
-          aiDispatchReason: body.aiDispatchReason,
+          aiDispatchReason: body.aiDispatchReason || body.aiReason,
           ...actor,
         });
         return NextResponse.json({
@@ -250,9 +250,11 @@ export async function POST(req: Request) {
       }
 
       if (mappedAction === 'CONFIRM_RESOLUTION') {
+        const parsedRating =
+          body.rating !== undefined ? Math.min(5, Math.max(1, Math.round(Number(body.rating) || 5))) : (existing.rating ?? 5);
         const now = new Date().toISOString();
         const updated = await updateTicketDb(existing.id, {
-          rating: body.rating ?? existing.rating ?? 5,
+          rating: parsedRating,
           resident_feedback: body.resident_feedback ?? body.feedback ?? existing.resident_feedback ?? null,
           rated_at: now,
         });
@@ -413,11 +415,12 @@ export async function PUT(req: Request) {
     const guard = await requireAuth(['ADMIN', 'TECHNICIAN', 'OWNER', 'TENANT']);
     if (!guard.ok) return guard.response;
 
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const {
       id,
       status,
       admin_reply,
+      ai_reply,
       assigned_technician_id,
       assigned_technician,
       rating,
@@ -434,7 +437,11 @@ export async function PUT(req: Request) {
     }
 
     const isResident = guard.session.role === 'OWNER' || guard.session.role === 'TENANT';
-    if (isResident && existing.apt_code !== guard.session.apartment_code) {
+    if (
+      isResident &&
+      (existing.apt_code || '').trim().toUpperCase() !==
+        (guard.session.apartment_code || '__NONE__').trim().toUpperCase()
+    ) {
       return NextResponse.json({ success: false, message: 'Không tìm thấy phiếu yêu cầu' }, { status: 404 });
     }
 
@@ -515,7 +522,7 @@ export async function PUT(req: Request) {
         patch.admin_reply = admin_reply;
         if (!existing.admin_replied_at) {
           patch.admin_replied_at = now;
-          patch.admin_replied_by = actor.actorName || 'VinHomes Manager';
+          patch.admin_replied_by = actor.actorName || 'Ban Quản Lý Skyline';
         }
         const shouldCloseInquiry = replyDecision.nextStatus !== existing.status;
         if (shouldCloseInquiry) {
@@ -531,6 +538,10 @@ export async function PUT(req: Request) {
           note: String(admin_reply),
         };
       }
+      if (ai_reply !== undefined) {
+        patch.ai_reply = String(ai_reply);
+        patch.ai_replied_at = new Date().toISOString();
+      }
       if (assigned_technician !== undefined) patch.assigned_technician_name = assigned_technician;
     } else if (guard.session.role === 'TECHNICIAN') {
       if (!ctx.isAssignedTechnician) {
@@ -539,6 +550,10 @@ export async function PUT(req: Request) {
     } else {
       // Cư dân chỉ được đánh giá/gửi feedback cho phiếu căn hộ mình
       if (rating !== undefined) {
+        const numRating = Math.round(Number(rating));
+        if (!Number.isFinite(numRating) || numRating < 1 || numRating > 5) {
+          return NextResponse.json({ success: false, message: 'Điểm đánh giá phải từ 1 đến 5 sao.' }, { status: 400 });
+        }
         const confirmDecision = evaluateTicketTransition('CONFIRM_RESOLUTION', ctx);
         if (!confirmDecision.allowed) {
           return NextResponse.json(
@@ -546,7 +561,7 @@ export async function PUT(req: Request) {
             { status: confirmDecision.httpStatus || 409 }
           );
         }
-        patch.rating = rating;
+        patch.rating = numRating;
         patch.rated_at = new Date().toISOString();
         eventToLog = {
           ticketId: existing.id,

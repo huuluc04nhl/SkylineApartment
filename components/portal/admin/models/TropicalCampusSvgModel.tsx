@@ -236,6 +236,11 @@ export default function TropicalCampusSvgModel({
             viewBox="0 0 453 330"
             className="w-full h-full max-h-full object-contain filter drop-shadow-2xl"
           >
+            <defs>
+              <filter id="goldBlockGlow" x="-30%" y="-30%" width="160%" height="160%">
+                <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor="#F59E0B" floodOpacity="0.55" />
+              </filter>
+            </defs>
             {/* 1. ẢNH GỐC BẢN VẼ MẶT BẰNG THE TROPICAL CHUẨN THIẾT KẾ CĐT */}
             <image
               href="/masterplan/the-tropical-masterplan.png"
@@ -457,14 +462,14 @@ export default function TropicalCampusSvgModel({
                   title={`${item.name} - ${t('Bấm để xem vị trí trên bản đồ', 'Click to view location on map')}`}
                 >
                   <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                    <span className={`w-4.5 h-4.5 sm:w-5 sm:h-5 rounded-full font-mono text-[9px] font-bold flex items-center justify-center shrink-0 ${
+                    <span className={`w-5 h-5 rounded-full font-mono text-[9px] font-bold flex items-center justify-center shrink-0 ${
                       isSelected
                         ? 'bg-[#F59E0B] text-black ring-1 ring-white'
                         : isHovered
                         ? 'bg-[#C5A880] text-black'
                         : item.isGoldBadge
                         ? 'bg-[#F59E0B] text-black font-bold'
-                        : 'bg-black text-white border border-gray-600'
+                        : 'bg-[#0A0E14] text-white border border-gray-600'
                     }`}>
                       {item.displayNumber || item.id}
                     </span>
@@ -473,7 +478,7 @@ export default function TropicalCampusSvgModel({
                     </span>
                   </div>
                   <span className="text-[9.5px] sm:text-[10px] font-mono text-cyan-300/80 shrink-0 ml-1">
-                    {item.distance.replace('Cách BS-07: ', '').replace('Liền kề BS-07 ', '')}
+                    {item.distance.replace(/Cách BS-0?7:\s*/, '').replace(/Liền kề BS-0?7\s*/, 'Liền kề ')}
                   </span>
                 </div>
               );
@@ -501,14 +506,14 @@ export default function TropicalCampusSvgModel({
                   title={`${item.name} - ${t('Bấm để xem vị trí trên bản đồ', 'Click to view location on map')}`}
                 >
                   <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                    <span className={`w-4.5 h-4.5 sm:w-5 sm:h-5 rounded-full font-mono text-[9px] font-bold flex items-center justify-center shrink-0 ${
+                    <span className={`w-5 h-5 rounded-full font-mono text-[9px] font-bold flex items-center justify-center shrink-0 ${
                       isSelected
                         ? 'bg-[#F59E0B] text-black ring-1 ring-white'
                         : isHovered
                         ? 'bg-[#C5A880] text-black'
                         : item.isGoldBadge
                         ? 'bg-[#F59E0B] text-black font-bold'
-                        : 'bg-black text-white border border-gray-600'
+                        : 'bg-[#0A0E14] text-white border border-gray-600'
                     }`}>
                       {item.displayNumber || item.id}
                     </span>
@@ -517,7 +522,7 @@ export default function TropicalCampusSvgModel({
                     </span>
                   </div>
                   <span className="text-[9.5px] sm:text-[10px] font-mono text-cyan-300/80 shrink-0 ml-1">
-                    {item.distance.replace('Cách BS-07: ', '')}
+                    {item.distance.replace(/Cách BS-0?7:\s*/, '')}
                   </span>
                 </div>
               );

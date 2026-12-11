@@ -540,7 +540,11 @@ export function createResidentBooking(params: {
     fetch('/api/resident-services', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newBooking),
+      credentials: 'include',
+      body: JSON.stringify({
+        ...newBooking,
+        packageId: pkg.id,
+      }),
     }).catch((err) => console.error('Lỗi lưu đặt dịch vụ lên Supabase:', err));
   }
 
@@ -588,6 +592,7 @@ export function cancelResidentBooking(bookingId: string): boolean {
       fetch('/api/resident-services', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ id: bookingId, status: 'CANCELLED' }),
       }).catch((err) => console.error('Lỗi hủy dịch vụ trên Supabase:', err));
     }

@@ -92,6 +92,33 @@ export async function POST(req: Request) {
     const serverTotalPrice = unitPrice * quantity;
     const residentName = guard.session.profile.fullname || guard.session.profile.full_name || 'Cư Dân Skyline';
 
+    // Chặn IDOR ghi đè đơn dịch vụ của căn hộ khác
+    const { data: existingOrder } = await supabaseAdmin
+      .from('resident_service_bookings')
+      .select('id, apt_code, status')
+      .eq('id', bookingId)
+      .maybeSingle();
+    if (existingOrder) {
+      if (
+        guard.session.role !== 'ADMIN' &&
+        String(existingOrder.apt_code || '').trim().toUpperCase() !== aptCode
+      ) {
+        return NextResponse.json(
+          { success: false, message: 'Không có quyền chỉnh sửa đơn dịch vụ của căn hộ khác.' },
+          { status: 403 }
+        );
+      }
+      if (
+        guard.session.role !== 'ADMIN' &&
+        (existingOrder.status === 'IN_PROGRESS' || existingOrder.status === 'COMPLETED')
+      ) {
+        return NextResponse.json(
+          { success: false, message: 'Đơn dịch vụ đang thực hiện hoặc đã hoàn tất, không thể ghi đè.' },
+          { status: 409 }
+        );
+      }
+    }
+
     const { data, error } = await supabaseAdmin
       .from('resident_service_bookings')
       .upsert({
@@ -152,6 +179,11 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ success: false, message: 'Thiếu id hoặc status.' }, { status: 400 });
     }
 
+    const ALLOWED_SERVICE_STATUSES = ['PENDING', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
+    if (!ALLOWED_SERVICE_STATUSES.includes(requestedStatus)) {
+      return NextResponse.json({ success: false, message: 'Trạng thái đơn dịch vụ không hợp lệ.' }, { status: 400 });
+    }
+
     const isAdmin = guard.session.role === 'ADMIN';
     if (!isAdmin && requestedStatus !== 'CANCELLED') {
       return NextResponse.json(
@@ -170,14 +202,46 @@ export async function PATCH(req: Request) {
       if (!residentApt) {
         return NextResponse.json({ success: false, message: 'Tài khoản chưa gán căn hộ.' }, { status: 403 });
       }
-      query = query.ilike('apt_code', residentApt);
+      query = query.ilike('apt_code', residentApt).in('status', ['PENDING', 'CONFIRMED']);
     }
 
     const { data, error } = await query.select('*').maybeSingle();
     if (error) throw new Error(`Supabase resident_service_bookings update error: ${error.message}`);
     if (!data) {
-      return NextResponse.json({ success: false, message: 'Không tìm thấy đơn dịch vụ hợp lệ.' }, { status: 404 });
+      return NextResponse.json({ success: false, message: 'Không tìm thấy đơn dịch vụ hợp lệ hoặc đơn không thể hủy.' }, { status: 404 });
     }
+
+    // Nếu hủy đơn từng cộng gộp vào hóa đơn chưa thanh toán -> tự động trừ lại khỏi bill_details & bills
+    if (requestedStatus === 'CANCELLED' && data.booking_code && data.apt_code) {
+      try {
+        const { data: openBills } = await supabaseAdmin
+          .from('bills')
+          .select('id, total_amount')
+          .ilike('apartment_code', data.apt_code.trim())
+          .in('status', ['Unpaid', 'Draft', 'Partial']);
+        for (const bill of openBills || []) {
+          const { data: matchedLines } = await supabaseAdmin
+            .from('bill_details')
+            .select('id, total_line_amount')
+            .eq('bill_id', bill.id)
+            .ilike('service_name', `%(${data.booking_code})%`);
+          if (matchedLines && matchedLines.length > 0) {
+            const refund = matchedLines.reduce((s, l) => s + Number(l.total_line_amount || 0), 0);
+            await supabaseAdmin
+              .from('bill_details')
+              .delete()
+              .in('id', matchedLines.map((l) => l.id));
+            await supabaseAdmin
+              .from('bills')
+              .update({ total_amount: Math.max(0, Number(bill.total_amount || 0) - refund) })
+              .eq('id', bill.id);
+          }
+        }
+      } catch (refundErr) {
+        console.warn('Refund cancelled service charge error:', refundErr);
+      }
+    }
+
     return NextResponse.json({ success: true, booking: data });
   } catch (error: unknown) {
     return NextResponse.json({ success: false, message: (error instanceof Error ? error.message : String(error)) }, { status: 500 });

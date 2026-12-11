@@ -9,6 +9,7 @@ import {
   getSmsProvider,
 } from '@/lib/server/sms';
 import { findUserByIdentifierDb } from '@/lib/server/userDb';
+import { checkRateLimit, getClientIp } from '@/lib/server/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +18,15 @@ const MAX_OTP_ATTEMPTS = 5;
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const ipAllowed = await checkRateLimit(`otp_verify_ip:${ip}`, 30, 900);
+    if (!ipAllowed) {
+      return NextResponse.json(
+        { success: false, message: 'Quá nhiều lần thử xác thực OTP. Vui lòng thử lại sau ít phút.' },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
     const rawPhone = typeof body?.phone === 'string' ? body.phone.trim() : '';
     const code = typeof body?.code === 'string' ? body.code.trim() : '';

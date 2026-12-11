@@ -83,6 +83,7 @@ import type { SkylineUserInfo } from '@/lib/skylineApiClient';
 import type { FamilyModalContext } from './familyMembersTypes';
 export interface FamilyMemberItem {
   id: string;
+  userId?: string;
   fullName: string;
   phone: string;
   email?: string;
@@ -574,7 +575,7 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
       const roleLabel = `Người Nhà (Căn ${aptCode}) - Bảo lãnh bởi Chủ Hộ: ${ownerName}`;
 
       const payload = {
-        userId: ekycTargetMember.id || ekycTargetMember.phone,
+        userId: ekycTargetMember.userId || ekycTargetMember.id || ekycTargetMember.phone,
         fullName: ekycFullName.trim(),
         roleLabel,
         apartmentCode: aptCode,
@@ -592,22 +593,24 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
         algorithm: bioAlgorithm,
       };
 
-      // 1. Submit to local e-KYC Store
-      submitEkycRequest(payload);
-
-      // 2. Submit to Server API
-      try {
-        await fetch('/api/ekyc', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'SUBMIT',
-            ...payload,
-          }),
-        });
-      } catch (apiErr) {
-        console.warn('API ekyc submit error:', apiErr);
+      // 1. Submit to Server API first and check res.ok
+      const apiRes = await fetch('/api/ekyc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'SUBMIT',
+          ...payload,
+        }),
+      });
+      const apiJson = await apiRes.json().catch(() => ({}));
+      if (!apiRes.ok) {
+        setEkycModalError(apiJson?.message || 'Lỗi gửi hồ sơ e-KYC lên máy chủ.');
+        return;
       }
+
+      // 2. Sync to local e-KYC Store
+      submitEkycRequest(payload);
 
       // 3. Update local state
       setMembers((prev) =>
@@ -1081,9 +1084,9 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
       {/* Official 4-Step FaceID Biometric Enrollment Modal for Family Member */}
       {faceEnrollTarget && (
         <FaceEnrollModal
-          isOpen={!!faceEnrollTarget}
+          isOpen={Boolean(faceEnrollTarget)}
           onClose={() => setfaceEnrollTarget(null)}
-          userId={faceEnrollTarget.phone || faceEnrollTarget.id || faceEnrollTarget.username || faceEnrollTarget.fullName}
+          userId={faceEnrollTarget.userId || faceEnrollTarget.id || faceEnrollTarget.phone || faceEnrollTarget.username || ''}
           fullName={faceEnrollTarget.fullName}
           apartmentCode={aptCode}
           phone={faceEnrollTarget.phone || ''}
@@ -1116,39 +1119,6 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
 
       {/* MODAL: CHỦ HỘ KIỂM TRA 4 MẪU FACEID CỦA NGƯỜI NHÀ VÀ XÁC NHẬN GỬI BQL */}
       <FamilyFaceReviewModal ctx={modalCtx} />
-      {/* =================================================================== */}
-      {/* MODAL: QUÉT CCCD TỰ ĐỘNG CHO NGƯỜI NHÀ (TESSERACT OCR)              */}
-      {/* =================================================================== */}
-      <CccdOcrScannerModal
-        isOpen={isMemberOcrModalOpen}
-        onClose={() => setIsMemberOcrModalOpen(false)}
-        onApplyOcrData={handleApplyMemberOcrData}
-        initialFrontImage={ekycFrontImage}
-        initialBackImage={ekycBackImage}
-      />
-
-      {/* =================================================================== */}
-      {/* MODAL: SINH TRẮC HỌC FACEID 4 BƯỚC CHO THÀNH VIÊN                   */}
-      {/* =================================================================== */}
-      {faceEnrollTarget && (
-        <FaceEnrollModal
-          isOpen={Boolean(faceEnrollTarget)}
-          onClose={() => setfaceEnrollTarget(null)}
-          userId={faceEnrollTarget.phone || faceEnrollTarget.id || faceEnrollTarget.username || ''}
-          fullName={faceEnrollTarget.fullName || ''}
-          apartmentCode={aptCode}
-          phone={faceEnrollTarget.phone || ''}
-          email={faceEnrollTarget.email || ''}
-          isFamilyMemberSelfEnroll={faceEnrollTarget.id !== currentUser.id && faceEnrollTarget.phone !== currentUser.phone}
-          submittedByRole={currentUser.role}
-          onEnrollSuccess={(profile) => {
-            setActionSuccess(`✓ Đã thu thập và lưu thành công 4 mẫu FaceID cho "${faceEnrollTarget.fullName}"!`);
-            setTimeout(() => setActionSuccess(null), 5000);
-            setfaceEnrollTarget(null);
-            fetchMembers();
-          }}
-        />
-      )}
 
       {/* Confirm Clear Cache Modal */}
       <ConfirmDeleteModal

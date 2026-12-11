@@ -305,7 +305,7 @@ export default function MacroCitySvgModel({
                       width="130"
                       height="22"
                       rx="3"
-                      fill={isCore ? '#F59E0B' : isHighlighted ? '#1E293B' : '#0B111A/90'}
+                      fill={isCore ? '#F59E0B' : isHighlighted ? '#1E293B' : 'rgba(11, 17, 26, 0.9)'}
                       stroke={isCore ? '#FFFFFF' : isHighlighted ? lm.color : '#334155'}
                       strokeWidth={isHighlighted ? 1.5 : 1}
                       className="transition-all group-hover:brightness-125"

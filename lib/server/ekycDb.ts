@@ -78,25 +78,59 @@ export async function submitEkycRequestDb(data: {
   status?: EkycStatus;
   isSimulation?: boolean;
   algorithm?: string;
+  allowApartmentOverride?: boolean;
 }): Promise<EkycRequest> {
   const existing = await getEkycForUserDb(data.userId || data.phone);
+  if (
+    existing &&
+    !data.allowApartmentOverride &&
+    existing.apartmentCode.trim().toUpperCase() !== data.apartmentCode.trim().toUpperCase()
+  ) {
+    throw new EkycRpcError(
+      403,
+      'Không có quyền ghi đè hồ sơ e-KYC của cư dân thuộc căn hộ khác.'
+    );
+  }
   const id = existing?.id || `EKYC-${Date.now()}`;
+
+  // Resolve valid users.id if userId is an auth UUID or member ID so FK on ekyc_submissions(user_id) never fails
+  let resolvedUserId = data.userId;
+  try {
+    const safeUid = sanitizePostgrestValue(data.userId || '');
+    const safePhone = sanitizePostgrestValue(data.phone || '');
+    if (safeUid || safePhone) {
+      const conds: string[] = [];
+      if (safeUid) conds.push(`id.eq.${safeUid}`);
+      if (safePhone) conds.push(`phone.eq.${safePhone}`);
+      const { data: uRow } = await supabaseAdmin
+        .from('users')
+        .select('id')
+        .or(conds.join(','))
+        .limit(1)
+        .maybeSingle();
+      if (uRow?.id) {
+        resolvedUserId = uRow.id;
+      }
+    }
+  } catch {
+    // Fallback to data.userId (important for unit/integration mocks)
+  }
 
   const { data: saved, error } = await supabaseAdmin
     .from('ekyc_submissions')
     .upsert({
       id,
-      user_id: data.userId,
+      user_id: resolvedUserId,
       full_name: data.fullName,
       role_label: data.roleLabel,
       apartment_code: data.apartmentCode,
       phone: data.phone,
       email: data.email ?? null,
       id_card_no: data.idCardNo,
-      id_date: data.idDate ?? null,
-      id_place: data.idPlace ?? null,
-      dob: data.dob ?? null,
-      pob: data.pob ?? null,
+      id_date: data.idDate || null,
+      id_place: data.idPlace || null,
+      dob: data.dob || null,
+      pob: data.pob || null,
       face_score: data.faceScore ?? 0,
       avatar_url: data.avatarUrl,
       id_card_front_url: data.idCardFrontUrl ?? null,
@@ -206,13 +240,18 @@ export async function revokeEkycRequestDb(
 
 export async function updateEnrolledFaceStatusDb(
   userIdOrPhone: string,
-  status: 'ACTIVE' | 'APPROVED' | 'PENDING' | 'PENDING_OWNER' | 'REVOKED'
+  status: 'ACTIVE' | 'APPROVED' | 'PENDING' | 'PENDING_OWNER' | 'REVOKED',
+  apartmentCode?: string
 ): Promise<void> {
   const clean = sanitizePostgrestValue(userIdOrPhone);
   if (!clean) return;
   const dbStatus = status === 'ACTIVE' ? 'APPROVED' : status;
-  await supabaseAdmin
+  let query = supabaseAdmin
     .from('face_enrollments')
     .update({ status: dbStatus })
     .or(`user_id.eq.${clean},phone.eq.${clean}`);
+  if (apartmentCode && apartmentCode.trim()) {
+    query = query.ilike('apartment_code', apartmentCode.trim());
+  }
+  await query;
 }

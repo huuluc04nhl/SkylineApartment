@@ -4,7 +4,7 @@ import { getAuthenticatedUser } from '@/lib/server/auth';
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const { old_password, password, confirm_password } = body;
 
     if (!old_password || typeof old_password !== 'string' || !old_password.trim()) {
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
       );
     }
 
-    if (confirm_password && password !== confirm_password) {
+    if (confirm_password !== undefined && password !== confirm_password) {
       return NextResponse.json(
         { success: false, message: 'Mật khẩu xác nhận không khớp với mật khẩu mới.' },
         { status: 400 }

@@ -14,16 +14,22 @@ export default function TowerCollectionSummaryCard({ bills, onSelectTower }: Tow
   const { t, isEn } = useLanguage();
 
   const towers = [
-    { code: 'BS-07', name: 'The Oasis', totalFloors: 25 },
-    { code: 'BS-08', name: 'The Tropical', totalFloors: 30 },
-    { code: 'BS-09', name: 'The Sunset', totalFloors: 28 },
-    { code: 'BS-10', name: 'The Horizon', totalFloors: 32 },
+    { code: 'BS-07', name: 'The Tropical BS-07', totalFloors: 34 },
+    { code: 'BS-08', name: 'The Tropical BS-08', totalFloors: 39 },
+    { code: 'BS-09', name: 'The Tropical BS-09', totalFloors: 34 },
+    { code: 'BS-10', name: 'The Tropical BS-10', totalFloors: 34 },
   ];
 
+  const publishedBills = bills.filter(b => b.status !== 'Draft');
+
   const towerStats = towers.map(tower => {
-    const towerBills = bills.filter(
-      b => b.apt_code.startsWith(tower.code)
-    );
+    const towerBills = publishedBills.filter(b => {
+      const code = String(b.apt_code || (b as any).apartment_code || '').toUpperCase();
+      if (code.startsWith(tower.code)) return true;
+      // Căn hộ mã chuẩn không tiền tố tòa (VD: CH-06, 12A06) thuộc BS-07
+      if (tower.code === 'BS-07' && !/^BS-\d{2}/i.test(code)) return true;
+      return false;
+    });
     const totalBilled = towerBills.reduce((s, b) => s + b.total_amount, 0);
     const paidBills = towerBills.filter(b => b.status === 'Paid');
     const totalCollected = paidBills.reduce((s, b) => s + b.total_amount, 0);

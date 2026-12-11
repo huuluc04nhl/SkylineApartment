@@ -38,6 +38,7 @@ import {
   ServiceBooking, 
   ServiceCategory, 
   getResidentBookings, 
+  syncResidentBookingsFromDb,
   createResidentBooking, 
   cancelResidentBooking 
 } from '@/lib/residentServiceStore';
@@ -76,7 +77,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
     d.setDate(d.getDate() + 1);
     return d.toISOString().split('T')[0];
   });
-  const [scheduledTimeSlot, setScheduledTimeSlot] = useState<string>('09:00 - 10:30');
+  const [scheduledTimeSlot, setScheduledTimeSlot] = useState<string>('08:00 - 09:30');
   const [notes, setNotes] = useState<string>('');
   const [paymentChoice, setPaymentChoice] = useState<'ADD_TO_BILL' | 'PAY_NOW'>('ADD_TO_BILL');
   const [bookingSuccessMsg, setBookingSuccessMsg] = useState<string | null>(null);
@@ -89,6 +90,11 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
 
   useEffect(() => {
     refreshBookings();
+    if (aptCode) {
+      syncResidentBookingsFromDb(aptCode)
+        .then((list) => setBookings(list))
+        .catch(() => {});
+    }
     const handleUpdate = () => refreshBookings();
     window.addEventListener('skyline_services_updated', handleUpdate);
     return () => window.removeEventListener('skyline_services_updated', handleUpdate);
@@ -215,7 +221,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
           >
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden sm:inline">{isEn ? 'Services Catalog' : 'Danh Mục Dịch Vụ'}</span>
-            <span className="sm:hidden truncate">{isEn ? 'Services' : 'Dịch Vụ'}</span> <span>(7)</span>
+            <span className="sm:hidden truncate">{isEn ? 'Services' : 'Dịch Vụ'}</span> <span>({servicesCatalog.length})</span>
           </button>
 
           <button

@@ -25,9 +25,9 @@ function decodeQrFromBase64(base64Data: string): string | null {
     if (!decoded || !decoded.data) return null;
 
     // 1. Scan tight top-right quadrant (where the CCCD QR code is located)
-    const cropX = Math.round(decoded.width * 0.50);
-    const cropW = Math.round(decoded.width * 0.50);
-    const cropH = Math.round(decoded.height * 0.50);
+    const cropX = Math.floor(decoded.width * 0.5);
+    const cropW = Math.max(1, decoded.width - cropX);
+    const cropH = Math.max(1, Math.floor(decoded.height * 0.5));
 
     const cropped = new Uint8ClampedArray(cropW * cropH * 4);
     for (let y = 0; y < cropH; y++) {
@@ -67,10 +67,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
-    const { frontImage, backImage } = body;
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json(
+        { success: false, error: 'Payload JSON không hợp lệ.' },
+        { status: 400 }
+      );
+    }
+    const { frontImage, backImage } = body as { frontImage?: string; backImage?: string };
 
-    if (!frontImage) {
+    if (!frontImage || typeof frontImage !== 'string') {
       return NextResponse.json(
         { success: false, error: 'Thiếu ảnh mặt trước thẻ CCCD.' },
         { status: 400 }
@@ -114,55 +120,59 @@ export async function POST(req: NextRequest) {
 
     // 3. Fallback: Nhận diện chữ trực tiếp trên ảnh thẻ qua OCR dự phòng
     try {
-      let worker;
+      let worker: Awaited<ReturnType<typeof createWorker>> | undefined;
       const workerOpts = { cachePath: '/tmp' };
       try {
-        worker = await createWorker(['vie', 'eng'], 1, workerOpts);
-      } catch {
-        worker = await createWorker('eng', 1, workerOpts);
-      }
-
-      let parsedFront: any = {};
-      let frontConfidence = 90;
-      const frontBuf = cleanBase64(frontImage);
-      if (frontBuf) {
-        const frontRet = await worker.recognize(frontBuf);
-        parsedFront = parseCccdText(frontRet.data.text, false);
-        frontConfidence = frontRet.data.confidence || 90;
-      }
-
-      let parsedBack: any = {};
-      let backConfidence = 90;
-      if (backImage) {
-        const backBuf = cleanBase64(backImage);
-        if (backBuf) {
-          const backRet = await worker.recognize(backBuf);
-          parsedBack = parseCccdText(backRet.data.text, true);
-          backConfidence = backRet.data.confidence || 90;
+        try {
+          worker = await createWorker(['vie', 'eng'], 1, workerOpts);
+        } catch {
+          worker = await createWorker('eng', 1, workerOpts);
         }
-      }
 
-      await worker.terminate();
+        let parsedFront: any = {};
+        let frontConfidence = 90;
+        const frontBuf = cleanBase64(frontImage);
+        if (frontBuf) {
+          const frontRet = await worker.recognize(frontBuf);
+          parsedFront = parseCccdText(frontRet.data.text, false);
+          frontConfidence = frontRet.data.confidence || 90;
+        }
 
-      const merged = {
-        idNumber: (parsedFront.idNumber || parsedBack.idNumber || '').replace(/\D/g, '').slice(0, 12),
-        fullName: (parsedFront.fullName || parsedBack.fullName || '').toUpperCase().trim(),
-        dob: parsedFront.dob || parsedBack.dob || '',
-        gender: (parsedFront.gender || parsedBack.gender || '1') as '1' | '0',
-        pob: parsedFront.pob || '',
-        residence: parsedFront.residence || parsedFront.pob || '',
-        province: parsedFront.province || 'TP. Hồ Chí Minh',
-        idDate: parsedBack.idDate || parsedFront.idDate || '',
-        idPlace: parsedBack.idPlace || parsedFront.idPlace || 'Cục Cảnh sát QLHC về TTXH',
-        confidence: Math.round((frontConfidence + backConfidence) / 2),
-      };
+        let parsedBack: any = {};
+        let backConfidence = 90;
+        if (backImage) {
+          const backBuf = cleanBase64(backImage);
+          if (backBuf) {
+            const backRet = await worker.recognize(backBuf);
+            parsedBack = parseCccdText(backRet.data.text, true);
+            backConfidence = backRet.data.confidence || 90;
+          }
+        }
 
-      if (merged.idNumber || merged.fullName) {
-        return NextResponse.json({
-          success: true,
-          data: merged,
-          source: 'Skyline OCR Dual-Side Engine (Card Verified)',
-        });
+        const merged = {
+          idNumber: (parsedFront.idNumber || parsedBack.idNumber || '').replace(/\D/g, '').slice(0, 12),
+          fullName: (parsedFront.fullName || parsedBack.fullName || '').toUpperCase().trim(),
+          dob: parsedFront.dob || parsedBack.dob || '',
+          gender: (parsedFront.gender || parsedBack.gender || '1') as '1' | '0',
+          pob: parsedFront.pob || '',
+          residence: parsedFront.residence || parsedFront.pob || '',
+          province: parsedFront.province || 'TP. Hồ Chí Minh',
+          idDate: parsedBack.idDate || parsedFront.idDate || '',
+          idPlace: parsedBack.idPlace || parsedFront.idPlace || 'Cục Cảnh sát QLHC về TTXH',
+          confidence: Math.round((frontConfidence + backConfidence) / 2),
+        };
+
+        if (merged.idNumber || merged.fullName) {
+          return NextResponse.json({
+            success: true,
+            data: merged,
+            source: 'Skyline OCR Dual-Side Engine (Card Verified)',
+          });
+        }
+      } finally {
+        if (worker) {
+          await worker.terminate().catch(() => {});
+        }
       }
     } catch (ocrErr: unknown) {
       console.warn('Server Tesseract OCR error:', (ocrErr instanceof Error ? ocrErr.message : String(ocrErr)));

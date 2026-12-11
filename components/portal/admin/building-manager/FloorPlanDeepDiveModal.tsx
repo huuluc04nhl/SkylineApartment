@@ -22,11 +22,13 @@ import { ApartmentUnit } from '@/lib/apartmentStore';
 import { CAD_FLOOR_UNITS_CONFIG, getApartmentFinancialMetrics } from './buildingConstants';
 import CadFloorplanSvgModel from '../models/CadFloorplanSvgModel';
 import { useLanguage } from '@/lib/languageContext';
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
 
 export interface FloorPlanDeepDiveModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedFloor: number;
+  onSelectFloor?: (floor: number) => void;
   selectedBlock: string;
   currentBlockName: string;
   apartments: ApartmentUnit[];
@@ -40,6 +42,7 @@ export default function FloorPlanDeepDiveModal({
   isOpen,
   onClose,
   selectedFloor,
+  onSelectFloor,
   selectedBlock,
   currentBlockName,
   apartments,
@@ -48,6 +51,7 @@ export default function FloorPlanDeepDiveModal({
   onOpenAssignModal,
   onOpenDetailModal,
 }: FloorPlanDeepDiveModalProps) {
+  useEscapeKey(isOpen, onClose);
   const { t, isEn } = useLanguage();
   const [floorPlanViewMode, setFloorPlanViewMode] = React.useState<'CAD_VECTOR' | 'BLUEPRINT_IMAGE'>('CAD_VECTOR');
   const [floorPlanFilterWing, setFloorPlanFilterWing] = React.useState<'ALL' | 'NORTH' | 'SOUTH' | 'WEST'>('ALL');
@@ -101,7 +105,9 @@ export default function FloorPlanDeepDiveModal({
   const totalExpWater = floorExpandedUnits.reduce((sum, u) => sum + (getApartmentFinancialMetrics(u)?.waterM3 || 0), 0);
   const occupiedExpCount = floorExpandedUnits.filter(u => u.status === 'OCCUPIED').length;
 
-  const handleSelectFloor = (fl: number) => {};
+  const handleSelectFloor = (fl: number) => {
+    onSelectFloor?.(fl);
+  };
   const activeUnit = currentExpandedUnit;
   const displayUnits = floorExpandedUnits;
   const handleSelectApartment = (u: ApartmentUnit) => {
@@ -493,7 +499,10 @@ export default function FloorPlanDeepDiveModal({
                     </div>
                   ) : (
                     <div className="w-full h-full flex items-center justify-center overflow-auto">
-                      <div className="w-full max-w-5xl">
+                      <div
+                        className="w-full max-w-5xl transition-transform duration-200"
+                        style={{ transform: `scale(${floorPlanCadZoom})`, transformOrigin: 'center top' }}
+                      >
                         <CadFloorplanSvgModel
                           selectedFloor={selectedFloor}
                           selectedBlock={selectedBlock}

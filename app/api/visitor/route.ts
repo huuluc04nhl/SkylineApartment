@@ -37,7 +37,8 @@ export async function GET(request: Request) {
     if (pass) {
       if (
         (guard.session.role === 'OWNER' || guard.session.role === 'TENANT') &&
-        pass.apartmentCode !== guard.session.apartment_code
+        (pass.apartmentCode || '').trim().toUpperCase() !==
+          (guard.session.apartment_code || '__NONE__').trim().toUpperCase()
       ) {
         return NextResponse.json(
           { success: false, message: 'Không tìm thấy thông tin thẻ khách thăm hợp lệ.' },
@@ -63,8 +64,10 @@ export async function GET(request: Request) {
   const aptFilter = isResident
     ? guard.session.apartment_code || '__NONE__'
     : searchParams.get('apartment_code') || undefined;
-  const limit = Math.min(200, Math.max(1, Number(searchParams.get('limit') || 50)));
-  const offset = Math.max(0, Number(searchParams.get('offset') || 0));
+  const rawLimit = Number(searchParams.get('limit'));
+  const rawOffset = Number(searchParams.get('offset'));
+  const limit = Math.min(200, Math.max(1, Number.isFinite(rawLimit) && rawLimit > 0 ? Math.floor(rawLimit) : 50));
+  const offset = Math.max(0, Number.isFinite(rawOffset) && rawOffset >= 0 ? Math.floor(rawOffset) : 0);
 
   const [passes, gateLogs] = await Promise.all([
     listVisitorPassesDb({ apartmentCode: aptFilter, limit, offset }),
@@ -120,6 +123,13 @@ export async function POST(request: Request) {
           ? guard.session.profile.phone.trim()
           : undefined;
 
+      const parsedHours = Number(validHours);
+      const safeHours =
+        Number.isFinite(parsedHours) && parsedHours !== 0
+          ? Math.min(720, Math.max(-24, parsedHours))
+          : 4;
+      const safeEntryType = entryType === 'SINGLE' ? 'SINGLE' : 'MULTI';
+
       const pass = await createVisitorPassDb({
         apartmentCode: effectiveApt,
         hostName: isStaff ? hostName || sessionName : sessionName || hostName,
@@ -128,8 +138,8 @@ export async function POST(request: Request) {
         visitorName: visitorName || 'Khách Thăm Nhà',
         phoneNumber,
         licensePlate,
-        entryType: entryType || 'MULTI',
-        validHours: validHours || 4,
+        entryType: safeEntryType,
+        validHours: safeHours,
         note,
       });
 

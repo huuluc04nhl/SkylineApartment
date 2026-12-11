@@ -347,11 +347,36 @@ export async function appendServiceChargeToBillDb(params: {
     if (updErr) throw new Error(`Supabase bills add charge error: ${updErr.message}`);
   } else {
     const now = new Date();
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const yyyy = now.getFullYear();
-    const billingMonth = `Tháng ${mm}/${yyyy}`;
-    targetBillId = `bill-${yyyy}-${mm}-${cleanApt.toLowerCase()}`;
-    const dueDate = new Date(yyyy, now.getMonth() + 1, 5, 23, 59, 59).toISOString();
+    let targetDate = new Date(now.getFullYear(), now.getMonth(), 1);
+    let billingMonth = '';
+    targetBillId = '';
+
+    // Tìm kỳ tháng gần nhất chưa có hóa đơn để không va chạm UNIQUE(apartment_code, billing_month) khi tháng hiện tại đã Paid
+    for (let offset = 0; offset < 12; offset++) {
+      const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yyyy = d.getFullYear();
+      const candidateMonth = `Tháng ${mm}/${yyyy}`;
+      const { data: existingPeriod } = await supabaseAdmin
+        .from('bills')
+        .select('id')
+        .ilike('apartment_code', cleanApt)
+        .eq('billing_month', candidateMonth)
+        .maybeSingle();
+      if (!existingPeriod) {
+        targetDate = d;
+        billingMonth = candidateMonth;
+        targetBillId = `bill-${yyyy}-${mm}-${cleanApt.toLowerCase()}`;
+        break;
+      }
+    }
+
+    if (!targetBillId) {
+      targetBillId = `bill-srv-${Date.now()}-${cleanApt.toLowerCase()}`;
+      billingMonth = `Phụ phí ${new Date().toLocaleDateString('vi-VN')}`;
+    }
+
+    const dueDate = new Date(targetDate.getFullYear(), targetDate.getMonth() + 1, 5, 23, 59, 59).toISOString();
     nextTotal = params.totalAmount;
 
     const { error: insBillErr } = await supabaseAdmin.from('bills').insert({

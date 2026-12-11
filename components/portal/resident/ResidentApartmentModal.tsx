@@ -189,7 +189,7 @@ export default function ResidentApartmentModal({
               <Sparkles className="w-3.5 h-3.5 text-[#C5A880]" />
               <span>{t('Sổ Tay Căn Hộ', 'Apartment Handbook')}</span>
               <span>•</span>
-              <span>{t('Tầng 12', '12th Floor')}</span>
+              <span>{t(`Tầng ${aptData?.floor || 12}`, `Floor ${aptData?.floor || 12}`)}</span>
             </div>
             
             <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 mt-1.5">
@@ -198,16 +198,16 @@ export default function ResidentApartmentModal({
               </h2>
               
               <span className="px-2.5 py-0.5 text-xs bg-[#1C2533] text-[#C5A880] border border-[#C5A880]/40 font-semibold">
-                {t('Loại Căn:', 'Unit Type:')} 2PN - 2WC
+                {t('Loại Căn:', 'Unit Type:')} {aptData?.typeLabel || '1PN - 1WC'}
               </span>
 
               <span className="px-2.5 py-0.5 text-xs bg-emerald-950/80 text-emerald-300 border border-emerald-500/50 font-mono font-semibold flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                {t('Diện Tích Thông Thủy: 78.5 m²', 'Carpet Area: 78.5 m²')}
+                {t(`Diện Tích Thông Thủy: ${aptData?.area || 42} m²`, `Carpet Area: ${aptData?.area || 42} m²`)}
               </span>
 
               <span className="text-xs text-gray-300 hidden md:inline">
-                {t('Chủ Hộ:', 'Owner:')} <strong className="text-white">{currentUser?.full_name || 'Trần Hữu Lực'}</strong>
+                {t('Chủ Hộ:', 'Owner:')} <strong className="text-white">{currentUser?.full_name || aptData?.owner?.name || 'Nguyễn Hữu Lực'}</strong>
               </span>
             </div>
           </div>
@@ -292,8 +292,8 @@ export default function ResidentApartmentModal({
               {/* Viewer Mô Hình Không Gian 3D Thông Minh */}
               <ApartmentModel3DViewer
                 apartmentCode={apartmentCode}
-                apartmentType="2PN - 2WC"
-                clearArea={78.5}
+                apartmentType={aptData?.typeLabel || '1PN - 1WC'}
+                clearArea={aptData?.area || 42}
                 lights={smartState.lights}
                 acPower={smartState.acPower}
                 acTemp={smartState.acTemp}
@@ -411,13 +411,13 @@ export default function ResidentApartmentModal({
 
                   <div className="p-2.5 bg-[#0D1117] border border-[#222B35] space-y-0.5">
                     <span className="text-[10px] text-gray-400 uppercase font-mono">{t('Hỗ Trợ Kỹ Thuật & Điện Nước', 'Technical & MEP Hotline')}</span>
-                    <div className="text-base font-bold text-sky-400 font-mono">028 7300 9988</div>
+                    <div className="text-base font-bold text-sky-400 font-mono">1900 8899 ({t('Phím 2', 'Ext 2')})</div>
                     <span className="text-[10px] text-sky-400">{t('Kỹ sư tầng trực tiếp', 'Floor engineer on duty')}</span>
                   </div>
 
                   <div className="p-2.5 bg-[#0D1117] border border-[#222B35] space-y-0.5">
                     <span className="text-[10px] text-gray-400 uppercase font-mono">{t('Lễ Tân & Dịch Vụ Tiện Ích', 'Concierge & Amenities Desk')}</span>
-                    <div className="text-base font-bold text-emerald-400 font-mono">028 7300 9989</div>
+                    <div className="text-base font-bold text-emerald-400 font-mono">1900 8899 ({t('Phím 3', 'Ext 3')})</div>
                     <span className="text-[10px] text-gray-400">{t('Sảnh đón tầng 1', 'Main Lobby Level 1')}</span>
                   </div>
                 </div>

@@ -323,7 +323,7 @@ export default function ProfileEkyc({ currentUser }: ProfileEkycProps) {
           setIsEditingLegal(true);
           setEkycFeedback({
             type: 'success',
-            message: 'Đã lưu độc lập 4 góc mẫu FaceID vào thiết bị và hệ thống! Khi đã có đủ cả CCCD và FaceID, vui lòng nhấn "Gửi VinHomes Manager Xác Nhận Chốt Hồ Sơ" ở Bước 3.',
+            message: 'Đã lưu độc lập 4 góc mẫu FaceID vào thiết bị và hệ thống! Khi đã có đủ cả CCCD và FaceID, vui lòng nhấn "Gửi Ban Quản Lý Skyline Xác Nhận Chốt Hồ Sơ" ở Bước 3.',
           });
           // TUYỆT ĐỐI KHÔNG cập nhật / ghi đè ảnh chân dung cá nhân (avatar) từ mẫu FaceID
           // Ảnh chân dung cư dân được giữ nguyên vẹn từ thẻ CCCD hoặc mục Đổi Avatar riêng biệt.

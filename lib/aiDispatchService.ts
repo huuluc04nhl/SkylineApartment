@@ -173,7 +173,7 @@ export function autoDispatchSingleTicket(ticketId: string): ExtendedServiceReque
         ticket_type: 'REPAIR',
         ticket_type_label: 'Sự Cố Kỹ Thuật',
         handled_by: 'TECHNICIAN',
-        status: 'In_Progress' as const,
+        status: 'Assigned' as const,
         assigned_technician_id: tech.id,
         assigned_technician: tech.name,
         assigned_technician_phone: tech.phone,
@@ -199,13 +199,14 @@ export function autoDispatchSingleTicket(ticketId: string): ExtendedServiceReque
       fetch('/api/tickets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({
           action: 'ASSIGN',
           ticketId: targetTicket.id,
           technicianId: tech.id,
-          scheduledTime: evaluation.scheduledTime,
+          scheduledTime: new Date(Date.now() + 30 * 60_000).toISOString(),
           autoDispatched: true,
-          aiReason: evaluation.reason,
+          aiDispatchReason: evaluation.reason,
         }),
       }).catch(err => console.warn('Lỗi đồng bộ phân công AI:', err));
     }
@@ -263,7 +264,7 @@ export function autoDispatchAllPendingTickets(): {
 export function generateAiInspectionImage(ticket: ExtendedServiceRequest): string {
   const cat = ticket.ai_category || 'Kỹ thuật';
   const idStr = `#${ticket.id.replace('TICK-', '')}`;
-  const tech = ticket.assigned_technician || 'KTV VinHomes Manager';
+  const tech = ticket.assigned_technician || 'KTV Ban Quản Lý Skyline';
   const dateStr = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 
   // Màu sắc chủ đạo theo hạng mục
@@ -325,7 +326,7 @@ export function generateAiInspectionImage(ticket: ExtendedServiceRequest): strin
     <text x="180" y="160" font-family="monospace, sans-serif" font-size="13" font-weight="bold" fill="#C5A880">${idStr}</text>
     
     <text x="55" y="190" font-family="sans-serif" font-size="12" fill="#9CA3AF">Vị trí xử lý:</text>
-    <text x="180" y="190" font-family="sans-serif" font-size="13" font-weight="bold" fill="#FFFFFF">${ticket.apt_code.startsWith('Khu') ? ticket.apt_code : 'Căn ' + ticket.apt_code} (${ticket.resident_name || 'Cư dân'})</text>
+    <text x="180" y="190" font-family="sans-serif" font-size="13" font-weight="bold" fill="#FFFFFF">${(ticket.apt_code || '').startsWith('Khu') ? ticket.apt_code : 'Căn ' + (ticket.apt_code || '')} (${ticket.resident_name || 'Cư dân'})</text>
     
     <text x="55" y="220" font-family="sans-serif" font-size="12" fill="#9CA3AF">Hạng mục kiểm tra:</text>
     <text x="180" y="220" font-family="sans-serif" font-size="13" font-weight="bold" fill="${themeColor}">${cat}</text>

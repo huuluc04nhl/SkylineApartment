@@ -124,7 +124,7 @@ function localDeterministicAnalysis(title: string, content: string): {
   } else if (text.includes('bbq') || text.includes('xông hơi') || text.includes('sauna')) {
     quickReply = 'Vườn nướng BBQ chân mây (17:00-23:00) và Phòng xông hơi VIP (08:00-22:00) là tiện ích riêng tư, Quý cư dân vui lòng đặt trước tại tab Tiện Ích để giữ chỗ.';
   } else if (text.includes('hotline') || text.includes('bảo vệ') || text.includes('số điện thoại')) {
-    quickReply = 'Hotline VinHomes Manager túc trực 24/7: 1900 8899. Quầy Lễ tân tiếp dân đặt tại Sảnh Grand Lobby Tầng 1.';
+    quickReply = 'Hotline Ban Quản Lý Skyline túc trực 24/7: 1900 8899. Quầy Lễ tân tiếp dân đặt tại Sảnh Grand Lobby Tầng 1.';
   }
 
   return {

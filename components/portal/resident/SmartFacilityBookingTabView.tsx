@@ -484,7 +484,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                                   👑 TIỆN ÍCH VIP • {b.durationHours ? `${b.durationHours} TIẾNG` : 'THEO CA'}
                                 </span>
                                 <span className="text-[10px] text-gray-300 font-mono">
-                                  {isEn ? 'Reserved deposit:' : 'Đã giữ chỗ:'} <strong className="text-[#C5A880]">{(b.depositAmount || 1000000).toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}</strong>
+                                  {isEn ? 'Reserved deposit:' : 'Đã giữ chỗ:'} <strong className="text-[#C5A880]">{(b.depositAmount ?? 0).toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}</strong>
                                 </span>
                               </div>
                             )}

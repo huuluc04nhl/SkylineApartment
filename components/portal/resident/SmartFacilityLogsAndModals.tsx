@@ -396,7 +396,7 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
                 </div>
 
                 <div className="text-[10.5px] text-gray-400 italic">
-                  * Số tiền hoàn trả sẽ được VinHomes Manager tự động kết chuyển và giảm trừ trực tiếp vào hóa đơn sinh hoạt kỳ kế tiếp của căn hộ {aptCode}.
+                  * Số tiền hoàn trả sẽ được Ban Quản Lý Skyline tự động kết chuyển và giảm trừ trực tiếp vào hóa đơn sinh hoạt kỳ kế tiếp của căn hộ {aptCode}.
                 </div>
 
                 {/* Buttons */}

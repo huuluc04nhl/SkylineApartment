@@ -1344,6 +1344,7 @@ export default function AdminBuildingApartmentManager() {
         isOpen={isFloorPlanExpanded}
         onClose={() => setIsFloorPlanExpanded(false)}
         selectedFloor={selectedFloor}
+        onSelectFloor={(fl) => setSelectedFloor(fl)}
         selectedBlock={selectedBlock}
         currentBlockName={currentBlockName}
         apartments={apartments}

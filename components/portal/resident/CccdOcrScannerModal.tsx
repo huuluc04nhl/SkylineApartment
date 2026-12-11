@@ -219,6 +219,13 @@ export default function CccdOcrScannerModal({
           };
 
           setOcrResult(finalResult);
+          setEditIdNumber(finalResult.idNumber);
+          setEditFullName(finalResult.fullName);
+          setEditDob(finalResult.dob);
+          setEditGender(finalResult.gender);
+          setEditPob(finalResult.pob || '');
+          setEditIdDate(finalResult.idDate);
+          setEditIdPlace(finalResult.idPlace);
           ocrSucceeded = true;
 
           // Tự động điền thẳng thông tin vào hồ sơ và đóng modal
@@ -281,6 +288,13 @@ export default function CccdOcrScannerModal({
             };
 
             setOcrResult(finalResult);
+            setEditIdNumber(finalResult.idNumber);
+            setEditFullName(finalResult.fullName);
+            setEditDob(finalResult.dob);
+            setEditGender(finalResult.gender);
+            setEditPob(finalResult.pob || '');
+            setEditIdDate(finalResult.idDate);
+            setEditIdPlace(finalResult.idPlace);
             ocrSucceeded = true;
 
             // Tự động điền thẳng thông tin vào hồ sơ và đóng modal
@@ -291,6 +305,20 @@ export default function CccdOcrScannerModal({
             return;
           } else {
             // Khi ảnh chụp bị mờ/lóa không nhận dạng được chữ: Lưu lại ảnh chụp vào hồ sơ và mở bảng nhập nhanh
+            const blankFallback: OcrCccdResult = {
+              idNumber: editIdNumber,
+              fullName: editFullName,
+              dob: editDob,
+              gender: editGender,
+              pob: editPob,
+              residence: editPob,
+              province: 'TP. Hồ Chí Minh',
+              idDate: editIdDate,
+              idPlace: editIdPlace || 'Cục Cảnh sát QLHC về TTXH',
+              confidence: 0,
+              rawText: '',
+            };
+            setOcrResult(blankFallback);
             setScanProgress(100);
             setScanStatusText('✨ Đã lưu ảnh chụp 2 mặt! Quý cư dân vui lòng hỗ trợ điền nhanh thông tin:');
             setScanStage('COMPLETE');
@@ -299,6 +327,20 @@ export default function CccdOcrScannerModal({
             ocrSucceeded = true;
           }
         } catch (fetchErr: any) {
+          const blankFallback: OcrCccdResult = {
+            idNumber: editIdNumber,
+            fullName: editFullName,
+            dob: editDob,
+            gender: editGender,
+            pob: editPob,
+            residence: editPob,
+            province: 'TP. Hồ Chí Minh',
+            idDate: editIdDate,
+            idPlace: editIdPlace || 'Cục Cảnh sát QLHC về TTXH',
+            confidence: 0,
+            rawText: '',
+          };
+          setOcrResult(blankFallback);
           setScanProgress(100);
           setScanStatusText('✨ Đã lưu ảnh chụp 2 mặt! Quý cư dân vui lòng hỗ trợ điền nhanh thông tin:');
           setScanStage('COMPLETE');

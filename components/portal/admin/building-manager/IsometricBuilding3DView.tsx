@@ -1,5 +1,6 @@
-import { ApartmentUnit } from '@/lib/apartmentStore';
 'use client';
+
+import { ApartmentUnit } from '@/lib/apartmentStore';
 
 import React from 'react';
 import { useLanguage } from '@/lib/languageContext';
@@ -275,7 +276,9 @@ export default function IsometricBuilding3DView({
                           const flH = fl === currentTotalFloors ? 18 : 14;
                           // Tâm dải tầng 3D tại vách bên trái (x = 220) nằm chính xác giữa (yBase - 40 - flH) và (yBase - 40)
                           const yPos = Number((yBase - 40 - (flH / 2)).toFixed(1));
-                          const hasOccupied = displayUnits.some(u => u.floor === fl && u.status === 'OCCUPIED');
+                          const hasOccupied = floorStatsList.some((s: any) => s.floor === fl && (s.occupied > 0 || s.occupiedUnits > 0))
+                            || (fl === selectedFloor && floorOccupiedCount > 0)
+                            || displayUnits.some(u => u.floor === fl && u.status === 'OCCUPIED');
                           const isFloorSelected = selectedFloor === fl;
                           const rulerColor = isFloorSelected ? '#C5A880' : hasOccupied ? '#10B981' : '#334155';
                           const rulerTextColor = isFloorSelected ? '#E6CA9E' : hasOccupied ? '#34D399' : '#94A3B8';

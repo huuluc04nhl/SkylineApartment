@@ -134,7 +134,7 @@ export default function AdminVisitorControl() {
   const [detailQrDataUrl, setDetailQrDataUrl] = useState<string>('');
 
   // Quick Pass Creation Form State (Cấp thẻ tại quầy)
-  const [newPassApt, setNewPassApt] = useState('');
+  const [newPassApt, setNewPassApt] = useState('CH-06');
   const [newPassVisitorName, setNewPassVisitorName] = useState('');
   const [newPassVisitorPhone, setNewPassVisitorPhone] = useState('');
   const [newPassPlate, setNewPassPlate] = useState('');
@@ -647,7 +647,7 @@ export default function AdminVisitorControl() {
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-[#222B35] pb-4">
         <div className="min-w-0 flex-1 pr-2">
           <div className="text-[10px] uppercase tracking-[0.25em] text-[#C5A880] font-semibold flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#C5A880]" /> {isEn ? 'Skyline Resident Care • Reception & Guest Services' : 'VinHomes Manager • Bộ Phận Lễ Tân & Tiếp Đón'}
+            <ShieldCheck className="w-3.5 h-3.5 text-[#C5A880]" /> {isEn ? 'Skyline Resident Care • Reception & Guest Services' : 'Ban Quản Lý Skyline • Bộ Phận Lễ Tân & Tiếp Đón'}
           </div>
           <h2 className="font-serif text-2xl text-white font-bold mt-1">
             {isEn ? 'Reception & Visitor Verification' : 'Đón Tiếp & Kiểm Tra Khách Thăm'}

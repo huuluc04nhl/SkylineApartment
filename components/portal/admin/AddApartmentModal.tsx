@@ -86,7 +86,9 @@ export default function AddApartmentModal({
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  // Tự động tính phí quản lý
+  // Tự động tính phí quản lý & tổng số tầng theo tòa The Tropical
+  const maxFloors = currentBlock === 'BS-08' ? 39 : 34;
+  const floorOptions = useMemo(() => Array.from({ length: maxFloors }, (_, i) => maxFloors - i), [maxFloors]);
   const calculatedMonthlyFee = useMemo(() => {
     return Math.round(area * managementUnitPrice);
   }, [area, managementUnitPrice]);
@@ -200,7 +202,7 @@ export default function AddApartmentModal({
       handoverProtocol: {
         protocolCode: `BBBG-SKYLINE-${cleanCode}`,
         handoverDate: new Date().toLocaleDateString('vi-VN'),
-        handoverOfficer: 'VinHomes Manager',
+        handoverOfficer: 'Ban Quản Lý Skyline',
         keysCount: Number(keysCount),
         cardsCount: Number(cardsCount),
         initialElectricMeter: Number(initialElectric),
@@ -321,20 +323,20 @@ export default function AddApartmentModal({
                 <div>
                   <label className="block text-gray-400 mb-1">{isEn ? 'Building:' : 'Chung Cư:'}</label>
                   <div className="px-3 py-2 bg-[#161F2C] border border-[#2B394E] text-[#C5A880] font-bold text-xs">
-                    Chung Cư Skyline (25 Tầng)
+                    The Tropical {currentBlock} ({maxFloors} {isEn ? 'Floors' : 'Tầng'})
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-gray-300 font-semibold mb-1">{isEn ? 'Select Floor (1-25):' : 'Chọn Tầng (1-25):'}</label>
+                  <label className="block text-gray-300 font-semibold mb-1">{isEn ? `Select Floor (1-${maxFloors}):` : `Chọn Tầng (1-${maxFloors}):`}</label>
                   <select
                     value={floor}
                     onChange={(e) => handleFloorChange(Number(e.target.value))}
                     className="w-full bg-[#161F2C] border border-[#2D3748] px-3 py-2 text-white outline-none focus:border-[#C5A880]"
                   >
-                    {[25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(f => (
+                    {floorOptions.map(f => (
                       <option key={f} value={f}>
-                        Tầng {f} {f === 25 ? '(Penthouse)' : ''}
+                        Tầng {f} {f === maxFloors ? '(Penthouse)' : ''}
                       </option>
                     ))}
                   </select>
@@ -347,7 +349,7 @@ export default function AddApartmentModal({
                     onChange={(e) => handleSlotChange(e.target.value)}
                     className="w-full bg-[#161F2C] border border-[#2D3748] px-3 py-2 text-white outline-none focus:border-[#C5A880]"
                   >
-                    {['01', '02', '03', '04', '05', '06', '07', '08'].map(s => (
+                    {Array.from({ length: 21 }, (_, idx) => String(idx + 1).padStart(2, '0')).map(s => (
                       <option key={s} value={s}>{isEn ? `Unit #${s}` : `Căn số ${s}`}</option>
                     ))}
                   </select>

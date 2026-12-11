@@ -237,7 +237,7 @@ export default function HeroSection({ onOpenLogin }: HeroSectionProps) {
                 >
                   <LayoutDashboard className="w-4 h-4 shrink-0" />
                   {currentUser.role === 'ADMIN' 
-                    ? t('Vào Bảng Quản Trị VinHomes Manager', 'Go to VinHomes Manager Dashboard') 
+                    ? t('Vào Bảng Quản Trị Ban Quản Lý Skyline', 'Go to Ban Quản Lý Skyline Dashboard') 
                     : currentUser.role === 'TECHNICIAN' 
                     ? t('Vào Bảng Việc Kỹ Thuật', 'Go to Technician Board') 
                     : t('Vào Bảng Điều Khiển Căn Hộ', 'Go to Resident Portal')}
@@ -299,7 +299,7 @@ export default function HeroSection({ onOpenLogin }: HeroSectionProps) {
                     <span className={isDark ? 'text-gray-400' : 'text-gray-500'}>{t('Vai trò:', 'Role:')}</span>
                     <span className="font-semibold text-right text-xs text-[#C5A880]">
                       {currentUser.role === 'ADMIN' 
-                        ? 'VinHomes Manager' 
+                        ? 'Ban Quản Lý Skyline' 
                         : currentUser.role === 'TECHNICIAN' 
                         ? t('Kỹ Thuật Viên', 'Technician') 
                         : `${t('Chủ Hộ Căn', 'Apartment Owner')} ${currentUser.apartment_code || t('Chưa gán căn hộ', 'Unassigned')}`}
@@ -327,7 +327,7 @@ export default function HeroSection({ onOpenLogin }: HeroSectionProps) {
                   >
                     <LayoutDashboard className="w-4 h-4" />
                     {currentUser.role === 'ADMIN' 
-                      ? t('Vào Bảng Quản Trị VinHomes Manager', 'Go to VinHomes Manager Dashboard') 
+                      ? t('Vào Bảng Quản Trị Ban Quản Lý Skyline', 'Go to Ban Quản Lý Skyline Dashboard') 
                       : currentUser.role === 'TECHNICIAN' 
                       ? t('Vào Bảng Việc Kỹ Thuật', 'Go to Technician Board') 
                       : t('Vào Bảng Điều Khiển Căn Hộ', 'Go to Resident Portal')}

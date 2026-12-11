@@ -474,7 +474,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
       const ticketDisplayId = newTicket?.id ? `#${newTicket.id}` : '';
       
       if (ticketPurpose === 'FEEDBACK') {
-        setCreatedSuccessMsg(`VinHomes Manager đã tiếp nhận ý kiến / phản ánh ${ticketDisplayId} và sẽ liên hệ phản hồi Quý cư dân sớm nhất!`);
+        setCreatedSuccessMsg(`Ban Quản Lý Skyline đã tiếp nhận ý kiến / phản ánh ${ticketDisplayId} và sẽ liên hệ phản hồi Quý cư dân sớm nhất!`);
       } else {
         const techName = newTicket?.assigned_technician;
         setCreatedSuccessMsg(
@@ -501,6 +501,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
   const handleSubmitRating = () => {
     if (!ratingModalTicket) return;
     rateTicket(ratingModalTicket.id, selectedRating, feedbackText);
+    refreshTicketList();
     setRatingModalTicket(null);
     setSelectedRating(5);
     setFeedbackText('');
@@ -508,23 +509,10 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
     setTimeout(() => setRateSuccessMsg(null), 3000);
   };
 
-  const ticketServiceResource = useAsyncResource(async () => {
-    const res = await fetch('/api/tickets', { credentials: 'include' });
-    if (!res.ok) throw new Error(`Không thể tải lịch sử phản ánh (HTTP ${res.status})`);
-    const json = await res.json();
-    return Array.isArray(json?.tickets) ? json.tickets : [];
-  }, []);
-
   if (missingApartment) return <MissingApartmentNotice />;
   return (
     <div className="space-y-8 w-full animate-fadeIn">
-      {ticketServiceResource.loading && <ResourceSkeleton label="Đang tải yêu cầu dịch vụ..." />}
-      {!ticketServiceResource.loading && ticketServiceResource.error && (
-        <ResourceError message={ticketServiceResource.error} onRetry={ticketServiceResource.retry} />
-      )}
-      {!ticketServiceResource.loading && !ticketServiceResource.error && tickets.length === 0 && (
-        <ResourceEmpty message="Bạn chưa gửi yêu cầu hỗ trợ kỹ thuật nào." />
-      )}
+      {isSyncing && tickets.length === 0 && <ResourceSkeleton label="Đang tải yêu cầu dịch vụ..." />}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#222B35] pb-4">
         <div>
@@ -598,10 +586,10 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
                   </a>
                 ) : (
                   <a
-                    href="tel:0909888777"
+                    href="tel:19008899"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#C5A880] text-[#0D1117] hover:bg-white font-mono font-bold text-xs transition-colors shadow"
                   >
-                    <Phone className="w-3 h-3" /> Hotline BQL: 0909.888.777
+                    <Phone className="w-3 h-3" /> Hotline BQL: 1900 8899
                   </a>
                 )}
               </div>
@@ -609,7 +597,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
           ) : (
             <div className="p-3 bg-rose-950/20 border border-rose-500/30 text-xs text-gray-300 flex items-start gap-2">
               <Clock className="w-3.5 h-3.5 text-rose-400 flex-shrink-0 mt-0.5" />
-              <span>{isEn ? 'Your feedback has been sent to Skyline Property Management. We will verify and respond to you as soon as possible.' : 'Phiếu phản ánh đã được gửi tới VinHomes Manager. Ban quản lý sẽ xác minh thông tin và gửi phản hồi / đáp lại cho Quý cư dân trong thời gian sớm nhất.'}</span>
+              <span>{isEn ? 'Your feedback has been sent to Skyline Property Management. We will verify and respond to you as soon as possible.' : 'Phiếu phản ánh đã được gửi tới Ban Quản Lý Skyline. Ban quản lý sẽ xác minh thông tin và gửi phản hồi / đáp lại cho Quý cư dân trong thời gian sớm nhất.'}</span>
             </div>
           )}
         </div>
@@ -855,7 +843,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
             <div className="flex items-center justify-between flex-wrap gap-1">
               <label className="text-xs text-gray-300 font-medium flex items-center gap-1.5">
                 {ticketPurpose === 'FEEDBACK'
-                  ? (isEn ? 'Feedback / Report content to VinHomes Manager:' : 'Nội dung góp ý / phản ánh gửi VinHomes Manager:')
+                  ? (isEn ? 'Feedback / Report content to Ban Quản Lý Skyline:' : 'Nội dung góp ý / phản ánh gửi Ban Quản Lý Skyline:')
                   : (isEn ? 'Describe the issue or damage:' : 'Mô tả hiện tượng hư hỏng sự cố:')}
               </label>
 
@@ -983,7 +971,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
                 ) : ticketPurpose === 'FEEDBACK' ? (
                   <>
                     <Send className="w-3.5 h-3.5" />
-                    Gửi VinHomes Manager
+                    Gửi Ban Quản Lý Skyline
                   </>
                 ) : (
                   <>
@@ -1031,7 +1019,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
         {activeComparisonTicket ? (
           <div className="space-y-4">
             {/* Draggable Interactive Slider Container */}
-            <div className="relative h-64 sm:h-80 bg-black border border-gray-700 overflow-hidden select-none">
+            <div className="relative h-64 sm:h-80 bg-[#0A0E14] border border-gray-700 overflow-hidden select-none">
               {/* After Image (Full background) */}
               <img
                 src={activeComparisonTicket.after_image}
@@ -1297,7 +1285,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
                           ) : (
                             <>
                               <BadgeCheck className="w-3.5 h-3.5 text-rose-400" />
-                              {isEn ? `Official response from ${t.admin_replied_by || 'VinHomes Manager'}:` : `Phản hồi chính thức từ ${t.admin_replied_by || 'VinHomes Manager'}:`}
+                              {isEn ? `Official response from ${t.admin_replied_by || 'Ban Quản Lý Skyline'}:` : `Phản hồi chính thức từ ${t.admin_replied_by || 'Ban Quản Lý Skyline'}:`}
                             </>
                           )}
                         </div>
@@ -1313,7 +1301,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
                     ) : (
                       <div className="p-2.5 bg-[#161B22] border border-[#222B35] text-[11px] text-gray-400 flex items-center gap-2">
                         <Clock className="w-3.5 h-3.5 text-amber-400" />
-                        <span>{isEn ? 'VinHomes Manager is verifying on-site before providing official written response.' : 'VinHomes Manager đang xác minh và kiểm tra hiện trường để gửi văn bản phản hồi.'}</span>
+                        <span>{isEn ? 'Ban Quản Lý Skyline is verifying on-site before providing official written response.' : 'Ban Quản Lý Skyline đang xác minh và kiểm tra hiện trường để gửi văn bản phản hồi.'}</span>
                       </div>
                     )
                   )}
@@ -1405,7 +1393,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
                     {isFeedback ? (
                       <span className="text-rose-300 font-medium flex items-center gap-1.5">
                         <MessageSquare className="w-3 h-3 text-rose-400" />
-                        {isEn ? 'Customer Service & VinHomes Manager handling and responding' : 'Chuyên viên CSKH & VinHomes Manager chịu trách nhiệm thụ lý và phản hồi'}
+                        {isEn ? 'Customer Service & Ban Quản Lý Skyline handling and responding' : 'Chuyên viên CSKH & Ban Quản Lý Skyline chịu trách nhiệm thụ lý và phản hồi'}
                       </span>
                     ) : (
                       <>
@@ -1413,7 +1401,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
                           <span>
                             {isEn ? 'Responsible Technician:' : 'Kỹ thuật viên phụ trách:'} {' '}
                             <strong className="text-white">
-                              {t.assigned_technician || (isEn ? 'VinHomes Manager dispatching...' : 'VinHomes Manager đang điều phối')}
+                              {t.assigned_technician || (isEn ? 'Ban Quản Lý Skyline dispatching...' : 'Ban Quản Lý Skyline đang điều phối')}
                             </strong>
                           </span>
 

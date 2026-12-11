@@ -817,7 +817,7 @@ export default function FaceEnrollModal({
               <div className="flex items-center gap-2 shrink-0 pl-2">
                 {isAutoMode && (
                   <div className="flex items-center gap-1.5">
-                    <div className="w-14 h-1.5 bg-black border border-gray-700 overflow-hidden">
+                    <div className="w-14 h-1.5 bg-[#0A0E14] border border-gray-700 overflow-hidden">
                       <div
                         className="h-full bg-emerald-400 transition-all duration-150"
                         style={{ width: `${autoProgress}%` }}
@@ -839,7 +839,7 @@ export default function FaceEnrollModal({
             {/* --------------------------------------------------------- */}
             {/* OVAL BIOMETRIC SCANNING FRAME                             */}
             {/* --------------------------------------------------------- */}
-            <div className="relative w-64 h-80 sm:w-72 sm:h-84 bg-black border border-[#222B35] flex items-center justify-center overflow-hidden">
+            <div className="relative w-64 h-80 sm:w-72 sm:h-84 bg-[#0A0E14] border border-[#222B35] flex items-center justify-center overflow-hidden">
 
               {/* Real-time Status */}
               <div className="absolute top-2 inset-x-2 flex items-center justify-between pointer-events-none z-20">
@@ -1114,7 +1114,7 @@ export default function FaceEnrollModal({
                 <div className="text-[10px] font-bold text-[#C5A880] uppercase">
                   1. {t('Nhìn Thẳng')}
                 </div>
-                <div className="w-full h-32 bg-black border border-gray-700 overflow-hidden relative group">
+                <div className="w-full h-32 bg-[#0A0E14] border border-gray-700 overflow-hidden relative group">
                   {samples.front && (
                     <img src={samples.front} alt="Front" className="w-full h-full object-cover" />
                   )}
@@ -1134,7 +1134,7 @@ export default function FaceEnrollModal({
                 <div className="text-[10px] font-bold text-[#C5A880] uppercase">
                   2. {t('Nghiêng Trái')}
                 </div>
-                <div className="w-full h-32 bg-black border border-gray-700 overflow-hidden relative group">
+                <div className="w-full h-32 bg-[#0A0E14] border border-gray-700 overflow-hidden relative group">
                   {samples.left && (
                     <img src={samples.left} alt="Left" className="w-full h-full object-cover" />
                   )}
@@ -1156,7 +1156,7 @@ export default function FaceEnrollModal({
                 <div className="text-[10px] font-bold text-[#C5A880] uppercase">
                   3. {t('Nghiêng Phải')}
                 </div>
-                <div className="w-full h-32 bg-black border border-gray-700 overflow-hidden relative group">
+                <div className="w-full h-32 bg-[#0A0E14] border border-gray-700 overflow-hidden relative group">
                   {samples.right && (
                     <img src={samples.right} alt="Right" className="w-full h-full object-cover" />
                   )}
@@ -1178,7 +1178,7 @@ export default function FaceEnrollModal({
                 <div className="text-[10px] font-bold text-[#C5A880] uppercase">
                   4. {t('Tiến Lại Gần')}
                 </div>
-                <div className="w-full h-32 bg-black border border-gray-700 overflow-hidden relative group">
+                <div className="w-full h-32 bg-[#0A0E14] border border-gray-700 overflow-hidden relative group">
                   {samples.smile && (
                     <img src={samples.smile} alt="Closer" className="w-full h-full object-cover" />
                   )}
@@ -1236,14 +1236,14 @@ export default function FaceEnrollModal({
                     <Check className="w-4 h-4 text-emerald-950" />
                     {isFamilyMemberSelfEnroll
                       ? t('Đã Gửi Cho Chủ Hộ Xác Nhận!')
-                      : t('Đã Gửi Cho VinHomes Manager Phê Duyệt!')}
+                      : t('Đã Gửi Cho Ban Quản Lý Skyline Phê Duyệt!')}
                   </>
                 ) : (
                   <>
                     <ShieldCheck className="w-4 h-4" />
                     {isFamilyMemberSelfEnroll
                       ? t('Lưu & Gửi Chủ Hộ Xác Nhận')
-                      : t('Gửi VinHomes Manager Phê Duyệt')}
+                      : t('Gửi Ban Quản Lý Skyline Phê Duyệt')}
                   </>
                 )}
               </button>

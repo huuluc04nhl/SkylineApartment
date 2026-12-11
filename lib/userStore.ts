@@ -40,6 +40,7 @@ export interface StoredUser {
 
 export interface ApartmentMember {
   id: string;
+  userId?: string;
   username?: string;
   fullName: string;
   role: 'Family' | 'Tenant';

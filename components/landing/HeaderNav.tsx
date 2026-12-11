@@ -89,7 +89,7 @@ export default function HeaderNav({ onOpenLogin }: HeaderNavProps) {
                   {currentUser.full_name}
                 </div>
                 <div className="text-[10px] text-[#C5A880] font-mono uppercase font-bold whitespace-nowrap">
-                  {currentUser.role === 'ADMIN' ? 'VinHomes Manager' : `${t('Căn')} ${currentUser.apartment_code || t('Chưa gán', 'Unassigned')} (${t(currentUser.role)})`}
+                  {currentUser.role === 'ADMIN' ? 'Ban Quản Lý Skyline' : `${t('Căn')} ${currentUser.apartment_code || t('Chưa gán', 'Unassigned')} (${t(currentUser.role)})`}
                 </div>
               </div>
 
@@ -191,7 +191,7 @@ export default function HeaderNav({ onOpenLogin }: HeaderNavProps) {
                 onClick={() => setMobileMenuOpen(false)}
                 className="w-full py-2.5 bg-[#C5A880] text-[#0D1117] text-xs uppercase tracking-wider font-bold text-center block rounded-none"
               >
-                {t('nav.dashboard', 'Vào Bảng Điều Khiển')} ({currentUser.role === 'ADMIN' ? 'VinHomes Manager' : currentUser.role === 'TECHNICIAN' ? t('role.technician', 'Kỹ Thuật') : t('role.resident', 'Cư Dân')})
+                {t('nav.dashboard', 'Vào Bảng Điều Khiển')} ({currentUser.role === 'ADMIN' ? 'Ban Quản Lý Skyline' : currentUser.role === 'TECHNICIAN' ? t('role.technician', 'Kỹ Thuật') : t('role.resident', 'Cư Dân')})
               </Link>
             ) : (
               <button

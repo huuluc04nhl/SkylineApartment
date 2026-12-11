@@ -269,6 +269,9 @@ export async function syncTicketsWithServer(aptCode?: string, phone?: string): P
   }
   const data = await res.json();
   const serverList: ExtendedServiceRequest[] = Array.isArray(data?.tickets) ? data.tickets : [];
+  if (Array.isArray(data?.technicians) && data.technicians.length > 0) {
+    saveTechnicians(data.technicians);
+  }
   saveTickets(serverList);
   return serverList;
 }
@@ -381,7 +384,7 @@ export function createTicket(payload: {
 export function adminRespondToTicket(
   ticketId: string,
   replyText: string,
-  adminName: string = 'Ban Quản Lý Chung Cư',
+  adminName: string = 'Ban Quản Lý Skyline',
   engineername?: string
 ): ExtendedServiceRequest | null {
   const existing = ticketsCache.find(item => item.id === ticketId);
@@ -390,10 +393,27 @@ export function adminRespondToTicket(
   existing.admin_reply = replyText.trim();
   existing.admin_replied_at = new Date().toISOString();
   existing.admin_replied_by = adminName;
-  existing.status = 'Resolved';
+  if (existing.ticket_type !== 'REPAIR') {
+    existing.status = 'Resolved';
+  }
   existing.updated_at = new Date().toISOString();
   if (engineername) {
     existing.assigned_technician_name = engineername.trim();
+  }
+
+  if (typeof window !== 'undefined') {
+    fetch('/api/tickets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        action: 'ADMIN_REPLY',
+        ticketId,
+        replyText: replyText.trim(),
+        adminName,
+        engineername: engineername?.trim() || undefined,
+      }),
+    }).catch((err) => console.warn('Sync ADMIN_REPLY error:', err));
   }
 
   notifyTicketsUpdated();
@@ -411,8 +431,23 @@ export function aiAnswerTicket(
   existing.handled_by = 'AI';
   existing.ai_reply = answer;
   existing.ai_replied_at = new Date().toISOString();
-  existing.status = 'Resolved';
+  if (existing.ticket_type !== 'REPAIR') {
+    existing.status = 'Resolved';
+  }
   existing.updated_at = new Date().toISOString();
+
+  if (typeof window !== 'undefined') {
+    fetch('/api/tickets', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        id: ticketId,
+        ai_reply: answer,
+        admin_reply: answer,
+      }),
+    }).catch((err) => console.warn('Sync AI reply error:', err));
+  }
 
   notifyTicketsUpdated();
   return serviceTicketRecordToRequest(existing);
@@ -427,7 +462,7 @@ export function assignTechnicianToTicket(
   const tech = getTechnicianById(technicianId);
   if (!existing || !tech) return null;
 
-  existing.status = 'In_Progress';
+  existing.status = 'Assigned';
   existing.assigned_technician_id = tech.id;
   existing.assigned_technician_name = tech.name;
   existing.assigned_technician_phone = tech.phone;
@@ -436,6 +471,21 @@ export function assignTechnicianToTicket(
 
   const techRec = techniciansCache.find(item => item.id === tech.id);
   if (techRec) techRec.status = 'BUSY';
+
+  if (typeof window !== 'undefined') {
+    fetch('/api/tickets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        action: 'ASSIGN',
+        ticketId,
+        technicianId: tech.id,
+        scheduledTime,
+      }),
+    }).catch((err) => console.warn('Sync ASSIGN ticket error:', err));
+  }
+
   notifyTicketsUpdated();
   return serviceTicketRecordToRequest(existing);
 }
@@ -449,11 +499,40 @@ export function resolveTicket(
   const existing = ticketsCache.find(item => item.id === ticketId);
   if (!existing) return null;
 
+  const prevStatus = existing.status;
   const assignedTechId = existing.assigned_technician_id;
   existing.status = 'Resolved';
   existing.after_image = afterImage;
   existing.resolved_at = new Date().toISOString();
   existing.updated_at = new Date().toISOString();
+
+  if (typeof window !== 'undefined') {
+    (async () => {
+      try {
+        if (prevStatus === 'Assigned') {
+          await fetch('/api/tickets', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ action: 'START_WORK', ticketId }),
+          });
+        }
+        await fetch('/api/tickets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            action: 'RESOLVE',
+            ticketId,
+            afterImage,
+            resolutionNotes,
+          }),
+        });
+      } catch (err) {
+        console.warn('Sync RESOLVE ticket error:', err);
+      }
+    })();
+  }
 
   if (assignedTechId) {
     const busyRemaining = ticketsCache.find(t => t.assigned_technician_id === assignedTechId && t.status === 'In_Progress' && t.id !== existing.id);
@@ -485,7 +564,7 @@ export function resolveTicket(
 
 export function rejectTicketResolution(
   ticketId: string,
-  _reason: string
+  reason: string
 ): ExtendedServiceRequest | null {
   const existing = ticketsCache.find(item => item.id === ticketId);
   if (!existing) return null;
@@ -493,6 +572,15 @@ export function rejectTicketResolution(
   existing.status = 'In_Progress';
   existing.after_image = undefined;
   existing.updated_at = new Date().toISOString();
+
+  if (typeof window !== 'undefined') {
+    fetch('/api/tickets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ action: 'REJECT_RESOLUTION', ticketId, reason }),
+    }).catch((err) => console.warn('Sync REJECT_RESOLUTION error:', err));
+  }
 
   notifyTicketsUpdated();
   return serviceTicketRecordToRequest(existing);
@@ -548,10 +636,26 @@ export function rateTicket(
   const existing = ticketsCache.find(item => item.id === ticketId);
   if (!existing) return null;
 
-  existing.rating = Math.max(1, Math.min(5, Math.round(rating)));
-  existing.resident_feedback = feedback?.trim() || 'Cư dân hài lòng với dịch vụ.';
+  const cleanRating = Math.max(1, Math.min(5, Math.round(rating)));
+  const cleanFeedback = feedback?.trim() || 'Cư dân hài lòng với dịch vụ.';
+  existing.rating = cleanRating;
+  existing.resident_feedback = cleanFeedback;
   existing.rated_at = new Date().toISOString();
   existing.updated_at = new Date().toISOString();
+
+  if (typeof window !== 'undefined') {
+    fetch('/api/tickets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        action: 'CONFIRM_RESOLUTION',
+        ticketId,
+        rating: cleanRating,
+        resident_feedback: cleanFeedback,
+      }),
+    }).catch((err) => console.warn('Sync CONFIRM_RESOLUTION error:', err));
+  }
 
   notifyTicketsUpdated();
   return serviceTicketRecordToRequest(existing);

@@ -237,7 +237,7 @@ export function submitEkycRequest(data: {
 /**
  * BQL duyệt hồ sơ e-KYC
  */
-export function approveEkycRequest(id: string, approverName: string = 'VinHomes Manager'): EkycRequest | null {
+export function approveEkycRequest(id: string, approverName: string = 'Ban Quản Lý Skyline'): EkycRequest | null {
   const existing = ekycCache.find(r => r.id === id);
   if (!existing) return null;
 
@@ -279,7 +279,7 @@ export function approveEkycRequest(id: string, approverName: string = 'VinHomes 
 /**
  * BQL từ chối hồ sơ e-KYC
  */
-export function rejectEkycRequest(id: string, reason: string, approverName: string = 'VinHomes Manager'): EkycRequest | null {
+export function rejectEkycRequest(id: string, reason: string, approverName: string = 'Ban Quản Lý Skyline'): EkycRequest | null {
   const existing = ekycCache.find(r => r.id === id);
   if (!existing) return null;
 

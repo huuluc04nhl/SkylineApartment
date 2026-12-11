@@ -1,6 +1,6 @@
 -- ============================================================================
 -- SKYLINE SMART RESIDENCE & THE TROPICAL - PRODUCTION SEED DATA (POSTGRESQL / SUPABASE)
--- Đồng bộ 100% với database/skyline_smart_residence_schema.sql và lib/db/schema.ts
+-- Đồng bộ 100% với supabase/migrations/*.sql và lib/db/schema.ts
 -- Chạy được trực tiếp sau schema theo đúng thứ tự khóa ngoại (FK).
 -- ============================================================================
 
@@ -89,7 +89,7 @@ INSERT INTO apartments (
 ('apt-25ph02', '25PH-02', 880, 'BS-07', 25, 'CENTRAL', 'DUPLEX_PENTHOUSE', 'Duplex Penthouse 5 Sao', 232.0, 215.0, 4, 4, 'Tây Nam', 'Đông Bắc', 18.20, 18200000000, 'VACANT', NULL, NULL, NULL, 'Penthouse tầng 25 hướng hoàng hôn, sân thượng Sky Lounge 45m2 ngắm trọn thành phố.'),
 ('apt-24a01', '24A01', 880, 'BS-07', 24, 'NORTH', '3PN', '3 Phòng Ngủ - 3WC', 119.5, 112.0, 3, 3, 'Đông Nam', 'Tây Bắc', 8.50, 8500000000, 'VACANT', NULL, NULL, NULL, 'Căn hộ 3PN cao cấp áp mái tầng 24 với tầm nhìn triệu đô ôm trọn sông Sài Gòn.'),
 ('apt-24a02', '24A02', 880, 'BS-07', 24, 'NORTH', '2PN', '2 Phòng Ngủ - 2WC', 83.2, 78.5, 2, 2, 'Tây Nam', 'Đông Bắc', 5.60, 5600000000, 'VACANT', NULL, NULL, NULL, 'Căn 2PN tầng cao thoáng đãng đón gió tự nhiên, hoàn thiện nội thất cơ bản cao cấp.'),
-('apt-20b01', '20B01', 880, 'BS-07', 20, 'SOUTH', '3PN', '3 Phòng Ngủ - 3WC', 115.8, 108.2, 3, 3, 'Nam', 'Bắc', 7.20, 7200000000, 'OCCUPIED', NULL, '2026-02-10', 'BBBG-SKYLINE-20B01-20260210', 'Căn hộ 3PN rộng rãi diện tích thông thủy 108.2 m2 dành cho gia đình đa thế hệ.')
+('apt-20b01', '20B01', 880, 'BS-07', 20, 'SOUTH', '3PN', '3 Phòng Ngủ - 3WC', 115.8, 108.2, 3, 3, 'Nam', 'Bắc', 7.20, 7200000000, 'VACANT', NULL, NULL, NULL, 'Căn hộ 3PN rộng rãi diện tích thông thủy 108.2 m2 dành cho gia đình đa thế hệ.')
 ON CONFLICT (id) DO NOTHING;
 
 -- 5. USERS (Nhân sự BQL/KTV/Lễ tân để apartment_code = NULL theo chuẩn FK; mật khẩu chỉ nằm trong Supabase Auth)
@@ -133,7 +133,7 @@ UPDATE apartments SET owner_id = 'user-linh' WHERE apt_code = 'BS10-CH11';
 -- 6. APARTMENT_MEMBERS
 INSERT INTO apartment_members (id, apartment_code, user_id, full_name, phone, id_card, relationship, role, license_plate, face_status, avatar_url)
 VALUES 
-('mem-1', 'CH-06', 'user-tenant-1', 'Thành Viên Mẫu CH-06', '0900000008', '079198005678', 'Em Trai / Người Nhà', 'Family', '59P1-886.79', 'Đã xác thực', 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=300&q=80')
+('mem-1', 'CH-06', 'user-tenant-1', 'Thành Viên Mẫu CH-06', '0900000008', '079198005678', 'Em Trai / Người Nhà', 'Family', '59P1-886.79', 'Đã xác thực', 'https://jwmkauabwzubpaktldww.supabase.co/storage/v1/object/public/skyline-assets/avatars/member-ch06.jpg')
 ON CONFLICT (id) DO NOTHING;
 
 -- 7. TECHNICIANS
@@ -147,8 +147,8 @@ ON CONFLICT (id) DO NOTHING;
 -- 8. EKYC_SUBMISSIONS
 INSERT INTO ekyc_submissions (id, user_id, full_name, role_label, apartment_code, phone, email, id_card_no, id_date, id_place, dob, pob, face_score, avatar_url, submitted_at, status, reviewed_at, reviewed_by)
 VALUES
-('EKYC-120', 'user-owner-1', 'Chủ Hộ Mẫu CH-06', 'Chủ Hộ (Căn CH-06 - Tòa BS-07)', 'CH-06', '0900000007', 'owner.ch06@skyline.example.com', '067204000961', '18/08/2022', 'Cục Cảnh sát QLHC về TTXH', '18/08/2004', 'Triệu Trạch, Triệu Phong, Quảng Trị', 99.50, 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80', '2026-09-02 14:30:00+07', 'APPROVED', '2026-09-02 15:10:00+07', 'Ban Quản Lý Skyline (Trực Ban)'),
-('EKYC-121', 'user-tenant-1', 'Thành Viên Mẫu CH-06', 'Người Nhà (Căn CH-06 - Tòa BS-07)', 'CH-06', '0900000008', 'tenant.ch06@skyline.example.com', '079198005678', '02/09/2022', 'Cục Cảnh sát QLHC về TTXH', '02/09/2004', 'TP. Hồ Chí Minh', 99.50, 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=300&q=80', '2026-10-12 09:15:00+07', 'APPROVED', '2026-10-12 10:00:00+07', 'Ban Quản Lý Skyline (Trực Ban)')
+('EKYC-120', 'user-owner-1', 'Chủ Hộ Mẫu CH-06', 'Chủ Hộ (Căn CH-06 - Tòa BS-07)', 'CH-06', '0900000007', 'owner.ch06@skyline.example.com', '067204000961', '18/08/2022', 'Cục Cảnh sát QLHC về TTXH', '18/08/2004', 'Triệu Trạch, Triệu Phong, Quảng Trị', 99.50, 'https://jwmkauabwzubpaktldww.supabase.co/storage/v1/object/public/skyline-assets/avatars/owner-ch06.jpg', '2026-09-02 14:30:00+07', 'APPROVED', '2026-09-02 15:10:00+07', 'Ban Quản Lý Skyline (Trực Ban)'),
+('EKYC-121', 'user-tenant-1', 'Thành Viên Mẫu CH-06', 'Người Nhà (Căn CH-06 - Tòa BS-07)', 'CH-06', '0900000008', 'tenant.ch06@skyline.example.com', '079198005678', '02/09/2022', 'Cục Cảnh sát QLHC về TTXH', '02/09/2004', 'TP. Hồ Chí Minh', 99.50, 'https://jwmkauabwzubpaktldww.supabase.co/storage/v1/object/public/skyline-assets/avatars/member-ch06.jpg', '2026-10-12 09:15:00+07', 'APPROVED', '2026-10-12 10:00:00+07', 'Ban Quản Lý Skyline (Trực Ban)')
 ON CONFLICT (id) DO NOTHING;
 
 -- 9. SERVICE_TICKETS (assigned_technician_id trỏ về technicians.id)
@@ -188,20 +188,20 @@ ON CONFLICT (id) DO NOTHING;
 -- 10. BILLS & BILL_DETAILS
 INSERT INTO bills (id, apartment_code, owner_name, billing_month, due_date, total_amount, status, payment_qr_url, has_ai_anomaly, created_at, paid_at)
 VALUES 
-('bill-2026-08-ch06', 'CH-06', 'Chủ Hộ Mẫu CH-06', 'Tháng 08/2026', '2026-08-30 23:59:59+07', 2505000, 'Unpaid', 'https://img.vietqr.io/image/970418-124000088899-compact2.png?amount=2505000&addInfo=SKYLINE%20CH06%20202608&accountName=BAN%20QUAN%20LY%20TOA%20NHA%20SKYLINE%20APARTMENT', TRUE, '2026-08-05 08:00:00+07', NULL),
-('bill-2026-07-ch06', 'CH-06', 'Chủ Hộ Mẫu CH-06', 'Tháng 07/2026', '2026-07-30 23:59:59+07', 2370000, 'Paid', 'https://img.vietqr.io/image/970418-124000088899-compact2.png?amount=2370000&addInfo=SKYLINE%20CH06%20202607&accountName=BAN%20QUAN%20LY%20TOA%20NHA%20SKYLINE%20APARTMENT', FALSE, '2026-07-05 08:00:00+07', '2026-07-28 14:20:00+07')
+('bill-2026-08-ch06', 'CH-06', 'Chủ Hộ Mẫu CH-06', 'Tháng 08/2026', '2026-08-30 23:59:59+07', 2193000, 'Unpaid', 'https://img.vietqr.io/image/970418-124000088899-compact2.png?amount=2193000&addInfo=SKYLINE%20CH06%20202608&accountName=BAN%20QUAN%20LY%20TOA%20NHA%20SKYLINE%20APARTMENT', TRUE, '2026-08-05 08:00:00+07', NULL),
+('bill-2026-07-ch06', 'CH-06', 'Chủ Hộ Mẫu CH-06', 'Tháng 07/2026', '2026-07-30 23:59:59+07', 2058000, 'Paid', 'https://img.vietqr.io/image/970418-124000088899-compact2.png?amount=2058000&addInfo=SKYLINE%20CH06%20202607&accountName=BAN%20QUAN%20LY%20TOA%20NHA%20SKYLINE%20APARTMENT', FALSE, '2026-07-05 08:00:00+07', '2026-07-28 14:20:00+07')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO bill_details (id, bill_id, service_type, service_name, usage, unit, unit_price, total_line_amount, ai_anomaly, anomaly_reason)
 VALUES 
 ('bd-08-1', 'bill-2026-08-ch06', 'Electricity', 'Tiền Điện Sinh Hoạt', 340, 'kWh', 3200, 1088000, FALSE, NULL),
 ('bd-08-2', 'bill-2026-08-ch06', 'Water', 'Tiền Nước Sinh Hoạt', 18, 'm³', 18000, 324000, TRUE, 'Tăng 115% so với chu kỳ trước. Cảm biến AI phát hiện dòng chảy ngầm ban đêm khung giờ 02:00 - 04:00.'),
-('bd-08-3', 'bill-2026-08-ch06', 'Management_Fee', 'Phí Quản Lý Vận Hành', 73.2, 'm²', 10000, 732000, FALSE, NULL),
+('bd-08-3', 'bill-2026-08-ch06', 'Management_Fee', 'Phí Quản Lý Vận Hành', 42.0, 'm²', 10000, 420000, FALSE, NULL),
 ('bd-08-4', 'bill-2026-08-ch06', 'Parking', 'Phí Gửi Xe Căn Hộ', 1, 'xe', 141000, 141000, FALSE, NULL),
 ('bd-08-5', 'bill-2026-08-ch06', 'Internet', 'Cáp Quang Internet VNPT Fiber 300Mbps', 1, 'tháng', 220000, 220000, FALSE, NULL),
 ('bd-07-1', 'bill-2026-07-ch06', 'Electricity', 'Tiền Điện Sinh Hoạt', 280, 'kWh', 3200, 896000, FALSE, NULL),
 ('bd-07-2', 'bill-2026-07-ch06', 'Water', 'Tiền Nước Sinh Hoạt', 18, 'm³', 18000, 324000, FALSE, NULL),
-('bd-07-3', 'bill-2026-07-ch06', 'Management_Fee', 'Phí Quản Lý Vận Hành', 73.2, 'm²', 10000, 732000, FALSE, NULL),
+('bd-07-3', 'bill-2026-07-ch06', 'Management_Fee', 'Phí Quản Lý Vận Hành', 42.0, 'm²', 10000, 420000, FALSE, NULL),
 ('bd-07-4', 'bill-2026-07-ch06', 'Parking', 'Phí Gửi Xe Căn Hộ', 1, 'xe', 198000, 198000, FALSE, NULL),
 ('bd-07-5', 'bill-2026-07-ch06', 'Internet', 'Cáp Quang Internet VNPT Fiber 300Mbps', 1, 'tháng', 220000, 220000, FALSE, NULL)
 ON CONFLICT (id) DO NOTHING;
@@ -209,8 +209,8 @@ ON CONFLICT (id) DO NOTHING;
 -- 11. METER_READINGS
 INSERT INTO meter_readings (id, apartment_code, meter_type, reading, previous_reading, consumption, period, image_url, confidence, verified_by, recorded_at, status)
 VALUES
-('mr-elec-2026-08-ch06', 'CH-06', 'ELECTRIC', 4340, 4000, 340, 'Tháng 08/2026', 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800', 0.96, 'Kỹ Thuật Viên Mẫu 02 (KTV)', '2026-08-01 09:30:00+07', 'CONFIRMED'),
-('mr-water-2026-08-ch06', 'CH-06', 'WATER', 136, 118, 18, 'Tháng 08/2026', 'https://images.unsplash.com/photo-1585338107529-13afc5f02586?w=800', 0.94, 'Kỹ Thuật Viên Mẫu 02 (KTV)', '2026-08-01 09:35:00+07', 'CONFIRMED'),
+('mr-elec-2026-08-ch06', 'CH-06', 'ELECTRIC', 4340, 4000, 340, 'Tháng 08/2026', 'https://jwmkauabwzubpaktldww.supabase.co/storage/v1/object/public/skyline-assets/meters/meter-electric.jpg', 0.96, 'Kỹ Thuật Viên Mẫu 02 (KTV)', '2026-08-01 09:30:00+07', 'CONFIRMED'),
+('mr-water-2026-08-ch06', 'CH-06', 'WATER', 136, 118, 18, 'Tháng 08/2026', 'https://jwmkauabwzubpaktldww.supabase.co/storage/v1/object/public/skyline-assets/meters/meter-water.jpg', 0.94, 'Kỹ Thuật Viên Mẫu 02 (KTV)', '2026-08-01 09:35:00+07', 'CONFIRMED'),
 ('mr-elec-2026-07-ch06', 'CH-06', 'ELECTRIC', 4000, 3740, 260, 'Tháng 07/2026', NULL, 0.98, 'Kỹ Thuật Viên Mẫu 01 (KTV)', '2026-07-01 09:30:00+07', 'CONFIRMED')
 ON CONFLICT (id) DO NOTHING;
 
