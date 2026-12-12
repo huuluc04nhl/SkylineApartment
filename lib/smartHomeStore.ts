@@ -3,7 +3,39 @@
 // Quản lý trạng thái thiết bị thực tế, Ngữ cảnh 1-chạm & Kịch bản tự động hóa
 // ============================================================================
 
-export type SceneType = 'WELCOME' | 'AWAY' | 'SLEEP' | 'CINEMA' | 'DINING' | 'NONE';
+export type SceneType =
+  | 'WELCOME'
+  | 'AWAY'
+  | 'SLEEP'
+  | 'CINEMA'
+  | 'DINING'
+  | 'WORK_FOCUS'
+  | 'FAMILY_PARTY'
+  | 'ECO_SAVING'
+  | 'NONE';
+
+export type ApartmentLayoutArchetype = 'STUDIO' | '1PN' | '2PN' | '3PN' | 'DUPLEX_PENTHOUSE';
+
+export function resolveApartmentArchetype(
+  aptTypeOrLabel?: string | null,
+  area?: number,
+  bedrooms?: number
+): ApartmentLayoutArchetype {
+  const raw = String(aptTypeOrLabel || '').toUpperCase();
+  if (raw.includes('DUPLEX') || raw.includes('PENTHOUSE') || (area && area >= 150) || (bedrooms && bedrooms >= 4)) {
+    return 'DUPLEX_PENTHOUSE';
+  }
+  if (raw.includes('3PN') || raw.includes('3 PHÒNG') || (bedrooms && bedrooms === 3) || (area && area >= 95)) {
+    return '3PN';
+  }
+  if (raw.includes('2PN') || raw.includes('2 PHÒNG') || (bedrooms && bedrooms === 2) || (area && area >= 54)) {
+    return '2PN';
+  }
+  if (raw.includes('STUDIO') || (area && area > 0 && area <= 36.5)) {
+    return 'STUDIO';
+  }
+  return '1PN';
+}
 
 export interface SmartDoorAccessLog {
   id: string;
@@ -31,11 +63,16 @@ export interface SmartHomeState {
   lights: {
     livingRoom: boolean;
     bedroomMaster: boolean;
+    bedroom2?: boolean;
+    bedroom3?: boolean;
+    studyLounge?: boolean;
     kitchen: boolean;
     balcony: boolean;
   };
   acPower: boolean;
   acTemp: number;
+  bedroomAcPower?: boolean;
+  bedroomAcTemp?: number;
   curtainsOpen: boolean;
   doorLocked: boolean;
   // Hệ thống Cửa Thông Minh (Smart Door)
@@ -72,11 +109,16 @@ const DEFAULT_STATE: SmartHomeState = {
   lights: {
     livingRoom: true,
     bedroomMaster: true,
+    bedroom2: false,
+    bedroom3: false,
+    studyLounge: false,
     kitchen: true,
     balcony: false
   },
   acPower: true,
   acTemp: 24,
+  bedroomAcPower: false,
+  bedroomAcTemp: 26,
   curtainsOpen: true,
   doorLocked: true,
   doorAjar: false,
@@ -175,34 +217,93 @@ export async function syncSmartHomeFromDb(aptCode: string = ''): Promise<SmartHo
   }
   const data = await res.json();
   const devices: any[] = Array.isArray(data?.devices) ? data.devices : [];
+  const rulesRows: any[] = Array.isArray(data?.rules) ? data.rules : [];
   const pins: any[] = Array.isArray(data?.guestPins) ? data.guestPins : [];
   const logs: any[] = Array.isArray(data?.doorAccessLogs) ? data.doorAccessLogs : [];
   const current = getSmartHomeState(aptCode);
-  const next: SmartHomeState = { ...current };
+  const next: SmartHomeState = {
+    ...current,
+    lights: { ...current.lights },
+  };
+
   for (const d of devices) {
-    if (d.device_type === 'door') next.doorLocked = d.status === 'locked';
-    if (d.device_type === 'ac') {
-      next.acPower = d.status === 'on';
-      if (typeof d.set_value === 'number' && d.set_value > 0) next.acTemp = d.set_value;
+    const id = String(d.id || '').toLowerCase();
+    const name = String(d.name || '').toLowerCase();
+    const isOn = d.status === 'on' || d.status === 'true' || d.status === '1';
+
+    if (id.startsWith('dev-scene-')) {
+      if (d.status) next.activeScene = d.status as SceneType;
+    } else if (d.device_type === 'door') {
+      next.doorLocked = d.status === 'locked';
+    } else if (d.device_type === 'ac') {
+      if (id.includes('bed-ac') || name.includes('phòng ngủ')) {
+        next.bedroomAcPower = isOn;
+        if (typeof d.set_value === 'number' && d.set_value > 0) next.bedroomAcTemp = d.set_value;
+      } else {
+        next.acPower = isOn;
+        if (typeof d.set_value === 'number' && d.set_value > 0) next.acTemp = d.set_value;
+      }
+    } else if (d.device_type === 'curtain') {
+      next.curtainsOpen = d.status === 'open';
+    } else if (d.device_type === 'light') {
+      if (id.includes('living') || id.endsWith('light-01') || name.includes('phòng khách')) {
+        next.lights.livingRoom = isOn;
+      } else if (id.includes('bed2') || name.includes('phòng ngủ 2')) {
+        next.lights.bedroom2 = isOn;
+      } else if (id.includes('bed3') || name.includes('phòng ngủ 3')) {
+        next.lights.bedroom3 = isOn;
+      } else if (id.includes('study') || id.includes('lounge')) {
+        next.lights.studyLounge = isOn;
+      } else if (id.includes('bed') || id.endsWith('light-02') || name.includes('master')) {
+        next.lights.bedroomMaster = isOn;
+      } else if (id.includes('kitchen') || id.endsWith('light-03') || name.includes('bếp')) {
+        next.lights.kitchen = isOn;
+      } else if (id.includes('balcony') || name.includes('ban công')) {
+        next.lights.balcony = isOn;
+      }
     }
-    if (d.device_type === 'curtain') next.curtainsOpen = d.status === 'open';
   }
-  if (pins.length > 0) {
-    next.guestPins = pins.map((p: any) => ({
-      id: p.id,
-      pin: p.pin_code || p.pin || '',
-      label: p.label || 'Mã khách',
-      createdAt: p.created_at ? new Date(p.created_at).toLocaleString('vi-VN') : '',
-      expiresAt: p.expires_at ? new Date(p.expires_at).toLocaleString('vi-VN') : '',
-      status: (p.status || 'ACTIVE') as GuestPin['status'],
-      maxUses: p.max_uses ?? 1,
-      usedCount: p.used_count ?? 0,
-    }));
+
+  if (rulesRows.length > 0) {
+    const baseRules = getAutomationRules(aptCode);
+    const byId = new Map<string, any>(rulesRows.map((r: any) => [String(r.id), r]));
+    const mergedRules = baseRules.map((base) => {
+      const dbRule = byId.get(base.id) || byId.get(`${base.id}_${aptCode.toLowerCase()}`);
+      if (!dbRule) return base;
+      return {
+        ...base,
+        enabled: Boolean(dbRule.enabled ?? base.enabled),
+      };
+    });
+    inMemoryRulesMap.set(aptCode, mergedRules);
+    window.dispatchEvent(new CustomEvent('skyline_automation_rules_update', { detail: mergedRules }));
   }
+
+  const nowMs = Date.now();
+  next.guestPins = pins
+    .map((p: any) => {
+      const expIso = p.expires_at ? new Date(p.expires_at).toISOString() : new Date(nowMs + 3600_000).toISOString();
+      const isTimeExpired = Date.parse(expIso) <= nowMs;
+      const rawStatus = String(p.status || 'ACTIVE') as GuestPin['status'];
+      const rawDigits = String(p.pin_code || p.pin || '').replace(/\s+/g, '');
+      const formattedPin = rawDigits.length === 6 ? `${rawDigits.slice(0, 3)} ${rawDigits.slice(3)}` : rawDigits;
+      return {
+        id: p.id,
+        pin: formattedPin,
+        label: p.label || 'Mã khách',
+        createdAt: p.created_at ? new Date(p.created_at).toISOString() : new Date().toISOString(),
+        expiresAt: expIso,
+        status: isTimeExpired && rawStatus === 'ACTIVE' ? 'EXPIRED' : rawStatus,
+        maxUses: p.max_uses ?? 1,
+        usedCount: p.used_count ?? 0,
+      };
+    })
+    .filter((p) => p.status === 'ACTIVE');
+
   if (logs.length > 0) {
     next.doorAccessLogs = logs.map((l: any) => ({
       id: l.id,
-      timestamp: l.timestamp ? new Date(l.timestamp).toLocaleString('vi-VN') : '',
+      timestamp: l.timestamp ? new Date(l.timestamp).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '',
       userName: l.user_name || 'Cư dân',
       role: l.role || 'Cư dân',
       method: (l.method || 'REMOTE_APP') as SmartDoorAccessLog['method'],
@@ -215,11 +316,15 @@ export async function syncSmartHomeFromDb(aptCode: string = ''): Promise<SmartHo
   return next;
 }
 
-export function saveSmartHomeState(aptCode: string, patch: Partial<SmartHomeState>): SmartHomeState {
+export function saveSmartHomeState(aptCode: string, patch: Partial<SmartHomeState>, persistDevices = true): SmartHomeState {
   const current = getSmartHomeState(aptCode);
   const updated: SmartHomeState = {
     ...current,
     ...patch,
+    lights: {
+      ...current.lights,
+      ...(patch.lights || {}),
+    },
     apartmentCode: aptCode,
     lastUpdated: new Date().toISOString()
   };
@@ -227,18 +332,31 @@ export function saveSmartHomeState(aptCode: string, patch: Partial<SmartHomeStat
   inMemorySmartHomeMap.set(aptCode, updated);
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('skyline_smarthome_update', { detail: updated }));
-    fetch('/api/smarthome', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        apartmentCode: aptCode,
-        devices: [
-          { id: `dev-lock-${aptCode.toLowerCase()}`, name: 'Khóa Thông Minh FaceID', device_type: 'door', status: updated.doorLocked ? 'locked' : 'unlocked', set_value: 0 },
-          { id: `dev-ac-${aptCode.toLowerCase()}`, name: 'Điều Hòa Daikin Inverter', device_type: 'ac', status: updated.acPower ? 'on' : 'off', set_value: updated.acTemp },
-          { id: `dev-curtain-${aptCode.toLowerCase()}`, name: 'Rèm Cửa Tự Động', device_type: 'curtain', status: updated.curtainsOpen ? 'open' : 'closed', set_value: updated.curtainsOpen ? 100 : 0 },
-        ],
-      }),
-    }).catch((err) => console.error('Lỗi lưu SmartHome lên Supabase:', err));
+    if (persistDevices && aptCode) {
+      const slug = aptCode.toLowerCase();
+      fetch('/api/smarthome', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          apartmentCode: aptCode,
+          devices: [
+            { id: `dev-lock-${slug}`, name: 'Khóa Thông Minh FaceID Cửa Chính', device_type: 'door', status: updated.doorLocked ? 'locked' : 'unlocked', set_value: 0 },
+            { id: `dev-ac-${slug}`, name: 'Điều Hòa Daikin Trung Tâm', device_type: 'ac', status: updated.acPower ? 'on' : 'off', set_value: updated.acTemp },
+            { id: `dev-bed-ac-${slug}`, name: 'Điều Hòa Phòng Ngủ Master', device_type: 'ac', status: updated.bedroomAcPower ? 'on' : 'off', set_value: updated.bedroomAcTemp ?? 26 },
+            { id: `dev-curtain-${slug}`, name: 'Rèm Cửa Tự Động Ban Công', device_type: 'curtain', status: updated.curtainsOpen ? 'open' : 'closed', set_value: updated.curtainsOpen ? 100 : 0 },
+            { id: `dev-light-living-${slug}`, name: 'Đèn Phòng Khách', device_type: 'light', status: updated.lights.livingRoom ? 'on' : 'off', set_value: updated.lights.livingRoom ? 100 : 0 },
+            { id: `dev-light-bed1-${slug}`, name: 'Đèn Phòng Ngủ Master', device_type: 'light', status: updated.lights.bedroomMaster ? 'on' : 'off', set_value: updated.lights.bedroomMaster ? 80 : 0 },
+            { id: `dev-light-bed2-${slug}`, name: 'Đèn Phòng Ngủ 2', device_type: 'light', status: updated.lights.bedroom2 ? 'on' : 'off', set_value: updated.lights.bedroom2 ? 80 : 0 },
+            { id: `dev-light-bed3-${slug}`, name: 'Đèn Phòng Ngủ 3', device_type: 'light', status: updated.lights.bedroom3 ? 'on' : 'off', set_value: updated.lights.bedroom3 ? 80 : 0 },
+            { id: `dev-light-study-${slug}`, name: 'Đèn Phòng Đa Năng / Sky Lounge', device_type: 'light', status: updated.lights.studyLounge ? 'on' : 'off', set_value: updated.lights.studyLounge ? 90 : 0 },
+            { id: `dev-light-kitchen-${slug}`, name: 'Đèn Gian Bếp', device_type: 'light', status: updated.lights.kitchen ? 'on' : 'off', set_value: updated.lights.kitchen ? 100 : 0 },
+            { id: `dev-light-balcony-${slug}`, name: 'Đèn Ban Công', device_type: 'light', status: updated.lights.balcony ? 'on' : 'off', set_value: updated.lights.balcony ? 100 : 0 },
+            { id: `dev-scene-${slug}`, name: 'Ngữ Cảnh Hoạt Động', device_type: 'sensor', status: updated.activeScene, set_value: 0 },
+          ],
+        }),
+      }).catch((err) => console.error('Lỗi lưu SmartHome lên Supabase:', err));
+    }
   }
 
   return updated;
@@ -261,16 +379,16 @@ export function createGuestPin(
     id: `pin_${Date.now()}`,
     pin: randomPin,
     label: label || 'Mã Khách Tạm Thời',
-    createdAt: `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')} Hôm nay`,
-    expiresAt: `${expireTime.getHours().toString().padStart(2, '0')}:${expireTime.getMinutes().toString().padStart(2, '0')} Hôm nay`,
+    createdAt: now.toISOString(),
+    expiresAt: expireTime.toISOString(),
     status: 'ACTIVE',
-    maxUses: 1,
+    maxUses: durationMinutes >= 720 ? 5 : 1,
     usedCount: 0
   };
 
   const newLog: SmartDoorAccessLog = {
     id: `log_${Date.now()}`,
-    timestamp: 'Vừa xong',
+    timestamp: now.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }),
     userName: creatorName,
     role: creatorRole,
     method: 'PIN_OTP',
@@ -281,10 +399,14 @@ export function createGuestPin(
   const updatedPins = [newPin, ...(current.guestPins || [])];
   const updatedLogs = [newLog, ...(current.doorAccessLogs || [])].slice(0, 20);
 
-  const updated = saveSmartHomeState(aptCode, {
-    guestPins: updatedPins,
-    doorAccessLogs: updatedLogs
-  });
+  const updated = saveSmartHomeState(
+    aptCode,
+    {
+      guestPins: updatedPins,
+      doorAccessLogs: updatedLogs
+    },
+    false
+  );
 
   if (typeof window !== 'undefined') {
     fetch('/api/smarthome', {
@@ -295,6 +417,7 @@ export function createGuestPin(
         apartmentCode: aptCode,
         guestPin: {
           ...newPin,
+          createdBy: creatorName,
           expiresAt: expireTime.toISOString(),
         },
         doorLog: {
@@ -317,10 +440,11 @@ export function revokeGuestPin(
   const current = getSmartHomeState(aptCode);
   const targetPin = current.guestPins.find(p => p.id === pinId);
   const updatedPins = current.guestPins.filter(p => p.id !== pinId);
-  
+  const now = new Date();
+
   const newLog: SmartDoorAccessLog = {
     id: `log_${Date.now()}`,
-    timestamp: 'Vừa xong',
+    timestamp: now.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }),
     userName: revokerName,
     role: revokerRole,
     method: 'PIN_OTP',
@@ -328,10 +452,30 @@ export function revokeGuestPin(
     detail: `Đã thu hồi / hủy mã PIN khách tạm thời (#${targetPin?.pin || pinId})`
   };
 
-  return saveSmartHomeState(aptCode, {
-    guestPins: updatedPins,
-    doorAccessLogs: [newLog, ...current.doorAccessLogs].slice(0, 20)
-  });
+  if (typeof window !== 'undefined' && aptCode) {
+    fetch('/api/smarthome', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        apartmentCode: aptCode,
+        revokePinId: pinId,
+        doorLog: {
+          ...newLog,
+          timestamp: now.toISOString(),
+        },
+      }),
+    }).catch(() => {});
+  }
+
+  return saveSmartHomeState(
+    aptCode,
+    {
+      guestPins: updatedPins,
+      doorAccessLogs: [newLog, ...current.doorAccessLogs].slice(0, 20)
+    },
+    false
+  );
 }
 
 export function verifyAndUseGuestPin(
@@ -362,9 +506,13 @@ export function verifyAndUseGuestPin(
     };
   }
 
-  // 2. Tìm mã PIN hợp lệ
+  // 2. Tìm mã PIN hợp lệ (kiểm tra cả thời hạn hiệu lực thực tế)
+  const nowMs = Date.now();
   const matchedIndex = current.guestPins.findIndex(
-    p => p.pin.replace(/\s+/g, '') === cleanInput && p.status === 'ACTIVE'
+    p =>
+      p.pin.replace(/\s+/g, '') === cleanInput &&
+      p.status === 'ACTIVE' &&
+      (Number.isNaN(Date.parse(p.expiresAt)) || Date.parse(p.expiresAt) > nowMs)
   );
 
   if (matchedIndex === -1) {
@@ -398,9 +546,10 @@ export function verifyAndUseGuestPin(
     status: isNowExpired ? 'EXPIRED' : 'ACTIVE'
   };
 
+  const now = new Date();
   const successLog: SmartDoorAccessLog = {
     id: `log_${Date.now()}`,
-    timestamp: 'Vừa xong',
+    timestamp: now.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }),
     userName: matchedPin.label || 'Khách Có Mã OTP',
     role: 'Khách Mở Cửa Bằng PIN',
     method: 'PIN_OTP',
@@ -408,9 +557,30 @@ export function verifyAndUseGuestPin(
     detail: `Nhập đúng mã PIN OTP [${matchedPin.pin}] (${matchedPin.label}) tại bàn phím số cảm ứng • Đã mở chốt cửa an toàn`
   };
 
+  const activeRemainingPins = updatedPinList.filter((p) => p.status === 'ACTIVE');
+
+  if (typeof window !== 'undefined' && aptCode) {
+    fetch('/api/smarthome', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        apartmentCode: aptCode,
+        guestPin: {
+          ...updatedPinList[matchedIndex],
+          expiresAt: matchedPin.expiresAt,
+        },
+        doorLog: {
+          ...successLog,
+          timestamp: now.toISOString(),
+        },
+      }),
+    }).catch(() => {});
+  }
+
   const nextState = saveSmartHomeState(aptCode, {
     doorLocked: false,
-    guestPins: updatedPinList,
+    guestPins: activeRemainingPins,
     doorAccessLogs: [successLog, ...current.doorAccessLogs].slice(0, 20)
   });
 
@@ -425,13 +595,13 @@ export function verifyAndUseGuestPin(
 export function addDoorAccessLog(aptCode: string, log: Omit<SmartDoorAccessLog, 'id' | 'timestamp'>): SmartHomeState {
   const current = getSmartHomeState(aptCode);
   const now = new Date();
-  const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')} Hôm nay`;
+  const timeStr = now.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
   const entry: SmartDoorAccessLog = {
     id: `log_${Date.now()}`,
     timestamp: timeStr,
     ...log
   };
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && aptCode) {
     fetch('/api/smarthome', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -445,13 +615,16 @@ export function addDoorAccessLog(aptCode: string, log: Omit<SmartDoorAccessLog, 
       }),
     }).catch(() => {});
   }
-  return saveSmartHomeState(aptCode, {
-    doorAccessLogs: [entry, ...current.doorAccessLogs].slice(0, 20)
-  });
+  return saveSmartHomeState(
+    aptCode,
+    {
+      doorAccessLogs: [entry, ...current.doorAccessLogs].slice(0, 20)
+    },
+    false
+  );
 }
 
 export function applyScene(aptCode: string, scene: SceneType): { state: SmartHomeState; message: string } {
-  const current = getSmartHomeState(aptCode);
   let patch: Partial<SmartHomeState> = { activeScene: scene };
   let message = '';
 
@@ -459,58 +632,101 @@ export function applyScene(aptCode: string, scene: SceneType): { state: SmartHom
     case 'WELCOME':
       patch = {
         activeScene: 'WELCOME',
-        lights: { livingRoom: true, bedroomMaster: true, kitchen: true, balcony: true },
+        lights: { livingRoom: true, bedroomMaster: true, bedroom2: true, bedroom3: false, studyLounge: true, kitchen: true, balcony: true },
         acPower: true,
         acTemp: 24,
+        bedroomAcPower: false,
         curtainsOpen: true,
-        doorLocked: false // Mở chốt đón cư dân
+        doorLocked: false
       };
-      message = '🏡 Đã kích hoạt [Ngữ Cảnh Về Nhà]: Bật đèn đón, mở rèm ban công, điều hòa 24°C và mở chốt cửa an toàn.';
+      message = 'Đã kích hoạt [Về Nhà]: Bật đèn đón khách, mở rèm ban công, điều hòa 24°C và mở chốt cửa.';
       break;
 
     case 'AWAY':
       patch = {
         activeScene: 'AWAY',
-        lights: { livingRoom: false, bedroomMaster: false, kitchen: false, balcony: false },
+        lights: { livingRoom: false, bedroomMaster: false, bedroom2: false, bedroom3: false, studyLounge: false, kitchen: false, balcony: false },
         acPower: false,
+        bedroomAcPower: false,
         curtainsOpen: false,
         doorLocked: true
       };
-      message = '🚪 Đã kích hoạt [Ngữ Cảnh Ra Ngoài]: Tắt toàn bộ đèn, tắt điều hòa, đóng rèm và chốt khóa FaceID.';
+      message = 'Đã kích hoạt [Đi Vắng]: Tắt toàn bộ đèn & điều hòa các phòng, đóng kín rèm và khóa chốt 2 lớp.';
       break;
 
     case 'SLEEP':
       patch = {
         activeScene: 'SLEEP',
-        lights: { livingRoom: false, bedroomMaster: false, kitchen: false, balcony: false },
-        acPower: true,
+        lights: { livingRoom: false, bedroomMaster: false, bedroom2: false, bedroom3: false, studyLounge: false, kitchen: false, balcony: false },
+        acPower: false,
+        bedroomAcPower: true,
+        bedroomAcTemp: 26,
         acTemp: 26,
         curtainsOpen: false,
         doorLocked: true
       };
-      message = '🌙 Đã kích hoạt [Ngữ Cảnh Đi Ngủ]: Tắt toàn bộ đèn, điều hòa duy trì 26°C êm dịu, đóng rèm và khóa an toàn.';
+      message = 'Đã kích hoạt [Đi Ngủ]: Tắt toàn bộ đèn sinh hoạt, bật điều hòa phòng ngủ 26°C êm dịu, đóng rèm và khóa an toàn.';
       break;
 
     case 'CINEMA':
       patch = {
         activeScene: 'CINEMA',
-        lights: { livingRoom: false, bedroomMaster: false, kitchen: false, balcony: true },
+        lights: { livingRoom: false, bedroomMaster: false, bedroom2: false, bedroom3: false, studyLounge: false, kitchen: false, balcony: true },
         acPower: true,
         acTemp: 23,
         curtainsOpen: false
       };
-      message = '🎬 Đã kích hoạt [Ngữ Cảnh Xem Phim]: Giảm ánh sáng 85%, đóng kín rèm và bật điều hòa mát lạnh 23°C.';
+      message = 'Đã kích hoạt [Xem Phim]: Giảm ánh sáng phòng khách, giữ đèn hắt ban công, đóng kín rèm và điều hòa 23°C.';
       break;
 
     case 'DINING':
       patch = {
         activeScene: 'DINING',
-        lights: { livingRoom: true, bedroomMaster: false, kitchen: true, balcony: true },
+        lights: { livingRoom: true, bedroomMaster: false, bedroom2: false, bedroom3: false, studyLounge: false, kitchen: true, balcony: true },
         acPower: true,
         acTemp: 23,
         curtainsOpen: true
       };
-      message = '🍽️ Đã kích hoạt [Ngữ Cảnh Ăn Tối & Tiệc]: Bật sáng khu bếp và bàn ăn, mở rèm ngắm cảnh đêm, điều hòa 23°C.';
+      message = 'Đã kích hoạt [Ăn Tối]: Bật sáng đảo bếp & bàn ăn, mở rèm ngắm cảnh đêm, điều hòa 23°C.';
+      break;
+
+    case 'WORK_FOCUS':
+      patch = {
+        activeScene: 'WORK_FOCUS',
+        lights: { livingRoom: true, bedroomMaster: false, bedroom2: false, bedroom3: false, studyLounge: true, kitchen: false, balcony: false },
+        acPower: true,
+        acTemp: 24,
+        bedroomAcPower: false,
+        curtainsOpen: true,
+        doorLocked: true
+      };
+      message = 'Đã kích hoạt [Làm Việc Tập Trung]: Sáng rõ góc làm việc / đọc sách, mở rèm đón sáng tự nhiên, điều hòa 24°C.';
+      break;
+
+    case 'FAMILY_PARTY':
+      patch = {
+        activeScene: 'FAMILY_PARTY',
+        lights: { livingRoom: true, bedroomMaster: true, bedroom2: true, bedroom3: true, studyLounge: true, kitchen: true, balcony: true },
+        acPower: true,
+        acTemp: 22,
+        bedroomAcPower: true,
+        bedroomAcTemp: 24,
+        curtainsOpen: true
+      };
+      message = 'Đã kích hoạt [Tiệc Sum Họp]: Bật toàn bộ đèn các không gian & ban công, mở rèm panorama, làm mát nhanh 22°C.';
+      break;
+
+    case 'ECO_SAVING':
+      patch = {
+        activeScene: 'ECO_SAVING',
+        lights: { livingRoom: true, bedroomMaster: false, bedroom2: false, bedroom3: false, studyLounge: false, kitchen: false, balcony: false },
+        acPower: true,
+        acTemp: 27,
+        bedroomAcPower: false,
+        curtainsOpen: false,
+        doorLocked: true
+      };
+      message = 'Đã kích hoạt [Tiết Kiệm Điện Eco]: Chỉ giữ đèn sinh hoạt chính, điều hòa Inverter 27°C và đóng rèm cản nhiệt.';
       break;
 
     default:
@@ -522,10 +738,9 @@ export function applyScene(aptCode: string, scene: SceneType): { state: SmartHom
   return { state: updated, message };
 }
 
-
 export function getAutomationRules(aptCode: string = ''): AutomationRule[] {
   if (!inMemoryRulesMap.has(aptCode)) {
-    inMemoryRulesMap.set(aptCode, [...DEFAULT_RULES]);
+    inMemoryRulesMap.set(aptCode, DEFAULT_RULES.map((r) => ({ ...r })));
   }
   return inMemoryRulesMap.get(aptCode)!;
 }
@@ -536,6 +751,21 @@ export function toggleAutomationRule(aptCode: string, ruleId: string): Automatio
   inMemoryRulesMap.set(aptCode, updated);
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('skyline_automation_rules_update', { detail: updated }));
+    const changed = updated.find((r) => r.id === ruleId);
+    if (changed && aptCode) {
+      const dbId = aptCode.toUpperCase() === 'CH-06' && ['rule_morning', 'rule_sunset', 'rule_night_secure'].includes(changed.id)
+        ? changed.id
+        : `${changed.id}_${aptCode.toLowerCase()}`;
+      fetch('/api/smarthome', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          apartmentCode: aptCode,
+          rules: [{ ...changed, id: dbId }],
+        }),
+      }).catch(() => {});
+    }
   }
   return updated;
 }

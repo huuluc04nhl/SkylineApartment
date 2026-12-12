@@ -26,7 +26,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import ApartmentModel3DViewer from '@/components/portal/shared/ApartmentModel3DViewer';
-import { getSmartHomeState, saveSmartHomeState } from '@/lib/smartHomeStore';
+import { getSmartHomeState, saveSmartHomeState, type SmartHomeState } from '@/lib/smartHomeStore';
 import { getApartmentByCode } from '@/lib/apartmentStore';
 import { useAuth } from '@/lib/authContext';
 import { useLanguage } from '@/lib/languageContext';
@@ -66,7 +66,7 @@ export default function ResidentApartmentModal({
   if (!isOpen) return null;
 
   // Toggle đèn từng phòng
-  const handleToggleLight = (room: 'livingRoom' | 'bedroomMaster' | 'kitchen' | 'balcony') => {
+  const handleToggleLight = (room: keyof SmartHomeState['lights']) => {
     const nextLights = {
       ...smartState.lights,
       [room]: !smartState.lights[room]

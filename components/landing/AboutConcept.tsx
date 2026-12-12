@@ -6,6 +6,7 @@ import { Sparkles } from 'lucide-react';
 import { useTheme } from '@/lib/themeContext';
 import { useAuth } from '@/lib/authContext';
 import { useLanguage } from '@/lib/languageContext';
+import { SUPABASE_ASSETS_BASE } from '@/lib/dataStore';
 
 export default function AboutConcept() {
   const { theme } = useTheme();
@@ -106,8 +107,8 @@ export default function AboutConcept() {
                 : 'border-gray-200 bg-slate-100'
             }`}>
               <Image
-                src="/masterplan/the-tropical-masterplan.png"
-                alt="Skyline Luxury Architecture"
+                src={`${SUPABASE_ASSETS_BASE}/apartments/apt-balcony-view.jpg`}
+                alt="Skyline Luxury Apartment Balcony View"
                 width={1200}
                 height={800}
                 className="w-full h-[360px] sm:h-[400px] object-cover rounded-none transition-transform duration-700 group-hover:scale-105"

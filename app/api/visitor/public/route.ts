@@ -53,6 +53,7 @@ export async function GET(request: Request) {
       pinCode: pass.pinCode,
       licensePlate: pass.licensePlate,
       note: pass.note,
+      qrData: pass.qrData,
       checkedInAt: pass.checkedInAt,
       checkedOutAt: pass.checkedOutAt,
     },

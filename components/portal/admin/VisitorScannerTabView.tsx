@@ -306,7 +306,7 @@ export default function VisitorScannerTabView({ ctx }: { ctx: any }) {
                       <div className="font-bold text-sm text-white">{scanResult.title}</div>
                       <div className="text-xs text-gray-300 leading-relaxed">{scanResult.message}</div>
                       <div className="text-[10.5px] text-gray-400 pt-1 font-mono">
-                        Quét lúc: {scanResult.scannedAt} • {scanResult.checkpoint}
+                        Quét lúc: {scanResult.scannedAt ? new Date(scanResult.scannedAt).toLocaleString('vi-VN') : ''} • {scanResult.checkpoint}
                       </div>
                     </div>
                   </div>
@@ -328,46 +328,51 @@ export default function VisitorScannerTabView({ ctx }: { ctx: any }) {
                   </div>
                 </div>
 
-                {/* 2 Detailed Panels: Host Info vs Visitor Info */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* 2 Detailed Panels: Host Info vs Visitor Info (hoặc Thẻ Cư Dân / Vé Tiện Ích) */}
+                <div className={`grid grid-cols-1 ${scanResult.visitor ? 'sm:grid-cols-2' : ''} gap-4`}>
                   
-                  {/* 1. THÔNG TIN CHỦ HỘ BẢO LÃNH */}
+                  {/* 1. THÔNG TIN CHỦ HỘ / CHỦ THẺ */}
+                  {scanResult.host && (
                   <div className="p-4 bg-[#161D26] border border-[#2D3748] rounded-none space-y-3">
                     <div className="text-xs font-bold uppercase tracking-wider text-[#C5A880] flex items-center justify-between border-b border-[#222B35] pb-2">
                       <span className="flex items-center gap-1.5">
-                        <Home className="w-3.5 h-3.5 text-[#C5A880]" /> Chủ Hộ Bảo Lãnh
+                        <Home className="w-3.5 h-3.5 text-[#C5A880]" /> {scanResult.visitor ? 'Chủ Hộ Bảo Lãnh' : 'Thông Tin Cư Dân / Vé Đặt'}
                       </span>
                       <span className="text-[9.5px] bg-[#1C2533] px-1.5 py-0.5 rounded-none text-emerald-400 font-mono">
-                        Cư Dân Thật
+                        Đã Xác Thực
                       </span>
                     </div>
 
                     <div className="space-y-2 text-xs">
                       <div>
-                        <div className="text-gray-400 text-[10.5px]">{isEn ? 'Apartment Host:' : 'Chủ Hộ Căn Hộ:'}</div>
+                        <div className="text-gray-400 text-[10.5px]">{scanResult.visitor ? (isEn ? 'Apartment Host:' : 'Chủ Hộ Căn Hộ:') : (isEn ? 'Resident / Booker:' : 'Họ Tên Cư Dân:')}</div>
                         <div className="font-bold text-white text-sm">
-                          {scanResult.host?.hostName || 'Chưa xác định'}
+                          {scanResult.host.hostName || 'Chưa xác định'}
                         </div>
                       </div>
 
                       <div>
-                        <div className="text-gray-400 text-[10.5px]">{isEn ? 'Destination Unit:' : 'Căn Hộ Điểm Đến:'}</div>
+                        <div className="text-gray-400 text-[10.5px]">{isEn ? 'Apartment / Zone:' : 'Căn Hộ / Khu Vực:'}</div>
                         <div className="font-bold text-[#C5A880] text-sm flex items-center gap-1">
                           <Building2 className="w-3.5 h-3.5" />
-                          <span>{t('Căn', 'Unit')} {scanResult.host?.apartmentCode}</span>
-                          <span className="text-xs text-gray-300 font-normal">
-                            ({scanResult.host?.towerName})
-                          </span>
+                          <span>{t('Căn', 'Unit')} {scanResult.host.apartmentCode}</span>
+                          {scanResult.host.towerName && (
+                            <span className="text-xs text-gray-300 font-normal">
+                              ({scanResult.host.towerName})
+                            </span>
+                          )}
                         </div>
                       </div>
 
-                      <div>
-                        <div className="text-gray-400 text-[10.5px]">{isEn ? 'Host Phone:' : 'Số Điện Thoại Chủ Hộ:'}</div>
-                        <div className="font-mono text-gray-200 flex items-center gap-1">
-                          <Phone className="w-3 h-3 text-gray-400" />
-                          <span>{scanResult.host?.hostPhone || '0908.888.888'}</span>
+                      {scanResult.host.hostPhone && (
+                        <div>
+                          <div className="text-gray-400 text-[10.5px]">{isEn ? 'Host Phone:' : 'Số Điện Thoại Chủ Hộ:'}</div>
+                          <div className="font-mono text-gray-200 flex items-center gap-1">
+                            <Phone className="w-3 h-3 text-gray-400" />
+                            <span>{scanResult.host.hostPhone}</span>
+                          </div>
                         </div>
-                      </div>
+                      )}
 
                       <div className="pt-1 text-[10.5px] text-emerald-400 flex items-center gap-1">
                         <ShieldCheck className="w-3.5 h-3.5" />
@@ -375,8 +380,10 @@ export default function VisitorScannerTabView({ ctx }: { ctx: any }) {
                       </div>
                     </div>
                   </div>
+                  )}
 
-                  {/* 2. THÔNG TIN KHÁCH THĂM */}
+                  {/* 2. THÔNG TIN KHÁCH THĂM (Chỉ hiển thị khi quét thẻ khách thăm) */}
+                  {scanResult.visitor && (
                   <div className="p-4 bg-[#161D26] border border-[#2D3748] rounded-none space-y-3">
                     <div className="text-xs font-bold uppercase tracking-wider text-[#C5A880] flex items-center justify-between border-b border-[#222B35] pb-2">
                       <span className="flex items-center gap-1.5">
@@ -391,7 +398,7 @@ export default function VisitorScannerTabView({ ctx }: { ctx: any }) {
                       <div>
                         <div className="text-gray-400 text-[10.5px]">{isEn ? 'Visitor Name:' : 'Họ Tên Khách Thăm:'}</div>
                         <div className="font-bold text-white text-sm">
-                          {scanResult.visitor?.visitorName || 'Khách Thăm'}
+                          {scanResult.visitor.visitorName || 'Khách Thăm'}
                         </div>
                       </div>
 
@@ -399,13 +406,13 @@ export default function VisitorScannerTabView({ ctx }: { ctx: any }) {
                         <div>
                           <div className="text-gray-400 text-[10.5px]">{isEn ? 'Phone Number:' : 'Số Điện Thoại:'}</div>
                           <div className="font-mono text-gray-200">
-                            {scanResult.visitor?.phoneNumber || 'Không có SĐT'}
+                            {scanResult.visitor.phoneNumber || 'Không có SĐT'}
                           </div>
                         </div>
                         <div>
                           <div className="text-gray-400 text-[10.5px]">{isEn ? 'License Plate:' : 'Biển Số Xe:'}</div>
                           <div className="font-mono font-bold text-[#C5A880]">
-                            {scanResult.visitor?.licensePlate || 'Đi bộ / Taxi'}
+                            {scanResult.visitor.licensePlate || 'Đi bộ / Taxi'}
                           </div>
                         </div>
                       </div>
@@ -415,18 +422,19 @@ export default function VisitorScannerTabView({ ctx }: { ctx: any }) {
                         <div className="text-emerald-400 font-medium text-[11px] flex items-center gap-1">
                           <Clock className="w-3 h-3 shrink-0" />
                           <span>
-                            Đến {scanResult.visitor?.validUntil ? new Date(scanResult.visitor.validUntil).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : 'Hôm nay'}{' '}
-                            ({scanResult.visitor?.validHours || 4} giờ)
+                            Đến {scanResult.visitor.validUntil ? new Date(scanResult.visitor.validUntil).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : 'Hôm nay'}{' '}
+                            ({scanResult.visitor.validHours || 4} giờ)
                           </span>
                         </div>
                       </div>
 
                       <div className="pt-1 flex items-center justify-between text-[10.5px] text-gray-400 font-mono">
-                        <span>{isEn ? 'PIN Code:' : 'Mã PIN:'} <strong className="text-[#C5A880] text-xs">{scanResult.visitor?.pinCode}</strong></span>
-                        <span>{t('Mã vé:', 'Pass ID:')} {scanResult.visitor?.passId}</span>
+                        <span>{isEn ? 'PIN Code:' : 'Mã PIN:'} <strong className="text-[#C5A880] text-xs">{scanResult.visitor.pinCode}</strong></span>
+                        <span>{t('Mã vé:', 'Pass ID:')} {scanResult.visitor.passId}</span>
                       </div>
                     </div>
                   </div>
+                  )}
 
                 </div>
 

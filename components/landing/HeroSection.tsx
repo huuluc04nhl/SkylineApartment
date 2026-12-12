@@ -227,21 +227,17 @@ export default function HeroSection({ onOpenLogin }: HeroSectionProps) {
                 <a href="#floorplans" className="hendon-btn-gold text-[12px] shadow-lg rounded-none">
                   {t('Xem Mặt Bằng Căn Hộ', 'View Apartment Layouts')}
                 </a>
-                <Link
-                  href={currentUser.role === 'ADMIN' ? '/portal?tab=admin-dashboard' : currentUser.role === 'TECHNICIAN' ? '/portal?tab=admin-kanban' : '/portal?tab=resident-home'}
+                <a
+                  href="#amenities"
                   className={`text-[12px] flex items-center gap-2 px-5 py-3 border font-semibold tracking-wider uppercase transition-all rounded-none ${
                     isDark
-                      ? 'border-[#C5A880] text-[#C5A880] hover:bg-[#C5A880] hover:text-[#0D1117]'
-                      : 'border-amber-700 text-amber-800 hover:bg-[#C5A880] hover:text-white'
+                      ? 'border-[#C5A880]/60 text-gray-200 hover:border-[#C5A880] hover:text-[#C5A880]'
+                      : 'border-gray-300 text-gray-800 hover:border-[#C5A880] hover:text-[#9A7B4F]'
                   }`}
                 >
-                  <LayoutDashboard className="w-4 h-4 shrink-0" />
-                  {currentUser.role === 'ADMIN' 
-                    ? t('Vào Bảng Quản Trị Ban Quản Lý Skyline', 'Go to Ban Quản Lý Skyline Dashboard') 
-                    : currentUser.role === 'TECHNICIAN' 
-                    ? t('Vào Bảng Việc Kỹ Thuật', 'Go to Technician Board') 
-                    : t('Vào Bảng Điều Khiển Căn Hộ', 'Go to Resident Portal')}
-                </Link>
+                  <Building2 className="w-4 h-4 text-[#C5A880] shrink-0" />
+                  {t('Khám Phá Tiện Ích 5 Sao', 'Explore 5-Star Amenities')}
+                </a>
               </div>
 
               <div className={`grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 pt-6 sm:pt-8 border-t ${
@@ -302,7 +298,9 @@ export default function HeroSection({ onOpenLogin }: HeroSectionProps) {
                         ? 'Ban Quản Lý Skyline' 
                         : currentUser.role === 'TECHNICIAN' 
                         ? t('Kỹ Thuật Viên', 'Technician') 
-                        : `${t('Chủ Hộ Căn', 'Apartment Owner')} ${currentUser.apartment_code || t('Chưa gán căn hộ', 'Unassigned')}`}
+                        : currentUser.role === 'RECEPTIONIST'
+                        ? t('Lễ Tân & An Ninh', 'Reception & Security')
+                        : `${currentUser.role === 'OWNER' ? t('Chủ Hộ Căn', 'Apartment Owner') : t('Cư Dân Căn', 'Resident')} ${currentUser.apartment_code || t('Chưa gán căn hộ', 'Unassigned')}`}
                     </span>
                   </div>
                   <div className={`flex justify-between py-1.5 border-b ${isDark ? 'border-[#1E2631]' : 'border-gray-100'}`}>
@@ -322,14 +320,16 @@ export default function HeroSection({ onOpenLogin }: HeroSectionProps) {
 
                 <div className="pt-2">
                   <Link
-                    href={currentUser.role === 'ADMIN' ? '/portal?tab=admin-dashboard' : currentUser.role === 'TECHNICIAN' ? '/portal?tab=admin-kanban' : '/portal?tab=resident-home'}
-                    className="w-full py-3 bg-[#C5A880] hover:bg-[#D4AF37] text-[#0D1117] text-[11px] uppercase tracking-[0.18em] font-bold transition-all flex items-center justify-center gap-2 rounded-none cursor-pointer shadow-md"
+                    href={currentUser.role === 'ADMIN' ? '/portal?tab=admin-dashboard' : currentUser.role === 'TECHNICIAN' ? '/portal?tab=admin-kanban' : currentUser.role === 'RECEPTIONIST' ? '/portal?tab=admin-visitors' : '/portal?tab=resident-home'}
+                    className="w-full py-3 bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0D1117] text-[11px] uppercase tracking-[0.18em] font-bold transition-all flex items-center justify-center gap-2 rounded-none cursor-pointer shadow-md"
                   >
                     <LayoutDashboard className="w-4 h-4" />
                     {currentUser.role === 'ADMIN' 
                       ? t('Vào Bảng Quản Trị Ban Quản Lý Skyline', 'Go to Ban Quản Lý Skyline Dashboard') 
                       : currentUser.role === 'TECHNICIAN' 
                       ? t('Vào Bảng Việc Kỹ Thuật', 'Go to Technician Board') 
+                      : currentUser.role === 'RECEPTIONIST'
+                      ? t('Vào Quầy Tiếp Đón & Kiểm Soát Khách', 'Go to Visitor Control Desk')
                       : t('Vào Bảng Điều Khiển Căn Hộ', 'Go to Resident Portal')}
                   </Link>
                 </div>

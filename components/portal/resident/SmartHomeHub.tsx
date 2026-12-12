@@ -54,7 +54,10 @@ import {
   toggleAutomationRule, 
   createGuestPin,
   revokeGuestPin,
+  verifyAndUseGuestPin,
   addDoorAccessLog,
+  resolveApartmentArchetype,
+  ApartmentLayoutArchetype,
   SmartHomeState, 
   AutomationRule, 
   SceneType,
@@ -77,6 +80,70 @@ interface SmartHomeHubProps {
 }
 
 type AppTab = 'DEVICES' | 'DOOR_ACCESS' | 'AUTOMATION';
+type LightKey = keyof SmartHomeState['lights'];
+type ZoneItem = { kind: 'light'; key: LightKey; label: string; sub: string } | { kind: 'ac' | 'bedAc' | 'curtain' };
+interface LiveApt { tower_code?: string; floor_number?: number; apt_type?: string; type_label?: string; clear_area?: number; bedrooms?: number }
+
+const LIGHT_NAMES: Record<LightKey, string> = {
+  livingRoom: 'Phòng Khách', bedroomMaster: 'Phòng Ngủ Master', bedroom2: 'Phòng Ngủ 2', bedroom3: 'Phòng Ngủ 3',
+  studyLounge: 'Góc Làm Việc', kitchen: 'Gian Bếp', balcony: 'Ban Công'
+};
+
+const L = (key: LightKey, label: string, sub: string): ZoneItem => ({ kind: 'light', key, label, sub });
+const AC: ZoneItem = { kind: 'ac' };
+const BED_AC: ZoneItem = { kind: 'bedAc' };
+const CURTAIN: ZoneItem = { kind: 'curtain' };
+
+// Phân vùng phòng theo từng loại căn hộ thực tế của chung cư
+const ROOM_ZONES: Record<ApartmentLayoutArchetype, { title: string; items: ZoneItem[] }[]> = {
+  STUDIO: [
+    { title: 'Không Gian Mở Studio & Bếp Bar', items: [L('livingRoom', 'Đèn Studio Tổng', 'Dimmable 0 - 100%'), AC, L('kitchen', 'Đèn Bếp Bar', 'Bếp từ Hafele'), CURTAIN] },
+    { title: 'Khu Giường Ngủ & Lô Gia', items: [L('bedroomMaster', 'Đèn Ngủ Đọc Sách', 'Ánh sáng 2700K'), L('balcony', 'Đèn Lô Gia', 'View công viên The Tropical')] }
+  ],
+  '1PN': [
+    { title: 'Phòng Khách, Bếp Mở & Ban Công', items: [L('livingRoom', 'Đèn Phòng Khách', 'Dimmable 0 - 100%'), AC, L('kitchen', 'Đèn Bếp & Bàn Ăn', 'Bếp từ Hafele'), CURTAIN, L('balcony', 'Đèn Ban Công', 'View công viên The Tropical')] },
+    { title: 'Phòng Ngủ Master & Góc Đa Năng 1PN+', items: [L('bedroomMaster', 'Đèn Ngủ Master', 'Ánh sáng 2700K'), BED_AC, L('studyLounge', 'Đèn Góc Làm Việc', 'Ánh sáng 4000K chống chói')] }
+  ],
+  '2PN': [
+    { title: 'Phòng Khách & Ban Công', items: [L('livingRoom', 'Đèn Phòng Khách', 'Dimmable 0 - 100%'), AC, CURTAIN, L('balcony', 'Đèn Ban Công', 'View công viên The Tropical')] },
+    { title: 'Gian Bếp & Phòng Ăn', items: [L('kitchen', 'Đèn Bếp & Bàn Ăn', 'Bếp từ Hafele')] },
+    { title: 'Phòng Ngủ Master (En-suite)', items: [L('bedroomMaster', 'Đèn Ngủ Master', 'Ánh sáng 2700K'), BED_AC] },
+    { title: 'Phòng Ngủ 2 (Trẻ Em / Gia Đình)', items: [L('bedroom2', 'Đèn Phòng Ngủ 2', 'Ánh sáng 3000K')] }
+  ],
+  '3PN': [
+    { title: 'Đại Phòng Khách & Ban Công Góc', items: [L('livingRoom', 'Đèn Phòng Khách', 'Dimmable 0 - 100%'), AC, CURTAIN, L('balcony', 'Đèn Ban Công Góc', 'View 2 mặt thoáng')] },
+    { title: 'Bếp Đảo & Bàn Ăn Gia Đình', items: [L('kitchen', 'Đèn Bếp Đảo', 'Bàn ăn 6 chỗ')] },
+    { title: 'Phòng Ngủ Master Suite', items: [L('bedroomMaster', 'Đèn Ngủ Master', 'Ánh sáng 2700K'), BED_AC] },
+    { title: 'Phòng Ngủ 2, Phòng Ngủ 3 & Phòng Làm Việc', items: [L('bedroom2', 'Đèn Phòng Ngủ 2', 'Ánh sáng 3000K'), L('bedroom3', 'Đèn Phòng Ngủ 3', 'Ánh sáng 3000K'), L('studyLounge', 'Đèn Phòng Làm Việc', 'Ánh sáng 4000K')] }
+  ],
+  DUPLEX_PENTHOUSE: [
+    { title: 'Đại Sảnh Thông Tầng 6.8m', items: [L('livingRoom', 'Đèn Chùm Thông Tầng', 'Dimmable 0 - 100%'), AC, CURTAIN] },
+    { title: 'Đảo Bếp Marble & Quầy Bar', items: [L('kitchen', 'Đèn Đảo Bếp & Quầy Bar', 'Bếp từ Hafele')] },
+    { title: 'Master Suite Tầng Thượng', items: [L('bedroomMaster', 'Đèn Master Suite', 'Ánh sáng 2700K'), BED_AC] },
+    { title: 'Phòng Ngủ Gia Đình & Sky Terrace', items: [L('bedroom2', 'Đèn Phòng Ngủ 2', 'Ánh sáng 3000K'), L('bedroom3', 'Đèn Phòng Ngủ 3', 'Ánh sáng 3000K'), L('studyLounge', 'Đèn Thư Viện', 'Ánh sáng 4000K'), L('balcony', 'Đèn Sân Vườn Sky Terrace', 'Ánh sáng cảnh quan')] }
+  ]
+};
+
+const ARCHETYPE_LABELS: Record<ApartmentLayoutArchetype, string> = {
+  STUDIO: 'Studio', '1PN': '1PN+', '2PN': '2PN', '3PN': '3PN', DUPLEX_PENTHOUSE: 'Duplex'
+};
+
+const SCENES: { id: SceneType; label: string; desc: string; Icon: typeof Sun; color: string }[] = [
+  { id: 'WELCOME', label: 'Về Nhà', desc: 'Đèn bật, AC 24°C, mở rèm', Icon: Sun, color: 'text-amber-400' },
+  { id: 'WORK_FOCUS', label: 'Làm Việc', desc: 'Sáng góc làm việc, AC 24°C', Icon: Cpu, color: 'text-sky-400' },
+  { id: 'DINING', label: 'Ăn Tối', desc: 'Đèn bếp ấm, AC 23°C', Icon: Flame, color: 'text-orange-400' },
+  { id: 'CINEMA', label: 'Xem Phim', desc: 'Tắt đèn chính, rèm kín', Icon: Tv, color: 'text-[#C5A880]' },
+  { id: 'FAMILY_PARTY', label: 'Tiệc Sum Họp', desc: 'Sáng toàn bộ, AC 22°C', Icon: Sparkles, color: 'text-rose-400' },
+  { id: 'ECO_SAVING', label: 'Tiết Kiệm', desc: 'Giữ đèn PK, AC 27°C', Icon: Zap, color: 'text-emerald-400' },
+  { id: 'SLEEP', label: 'Đi Ngủ', desc: 'AC phòng ngủ 26°C, khóa', Icon: Moon, color: 'text-indigo-400' },
+  { id: 'AWAY', label: 'Đi Vắng', desc: 'Ngắt điện, khóa 2 lớp', Icon: Power, color: 'text-red-400' }
+];
+
+const formatPinExpiry = (value: string) => {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value || '—';
+  return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', hour12: false });
+};
 
 /**
  * 🎛️ Reusable Luxury Toggle Switch Component: Thống nhất 100% kích thước & hiệu ứng
@@ -119,8 +186,38 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
   const isOwner = currentUser.role === 'OWNER';
   const { aptCode, missing: missingApartment } = useResidentApartment(currentUser);
   const aptUnit = getApartmentByCode(aptCode);
-  const aptArea = aptUnit ? aptUnit.area : 42.0;
-  const aptType = aptUnit ? aptUnit.typeLabel : '1PN - 1WC';
+  const [liveApt, setLiveApt] = useState<LiveApt | null>(null);
+  const aptArea = Number(liveApt?.clear_area ?? aptUnit?.area ?? 42);
+  const aptType = liveApt?.type_label || aptUnit?.typeLabel || '1PN - 1WC';
+  const towerCode = liveApt?.tower_code || aptUnit?.tower || 'BS-07';
+  const floorNumber = liveApt?.floor_number ?? aptUnit?.floor;
+  const realArchetype = resolveApartmentArchetype(liveApt?.apt_type || aptType, aptArea, liveApt?.bedrooms ?? aptUnit?.bedrooms);
+  const [previewArchetype, setPreviewArchetype] = useState<ApartmentLayoutArchetype | null>(null);
+  const archetype = previewArchetype || realArchetype;
+  const residentName = currentUser.full_name || 'Cư Dân';
+  const [testPin, setTestPin] = useState('');
+
+  useEffect(() => {
+    if (!aptCode) return;
+    let alive = true;
+    fetch('/api/apartments', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const list: LiveApt[] & { apt_code?: string }[] = Array.isArray(data) ? data : data?.apartments || data?.data || [];
+        const found = (list as (LiveApt & { apt_code?: string })[]).find((a) => a.apt_code === aptCode);
+        if (alive && found) setLiveApt(found);
+      })
+      .catch(() => {});
+    const onUpdate = () => setSmartState(getSmartHomeState(aptCode));
+    const onRules = () => setAutomationRules(getAutomationRules(aptCode));
+    window.addEventListener('skyline_smarthome_update', onUpdate);
+    window.addEventListener('skyline_automation_rules_update', onRules);
+    return () => {
+      alive = false;
+      window.removeEventListener('skyline_smarthome_update', onUpdate);
+      window.removeEventListener('skyline_automation_rules_update', onRules);
+    };
+  }, [aptCode]);
 
   // State chính từ SmartHomeStore
   const [smartState, setSmartState] = useState<SmartHomeState>(() => getSmartHomeState(aptCode));
@@ -143,7 +240,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
   const [isMotionAlertActive, setIsMotionAlertActive] = useState(false);
   const [cameraTime, setCameraTime] = useState('');
   const [copiedPinId, setCopiedPinId] = useState<string | null>(null);
-  const [activeLogFilter, setActiveLogFilter] = useState<'ALL' | 'FACE_ID' | 'PIN_OTP' | 'NFC_CARD'>('ALL');
+  const [activeLogFilter, setActiveLogFilter] = useState<'ALL' | 'REMOTE_APP' | 'FACE_ID' | 'PIN_OTP' | 'NFC_CARD'>('ALL');
 
   // Lắng nghe dữ liệu
   useEffect(() => {
@@ -169,7 +266,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
     const defaultCards: CardState[] = [
       {
         cardUid: `NFC-SKY-${aptCode}-01`,
-        holderName: currentUser.full_name || (currentUser as any)?.fullname || 'Trần Hữu Lực',
+        holderName: currentUser.full_name || (currentUser as any)?.fullname || 'Cư Dân',
         role: isOwner ? 'Chủ Hộ (Master)' : 'Người Nhà',
         isOwner: true,
         status: 'ACTIVE'
@@ -203,22 +300,21 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
     lights,
     acPower,
     acTemp,
+    bedroomAcPower = false,
+    bedroomAcTemp = 26,
     curtainsOpen,
     doorLocked: masterDoorLocked,
     doorAjar,
     waterLeakSensorActive,
     activeScene,
     doorBatteryLevel = 96,
-    guestPins = [],
+    guestPins: allGuestPins = [],
     doorAccessLogs = []
   } = smartState;
+  const guestPins = allGuestPins.filter((p) => p.status === 'ACTIVE' && !(new Date(p.expiresAt).getTime() < Date.now()));
 
   // Kích hoạt Ngữ Cảnh Nhanh
   const handleTriggerScene = (scene: SceneType) => {
-    if (scene === 'AWAY' && !isOwner) {
-      showToast('⚠️ Chỉ Chủ Hộ mới có quyền kích hoạt chế độ "Đi Vắng" (Tắt toàn bộ hệ thống điện).');
-      return;
-    }
     const { state: nextState, message } = applyScene(aptCode, scene);
     setSmartState(nextState);
     showToast(message);
@@ -230,14 +326,30 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
     const nextLights = { ...lights, [roomKey]: nextVal };
     const updated = saveSmartHomeState(aptCode, { lights: nextLights });
     setSmartState(updated);
-    const roomNames: Record<string, string> = {
-      livingRoom: 'Phòng Khách',
-      bedroomMaster: 'Phòng Ngủ Master',
-      kitchen: 'Gian Bếp',
-      balcony: 'Ban Công'
-    };
-    showToast(`💡 Đèn ${roomNames[roomKey] || roomKey}: ${nextVal ? 'ĐÃ BẬT' : 'ĐÃ TẮT'}`);
+    showToast(`💡 Đèn ${LIGHT_NAMES[roomKey]}: ${nextVal ? 'ĐÃ BẬT' : 'ĐÃ TẮT'}`);
   };
+
+  const handleToggleBedroomAC = () => {
+    setSmartState(saveSmartHomeState(aptCode, { bedroomAcPower: !bedroomAcPower }));
+    showToast(`❄️ Điều hòa phòng ngủ: ${!bedroomAcPower ? `BẬT (${bedroomAcTemp}°C)` : 'TẮT'}`);
+  };
+
+  const handleChangeBedroomTemp = (delta: number) => {
+    const nextTemp = Math.min(Math.max(bedroomAcTemp + delta, 18), 30);
+    setSmartState(saveSmartHomeState(aptCode, { bedroomAcTemp: nextTemp, bedroomAcPower: true }));
+  };
+
+  const handleTestPin = () => {
+    const res = verifyAndUseGuestPin(aptCode, testPin);
+    if (res.state) setSmartState(res.state);
+    else setSmartState(getSmartHomeState(aptCode));
+    showToast(res.message);
+    if (res.success) setTestPin('');
+  };
+
+  const activeLightsCount = Object.values(lights).filter(Boolean).length;
+  const instantKw = 0.08 + (acPower ? 0.92 + Math.max(0, 26 - acTemp) * 0.06 : 0) + (bedroomAcPower ? 0.65 : 0) + activeLightsCount * 0.06;
+  const indoorTemp = acPower ? `${acTemp}.0 °C` : bedroomAcPower ? `${bedroomAcTemp}.0 °C (PN)` : '28.5 °C';
 
   // Toggle Điều Hòa
   const handleToggleAC = () => {
@@ -270,7 +382,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
     setSmartState(updated);
 
     addDoorAccessLog(aptCode, {
-      userName: currentUser.full_name || (isOwner ? 'Trần Hữu Lực' : 'Cư Dân'),
+      userName: residentName,
       role: isOwner ? 'Chủ Hộ (Master)' : 'Người Nhà',
       method: 'REMOTE_APP',
       status: 'SUCCESS',
@@ -460,10 +572,10 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
             <Cpu className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Nhà Thông Minh • App Cư Dân')}
           </div>
           <h2 className="font-serif text-xl sm:text-2xl text-white font-bold mt-1 tracking-wide">
-            {t('Căn Hộ')} {aptCode} • {t('Chung Cư BS-07')}
+            {t('Căn Hộ')} {aptCode} • {t('Chung Cư')} {towerCode}
           </h2>
           <p className="text-xs text-gray-300 mt-1 flex flex-wrap items-center gap-2 font-mono">
-            <span>{t('Tầng 30')}</span>
+            {floorNumber != null && <span>{t('Tầng')} {floorNumber}</span>}
             <span className="text-gray-500">•</span>
             <span>{aptArea} m² ({t(aptType)})</span>
             <span className="text-gray-500">•</span>
@@ -479,7 +591,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
             <Thermometer className="w-4 h-4 text-[#C5A880] shrink-0" />
             <div>
               <div className="text-[9px] uppercase text-gray-400">{t('Nhiệt Độ')}</div>
-              <div className="text-xs font-mono font-bold text-white">{acTemp}.5 °C</div>
+              <div className="text-xs font-mono font-bold text-white">{indoorTemp}</div>
             </div>
           </div>
 
@@ -505,7 +617,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
             <Zap className="w-4 h-4 text-[#C5A880] shrink-0" />
             <div>
               <div className="text-[9px] uppercase text-gray-400">{t('Điện Năng')}</div>
-              <div className="text-xs font-mono font-bold text-[#C5A880]">1.38 kW/h</div>
+              <div className="text-xs font-mono font-bold text-[#C5A880]">{instantKw.toFixed(2)} kW</div>
             </div>
           </div>
         </div>
@@ -529,73 +641,25 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {/* Về Nhà */}
-          <button
-            type="button"
-            onClick={() => handleTriggerScene('WELCOME')}
-            className={`p-3 border text-left transition-all flex items-center gap-2.5 active:scale-[0.98] ${
-              activeScene === 'WELCOME'
-                ? 'bg-[#1C2533] border-[#C5A880] text-white ring-1 ring-[#C5A880] shadow-md'
-                : 'bg-[#0D1117] hover:bg-[#161D26] border-[#222B35] hover:border-[#C5A880]/50 text-gray-300'
-            }`}
-          >
-            <Sun className="w-4 h-4 text-amber-400 shrink-0" />
-            <div className="truncate">
-              <div className="text-xs font-bold text-white">{t('Về Nhà')}</div>
-              <div className="text-[10px] text-gray-400 truncate hidden sm:block">{t('Đèn bật, AC 24°C, mở rèm')}</div>
-            </div>
-          </button>
-
-          {/* Đi Ngủ */}
-          <button
-            type="button"
-            onClick={() => handleTriggerScene('SLEEP')}
-            className={`p-3 border text-left transition-all flex items-center gap-2.5 active:scale-[0.98] ${
-              activeScene === 'SLEEP'
-                ? 'bg-[#1C2533] border-[#C5A880] text-white ring-1 ring-[#C5A880] shadow-md'
-                : 'bg-[#0D1117] hover:bg-[#161D26] border-[#222B35] hover:border-[#C5A880]/50 text-gray-300'
-            }`}
-          >
-            <Moon className="w-4 h-4 text-indigo-400 shrink-0" />
-            <div className="truncate">
-              <div className="text-xs font-bold text-white">{t('Đi Ngủ')}</div>
-              <div className="text-[10px] text-gray-400 truncate hidden sm:block">{t('AC 26°C, rèm đóng, khóa')}</div>
-            </div>
-          </button>
-
-          {/* Đi Vắng */}
-          <button
-            type="button"
-            onClick={() => handleTriggerScene('AWAY')}
-            className={`p-3 border text-left transition-all flex items-center gap-2.5 active:scale-[0.98] ${
-              activeScene === 'AWAY'
-                ? 'bg-[#1C2533] border-[#C5A880] text-white ring-1 ring-[#C5A880] shadow-md'
-                : 'bg-[#0D1117] hover:bg-[#161D26] border-[#222B35] hover:border-[#C5A880]/50 text-gray-300'
-            }`}
-          >
-            <Power className="w-4 h-4 text-red-400 shrink-0" />
-            <div className="truncate">
-              <div className="text-xs font-bold text-white">{t('Đi Vắng')}</div>
-              <div className="text-[10px] text-gray-400 truncate hidden sm:block">{t('Ngắt điện, khóa 2 lớp')}</div>
-            </div>
-          </button>
-
-          {/* Xem Phim */}
-          <button
-            type="button"
-            onClick={() => handleTriggerScene('CINEMA')}
-            className={`p-3 border text-left transition-all flex items-center gap-2.5 active:scale-[0.98] ${
-              activeScene === 'CINEMA'
-                ? 'bg-[#1C2533] border-[#C5A880] text-white ring-1 ring-[#C5A880] shadow-md'
-                : 'bg-[#0D1117] hover:bg-[#161D26] border-[#222B35] hover:border-[#C5A880]/50 text-gray-300'
-            }`}
-          >
-            <Tv className="w-4 h-4 text-purple-400 shrink-0" />
-            <div className="truncate">
-              <div className="text-xs font-bold text-white">{t('Xem Phim')}</div>
-              <div className="text-[10px] text-gray-400 truncate hidden sm:block">{t('Đèn vàng dịu, rèm kín')}</div>
-            </div>
-          </button>
+          {SCENES.map(({ id, label, desc, Icon, color }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => handleTriggerScene(id)}
+              aria-pressed={activeScene === id}
+              className={`p-3 min-h-[44px] border text-left transition-all flex items-center gap-2.5 active:scale-[0.98] rounded-none ${
+                activeScene === id
+                  ? 'bg-[#1C2533] border-[#C5A880] text-white ring-1 ring-[#C5A880] shadow-md'
+                  : 'bg-[#0D1117] hover:bg-[#161D26] border-[#222B35] hover:border-[#C5A880]/50 text-gray-300'
+              }`}
+            >
+              <Icon className={`w-4 h-4 shrink-0 ${color}`} />
+              <div className="truncate">
+                <div className="text-xs font-bold text-white">{t(label)}</div>
+                <div className="text-[10px] text-gray-400 truncate hidden sm:block">{t(desc)}</div>
+              </div>
+            </button>
+          ))}
         </div>
       </div>
 
@@ -693,6 +757,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
                 apartmentCode={aptCode}
                 apartmentType={aptType}
                 clearArea={aptArea}
+                layoutArchetype={archetype}
                 lights={lights}
                 acPower={acPower}
                 acTemp={acTemp}
@@ -702,7 +767,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
                 waterLeakActive={waterLeakSensorActive}
                 onToggleLight={handleToggleLight}
                 onToggleDoor={handleToggleDoor}
-                onToggleDoorAjar={() => {}}
+                onToggleDoorAjar={() => setSmartState(saveSmartHomeState(aptCode, { doorAjar: !doorAjar }))}
                 onToggleCurtains={handleToggleCurtains}
                 onToggleAC={handleToggleAC}
                 onChangeTemp={handleChangeTemp}
@@ -711,136 +776,97 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
             </div>
           )}
 
-          {/* Bảng Điều Khiển Nhanh Từng Phòng (Cards với LuxurySwitch thống nhất) */}
+          {/* Mô típ không gian: mặc định theo căn hộ thật, cho phép xem trước các loại căn khác */}
+          <div className="flex flex-wrap items-center gap-2 p-3 bg-[#121820] border border-[#222B35]">
+            <Building className="w-4 h-4 text-[#C5A880] shrink-0" />
+            <span className="text-xs text-gray-300 mr-1">{isEn ? 'Layout profile:' : 'Mô típ không gian:'}</span>
+            {(Object.keys(ARCHETYPE_LABELS) as ApartmentLayoutArchetype[]).map((a) => (
+              <button
+                key={a}
+                type="button"
+                onClick={() => setPreviewArchetype(a === realArchetype ? null : a)}
+                aria-pressed={archetype === a}
+                className={`h-10 sm:h-8 px-3 text-xs font-bold rounded-none border transition-all ${
+                  archetype === a
+                    ? 'bg-[#C5A880] text-[#0D1117] border-[#C5A880]'
+                    : 'bg-[#161D26] border-[#2D3A4B] text-gray-300 hover:text-white'
+                }`}
+              >
+                {ARCHETYPE_LABELS[a]}{a === realArchetype ? (isEn ? ' (yours)' : ' (căn của bạn)') : ''}
+              </button>
+            ))}
+            {previewArchetype && (
+              <span className="text-[10px] text-amber-400 font-mono">{isEn ? 'Preview only' : 'Đang xem trước'}</span>
+            )}
+          </div>
+
+          {/* Bảng điều khiển theo phòng, thay đổi theo loại căn hộ */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* 1. PHÒNG KHÁCH */}
-            <div className="p-4 bg-[#121820] border border-[#222B35] space-y-3.5">
-              <div className="flex items-center justify-between border-b border-[#1C2533] pb-2">
-                <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                  <Sun className="w-4 h-4 text-amber-400" /> Phòng Khách & Ban Công
-                </h3>
-                <span className="text-[10px] font-mono text-[#C5A880]">{isEn ? 'Living Area' : 'Khu Vực Chính'}</span>
-              </div>
-
-              {/* Đèn Phòng Khách */}
-              <div className="flex items-center justify-between p-3 bg-[#0D1117] border border-[#1C2533]">
-                <div>
-                  <div className="text-xs font-bold text-white">{isEn ? 'Smart Chandelier' : 'Đèn Chùm Thông Minh'}</div>
-                  <div className="text-[10px] text-gray-400 font-mono">Dimmable 0 - 100%</div>
+            {ROOM_ZONES[archetype].map((zone, zi) => (
+              <div key={zone.title} className="p-4 bg-[#121820] border border-[#222B35] space-y-3.5">
+                <div className="flex items-center justify-between border-b border-[#1C2533] pb-2">
+                  <h3 className="font-bold text-sm text-white flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-[#C5A880]" /> {zi + 1}. {t(zone.title)}
+                  </h3>
                 </div>
-                <LuxurySwitch
-                  checked={lights.livingRoom}
-                  onChange={() => handleToggleLight('livingRoom')}
-                  ariaLabel="Bật tắt đèn phòng khách"
-                />
-              </div>
-
-              {/* Điều Hòa Daikin VRV */}
-              <div className="p-3 bg-[#0D1117] border border-[#1C2533] space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-xs font-bold text-white">{isEn ? 'Daikin VRV-S Multi Air Conditioner' : 'Điều Hòa Daikin VRV-S Multi'}</div>
-                    <div className="text-[10px] text-sky-400 font-mono">{isEn ? 'Ion Streamer 99% air purification' : 'Công nghệ lọc Ion Streamer 99%'}</div>
-                  </div>
-                  <LuxurySwitch
-                    checked={acPower}
-                    onChange={handleToggleAC}
-                    activeColor="bg-sky-500"
-                    ariaLabel="Bật tắt điều hòa Daikin"
-                  />
-                </div>
-
-                {acPower && (
-                  <div className="pt-2 flex items-center justify-between border-t border-[#1C2533]">
-                    <span className="text-xs text-gray-400">{isEn ? 'Set temperature:' : 'Nhiệt độ cài đặt:'}</span>
-                    <div className="flex items-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => handleChangeTemp(-1)}
-                        className="w-8 h-8 bg-[#161D26] hover:bg-[#C5A880] hover:text-[#0D1117] border border-[#2D3A4B] text-gray-200 font-bold text-sm transition-all flex items-center justify-center active:scale-95 shadow-sm"
-                        title={isEn ? 'Decrease temperature' : 'Giảm nhiệt độ'}
-                      >
-                        -
-                      </button>
-                      <span className="font-mono text-base font-bold text-sky-400 min-w-[50px] text-center">{acTemp}°C</span>
-                      <button
-                        type="button"
-                        onClick={() => handleChangeTemp(1)}
-                        className="w-8 h-8 bg-[#161D26] hover:bg-[#C5A880] hover:text-[#0D1117] border border-[#2D3A4B] text-gray-200 font-bold text-sm transition-all flex items-center justify-center active:scale-95 shadow-sm"
-                        title={isEn ? 'Increase temperature' : 'Tăng nhiệt độ'}
-                      >
-                        +
-                      </button>
+                {zone.items.map((item) => {
+                  if (item.kind === 'light') {
+                    return (
+                      <div key={item.key} className="flex items-center justify-between p-3 bg-[#0D1117] border border-[#1C2533]">
+                        <div>
+                          <div className="text-xs font-bold text-white">{t(item.label)}</div>
+                          <div className="text-[10px] text-gray-400 font-mono">{t(item.sub)}</div>
+                        </div>
+                        <LuxurySwitch checked={!!lights[item.key]} onChange={() => handleToggleLight(item.key)} ariaLabel={`Bật tắt ${item.label}`} />
+                      </div>
+                    );
+                  }
+                  if (item.kind === 'curtain') {
+                    return (
+                      <div key="curtain" className="flex items-center justify-between p-3 bg-[#0D1117] border border-[#1C2533]">
+                        <div>
+                          <div className="text-xs font-bold text-white">{isEn ? 'Panorama Glass Curtains' : 'Rèm Cửa Kính Panorama'}</div>
+                          <div className="text-[10px] text-gray-400 font-mono">{curtainsOpen ? t('Đang Mở 100%') : t('Đang Đóng Kín')}</div>
+                        </div>
+                        <LuxurySwitch checked={curtainsOpen} onChange={handleToggleCurtains} activeColor="bg-amber-500" ariaLabel="Đóng mở rèm cửa" />
+                      </div>
+                    );
+                  }
+                  const isBed = item.kind === 'bedAc';
+                  const on = isBed ? bedroomAcPower : acPower;
+                  return (
+                    <div key={item.kind} className="p-3 bg-[#0D1117] border border-[#1C2533] space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-xs font-bold text-white">{isBed ? t('Điều Hòa Phòng Ngủ Độc Lập') : t('Điều Hòa Daikin VRV-S Multi')}</div>
+                          <div className="text-[10px] text-sky-400 font-mono">{t('Công nghệ lọc Ion Streamer 99%')}</div>
+                        </div>
+                        <LuxurySwitch checked={on} onChange={isBed ? handleToggleBedroomAC : handleToggleAC} activeColor="bg-sky-500" ariaLabel={isBed ? 'Bật tắt điều hòa phòng ngủ' : 'Bật tắt điều hòa phòng khách'} />
+                      </div>
+                      {on && (isBed ? (
+                        <div className="pt-2 flex items-center justify-between border-t border-[#1C2533]">
+                          <span className="text-xs text-gray-400">{isEn ? 'Set temperature:' : 'Nhiệt độ cài đặt:'}</span>
+                          <div className="flex items-center gap-2.5">
+                            <button type="button" onClick={() => handleChangeBedroomTemp(-1)} aria-label={isEn ? 'Decrease temperature' : 'Giảm nhiệt độ'} className="w-10 h-10 rounded-none bg-[#161D26] hover:bg-[#C5A880] hover:text-[#0D1117] border border-[#2D3A4B] text-gray-200 font-bold text-sm transition-all flex items-center justify-center active:scale-95">-</button>
+                            <span className="font-mono text-base font-bold text-sky-400 min-w-[50px] text-center">{bedroomAcTemp}°C</span>
+                            <button type="button" onClick={() => handleChangeBedroomTemp(1)} aria-label={isEn ? 'Increase temperature' : 'Tăng nhiệt độ'} className="w-10 h-10 rounded-none bg-[#161D26] hover:bg-[#C5A880] hover:text-[#0D1117] border border-[#2D3A4B] text-gray-200 font-bold text-sm transition-all flex items-center justify-center active:scale-95">+</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="pt-2 flex items-center justify-between border-t border-[#1C2533]">
+                          <span className="text-xs text-gray-400">{isEn ? 'Set temperature:' : 'Nhiệt độ cài đặt:'}</span>
+                          <div className="flex items-center gap-2.5">
+                            <button type="button" onClick={() => handleChangeTemp(-1)} aria-label={isEn ? 'Decrease temperature' : 'Giảm nhiệt độ'} className="w-10 h-10 rounded-none bg-[#161D26] hover:bg-[#C5A880] hover:text-[#0D1117] border border-[#2D3A4B] text-gray-200 font-bold text-sm transition-all flex items-center justify-center active:scale-95">-</button>
+                            <span className="font-mono text-base font-bold text-sky-400 min-w-[50px] text-center">{acTemp}°C</span>
+                            <button type="button" onClick={() => handleChangeTemp(1)} aria-label={isEn ? 'Increase temperature' : 'Tăng nhiệt độ'} className="w-10 h-10 rounded-none bg-[#161D26] hover:bg-[#C5A880] hover:text-[#0D1117] border border-[#2D3A4B] text-gray-200 font-bold text-sm transition-all flex items-center justify-center active:scale-95">+</button>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  </div>
-                )}
+                  );
+                })}
               </div>
-
-              {/* Rèm Cửa Tự Động */}
-              <div className="flex items-center justify-between p-3 bg-[#0D1117] border border-[#1C2533]">
-                <div>
-                  <div className="text-xs font-bold text-white">{isEn ? 'Panorama Glass Curtains' : 'Rèm Cửa Kính Panorama'}</div>
-                  <div className="text-[10px] text-gray-400 font-mono">
-                    {curtainsOpen ? 'Đang Mở 100%' : 'Đang Đóng Kín'}
-                  </div>
-                </div>
-                <LuxurySwitch
-                  checked={curtainsOpen}
-                  onChange={handleToggleCurtains}
-                  activeColor="bg-amber-500"
-                  ariaLabel="Đóng mở rèm cửa kính panorama"
-                />
-              </div>
-            </div>
-
-            {/* 2. PHÒNG NGỦ MASTER */}
-            <div className="p-4 bg-[#121820] border border-[#222B35] space-y-3.5">
-              <div className="flex items-center justify-between border-b border-[#1C2533] pb-2">
-                <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                  <Moon className="w-4 h-4 text-indigo-400" /> Phòng Ngủ Master
-                </h3>
-                <span className="text-[10px] font-mono text-indigo-400">{isEn ? 'Master Bedroom' : 'Không Gian Nghỉ Ngơi'}</span>
-              </div>
-
-              {/* Đèn Phòng Ngủ */}
-              <div className="flex items-center justify-between p-3 bg-[#0D1117] border border-[#1C2533]">
-                <div>
-                  <div className="text-xs font-bold text-white">{isEn ? 'Warm Night Light' : 'Đèn Ngủ Ấm Áp'}</div>
-                  <div className="text-[10px] text-gray-400 font-mono">{isEn ? 'Warm 2700K soft illumination' : 'Ánh sáng vàng 2700K dịu mắt'}</div>
-                </div>
-                <LuxurySwitch
-                  checked={lights.bedroomMaster}
-                  onChange={() => handleToggleLight('bedroomMaster')}
-                  ariaLabel="Bật tắt đèn phòng ngủ"
-                />
-              </div>
-
-              {/* Gian Bếp */}
-              <div className="flex items-center justify-between p-3 bg-[#0D1117] border border-[#1C2533]">
-                <div>
-                  <div className="text-xs font-bold text-white">{isEn ? 'Kitchen & Dining Lights' : 'Đèn Gian Bếp & Bàn Ăn'}</div>
-                  <div className="text-[10px] text-gray-400 font-mono">{isEn ? 'Hafele safe induction range' : 'Bếp Hafele cảm ứng an toàn'}</div>
-                </div>
-                <LuxurySwitch
-                  checked={lights.kitchen}
-                  onChange={() => handleToggleLight('kitchen')}
-                  ariaLabel="Bật tắt đèn gian bếp"
-                />
-              </div>
-
-              {/* Ban Công */}
-              <div className="flex items-center justify-between p-3 bg-[#0D1117] border border-[#1C2533]">
-                <div>
-                  <div className="text-xs font-bold text-white">{isEn ? 'Eco Balcony Lighting' : 'Đèn Ban Công Sinh Thái'}</div>
-                  <div className="text-[10px] text-gray-400 font-mono">{isEn ? 'The Tropical park view' : 'View công viên The Tropical'}</div>
-                </div>
-                <LuxurySwitch
-                  checked={lights.balcony}
-                  onChange={() => handleToggleLight('balcony')}
-                  ariaLabel="Bật tắt đèn ban công"
-                />
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       )}
@@ -867,7 +893,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
                 {/* Viewport Camera Góc Rộng Giả Lập */}
                 <div className="relative aspect-video bg-gradient-to-br from-[#121A24] via-[#0E151E] to-[#0A0E14] border border-[#2A374A] flex flex-col items-center justify-center overflow-hidden">
                   <div className="absolute top-2.5 left-2.5 px-2 py-0.5 bg-black/70 text-[9px] font-mono text-emerald-400 border border-emerald-500/40">
-                    LIVE • SẢNH TẦNG 30 CHUNG CƯ BS-07
+                    LIVE • SẢNH TẦNG {floorNumber ?? ''} CHUNG CƯ {towerCode}
                   </div>
 
                   {isMotionAlertActive && (
@@ -997,7 +1023,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
                             <span className="text-[10px] font-sans text-gray-400">({pin.label})</span>
                           </div>
                           <div className="text-[9px] text-emerald-400 font-mono">
-                            Hết hạn: {new Date(pin.expiresAt).toLocaleTimeString('vi-VN', { hour12: false })}
+                            Hết hạn: {formatPinExpiry(pin.expiresAt)}
                           </div>
                         </div>
 
@@ -1023,6 +1049,30 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
                     ))
                   )}
                 </div>
+
+                {/* Bàn phím khóa cửa: nhập thử mã PIN OTP của khách */}
+                <form
+                  className="flex items-center gap-2 pt-2 border-t border-[#1C2533]"
+                  onSubmit={(e) => { e.preventDefault(); handleTestPin(); }}
+                >
+                  <KeyRound className="w-4 h-4 text-[#C5A880] shrink-0" />
+                  <input
+                    value={testPin}
+                    onChange={(e) => setTestPin(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    aria-label={isEn ? 'Enter guest PIN on door keypad' : 'Nhập mã PIN trên bàn phím khóa cửa'}
+                    placeholder={isEn ? 'Door keypad: 6-digit PIN' : 'Bàn phím khóa: nhập 6 số'}
+                    className="flex-1 min-w-0 h-10 px-3 rounded-none bg-[#0D1117] border border-[#2D3A4B] text-white font-mono text-sm tracking-[0.3em] focus:border-[#C5A880] outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={testPin.length !== 6}
+                    className="h-10 px-3 rounded-none bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0D1117] text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {isEn ? 'Unlock' : 'Mở khóa'}
+                  </button>
+                </form>
               </div>
 
               {/* Thẻ Cư Dân NFC Gia Đình (Thống nhất Button Style) */}
@@ -1085,8 +1135,8 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
               </div>
 
               {/* Lọc phương thức (Thống nhất Segmented Pill Style) */}
-              <div className="grid grid-cols-4 sm:flex items-center gap-1 w-full sm:w-auto">
-                {(['ALL', 'FACE_ID', 'NFC_CARD', 'PIN_OTP'] as const).map(flt => (
+              <div className="grid grid-cols-5 sm:flex items-center gap-1 w-full sm:w-auto">
+                {(['ALL', 'REMOTE_APP', 'FACE_ID', 'NFC_CARD', 'PIN_OTP'] as const).map(flt => (
                   <button
                     key={flt}
                     type="button"
@@ -1097,7 +1147,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
                         : 'bg-[#0D1117] hover:bg-[#1C2533] border border-[#222B35] text-gray-400 hover:text-white'
                     }`}
                   >
-                    {flt}
+                    {({ ALL: isEn ? 'All' : 'Tất cả', REMOTE_APP: isEn ? 'App' : 'App Từ Xa', FACE_ID: 'FaceID', NFC_CARD: isEn ? 'NFC' : 'Thẻ NFC', PIN_OTP: isEn ? 'PIN' : 'Mã PIN' })[flt]}
                   </button>
                 ))}
               </div>
@@ -1175,8 +1225,8 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
               </h4>
               <p className="text-xs text-gray-300 font-light leading-relaxed">
                 {isEn
-                  ? 'Installed on kitchen and bathroom floors in unit CH-06. Upon detecting water leakage, the system sounds an alarm and automatically shuts off the hallway main water supply valve within 3 seconds.'
-                  : 'Được lắp đặt tại sàn bếp và phòng tắm căn hộ CH-06. Khi phát hiện rò rỉ nước, hệ thống tự động phát còi báo và đóng van cấp nước tổng hành lang trong 3 giây.'}
+                  ? `Installed on kitchen and bathroom floors in unit ${aptCode}. Upon detecting water leakage, the system sounds an alarm and automatically shuts off the hallway main water supply valve within 3 seconds.`
+                  : `Được lắp đặt tại sàn bếp và phòng tắm căn hộ ${aptCode}. Khi phát hiện rò rỉ nước, hệ thống tự động phát còi báo và đóng van cấp nước tổng hành lang trong 3 giây.`}
               </p>
               <div className="pt-2 flex items-center justify-between text-xs font-mono">
                 <span className="text-emerald-400 font-bold">
@@ -1193,14 +1243,14 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
               </h4>
               <p className="text-xs text-gray-300 font-light leading-relaxed">
                 {isEn
-                  ? 'Directly connected to The Tropical Fire Safety Command Center. In case of alarm, 30th-floor siren triggers and guides residents to emergency stairs.'
-                  : 'Kết nối trực tiếp với Trung tâm Điều hành An Ninh PCCC chung cư The Tropical. Khi có báo động, còi báo tầng 30 sẽ kích hoạt và chỉ dẫn cư dân ra thang bộ thoát hiểm.'}
+                  ? `Directly connected to The Tropical Fire Safety Command Center. In case of alarm, the floor ${floorNumber ?? ''} siren triggers and guides residents to emergency stairs.`
+                  : `Kết nối trực tiếp với Trung tâm Điều hành An Ninh PCCC chung cư The Tropical. Khi có báo động, còi báo tầng ${floorNumber ?? ''} sẽ kích hoạt và chỉ dẫn cư dân ra thang bộ thoát hiểm.`}
               </p>
               <div className="pt-2 flex items-center justify-between text-xs font-mono">
                 <span className="text-emerald-400 font-bold">
                   {isEn ? '✓ Fire Safety: 100% Management Connected' : '✓ PCCC: Kết Nối BQL Chuẩn 100%'}
                 </span>
-                <span className="text-gray-500">{isEn ? '30th-floor Staircase' : 'Thang bộ tầng 30'}</span>
+                <span className="text-gray-500">{isEn ? `Floor ${floorNumber ?? ''} Staircase` : `Thang bộ tầng ${floorNumber ?? ''}`}</span>
               </div>
             </div>
           </div>

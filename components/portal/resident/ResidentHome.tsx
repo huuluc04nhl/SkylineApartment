@@ -37,7 +37,7 @@ import {
   SlidersHorizontal
 } from 'lucide-react';
 import { getApartmentByCode } from '@/lib/apartmentStore';
-import { applyScene, getSmartHomeState, SceneType } from '@/lib/smartHomeStore';
+import { applyScene, getSmartHomeState, syncSmartHomeFromDb, SceneType } from '@/lib/smartHomeStore';
 import ResidentApartmentModal from './ResidentApartmentModal';
 import { getEnrolledFaceProfile, getAllEnrolledFaceProfiles } from '@/lib/faceEnrollStore';
 import { useLanguage } from '@/lib/languageContext';
@@ -150,6 +150,7 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
       }
     };
     window.addEventListener('skyline_smarthome_update', handleUpdate);
+    if (aptCode) syncSmartHomeFromDb(aptCode).then((s) => setActiveScene(s.activeScene)).catch(() => {});
     return () => window.removeEventListener('skyline_smarthome_update', handleUpdate);
   }, [aptCode]);
 

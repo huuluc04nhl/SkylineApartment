@@ -75,7 +75,19 @@ export interface GateAuditLog {
 }
 
 /**
- * Định dạng nội dung hiển thị sang trọng, lịch sự, dễ đọc khi khách hoặc lễ tân quét mã QR
+ * Tạo URL ngắn gọn để mã hóa vào QR (chỉ ~33x33 modules, camera điện thoại / Zalo / Lễ tân quét nhạy tức thì <0.2s,
+ * và mở trực tiếp trang Thẻ Đón Khách Điện Tử đầy đủ giao diện).
+ */
+export function buildVisitorPassQrUrl(id: string, pinCode: string, baseUrl?: string): string {
+  const origin =
+    baseUrl?.replace(/\/+$/, '') ||
+    (typeof window !== 'undefined' ? window.location.origin : '');
+  const path = `/visitor-pass?id=${encodeURIComponent(id)}&pin=${encodeURIComponent(pinCode)}`;
+  return origin ? `${origin}${path}` : path;
+}
+
+/**
+ * Định dạng nội dung hiển thị sang trọng, lịch sự, dễ đọc khi chia sẻ tin nhắn hoặc xem chi tiết thẻ
  */
 export function formatVisitorPassQrText(params: {
   id: string;
@@ -89,35 +101,44 @@ export function formatVisitorPassQrText(params: {
   validHours?: number;
   validUntil?: string;
   pinCode: string;
+  baseUrl?: string;
 }): string {
   const exp = params.validUntil ? new Date(params.validUntil) : new Date(Date.now() + 4 * 3600 * 1000);
   const expTime = exp.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
   const expDate = exp.toLocaleDateString('vi-VN');
-  const tower = params.towerName || 'Tropical BS-07';
+  const tower = params.towerName || 'The Tropical BS-07';
   const hours = params.validHours || 4;
+  const origin =
+    params.baseUrl?.replace(/\/+$/, '') ||
+    (typeof window !== 'undefined' ? window.location.origin : '');
+  const onlinePassUrl = origin
+    ? `${origin}/visitor-pass?id=${encodeURIComponent(params.id)}&pin=${encodeURIComponent(params.pinCode)}`
+    : `/visitor-pass?id=${encodeURIComponent(params.id)}&pin=${encodeURIComponent(params.pinCode)}`;
 
   const lines = [
-    '✨ SKYLINE SMART RESIDENCE ✨',
-    '📋 THƯ MỜI ĐÓN KHÁCH ĐIỆN TỬ',
-    '━━━━━━━━━━━━━━━━━━━━',
-    `👤 Khách thăm: ${params.visitorName || 'Quý Khách'}`,
+    'SKYLINE SMART RESIDENCE - THẺ ĐÓN KHÁCH ĐIỆN TỬ',
+    '────────────────────',
+    `Khách thăm: ${params.visitorName || 'Quý Khách'}`,
   ];
 
   if (params.phoneNumber) {
-    lines.push(`📞 Số điện thoại: ${params.phoneNumber}`);
+    lines.push(`Số điện thoại: ${params.phoneNumber}`);
   }
   if (params.licensePlate) {
-    lines.push(`🚗 Biển số xe: ${params.licensePlate}`);
+    lines.push(`Biển số xe: ${params.licensePlate}`);
   }
 
-  lines.push(`🏢 Điểm đến: Căn hộ ${params.apartmentCode} • ${tower}`);
-  lines.push(`🏠 Chủ hộ bảo lãnh: ${params.hostName || 'Chủ hộ'}${params.hostPhone ? ` (${params.hostPhone})` : ''}`);
-  lines.push('━━━━━━━━━━━━━━━━━━━━');
-  lines.push(`🔑 MÃ PIN LỄ TÂN: ${params.pinCode}`);
-  lines.push(`⏳ Hiệu lực đến: ${expTime} ngày ${expDate} (${hours} giờ)`);
+  lines.push(`Điểm đến: Căn hộ ${params.apartmentCode} (${tower})`);
+  lines.push(`Chủ hộ bảo lãnh: ${params.hostName || 'Chủ hộ'}${params.hostPhone ? ` (${params.hostPhone})` : ''}`);
+  lines.push('────────────────────');
+  lines.push(`MÃ PIN LỄ TÂN: ${params.pinCode}`);
+  lines.push(`Hiệu lực đến: ${expTime} ngày ${expDate} (${hours} giờ)`);
   lines.push(`Mã thẻ vé: ${params.id}`);
-  lines.push('━━━━━━━━━━━━━━━━━━━━');
-  lines.push('👉 Quý khách vui lòng xuất trình nội dung này hoặc đọc mã PIN tại Sảnh Lễ Tân / Bốt An Ninh tòa nhà để được hướng dẫn lên căn hộ.');
+  if (origin) {
+    lines.push(`Thẻ online: ${onlinePassUrl}`);
+  }
+  lines.push('────────────────────');
+  lines.push('Xuất trình thẻ này hoặc đọc mã PIN tại Sảnh Lễ Tân / Bốt An Ninh để lên căn hộ.');
 
   return lines.join('\n');
 }
@@ -142,6 +163,18 @@ export function extractPassLookupKey(rawInput: string): string {
 
   const passMatch = clean.match(/SKY-PASS-[A-Z2-7]{8}\b|SKY-PASS-[A-Za-z0-9-]+/i);
   if (passMatch) return passMatch[0].toUpperCase();
+
+  try {
+    if (/^https?:\/\//i.test(clean) || clean.includes('/visitor-pass')) {
+      const u = new URL(clean, 'http://localhost');
+      const urlId = u.searchParams.get('id') || u.searchParams.get('passId');
+      if (urlId) return urlId.trim().toUpperCase();
+      const urlPin = u.searchParams.get('pin');
+      if (urlPin) return urlPin.trim();
+    }
+  } catch {
+    // Fallback sang regex PIN
+  }
 
   const pinMatch = clean.match(/MÃ PIN LỄ TÂN:\s*(\d{6})/i) || clean.match(/\b(\d{6})\b/);
   if (pinMatch) return pinMatch[1];

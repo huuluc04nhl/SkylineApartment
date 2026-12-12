@@ -24,8 +24,9 @@ export async function GET(request: Request) {
   const id = searchParams.get('id') || searchParams.get('passId');
   const pin = searchParams.get('pin');
 
+  const isStaff = guard.session.role === 'ADMIN' || guard.session.role === 'RECEPTIONIST';
+
   if (id || pin) {
-    const isStaff = guard.session.role === 'ADMIN' || guard.session.role === 'RECEPTIONIST';
     if (pin && !id && !isStaff) {
       return NextResponse.json(
         { success: false, message: 'Tra cứu bằng mã PIN riêng lẻ chỉ dành cho nhân viên.' },
@@ -42,6 +43,12 @@ export async function GET(request: Request) {
       ) {
         return NextResponse.json(
           { success: false, message: 'Không tìm thấy thông tin thẻ khách thăm hợp lệ.' },
+          { status: 404 }
+        );
+      }
+      if (id && pin && !isStaff && pass.pinCode !== pin.trim()) {
+        return NextResponse.json(
+          { success: false, message: 'Mã thẻ hoặc mã PIN không chính xác.' },
           { status: 404 }
         );
       }
@@ -130,6 +137,14 @@ export async function POST(request: Request) {
           : 4;
       const safeEntryType = entryType === 'SINGLE' ? 'SINGLE' : 'MULTI';
 
+      const reqOrigin = (() => {
+        try {
+          return new URL(request.url).origin;
+        } catch {
+          return undefined;
+        }
+      })();
+
       const pass = await createVisitorPassDb({
         apartmentCode: effectiveApt,
         hostName: isStaff ? hostName || sessionName : sessionName || hostName,
@@ -141,6 +156,7 @@ export async function POST(request: Request) {
         entryType: safeEntryType,
         validHours: safeHours,
         note,
+        baseUrl: reqOrigin,
       });
 
       return NextResponse.json({

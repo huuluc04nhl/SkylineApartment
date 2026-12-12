@@ -40,6 +40,8 @@ import {
   GeneratedVisitorPass,
   PassEntryType,
   VerificationScanResult,
+  buildVisitorPassQrUrl,
+  formatVisitorPassQrText,
 } from '@/lib/visitorStore';
 import { useAsyncResource } from '@/lib/hooks/useAsyncResource';
 import { User as UserType } from '@/lib/dataStore';
@@ -92,7 +94,6 @@ export default function VisitorQrModal({
   apartmentCode = '',
   currentUser,
 }: VisitorQrModalProps) {
-  useEscapeKey(isOpen, onClose);
   const { t, isEn } = useLanguage();
 
   // Form State (Đã lược bỏ hoàn toàn hình thức mã theo yêu cầu)
@@ -110,6 +111,53 @@ export default function VisitorQrModal({
   const [copiedLink, setCopiedLink] = useState(false);
   const [showScannedContent, setShowScannedContent] = useState(false);
 
+  // URL ngắn gọn mã hóa vào ảnh QR (~33x33 modules -> quét cực nhạy trên mọi camera điện thoại / Zalo / Lễ tân)
+  const getScannableQrUrl = (pass: GeneratedVisitorPass) => {
+    const raw = (pass.qrData || '').trim();
+    if (/^https?:\/\//i.test(raw)) return raw;
+    return buildVisitorPassQrUrl(pass.id, pass.pinCode);
+  };
+
+  // Nội dung thẻ đầy đủ hiển thị rõ ràng khi bấm xem chi tiết
+  const getReadablePassSummary = (pass: GeneratedVisitorPass) =>
+    formatVisitorPassQrText({
+      id: pass.id,
+      apartmentCode: pass.apartmentCode,
+      towerName: pass.towerName || 'The Tropical BS-07',
+      hostName: pass.hostName,
+      visitorName: pass.visitorName,
+      licensePlate: pass.licensePlate,
+      validHours: pass.validHours,
+      validUntil: pass.validUntil,
+      pinCode: pass.pinCode,
+    });
+
+  // Reset sạch toàn bộ form và mã QR cũ mỗi khi đóng hoặc mở lại modal
+  const resetModalState = () => {
+    setVisitorName('');
+    setVisitorPhone('');
+    setLicensePlate('');
+    setValidHours('4');
+    setActivePass(null);
+    setQrDataUrl('');
+    setIsGenerating(false);
+    setIsDownloading(false);
+    setToastMessage(null);
+    setCopiedLink(false);
+    setShowScannedContent(false);
+  };
+
+  useEffect(() => {
+    resetModalState();
+  }, [isOpen, apartmentCode]);
+
+  const handleModalClose = () => {
+    resetModalState();
+    onClose();
+  };
+
+  useEscapeKey(isOpen, handleModalClose);
+
   // Helper toast notification
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -118,19 +166,22 @@ export default function VisitorQrModal({
 
   // Generate QR Code data URL whenever activePass changes
   useEffect(() => {
-    if (activePass?.qrData) {
-      QRCode.toDataURL(activePass.qrData, {
-        width: 320,
-        margin: 2,
-        color: {
-          dark: '#0D1117',
-          light: '#FFFFFF',
-        },
-      })
-        .then(setQrDataUrl)
-        .catch((err) => console.error('Error generating QR code:', err));
+    if (!activePass) {
+      setQrDataUrl('');
+      return;
     }
-  }, [activePass?.qrData]);
+    const payload = getScannableQrUrl(activePass);
+    QRCode.toDataURL(payload, {
+      width: 320,
+      margin: 2,
+      color: {
+        dark: '#0D1117',
+        light: '#FFFFFF',
+      },
+    })
+      .then(setQrDataUrl)
+      .catch((err) => console.error('Error generating QR code:', err));
+  }, [activePass]);
 
   const visitorPassesResource = useAsyncResource(async () => {
     if (!isOpen) return [];
@@ -138,9 +189,6 @@ export default function VisitorQrModal({
     if (!res.ok) throw new Error(`Không thể tải danh sách thẻ khách (HTTP ${res.status})`);
     const json = await res.json();
     const passes: GeneratedVisitorPass[] = Array.isArray(json?.passes) ? json.passes : [];
-    if (passes.length > 0 && !activePass) {
-      setActivePass(passes[0]);
-    }
     return passes;
   }, [isOpen]);
 
@@ -303,10 +351,10 @@ export default function VisitorQrModal({
     setIsDownloading(true);
 
     try {
-      // 1. Generate QR Code Image URL
-      const qrUrl = await QRCode.toDataURL(activePass.qrData, {
+      // 1. Generate QR Code Image URL (scannable short URL)
+      const qrUrl = await QRCode.toDataURL(getScannableQrUrl(activePass), {
         width: 440,
-        margin: 1,
+        margin: 2,
         color: { dark: '#0D1117', light: '#FFFFFF' }
       });
 
@@ -403,7 +451,7 @@ export default function VisitorQrModal({
 
       ctx.fillStyle = '#9FB1C7';
       ctx.font = '14px sans-serif';
-      const towerText = activePass.apartmentCode.includes('A') ? 'Chung cư Sapphire' : 'Chung cư Diamond';
+      const towerText = activePass.towerName || 'The Tropical BS-07';
       ctx.fillText(`Điểm đến: Căn hộ ${activePass.apartmentCode} • ${towerText} • Chung cư Skyline`, 110, 304);
       ctx.fillStyle = '#C5A880';
       ctx.font = '13px sans-serif';
@@ -503,7 +551,7 @@ export default function VisitorQrModal({
           </div>
 
           <button aria-label="Đóng"
-            onClick={onClose}
+            onClick={handleModalClose}
             className="p-1.5 rounded-none text-gray-400 hover:text-white hover:bg-[#161B22] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -663,22 +711,22 @@ export default function VisitorQrModal({
 
                   {/* QR Image Container */}
                   <div className="flex flex-col sm:flex-row items-center gap-3.5 bg-[#0A0E14] p-3.5 rounded-none border border-[#222B35]">
-                    <button type="button" className="bg-white p-2 rounded-none shadow-inner flex-shrink-0 group relative cursor-pointer" onClick={handleDownloadCardImage} title={isEn ? 'Click to save image' : 'Nhấn để lưu ảnh'} aria-label={isEn ? 'Save QR pass image' : 'Lưu ảnh mã QR khách thăm'}>
+                    <button type="button" className="bg-white p-2.5 rounded-none shadow-inner flex-shrink-0 group relative cursor-pointer" onClick={handleDownloadCardImage} title={isEn ? 'Click to save image' : 'Nhấn để lưu ảnh'} aria-label={isEn ? 'Save QR pass image' : 'Lưu ảnh mã QR khách thăm'}>
                       <QrImage
-                        value={activePass.qrData}
-                        size={140}
+                        value={getScannableQrUrl(activePass)}
+                        size={168}
                         alt={isEn ? 'Guest QR Pass' : 'QR Mời Khách'}
-                        className="w-28 h-28 object-contain"
+                        className="w-36 h-36 object-contain"
                       />
-                      <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity rounded-none flex items-center justify-center text-white text-[10px] font-bold gap-1">
+                      <div className="absolute inset-0 bg-[#0A0E14]/70 opacity-0 group-hover:opacity-100 transition-opacity rounded-none flex items-center justify-center text-white text-[10px] font-bold gap-1">
                         <Download className="w-3.5 h-3.5" /> Lưu ảnh
                       </div>
                     </button>
 
                     <div className="space-y-2 text-xs flex-1 w-full sm:w-auto">
-                      <div className="p-2 bg-[#121820] border border-[#222B35] rounded-none flex items-center justify-between">
+                      <div className="p-2.5 bg-[#121820] border border-[#222B35] rounded-none flex items-center justify-between">
                         <div>
-                          <div className="text-gray-400 text-[10px]">{isEn ? 'Gate PIN Code:' : 'Mã PIN Nhập Cổng:'}</div>
+                          <div className="text-gray-400 text-[10px]">{isEn ? 'Reception Lookup PIN (6 digits):' : 'Mã PIN 6 Số Đọc Tại Lễ Tân:'}</div>
                           <div className="font-mono text-xl font-bold text-[#C5A880] tracking-wider">
                             {activePass.pinCode}
                           </div>
@@ -691,6 +739,10 @@ export default function VisitorQrModal({
                         >
                           <Copy className="w-3 h-3 text-[#C5A880]" /> Chép PIN
                         </button>
+                      </div>
+
+                      <div className="text-[10.5px] text-gray-300 bg-[#121820]/80 border border-[#222B35] p-2 leading-relaxed">
+                        <strong className="text-[#C5A880]">Cách dùng:</strong> Khách quét mã QR để mở thẻ mời trên điện thoại, hoặc đọc <strong className="text-white font-mono">{activePass.pinCode}</strong> cho Lễ tân nhập tại mục <em>Kiểm Soát Khách → Nhập PIN</em>.
                       </div>
 
                       <div className="text-[11px] text-gray-300 space-y-0.5">
@@ -814,7 +866,7 @@ export default function VisitorQrModal({
 
                       {showScannedContent && (
                         <div className="p-3 bg-[#0A0E14] border border-[#222B35] text-[11px] font-mono text-gray-300 whitespace-pre-wrap leading-relaxed animate-fadeIn select-all max-h-48 overflow-y-auto">
-                          {activePass.qrData}
+                          {getReadablePassSummary(activePass)}
                         </div>
                       )}
                     </div>

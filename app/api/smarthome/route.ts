@@ -95,14 +95,30 @@ export async function POST(req: Request) {
     if (Array.isArray(body.rules) && body.rules.length > 0) {
       const { error } = await supabaseAdmin.from('smart_automation_rules').upsert(
         body.rules.map((r: any) => ({
-          id: r.id,
+          id: String(r.id),
           apartment_code: aptCode,
-          name: String(r.name || 'Quy tắc tự động'),
-          trigger_condition: String(r.trigger_condition || r.trigger || ''),
-          action_summary: String(r.action_summary || r.action || ''),
-          is_enabled: Boolean(r.is_enabled ?? r.enabled ?? true),
+          title: String(r.title || r.name || 'Quy tắc tự động'),
+          trigger_time: String(r.trigger_time || r.triggerTime || '06:30'),
+          trigger_type: ['TIME', 'SENSOR', 'CLIMATE'].includes(String(r.trigger_type || r.triggerType || '').toUpperCase())
+            ? String(r.trigger_type || r.triggerType).toUpperCase()
+            : 'TIME',
+          trigger_label: String(r.trigger_label || r.triggerLabel || r.trigger_condition || 'Tự động 24/7'),
+          description: r.description ? String(r.description) : null,
+          action_summary: String(r.action_summary || r.actionSummary || r.action || ''),
+          enabled: Boolean(r.enabled ?? r.is_enabled ?? true),
+          repeat_days: String(r.repeat_days || r.repeatDays || 'Hàng ngày'),
+          icon: String(r.icon || 'sun'),
         }))
       );
+      if (error) throw new Error(error.message);
+    }
+
+    if (typeof body.revokePinId === 'string' && body.revokePinId.trim()) {
+      const { error } = await supabaseAdmin
+        .from('smart_guest_pins')
+        .update({ status: 'REVOKED' })
+        .eq('id', body.revokePinId.trim())
+        .ilike('apartment_code', aptCode);
       if (error) throw new Error(error.message);
     }
 
@@ -111,12 +127,13 @@ export async function POST(req: Request) {
       const { error } = await supabaseAdmin.from('smart_guest_pins').upsert({
         id: p.id,
         apartment_code: aptCode,
-        pin_code: String(p.pin || p.pin_code || ''),
+        pin_code: String(p.pin || p.pin_code || '').replace(/\s+/g, ''),
         label: String(p.label || 'Khách thăm'),
-        status: p.status || 'ACTIVE',
-        max_uses: Number.isFinite(Number(p.maxUses)) ? Number(p.maxUses) : 5,
+        created_by: p.createdBy ? String(p.createdBy) : 'Chủ Hộ',
+        status: ['ACTIVE', 'EXPIRED', 'REVOKED'].includes(String(p.status)) ? p.status : 'ACTIVE',
+        max_uses: Number.isFinite(Number(p.maxUses)) ? Number(p.maxUses) : 1,
         used_count: Number.isFinite(Number(p.usedCount)) ? Number(p.usedCount) : 0,
-        expires_at: toSafeIsoTimestamp(p.expiresAt, 24 * 3600 * 1000),
+        expires_at: toSafeIsoTimestamp(p.expiresAt, 60 * 60 * 1000),
       });
       if (error) throw new Error(error.message);
     }

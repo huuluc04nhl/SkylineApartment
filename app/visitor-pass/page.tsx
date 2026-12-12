@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import QrImage from '@/components/ui/QrImage';
 import { 
@@ -24,20 +24,25 @@ import {
   PhoneCall,
   XCircle,
   RefreshCw,
-  Home
+  Home,
+  KeyRound,
+  Search
 } from 'lucide-react';
-import { GeneratedVisitorPass } from '@/lib/visitorStore';
+import { GeneratedVisitorPass, buildVisitorPassQrUrl } from '@/lib/visitorStore';
 import { useAuth } from '@/lib/authContext';
 
 function VisitorPassViewer() {
   const { currentUser } = useAuth();
   const canStaffCheckIn = currentUser?.role === 'ADMIN' || currentUser?.role === 'RECEPTIONIST';
+  const router = useRouter();
   const searchParams = useSearchParams();
   const passIdParam = searchParams.get('id') || searchParams.get('passId') || '';
   const pinParam = searchParams.get('pin') || '';
 
+  const [manualIdInput, setManualIdInput] = useState(passIdParam);
+  const [manualPinInput, setManualPinInput] = useState(pinParam);
   const [pass, setPass] = useState<GeneratedVisitorPass | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(passIdParam && pinParam));
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedPin, setCopiedPin] = useState(false);
   const [isCheckingIn, setIsCheckingIn] = useState(false);
@@ -52,18 +57,40 @@ function VisitorPassViewer() {
   });
 
   // Fetch visitor pass from API
-  const fetchPassData = async () => {
+  const fetchPassData = async (targetId = passIdParam, targetPin = pinParam) => {
+    const cleanId = targetId.trim();
+    const cleanPin = targetPin.trim();
+    if (!cleanId && !cleanPin) {
+      setLoading(false);
+      setErrorMsg(null);
+      setPass(null);
+      return;
+    }
+
     try {
       setLoading(true);
       setErrorMsg(null);
 
-      if (!passIdParam || !pinParam) {
-        setErrorMsg('Liên kết thẻ khách thiếu mã thẻ (id) hoặc mã PIN xác thực.');
+      // Lễ tân / BQL đã đăng nhập có thể tra cứu chỉ bằng Mã PIN 6 số
+      if (!cleanId && cleanPin && canStaffCheckIn) {
+        const staffRes = await fetch(`/api/visitor?pin=${encodeURIComponent(cleanPin)}`, { credentials: 'include' });
+        const staffData = await staffRes.json();
+        if (staffRes.ok && staffData.success && staffData.pass) {
+          setPass(staffData.pass);
+          return;
+        }
+        setErrorMsg(staffData.message || 'Không tìm thấy thẻ khách khớp mã PIN này.');
         setPass(null);
         return;
       }
 
-      const url = `/api/visitor/public?id=${encodeURIComponent(passIdParam)}&pin=${encodeURIComponent(pinParam)}`;
+      if (!cleanId || !cleanPin) {
+        setErrorMsg('Quý khách vui lòng nhập đầy đủ Mã thẻ vé (VD: SKY-PASS-...) và Mã PIN 6 số.');
+        setPass(null);
+        return;
+      }
+
+      const url = `/api/visitor/public?id=${encodeURIComponent(cleanId)}&pin=${encodeURIComponent(cleanPin)}`;
       const res = await fetch(url);
       const data = await res.json();
 
@@ -71,6 +98,7 @@ function VisitorPassViewer() {
         setPass(data.pass);
       } else {
         setErrorMsg(data.message || 'Không tìm thấy thông tin thẻ khách thăm.');
+        setPass(null);
       }
     } catch (err: any) {
       console.error('Fetch visitor pass error:', err);
@@ -81,8 +109,21 @@ function VisitorPassViewer() {
   };
 
   useEffect(() => {
-    fetchPassData();
-  }, [passIdParam, pinParam]);
+    setManualIdInput(passIdParam);
+    setManualPinInput(pinParam);
+    fetchPassData(passIdParam, pinParam);
+  }, [passIdParam, pinParam, canStaffCheckIn]);
+
+  const handleManualLookup = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanId = manualIdInput.trim().toUpperCase();
+    const cleanPin = manualPinInput.replace(/\D/g, '').slice(0, 6);
+    if (cleanId && cleanPin) {
+      router.replace(`/visitor-pass?id=${encodeURIComponent(cleanId)}&pin=${encodeURIComponent(cleanPin)}`);
+    } else {
+      fetchPassData(cleanId, cleanPin);
+    }
+  };
 
   // Real-time Countdown calculation
   useEffect(() => {
@@ -148,23 +189,74 @@ function VisitorPassViewer() {
     );
   }
 
-  if (errorMsg || !pass) {
+  if (!pass) {
     return (
-      <div className="min-h-screen bg-[#070A0E] flex flex-col items-center justify-center p-4 text-white">
-        <div className="max-w-md w-full bg-[#121820] border border-red-500/50 p-6 space-y-4 text-center shadow-2xl">
-          <div className="w-12 h-12 bg-red-950/80 border border-red-500 text-red-400 mx-auto flex items-center justify-center">
-            <XCircle className="w-6 h-6" />
+      <div className="min-h-screen bg-[#0A0E14] flex flex-col items-center justify-center p-4 text-white">
+        <div className="max-w-md w-full bg-[#0E131B] border border-[#C5A880]/60 p-6 space-y-5 shadow-2xl rounded-none">
+          <div className="text-center space-y-1.5">
+            <div className="w-12 h-12 bg-[#141B24] border border-[#C5A880]/60 text-[#C5A880] mx-auto flex items-center justify-center rounded-none">
+              <KeyRound className="w-6 h-6" />
+            </div>
+            <h2 className="font-serif text-xl font-bold text-white">Tra Cứu Thẻ Đón Khách & Mã PIN</h2>
+            <p className="text-xs text-gray-400 leading-relaxed">
+              {canStaffCheckIn
+                ? 'Nhân viên Lễ tân / BQL có thể nhập trực tiếp Mã PIN 6 số (hoặc kèm Mã thẻ vé) để xác thực khách.'
+                : 'Nhập Mã thẻ vé (SKY-PASS-...) và Mã PIN 6 số do Chủ hộ gửi để mở Thẻ Đón Khách Điện Tử.'}
+            </p>
           </div>
-          <h2 className="font-serif text-lg font-bold text-white">Không Thể Xác Thực Thẻ Khách</h2>
-          <p className="text-xs text-gray-300 leading-relaxed">
-            {errorMsg || 'Mã thẻ khách không tồn tại hoặc đã bị thu hồi khỏi hệ thống an ninh tòa nhà.'}
-          </p>
-          <div className="pt-2">
+
+          {errorMsg && (
+            <div className="p-3 bg-rose-950/70 border border-rose-500/70 text-rose-200 text-xs flex items-start gap-2 rounded-none">
+              <XCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleManualLookup} className="space-y-3.5 text-xs">
+            <div>
+              <label className="block text-gray-300 font-medium mb-1">
+                Mã Thẻ Vé {canStaffCheckIn ? '(Tùy chọn với Lễ tân)' : '*'}
+              </label>
+              <input
+                type="text"
+                value={manualIdInput}
+                onChange={(e) => setManualIdInput(e.target.value.toUpperCase())}
+                placeholder="VD: SKY-PASS-ABCDEF23"
+                className="w-full bg-[#141B24] border border-[#2D3748] focus:border-[#C5A880] p-2.5 text-white font-mono uppercase rounded-none outline-none"
+                required={!canStaffCheckIn}
+              />
+            </div>
+
+            <div>
+              <label className="block text-gray-300 font-medium mb-1">
+                Mã PIN 6 Số *
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={manualPinInput}
+                onChange={(e) => setManualPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Nhập 6 chữ số (VD: 849201)"
+                className="w-full bg-[#141B24] border border-[#2D3748] focus:border-[#C5A880] p-2.5 text-[#C5A880] text-base font-mono font-bold tracking-[0.25em] rounded-none outline-none"
+                required
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-3 bg-[#C5A880] hover:bg-white text-[#0A0E14] text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors rounded-none cursor-pointer"
+            >
+              <Search className="w-4 h-4" /> Mở Thẻ Đón Khách
+            </button>
+          </form>
+
+          <div className="pt-2 border-t border-[#222B35] text-center">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider"
+              className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-[#C5A880]"
             >
-              <Home className="w-3.5 h-3.5" /> Về Trang Chủ
+              <Home className="w-3.5 h-3.5" /> Về Trang Chủ Skyline
             </Link>
           </div>
         </div>
@@ -324,14 +416,9 @@ function VisitorPassViewer() {
                 <div className="p-2.5 bg-white border border-[#C5A880]/60 rounded-none shadow-md shrink-0">
                   <QrImage
                     value={
-                      pass.qrData ||
-                      JSON.stringify({
-                        passId: pass.id,
-                        aptCode: pass.apartmentCode,
-                        visitor: pass.visitorName,
-                        pin: pass.pinCode,
-                        exp: pass.validUntil,
-                      })
+                      pass.qrData && /^https?:\/\//i.test(pass.qrData.trim())
+                        ? pass.qrData.trim()
+                        : buildVisitorPassQrUrl(pass.id, pass.pinCode)
                     }
                     size={180}
                     alt="Mã QR Đón Khách"

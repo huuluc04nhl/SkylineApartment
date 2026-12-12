@@ -24,7 +24,12 @@ vi.mock('@/lib/languageContext', () => ({
 
 import { GET as publicVisitorGet } from '@/app/api/visitor/public/route';
 import { generateVisitorPassId } from '@/lib/server/visitorDb';
-import { extractPassLookupKey, shouldProcessQrScan } from '@/lib/visitorStore';
+import {
+  buildVisitorPassQrUrl,
+  extractPassLookupKey,
+  formatVisitorPassQrText,
+  shouldProcessQrScan,
+} from '@/lib/visitorStore';
 import VisitorQrModal from '@/components/portal/resident/VisitorQrModal';
 
 describe('Visitor QR fixes', () => {
@@ -124,7 +129,7 @@ describe('Visitor QR fixes', () => {
     expect(res429.status).toBe(429);
   });
 
-  it('(d) generates 2,000 unique base32 visitor pass IDs without collisions', () => {
+  it('(d) generates 2,000 unique base32 visitor pass IDs and readable QR invitation text extractable by lookup parser', () => {
     const seen = new Set<string>();
     for (let i = 0; i < 2000; i++) {
       const id = generateVisitorPassId();
@@ -134,5 +139,28 @@ describe('Visitor QR fixes', () => {
     }
     expect(seen.size).toBe(2000);
     expect(extractPassLookupKey('Mã thẻ vé: SKY-PASS-8492')).toBe('SKY-PASS-8492');
+
+    const qrUrl = buildVisitorPassQrUrl('SKY-PASS-ABCDEF23', '849201', 'http://localhost:3000');
+    expect(qrUrl).toBe('http://localhost:3000/visitor-pass?id=SKY-PASS-ABCDEF23&pin=849201');
+    expect(qrUrl.length).toBeLessThan(120);
+    expect(extractPassLookupKey(qrUrl)).toBe('SKY-PASS-ABCDEF23');
+    expect(extractPassLookupKey('849201')).toBe('849201');
+
+    const formattedQr = formatVisitorPassQrText({
+      id: 'SKY-PASS-ABCDEF23',
+      apartmentCode: 'CH-06',
+      towerName: 'The Tropical BS-07',
+      hostName: 'Nguyễn Hữu Lực',
+      visitorName: 'Anh Minh',
+      licensePlate: '51G-123.45',
+      validHours: 4,
+      validUntil: '2026-12-12T10:00:00.000Z',
+      pinCode: '849201',
+    });
+    expect(formattedQr.startsWith('{')).toBe(false);
+    expect(formattedQr).toContain('SKYLINE SMART RESIDENCE');
+    expect(formattedQr).toContain('Khách thăm: Anh Minh');
+    expect(formattedQr).toContain('MÃ PIN LỄ TÂN: 849201');
+    expect(extractPassLookupKey(formattedQr)).toBe('SKY-PASS-ABCDEF23');
   });
 });

@@ -7,6 +7,7 @@ import {
   type VerificationScanResult,
   type GateAuditLog,
   extractPassLookupKey,
+  buildVisitorPassQrUrl,
 } from '@/lib/visitorStore';
 
 type VisitorPassRow = Database['public']['Tables']['visitor_passes']['Row'];
@@ -104,23 +105,19 @@ export async function createVisitorPassDb(params: {
   entryType: 'SINGLE' | 'MULTI';
   validHours: number;
   note?: string;
+  baseUrl?: string;
 }): Promise<GeneratedVisitorPass> {
   const now = new Date();
   const validHours = params.validHours || 4;
   const validUntil = new Date(now.getTime() + validHours * 3600 * 1000);
   const randBytes = new Uint32Array(1);
+  const effectiveBaseUrl = params.baseUrl || process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
 
   for (let attempt = 0; attempt < 5; attempt++) {
     crypto.getRandomValues(randBytes);
     const pinCode = String(100000 + (randBytes[0] % 900000));
     const id = generateVisitorPassId();
-    const qrData = JSON.stringify({
-      passId: id,
-      aptCode: params.apartmentCode,
-      visitor: params.visitorName,
-      pin: pinCode,
-      exp: validUntil.toISOString(),
-    });
+    const qrData = buildVisitorPassQrUrl(id, pinCode, effectiveBaseUrl);
 
     const { data, error } = await supabaseAdmin
       .from('visitor_passes')

@@ -37,8 +37,9 @@ export default function QrImage({
     }
 
     setHasError(false);
+    const renderWidth = Math.max(280, size * 2);
     QRCode.toDataURL(trimmed, {
-      width: size,
+      width: renderWidth,
       margin: 2,
       errorCorrectionLevel: 'M',
       color: {

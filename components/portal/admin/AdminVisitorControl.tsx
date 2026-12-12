@@ -49,6 +49,7 @@ import {
 } from 'lucide-react';
 import {
   shouldProcessQrScan,
+  buildVisitorPassQrUrl,
   type VerificationScanResult,
   type GeneratedVisitorPass,
   type GateAuditLog,
@@ -458,7 +459,59 @@ export default function AdminVisitorControl() {
     }
   }, [activeTab, stopCamera]);
 
-  // Handle Upload Image
+  // Handle Upload Image (multi-pass decode: full image + center QR region for full-card PNGs / phone screenshots)
+  const decodeQrFromImageElement = (img: HTMLImageElement): string | null => {
+    const tryDecodeRegion = (sx: number, sy: number, sw: number, sh: number, scale = 1): string | null => {
+      if (sw <= 10 || sh <= 10) return null;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(16, Math.round(sw * scale));
+      canvas.height = Math.max(16, Math.round(sh * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(imageData.data, imageData.width, imageData.height, {
+        inversionAttempts: 'attemptBoth',
+      });
+      return code?.data || null;
+    };
+
+    const w = img.width;
+    const h = img.height;
+
+    // Pass 1: Full image at native resolution
+    const full = tryDecodeRegion(0, 0, w, h, 1);
+    if (full) return full;
+
+    // Pass 2: Downscaled full image if very high-res screenshot
+    if (w > 1200 || h > 1200) {
+      const down = tryDecodeRegion(0, 0, w, h, 800 / Math.max(w, h));
+      if (down) return down;
+    }
+
+    // Pass 3: Center QR box of exported Skyline VIP card (840x1140 -> QR around y: 28%-68%, x: 18%-82%)
+    const centerCard = tryDecodeRegion(
+      Math.floor(w * 0.15),
+      Math.floor(h * 0.25),
+      Math.floor(w * 0.7),
+      Math.floor(h * 0.48),
+      1.2
+    );
+    if (centerCard) return centerCard;
+
+    // Pass 4: Lower-middle crop (phone screenshot of /visitor-pass page)
+    const lowerMid = tryDecodeRegion(
+      Math.floor(w * 0.05),
+      Math.floor(h * 0.35),
+      Math.floor(w * 0.9),
+      Math.floor(h * 0.5),
+      1.2
+    );
+    if (lowerMid) return lowerMid;
+
+    return null;
+  };
+
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -467,19 +520,11 @@ export default function AdminVisitorControl() {
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        canvas.width = img.width;
-        canvas.height = img.height;
-        ctx.drawImage(img, 0, 0);
-
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const code = jsQR(imageData.data, imageData.width, imageData.height);
-        if (code && code.data) {
-          handleVerify(code.data);
+        const decoded = decodeQrFromImageElement(img);
+        if (decoded) {
+          handleVerify(decoded);
         } else {
-          handleVerify('INVALID_UNRECOGNIZED_IMAGE');
+          showFeedback('Không nhận diện được mã QR từ ảnh. Hãy chụp rõ vùng mã QR hoặc nhập trực tiếp mã PIN 6 số in dưới mã QR.', 'error');
         }
       };
       img.src = reader.result as string;
@@ -489,11 +534,18 @@ export default function AdminVisitorControl() {
   };
 
   // Open Pass Detail Modal
+  const toScannablePassQr = (pass: GeneratedVisitorPass) => {
+    const raw = (pass.qrData || '').trim();
+    if (/^https?:\/\//i.test(raw)) return raw;
+    return buildVisitorPassQrUrl(pass.id, pass.pinCode);
+  };
+
   const openPassDetail = async (pass: GeneratedVisitorPass) => {
     setSelectedPassForDetail(pass);
+    setDetailQrDataUrl('');
     try {
-      const url = await QRCode.toDataURL(pass.qrData || pass.id, {
-        width: 240,
+      const url = await QRCode.toDataURL(toScannablePassQr(pass), {
+        width: 280,
         margin: 2,
         color: { dark: '#0A0E14', light: '#FFFFFF' }
       });
@@ -544,8 +596,8 @@ export default function AdminVisitorControl() {
 
       const pass: GeneratedVisitorPass = json.pass;
       try {
-        const url = await QRCode.toDataURL(pass.qrData || pass.id, {
-          width: 240,
+        const url = await QRCode.toDataURL(toScannablePassQr(pass), {
+          width: 280,
           margin: 2,
           color: { dark: '#0A0E14', light: '#FFFFFF' },
         });
@@ -567,11 +619,24 @@ export default function AdminVisitorControl() {
     setNewPassVisitorName('');
     setNewPassVisitorPhone('');
     setNewPassPlate('');
+    setNewPassHours('4');
     setNewPassNote('');
     setCreatedQuickPass(null);
     setCreatedQrUrl('');
     setIsQuickPassModalOpen(false);
   };
+
+  useEffect(() => {
+    if (isQuickPassModalOpen) {
+      setNewPassVisitorName('');
+      setNewPassVisitorPhone('');
+      setNewPassPlate('');
+      setNewPassHours('4');
+      setNewPassNote('');
+      setCreatedQuickPass(null);
+      setCreatedQrUrl('');
+    }
+  }, [isQuickPassModalOpen]);
 
   // Quick stats
   const totalPasses = passesList.length;
