@@ -135,7 +135,7 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
             onClick={(e) => {
               if (e.target === e.currentTarget) setConfirmTargetMember(null);
             }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fadeIn select-none"
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0A0E14]/85 backdrop-blur-md animate-fadeIn select-none"
           >
             <div className="relative w-full max-w-2xl bg-[#0D1117] border border-[#C5A880] text-white shadow-2xl p-5 sm:p-6 space-y-5 rounded-none max-h-[95vh] overflow-y-auto">
               {/* Header */}
@@ -206,7 +206,7 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
                         <ZoomIn className="w-3 h-3 text-gray-500 group-hover:text-[#C5A880]" />
                       </div>
                       <div className="aspect-square bg-[#0A0E14] border border-gray-800 overflow-hidden relative">
-                        <img src={samples.front} alt="Front" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                        <img loading="lazy" decoding="async" src={samples.front} alt="Front" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                       </div>
                     </div>
 
@@ -219,7 +219,7 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
                         <ZoomIn className="w-3 h-3 text-gray-500 group-hover:text-[#C5A880]" />
                       </div>
                       <div className="aspect-square bg-[#0A0E14] border border-gray-800 overflow-hidden relative">
-                        <img src={samples.left} alt="Left" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                        <img loading="lazy" decoding="async" src={samples.left} alt="Left" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                       </div>
                     </div>
 
@@ -232,7 +232,7 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
                         <ZoomIn className="w-3 h-3 text-gray-500 group-hover:text-[#C5A880]" />
                       </div>
                       <div className="aspect-square bg-[#0A0E14] border border-gray-800 overflow-hidden relative">
-                        <img src={samples.right} alt="Right" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                        <img loading="lazy" decoding="async" src={samples.right} alt="Right" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                       </div>
                     </div>
 
@@ -245,7 +245,7 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
                         <ZoomIn className="w-3 h-3 text-gray-500 group-hover:text-[#C5A880]" />
                       </div>
                       <div className="aspect-square bg-[#0A0E14] border border-gray-800 overflow-hidden relative">
-                        <img src={samples.smile} alt="Smile" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                        <img loading="lazy" decoding="async" src={samples.smile} alt="Smile" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                       </div>
                     </div>
                   </div>
@@ -307,7 +307,7 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
           onClick={(e) => {
             if (e.target === e.currentTarget) setRemoveTargetMember(null);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm animate-fadeIn select-none"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0A0E14]/85 backdrop-blur-sm animate-fadeIn select-none"
         >
           <div className="bg-[#0D1117] border border-rose-600/80 max-w-md w-full p-4 sm:p-5 text-white space-y-3.5 shadow-2xl rounded-none">
             <div className="flex items-center gap-2.5 border-b border-[#222B35] pb-2.5">
@@ -343,7 +343,7 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
             {/* Target Member Mini Summary */}
             <div className="p-2.5 bg-[#161D26] border border-[#222B35] flex items-center gap-2.5 text-xs">
               <div className="w-9 h-9 rounded-none overflow-hidden border border-gray-700 bg-[#0A0E14] flex-shrink-0">
-                <img
+                <img loading="lazy" decoding="async"
                   src={removeTargetMember.avatarUrl || getInitialsAvatar('Skyline Resident')}
                   alt={removeTargetMember.fullName}
                   className="w-full h-full object-cover"
@@ -392,7 +392,7 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
       {selectedAnglePreview && (
         <div 
           onClick={() => setSelectedAnglePreview(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fadeIn select-none cursor-zoom-out"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A0E14]/90 backdrop-blur-md animate-fadeIn select-none cursor-zoom-out"
         >
           <div 
             onClick={(e) => e.stopPropagation()}
@@ -412,7 +412,7 @@ export default function FamilyFaceReviewModal({ ctx }: { ctx: FamilyModalContext
             </div>
 
             <div className="w-full aspect-square bg-[#0A0E14] border border-gray-800 overflow-hidden flex items-center justify-center shadow-inner">
-              <img
+              <img loading="lazy" decoding="async"
                 src={selectedAnglePreview.src}
                 alt={selectedAnglePreview.title}
                 className="w-full h-full object-cover"

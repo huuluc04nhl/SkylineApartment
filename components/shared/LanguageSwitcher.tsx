@@ -15,7 +15,7 @@ export function FlagVietnam({ className = "w-5 h-3.5" }: { className?: string })
   return (
     <svg 
       viewBox="0 0 30 20" 
-      className={`rounded-none flex-shrink-0 shadow-sm border border-black/20 ${className}`} 
+      className={`rounded-none flex-shrink-0 shadow-sm border border-[#0A0E14]/20 ${className}`} 
       aria-hidden="true"
     >
       <rect width="30" height="20" fill="#DA251D" />
@@ -32,7 +32,7 @@ export function FlagUK({ className = "w-5 h-3.5" }: { className?: string }) {
   return (
     <svg 
       viewBox="0 0 60 30" 
-      className={`rounded-none flex-shrink-0 shadow-sm border border-black/20 ${className}`} 
+      className={`rounded-none flex-shrink-0 shadow-sm border border-[#0A0E14]/20 ${className}`} 
       aria-hidden="true"
     >
       <clipPath id="uk-clip-global">

@@ -108,17 +108,17 @@ export default function AmenitiesSection() {
                 <div className={`absolute inset-0 pointer-events-none ${
                   isDark 
                     ? 'bg-gradient-to-t from-[#0E131B] via-[#0E131B]/20 to-transparent' 
-                    : 'bg-gradient-to-t from-black/50 via-transparent to-transparent'
+                    : 'bg-gradient-to-t from-[#0A0E14]/50 via-transparent to-transparent'
                 }`} />
 
                 {/* Rating badge */}
-                <div className="absolute top-3 right-3 bg-black/75 text-[#C5A880] px-2 py-1 text-[11px] font-mono font-bold flex items-center gap-1 rounded-none backdrop-blur-sm border border-[#C5A880]/40">
+                <div className="absolute top-3 right-3 bg-[#0A0E14]/75 text-[#C5A880] px-2 py-1 text-[11px] font-mono font-bold flex items-center gap-1 rounded-none backdrop-blur-sm border border-[#C5A880]/40">
                   <Star className="w-3 h-3 fill-[#C5A880]" />
                   {facility.rating_score.toFixed(1)}
                 </div>
 
                 {/* Category badge */}
-                <div className="absolute bottom-3 left-3 px-2 py-1 text-[10px] font-mono uppercase tracking-wider rounded-none bg-black/70 backdrop-blur-sm text-gray-200 border border-white/10">
+                <div className="absolute bottom-3 left-3 px-2 py-1 text-[10px] font-mono uppercase tracking-wider rounded-none bg-[#0A0E14]/70 backdrop-blur-sm text-gray-200 border border-white/10">
                   {t(facility.category)}
                 </div>
               </div>

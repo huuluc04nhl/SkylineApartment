@@ -241,7 +241,7 @@ export default function ResidentSmartCard({
               className="flex-1 h-10 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-lg rounded-none"
             >
               <Wifi className="w-3.5 h-3.5 rotate-90" />
-              {isTapping ? t('Đang Quẹt...') : t('[DEMO] Quẹt Thẻ NFC')}
+              {isTapping ? t('Đang Quẹt...') : t('Quẹt Thử NFC')}
             </button>
           )}
         </div>

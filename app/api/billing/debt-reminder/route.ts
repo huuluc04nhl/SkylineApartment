@@ -151,7 +151,7 @@ export async function POST(req: Request) {
         `- Tổng số tiền công nợ: ${formattedAmount}\n` +
         `- Đã quá hạn: ${overdueDays} ngày (Vượt quá thời hạn thông báo nhắc nhở chuẩn mực)\n\n` +
         `Căn cứ Điều 18 Nội quy Quản lý Sử dụng Tòa nhà Skyline Smart Residence, nếu khoản nợ trên không được hoàn tất trước 17h00 ngày ${new Date(Date.now() + 2*24*60*60*1000).toLocaleDateString('vi-VN')}, Ban Quản Lý buộc phải:\n` +
-        `1. Tạm khóa quyền truy cập tiện ích cư dân (Hồ bơi chân mây, Sân tennis, Khu BBQ, Phòng Gym & Sauna).\n` +
+        `1. Tạm khóa quyền truy cập tiện ích cư dân (Hồ bơi chân mây, Khu BBQ Panoramic, Phòng Gym & Sauna VIP).\n` +
         `2. Chuyển quyền sử dụng thang máy sang chế độ cư dân hạn chế theo nội quy.\n\n` +
         `Kính đề nghị Quý Cư dân liên hệ ngay Văn phòng Ban Quản Lý hoặc thanh toán trực tiếp qua Cổng cư dân để tránh các bất tiện nêu trên.\n\n` +
         `Trân trọng,\nBan Quản Lý Tòa Nhà Skyline.`;

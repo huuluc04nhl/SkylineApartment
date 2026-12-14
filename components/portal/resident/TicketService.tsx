@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useResidentApartment } from '@/lib/hooks/useResidentApartment';
 import MissingApartmentNotice from '@/components/portal/resident/MissingApartmentNotice';
 import { 
@@ -244,10 +244,13 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
   const [feedbackText, setFeedbackText] = useState<string>('');
   const [rateSuccessMsg, setRateSuccessMsg] = useState<string | null>(null);
 
-  const refreshTicketList = () => {
+  const contentRef = useRef(content);
+  contentRef.current = content;
+
+  const refreshTicketList = useCallback(() => {
     const list = getTickets(aptCode, residentPhone);
     setTickets(list);
-  };
+  }, [aptCode, residentPhone]);
 
   const handleRefreshSync = async () => {
     setIsSyncing(true);
@@ -269,11 +272,11 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
     const handleUpdate = () => refreshTicketList();
     window.addEventListener('skyline_tickets_updated', handleUpdate);
     return () => window.removeEventListener('skyline_tickets_updated', handleUpdate);
-  }, [aptCode, residentPhone]);
+  }, [aptCode, residentPhone, refreshTicketList]);
 
   // Tự động điền gợi ý nhanh đầu tiên khi mở form báo hỏng nếu chưa có nội dung
   useEffect(() => {
-    if (showCreateForm && ticketPurpose === 'REPAIR' && !content) {
+    if (showCreateForm && ticketPurpose === 'REPAIR' && !contentRef.current) {
       const defaultPreset = COMMON_REPAIR_PRESETS[0];
       setSelectedPresetId(defaultPreset.id);
       setContent(defaultPreset.description);
@@ -597,7 +600,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
           ) : (
             <div className="p-3 bg-rose-950/20 border border-rose-500/30 text-xs text-gray-300 flex items-start gap-2">
               <Clock className="w-3.5 h-3.5 text-rose-400 flex-shrink-0 mt-0.5" />
-              <span>{isEn ? 'Your feedback has been sent to Skyline Property Management. We will verify and respond to you as soon as possible.' : 'Phiếu phản ánh đã được gửi tới Ban Quản Lý Skyline. Ban quản lý sẽ xác minh thông tin và gửi phản hồi / đáp lại cho Quý cư dân trong thời gian sớm nhất.'}</span>
+              <span>{isEn ? 'Your feedback has been sent to Management. We will respond shortly.' : 'Phiếu phản ánh đã gửi tới Ban Quản Lý Skyline và sẽ được phản hồi sớm nhất.'}</span>
             </div>
           )}
         </div>
@@ -645,7 +648,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
               }`}
             >
               <Wrench className="w-4 h-4 shrink-0" />
-              <span className="hidden sm:inline">{isEn ? 'Repair Request (Maintenance)' : 'Báo Hỏng Sửa Chữa (Kỹ Thuật)'}</span>
+              <span className="hidden sm:inline">{isEn ? 'Repair Request' : 'Báo Hỏng Kỹ Thuật'}</span>
               <span className="sm:hidden">{isEn ? 'Repair' : 'Báo Hỏng KTV'}</span>
             </button>
             <button
@@ -843,8 +846,8 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
             <div className="flex items-center justify-between flex-wrap gap-1">
               <label className="text-xs text-gray-300 font-medium flex items-center gap-1.5">
                 {ticketPurpose === 'FEEDBACK'
-                  ? (isEn ? 'Feedback / Report content to Ban Quản Lý Skyline:' : 'Nội dung góp ý / phản ánh gửi Ban Quản Lý Skyline:')
-                  : (isEn ? 'Describe the issue or damage:' : 'Mô tả hiện tượng hư hỏng sự cố:')}
+                  ? (isEn ? 'Feedback content:' : 'Nội dung góp ý gửi Ban Quản Lý:')
+                  : (isEn ? 'Describe the issue:' : 'Mô tả chi tiết sự cố:')}
               </label>
 
               {/* Tự động phân loại ngầm của hệ thống */}
@@ -894,7 +897,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
               </button>
               {attachedImageBase64 && (
                 <div className="flex items-center gap-1.5">
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={attachedImageBase64}
                     alt="Preview"
                     className="w-7 h-7 object-cover border border-[#C5A880]"
@@ -1021,7 +1024,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
             {/* Draggable Interactive Slider Container */}
             <div className="relative h-64 sm:h-80 bg-[#0A0E14] border border-gray-700 overflow-hidden select-none">
               {/* After Image (Full background) */}
-              <img
+              <img loading="lazy" decoding="async"
                 src={activeComparisonTicket.after_image}
                 alt={isEn ? 'After repair' : 'Sau khi sửa'}
                 className="absolute inset-0 w-full h-full object-cover"
@@ -1035,7 +1038,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
                 className="absolute inset-0 overflow-hidden"
                 style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }}
               >
-                <img
+                <img loading="lazy" decoding="async"
                   src={activeComparisonTicket.before_image}
                   alt={isEn ? 'Initial issue report' : 'Hiện trạng lúc báo'}
                   className="absolute inset-0 w-full h-full object-cover"
@@ -1312,7 +1315,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
                       <div className="flex items-center gap-4">
                         {t.before_image && (
                           <div className="flex items-center gap-1.5 text-[11px] text-gray-400">
-                            <img 
+                            <img loading="lazy" decoding="async" 
                               src={t.before_image} 
                               alt={isEn ? 'Report photo' : 'Ảnh lúc báo'} 
                               className="w-10 h-10 object-cover border border-red-500/40 rounded-none"
@@ -1322,7 +1325,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
                         )}
                         {t.after_image && (
                           <div className="flex items-center gap-1.5 text-[11px] text-gray-400">
-                            <img 
+                            <img loading="lazy" decoding="async" 
                               src={t.after_image} 
                               alt={isEn ? 'Completion photo' : 'Ảnh nghiệm thu'} 
                               className="w-10 h-10 object-cover border border-emerald-500/40 rounded-none"
@@ -1433,7 +1436,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
 
       {/* 5-Star Rating Modal */}
       {ratingModalTicket && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-[#121820] border border-[#C5A880] max-w-md w-full p-6 space-y-4 shadow-2xl animate-fadeIn">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
               <div className="flex items-center gap-2 text-white font-serif font-bold">

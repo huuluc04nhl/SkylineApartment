@@ -142,21 +142,21 @@ export default function SmartParkingRegistryTabView({ ctx }: { ctx: SmartParking
                 <button
                   type="button"
                   onClick={() => setTypeFilter('ALL')}
-                  className={`px-2.5 py-1 ${typeFilter === 'ALL' ? 'bg-[#C5A880] text-black font-bold' : 'text-gray-400 hover:text-white'}`}
+                  className={`px-2.5 py-1 ${typeFilter === 'ALL' ? 'bg-[#C5A880] text-[#0A0E14] font-bold' : 'text-gray-400 hover:text-white'}`}
                 >
                   {t('Tất cả', 'All')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setTypeFilter('CAR')}
-                  className={`px-2.5 py-1 ${typeFilter === 'CAR' ? 'bg-[#C5A880] text-black font-bold' : 'text-gray-400 hover:text-white'}`}
+                  className={`px-2.5 py-1 ${typeFilter === 'CAR' ? 'bg-[#C5A880] text-[#0A0E14] font-bold' : 'text-gray-400 hover:text-white'}`}
                 >
                   {t('Ô tô', 'Cars')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setTypeFilter('MOTORBIKE')}
-                  className={`px-2.5 py-1 ${typeFilter === 'MOTORBIKE' ? 'bg-[#C5A880] text-black font-bold' : 'text-gray-400 hover:text-white'}`}
+                  className={`px-2.5 py-1 ${typeFilter === 'MOTORBIKE' ? 'bg-[#C5A880] text-[#0A0E14] font-bold' : 'text-gray-400 hover:text-white'}`}
                 >
                   {t('Xe máy', 'Bikes')}
                 </button>
@@ -233,7 +233,7 @@ export default function SmartParkingRegistryTabView({ ctx }: { ctx: SmartParking
                                 setSelectedSlotCode(veh.slot);
                               }
                             }}
-                            className="px-2.5 py-1 bg-[#1C2533] hover:bg-[#C5A880] hover:text-black text-gray-300 border border-gray-700 text-[11px] font-semibold transition-all rounded-none"
+                            className="px-2.5 py-1 bg-[#1C2533] hover:bg-[#C5A880] hover:text-[#0A0E14] text-gray-300 border border-gray-700 text-[11px] font-semibold transition-all rounded-none"
                             title={t('Xem Ô Đỗ', 'View Slot')}
                           >
                             {t('Vị Trí', 'View Slot')}

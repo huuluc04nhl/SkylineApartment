@@ -51,7 +51,7 @@ export default function LobbyFloorPlanConsole({
                       <button
                         type="button"
                         onClick={() => onSelectFloor(1)}
-                        className="px-2.5 py-1 bg-[#141E2D] hover:bg-[#C5A880] text-[#C5A880] hover:text-black text-xs border border-[#23354C] flex items-center gap-1.5 transition-all shadow"
+                        className="px-2.5 py-1 bg-[#141E2D] hover:bg-[#C5A880] text-[#C5A880] hover:text-[#0A0E14] text-xs border border-[#23354C] flex items-center gap-1.5 transition-all shadow"
                         title={t('Lên Tầng 1 xem mặt bằng căn hộ', 'Go to Level 1 to view residential units')}
                       >
                         <ChevronUp className="w-3.5 h-3.5" />

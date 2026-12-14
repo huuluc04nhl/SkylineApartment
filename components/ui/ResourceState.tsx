@@ -2,12 +2,15 @@
 
 import React from 'react';
 import { AlertTriangle, RefreshCw, Inbox } from 'lucide-react';
+import { useLanguage } from '@/lib/languageContext';
 
-export function ResourceSkeleton({ label = 'Đang tải dữ liệu...' }: { label?: string }) {
+export function ResourceSkeleton({ label }: { label?: string }) {
+  const { t } = useLanguage();
+  const resolvedLabel = label ?? t('Đang tải dữ liệu...', 'Loading data...');
   return (
     <div
       role="status"
-      aria-label={label}
+      aria-label={resolvedLabel}
       className="p-4 bg-[#0E131B] border border-[#222B35] rounded-none space-y-3 animate-pulse"
     >
       <div className="h-3 w-40 bg-[#1C2533] rounded-none" />
@@ -27,6 +30,7 @@ export function ResourceError({
   message: string;
   onRetry: () => void;
 }) {
+  const { t } = useLanguage();
   return (
     <div
       role="alert"
@@ -42,7 +46,7 @@ export function ResourceError({
         className="px-3.5 py-2 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-100 font-semibold rounded-none flex items-center gap-1.5 self-start sm:self-auto"
       >
         <RefreshCw className="w-3.5 h-3.5" />
-        Thử lại
+        {t('Thử lại', 'Retry')}
       </button>
     </div>
   );

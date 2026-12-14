@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, X, RefreshCw } from 'lucide-react';
+import { useLanguage } from '@/lib/languageContext';
 
 export interface ConfirmDialogProps {
   isOpen: boolean;
@@ -20,10 +21,13 @@ export default function ConfirmDialog({
   onConfirm,
   title,
   message,
-  confirmText = 'Xác nhận',
-  cancelText = 'Hủy bỏ',
+  confirmText,
+  cancelText,
   isDanger = false,
 }: ConfirmDialogProps) {
+  const { t } = useLanguage();
+  const resolvedConfirm = confirmText ?? t('Xác nhận', 'Confirm');
+  const resolvedCancel = cancelText ?? t('Hủy bỏ', 'Cancel');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const cancelBtnRef = useRef<HTMLButtonElement>(null);
 
@@ -61,7 +65,7 @@ export default function ConfirmDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-[#0A0E14]/85 backdrop-blur-md flex items-center justify-center p-4">
       <div
         role="dialog"
         aria-modal="true"
@@ -103,7 +107,7 @@ export default function ConfirmDialog({
             disabled={isSubmitting}
             className="px-4 py-2 bg-[#0A0E14] border border-[#2D3748] text-gray-300 hover:text-white text-xs font-semibold rounded-none"
           >
-            {cancelText}
+            {resolvedCancel}
           </button>
           <button
             type="button"
@@ -116,7 +120,7 @@ export default function ConfirmDialog({
             }`}
           >
             {isSubmitting && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-            {confirmText}
+            {resolvedConfirm}
           </button>
         </div>
       </div>

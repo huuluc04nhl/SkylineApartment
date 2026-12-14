@@ -1,26 +1,23 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { 
-  Box, 
-  Layers, 
-  Eye, 
-  RotateCw, 
-  Zap, 
-  Cpu, 
-  Wind, 
-  Droplets, 
-  Lock, 
-  Sun, 
-  ShieldCheck, 
-  Grid, 
+import {
+  Box,
+  Layers,
+  RotateCw,
+  Zap,
+  Wind,
+  Lock,
+  Sun,
+  Grid,
   SplitSquareVertical,
-  CheckCircle2,
   Info,
   Plus,
   Minus,
-  Maximize2,
-  DoorOpen
+  DoorOpen,
+  Compass,
+  Thermometer,
+  Droplets
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { useLanguage } from '@/lib/languageContext';
@@ -32,8 +29,8 @@ export interface RoomDetails {
   id: string;
   code: string;
   name: string;
-  area: number; // m2
-  dimensions: string; // e.g. "5.8m x 4.6m"
+  area: number;
+  dimensions: string;
   color: string;
   borderColor: string;
   description: string;
@@ -68,46 +65,622 @@ interface ApartmentModel3DViewerProps {
   onToggleCurtains?: () => void;
   onToggleAC?: () => void;
   onChangeTemp?: (delta: number) => void;
-  interactive?: boolean; // False on Landing Page & FloorPlanExplorer (view-only)
+  interactive?: boolean;
 }
 
-// Thước đo CAD Dài / Rộng hiển thị hiệu ứng chuyển động laser khi cư dân chạm vào từng phòng
-function AnimatedDimH({ x1, x2, y, label }: { x1: number; x2: number; y: number; label: string }) {
+// ============================================================================
+// HỆ CHIẾU PHỐI CẢNH KHỐI NỔI 3D THỰC (TRUE OBLIQUE / ISOMETRIC 3D PROJECTION)
+// Giữ nguyên 100% khung sườn bố cục phòng hiện tại (x, y, w, h) nhưng dựng
+// tường đứng cao z=58px, đồ nội thất có khối đặc 3 mặt (Top / South / West),
+// cửa sổ kính đứng, vách TV đứng, lan can kính đứng — khác biệt hoàn toàn sơ đồ 2D!
+// ============================================================================
+
+interface Projection3D {
+  enabled: boolean;
+  ux: number; // độ lệch ngang theo mỗi đơn vị chiều cao z
+  uy: number; // độ nâng dọc theo mỗi đơn vị chiều cao z
+}
+
+function p3(x: number, y: number, z: number, proj: Projection3D): [number, number] {
+  if (!proj.enabled || z === 0) return [x, y];
+  return [Number((x + z * proj.ux).toFixed(1)), Number((y + z * proj.uy).toFixed(1))];
+}
+
+function pts(coords: [number, number][]): string {
+  return coords.map(([px, py]) => `${px},${py}`).join(' ');
+}
+
+/**
+ * Dựng một khối hộp đặc 3D có độ cao thật (z0 -> z1) từ mặt bằng (x, y, w, h).
+ * Tự động vẽ các mặt bên khuất/hiện đúng hướng góc xoay camera (Painter's Order).
+ */
+function IsoBox3D({
+  x,
+  y,
+  w,
+  h,
+  z0 = 0,
+  z1,
+  proj,
+  topFill,
+  sideSouthFill,
+  sideSideFill,
+  stroke = '#1E293B',
+  strokeWidth = 0.9,
+  topOpacity = 1,
+  sideOpacity = 1,
+}: {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  z0?: number;
+  z1: number;
+  proj: Projection3D;
+  topFill: string;
+  sideSouthFill?: string;
+  sideSideFill?: string;
+  stroke?: string;
+  strokeWidth?: number;
+  topOpacity?: number;
+  sideOpacity?: number;
+}) {
+  if (!proj.enabled || z1 <= z0) {
+    return (
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        fill={topFill}
+        fillOpacity={topOpacity}
+        stroke={stroke}
+        strokeWidth={strokeWidth}
+      />
+    );
+  }
+
+  const bNW = p3(x, y, z0, proj);
+  const bNE = p3(x + w, y, z0, proj);
+  const bSE = p3(x + w, y + h, z0, proj);
+  const bSW = p3(x, y + h, z0, proj);
+
+  const tNW = p3(x, y, z1, proj);
+  const tNE = p3(x + w, y, z1, proj);
+  const tSE = p3(x + w, y + h, z1, proj);
+  const tSW = p3(x, y + h, z1, proj);
+
+  const sFill = sideSouthFill || '#1A2230';
+  const eFill = sideSideFill || '#121824';
+
+  // Khi ux > 0 (đỉnh khối nghiêng sang phải & lên trên), mặt nhìn thấy từ phía trước là Mặt Nam (y+h) và Mặt Tây (x).
+  // Khi ux < 0 (đỉnh khối nghiêng sang trái & lên trên), mặt nhìn thấy là Mặt Nam (y+h) và Mặt Đông (x+w).
+  const showWestFace = proj.ux >= 0;
+
+  return (
+    <g>
+      {showWestFace ? (
+        <polygon
+          points={pts([bNW, bSW, tSW, tNW])}
+          fill={eFill}
+          fillOpacity={sideOpacity}
+          stroke={stroke}
+          strokeWidth={strokeWidth * 0.85}
+          strokeLinejoin="bevel"
+        />
+      ) : (
+        <polygon
+          points={pts([bNE, bSE, tSE, tNE])}
+          fill={eFill}
+          fillOpacity={sideOpacity}
+          stroke={stroke}
+          strokeWidth={strokeWidth * 0.85}
+        />
+      )}
+      {/* Mặt trước (South Face: y + h) */}
+      <polygon
+        points={pts([bSW, bSE, tSE, tSW])}
+        fill={sFill}
+        fillOpacity={sideOpacity}
+        stroke={stroke}
+        strokeWidth={strokeWidth * 0.85}
+      />
+      {/* Mặt đỉnh (Top Face: z = z1) */}
+      <polygon
+        points={pts([tNW, tNE, tSE, tSW])}
+        fill={topFill}
+        fillOpacity={topOpacity}
+        stroke={stroke}
+        strokeWidth={strokeWidth}
+      />
+    </g>
+  );
+}
+
+/**
+ * Tường đứng 3D bóc mái (3D Cutaway Standing Wall):
+ * Tường phía sau (Bắc & Đông/Tây tùy góc nhìn) dựng cao 56px tạo không gian phòng thật sự,
+ * tường phía trước hạ thấp dạng gờ cắt 10px để người xem nhìn trọn nội thất bên trong!
+ */
+function CutawayRoomShell3D({
+  x,
+  y,
+  w,
+  h,
+  proj,
+  floorFill,
+  accent,
+  selected,
+  wallHeight = 56,
+  lowRimHeight = 8,
+  hasNorthWindow = false,
+  windowX1,
+  windowX2,
+  isBalcony = false,
+}: {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  proj: Projection3D;
+  floorFill: string;
+  accent: string;
+  selected: boolean;
+  wallHeight?: number;
+  lowRimHeight?: number;
+  hasNorthWindow?: boolean;
+  windowX1?: number;
+  windowX2?: number;
+  isBalcony?: boolean;
+}) {
+  const wallT = 6;
+  const slabDepth = 12;
+
+  if (!proj.enabled) {
+    // CHẾ ĐỘ 2D SƠ ĐỒ MẶT BẰNG PHẲNG CHUẨN KỸ THUẬT
+    return (
+      <g>
+        <rect
+          x={x}
+          y={y}
+          width={w}
+          height={h}
+          fill={floorFill}
+          stroke={selected ? '#C5A880' : '#64748B'}
+          strokeWidth={selected ? 3 : 2}
+        />
+        {hasNorthWindow && windowX1 != null && windowX2 != null && (
+          <g>
+            <line x1={windowX1} y1={y} x2={windowX2} y2={y} stroke="#0A0E14" strokeWidth={4} />
+            <line x1={windowX1} y1={y - 1.5} x2={windowX2} y2={y - 1.5} stroke="#7DD3FC" strokeWidth={1.5} />
+            <line x1={windowX1} y1={y + 1.5} x2={windowX2} y2={y + 1.5} stroke="#7DD3FC" strokeWidth={1.5} />
+          </g>
+        )}
+      </g>
+    );
+  }
+
+  // CHẾ ĐỘ 3D: ĐẾ SÀN BÊ TÔNG DÀY + TƯỜNG ĐỨNG BÓC MÁI CAO 56PX + CỬA SỔ KÍNH ĐỨNG
+  const backWallSideEast = proj.ux >= 0; // Nếu nghiêng sang phải, tường Đông ở phía xa nên dựng cao, tường Tây hạ thấp để không che mắt
+
+  return (
+    <g>
+      {/* 1. Đế sàn bê tông âm xuống dưới (-slabDepth -> 0) */}
+      <IsoBox3D
+        x={x}
+        y={y}
+        w={w}
+        h={h}
+        z0={-slabDepth}
+        z1={0}
+        proj={proj}
+        topFill={floorFill}
+        sideSouthFill={selected ? '#2C241B' : '#121924'}
+        sideSideFill={selected ? '#231C15' : '#0C1119'}
+        stroke={selected ? '#C5A880' : '#263346'}
+        strokeWidth={selected ? 2 : 1.1}
+      />
+
+      {/* 2. Tường đứng phía Bắc (Back North Wall - dựng cao thật sự tạo chiều sâu căn phòng) */}
+      {!isBalcony && (
+        <>
+          <IsoBox3D
+            x={x}
+            y={y}
+            w={w}
+            h={wallT}
+            z0={0}
+            z1={wallHeight}
+            proj={proj}
+            topFill={selected ? '#C5A880' : '#475569'}
+            sideSouthFill="#273244"
+            sideSideFill="#1B2432"
+            stroke={selected ? '#E2C9A5' : '#3B495E'}
+            strokeWidth={0.9}
+          />
+          {/* Phào chân tường gỗ ấm (Baseboard Trim) */}
+          <IsoBox3D
+            x={x + wallT}
+            y={y + wallT}
+            w={w - wallT * 2}
+            h={2}
+            z0={0}
+            z1={5}
+            proj={proj}
+            topFill="#8C7355"
+            sideSouthFill="#5C4A36"
+            sideSideFill="#4A3B2B"
+            stroke="none"
+            strokeWidth={0}
+          />
+          {/* Ô Cửa Sổ Kính Đứng Trên Tường Bắc (3D Vertical Glass Window) */}
+          {hasNorthWindow && windowX1 != null && windowX2 != null && (
+            <g>
+              <polygon
+                points={pts([
+                  p3(windowX1, y + wallT + 0.5, 14, proj),
+                  p3(windowX2, y + wallT + 0.5, 14, proj),
+                  p3(windowX2, y + wallT + 0.5, wallHeight - 8, proj),
+                  p3(windowX1, y + wallT + 0.5, wallHeight - 8, proj),
+                ])}
+                fill="url(#windowSky3D)"
+                stroke="#7DD3FC"
+                strokeWidth={1.3}
+              />
+              {/* Đố cửa sổ chia ô hiện đại */}
+              <line
+                x1={p3((windowX1 + windowX2) / 2, y + wallT + 0.5, 14, proj)[0]}
+                y1={p3((windowX1 + windowX2) / 2, y + wallT + 0.5, 14, proj)[1]}
+                x2={p3((windowX1 + windowX2) / 2, y + wallT + 0.5, wallHeight - 8, proj)[0]}
+                y2={p3((windowX1 + windowX2) / 2, y + wallT + 0.5, wallHeight - 8, proj)[1]}
+                stroke="#0F172A"
+                strokeWidth={1.6}
+              />
+            </g>
+          )}
+        </>
+      )}
+
+      {/* 3. Tường bên phía xa (dựng cao bằng tường Bắc tạo góc phòng 3D chân thực) */}
+      {!isBalcony && backWallSideEast && (
+        <IsoBox3D
+          x={x + w - wallT}
+          y={y + wallT}
+          w={wallT}
+          h={h - wallT}
+          z0={0}
+          z1={wallHeight}
+          proj={proj}
+          topFill={selected ? '#C5A880' : '#475569'}
+          sideSouthFill="#1F2938"
+          sideSideFill="#2A3649"
+          stroke={selected ? '#E2C9A5' : '#3B495E'}
+          strokeWidth={0.9}
+        />
+      )}
+      {!isBalcony && !backWallSideEast && (
+        <IsoBox3D
+          x={x}
+          y={y + wallT}
+          w={wallT}
+          h={h - wallT}
+          z0={0}
+          z1={wallHeight}
+          proj={proj}
+          topFill={selected ? '#C5A880' : '#475569'}
+          sideSouthFill="#1F2938"
+          sideSideFill="#2A3649"
+          stroke={selected ? '#E2C9A5' : '#3B495E'}
+          strokeWidth={0.9}
+        />
+      )}
+
+      {/* 4. Gờ tường cắt phía trước (Cutaway Front Wall Rims - cao 8px để không che khuất nội thất) */}
+      {!isBalcony && (
+        <>
+          {backWallSideEast ? (
+            <IsoBox3D
+              x={x}
+              y={y + wallT}
+              w={wallT - 1}
+              h={h - wallT}
+              z0={0}
+              z1={lowRimHeight}
+              proj={proj}
+              topFill={selected ? accent : '#384659'}
+              sideSouthFill="#1B2432"
+              sideSideFill="#161E2B"
+              stroke="#2C3A4E"
+              strokeWidth={0.7}
+            />
+          ) : (
+            <IsoBox3D
+              x={x + w - wallT + 1}
+              y={y + wallT}
+              w={wallT - 1}
+              h={h - wallT}
+              z0={0}
+              z1={lowRimHeight}
+              proj={proj}
+              topFill={selected ? accent : '#384659'}
+              sideSouthFill="#1B2432"
+              sideSideFill="#161E2B"
+              stroke="#2C3A4E"
+              strokeWidth={0.7}
+            />
+          )}
+          <IsoBox3D
+            x={x}
+            y={y + h - wallT + 1}
+            w={w}
+            h={wallT - 1}
+            z0={0}
+            z1={lowRimHeight}
+            proj={proj}
+            topFill={selected ? accent : '#384659'}
+            sideSouthFill="#1A2230"
+            sideSideFill="#141B26"
+            stroke="#2C3A4E"
+            strokeWidth={0.7}
+          />
+        </>
+      )}
+    </g>
+  );
+}
+
+function AnimatedDimH({
+  x1,
+  x2,
+  y,
+  roomY1,
+  roomY2,
+  axisText,
+  valueText,
+}: {
+  x1: number;
+  x2: number;
+  y: number;
+  roomY1: number;
+  roomY2: number;
+  axisText: string;
+  valueText: string;
+}) {
   const midX = (x1 + x2) / 2;
+  const nearY = Math.abs(y - roomY1) < Math.abs(y - roomY2) ? roomY1 : roomY2;
+  const badgeW = 94;
   return (
     <g className="pointer-events-none select-none">
-      {/* 2 vạch chặn đầu mút laser */}
-      <line x1={x1} y1={y - 4} x2={x1} y2={y + 4} stroke="#F59E0B" strokeWidth="1.6" strokeLinecap="round" className="dim-line-anim" />
-      <line x1={x2} y1={y - 4} x2={x2} y2={y + 4} stroke="#F59E0B" strokeWidth="1.6" strokeLinecap="round" className="dim-line-anim" />
-      {/* Đường gióng nét đứt laser đo khoảng cách */}
-      <line x1={x1} y1={y} x2={x2} y2={y} stroke="#F59E0B" strokeWidth="1.2" className="dim-line-anim" />
-      {/* Hộp nhãn chỉ số đo kích thước nảy nhẹ lên */}
+      <line x1={x1} y1={nearY} x2={x1} y2={y} stroke="#C5A880" strokeWidth="0.9" strokeOpacity="0.45" strokeDasharray="3 3" />
+      <line x1={x2} y1={nearY} x2={x2} y2={y} stroke="#C5A880" strokeWidth="0.9" strokeOpacity="0.45" strokeDasharray="3 3" />
+      <line x1={x1} y1={y - 6} x2={x1} y2={y + 6} stroke="#E2C9A5" strokeWidth="1.6" />
+      <line x1={x2} y1={y - 6} x2={x2} y2={y + 6} stroke="#E2C9A5" strokeWidth="1.6" />
+      <polygon points={`${x1},${y} ${x1 + 6},${y - 3.2} ${x1 + 6},${y + 3.2}`} fill="#E2C9A5" />
+      <polygon points={`${x2},${y} ${x2 - 6},${y - 3.2} ${x2 - 6},${y + 3.2}`} fill="#E2C9A5" />
+      <line x1={x1 + 5} y1={y} x2={x2 - 5} y2={y} stroke="#C5A880" strokeWidth="1.5" className="dim-line-anim" />
       <g className="dim-badge-anim" style={{ transformOrigin: `${midX}px ${y}px` }}>
-        <rect x={midX - 25} y={y - 9} width="50" height="18" fill="#0A0E17" stroke="#F59E0B" strokeWidth="1.2" fillOpacity="0.95" />
-        <text x={midX} y={y + 3.5} fill="#FDE68A" fontSize="9" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
-          {label}
+        <rect x={midX - badgeW / 2} y={y - 11} width={badgeW} height="22" fill="#0E131B" stroke="#C5A880" strokeWidth="1.3" />
+        <text x={midX} y={y + 3.5} fill="#FFFFFF" fontSize="8.8" fontFamily="system-ui, sans-serif" fontWeight="600" textAnchor="middle">
+          <tspan fill="#C5A880">{axisText} </tspan>
+          <tspan fontFamily="monospace" fontWeight="700" fill="#FEF3C7">{valueText}</tspan>
         </text>
       </g>
     </g>
   );
 }
 
-function AnimatedDimV({ x, y1, y2, label }: { x: number; y1: number; y2: number; label: string }) {
+function AnimatedDimV({
+  x,
+  y1,
+  y2,
+  roomX1,
+  roomX2,
+  axisText,
+  valueText,
+}: {
+  x: number;
+  y1: number;
+  y2: number;
+  roomX1: number;
+  roomX2: number;
+  axisText: string;
+  valueText: string;
+}) {
   const midY = (y1 + y2) / 2;
+  const nearX = Math.abs(x - roomX1) < Math.abs(x - roomX2) ? roomX1 : roomX2;
+  const badgeW = 90;
   return (
     <g className="pointer-events-none select-none">
-      {/* 2 vạch chặn đầu mút laser */}
-      <line x1={x - 4} y1={y1} x2={x + 4} y2={y1} stroke="#F59E0B" strokeWidth="1.6" strokeLinecap="round" className="dim-line-anim" />
-      <line x1={x - 4} y1={y2} x2={x + 4} y2={y2} stroke="#F59E0B" strokeWidth="1.6" strokeLinecap="round" className="dim-line-anim" />
-      {/* Đường gióng nét đứt laser đo khoảng cách */}
-      <line x1={x} y1={y1} x2={x} y2={y2} stroke="#F59E0B" strokeWidth="1.2" className="dim-line-anim" />
-      {/* Hộp nhãn chỉ số đo kích thước nảy nhẹ lên */}
+      <line x1={nearX} y1={y1} x2={x} y2={y1} stroke="#C5A880" strokeWidth="0.9" strokeOpacity="0.45" strokeDasharray="3 3" />
+      <line x1={nearX} y1={y2} x2={x} y2={y2} stroke="#C5A880" strokeWidth="0.9" strokeOpacity="0.45" strokeDasharray="3 3" />
+      <line x1={x - 6} y1={y1} x2={x + 6} y2={y1} stroke="#E2C9A5" strokeWidth="1.6" />
+      <line x1={x - 6} y1={y2} x2={x + 6} y2={y2} stroke="#E2C9A5" strokeWidth="1.6" />
+      <polygon points={`${x},${y1} ${x - 3.2},${y1 + 6} ${x + 3.2},${y1 + 6}`} fill="#E2C9A5" />
+      <polygon points={`${x},${y2} ${x - 3.2},${y2 - 6} ${x + 3.2},${y2 - 6}`} fill="#E2C9A5" />
+      <line x1={x} y1={y1 + 5} x2={x} y2={y2 - 5} stroke="#C5A880" strokeWidth="1.5" className="dim-line-anim" />
       <g className="dim-badge-anim" style={{ transformOrigin: `${x}px ${midY}px` }}>
-        <rect x={x - 25} y={midY - 9} width="50" height="18" fill="#0A0E17" stroke="#F59E0B" strokeWidth="1.2" fillOpacity="0.95" />
-        <text x={x} y={midY + 3.5} fill="#FDE68A" fontSize="9" fontFamily="monospace" fontWeight="bold" textAnchor="middle">
-          {label}
+        <rect x={x - badgeW / 2} y={midY - 11} width={badgeW} height="22" fill="#0E131B" stroke="#C5A880" strokeWidth="1.3" />
+        <text x={x} y={midY + 3.5} fill="#FFFFFF" fontSize="8.8" fontFamily="system-ui, sans-serif" fontWeight="600" textAnchor="middle">
+          <tspan fill="#C5A880">{axisText} </tspan>
+          <tspan fontFamily="monospace" fontWeight="700" fill="#FEF3C7">{valueText}</tspan>
         </text>
       </g>
+    </g>
+  );
+}
+
+function RoomLabelTag({
+  x,
+  y,
+  z = 0,
+  proj,
+  title,
+  area,
+  showArea = false,
+  accent,
+  selected,
+  lightOn,
+}: {
+  x: number;
+  y: number;
+  z?: number;
+  proj: Projection3D;
+  title: string;
+  area: number;
+  showArea?: boolean;
+  accent: string;
+  selected: boolean;
+  lightOn?: boolean;
+}) {
+  const [px, py] = p3(x, y, z, proj);
+  const width = Math.max(88, title.length * 6.4 + 24);
+  const height = showArea ? 34 : 24;
+  return (
+    <g transform={`translate(${px}, ${py})`} className="pointer-events-none">
+      {/* Chân cọc mảnh nối nhãn lơ lửng xuống mặt sàn trong chế độ 3D */}
+      {proj.enabled && z > 0 && (
+        <line
+          x1={0}
+          y1={height / 2}
+          x2={-z * proj.ux * 0.45}
+          y2={height / 2 - z * proj.uy * 0.45}
+          stroke={selected ? '#C5A880' : accent}
+          strokeWidth="0.9"
+          strokeOpacity="0.55"
+        />
+      )}
+      <rect
+        x={-width / 2}
+        y={-height / 2}
+        width={width}
+        height={height}
+        fill="#0A0E14"
+        fillOpacity={selected ? '0.96' : '0.84'}
+        stroke={selected ? '#C5A880' : accent}
+        strokeWidth={selected ? '1.7' : '1'}
+      />
+      {typeof lightOn === 'boolean' && (
+        <rect
+          x={-width / 2 + 5}
+          y={-height / 2 + 5}
+          width="4"
+          height="4"
+          fill={lightOn ? '#10B981' : '#475569'}
+        />
+      )}
+      <text
+        x="0"
+        y={showArea ? -3 : 3.5}
+        fill={selected ? '#FFFFFF' : '#E2E8F0'}
+        fontSize="9"
+        fontWeight="600"
+        textAnchor="middle"
+        fontFamily="system-ui, sans-serif"
+      >
+        {title}
+      </text>
+      {showArea && (
+        <text
+          x="0"
+          y="10"
+          fill={selected ? '#E2C9A5' : '#94A3B8'}
+          fontSize="8.5"
+          fontWeight="600"
+          textAnchor="middle"
+          fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+        >
+          {area} m²
+        </text>
+      )}
+    </g>
+  );
+}
+
+function ArchitecturalDevicePin({
+  x,
+  y,
+  z = 0,
+  proj,
+  active,
+  label,
+  activeColor = '#C5A880',
+  onClick,
+  kind = 'LIGHT',
+}: {
+  x: number;
+  y: number;
+  z?: number;
+  proj: Projection3D;
+  active: boolean;
+  label?: string;
+  activeColor?: string;
+  onClick?: (e: React.MouseEvent) => void;
+  kind?: 'LIGHT' | 'AC' | 'LOCK' | 'CURTAIN';
+}) {
+  const [px, py] = p3(x, y, z, proj);
+  return (
+    <g
+      transform={`translate(${px}, ${py})`}
+      className="cursor-pointer"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick?.(e);
+      }}
+    >
+      {active && <rect x="-15" y="-15" width="30" height="30" fill={activeColor} opacity="0.20" />}
+      <rect
+        x="-11"
+        y="-11"
+        width="22"
+        height="22"
+        fill={active ? activeColor : '#0E131B'}
+        stroke={active ? '#FFFFFF' : '#475569'}
+        strokeWidth="1.4"
+      />
+      {kind === 'LIGHT' && (
+        <g stroke={active ? '#0A0E14' : '#94A3B8'} strokeWidth="1.5" fill="none">
+          <circle cx="0" cy="-1" r="4" fill={active ? '#0A0E14' : 'none'} />
+          <line x1="-2.5" y1="5" x2="2.5" y2="5" />
+          <line x1="0" y1="-8" x2="0" y2="-6.5" />
+          <line x1="6.5" y1="-1" x2="5" y2="-1" />
+          <line x1="-6.5" y1="-1" x2="-5" y2="-1" />
+        </g>
+      )}
+      {kind === 'AC' && (
+        <g stroke={active ? '#FFFFFF' : '#94A3B8'} strokeWidth="1.4" fill="none">
+          <path d="M -6,-3 Q -2,-6 2,-3 T 6,-3" />
+          <path d="M -6,1 Q -2,-2 2,1 T 6,1" />
+          <path d="M -5,5 Q -1,2 3,5" />
+        </g>
+      )}
+      {kind === 'LOCK' && (
+        <g stroke="#FFFFFF" strokeWidth="1.4" fill="none">
+          <rect x="-4.5" y="-1" width="9" height="7" fill={active ? '#0A0E14' : 'none'} />
+          <path d={active ? 'M -2.5,-1 V -3.5 A 2.5,2.5 0 0,1 2.5,-3.5 V -1' : 'M -2.5,-1 V -4 A 2.5,2.5 0 0,1 2.5,-4'} />
+        </g>
+      )}
+      {kind === 'CURTAIN' && (
+        <g stroke={active ? '#0A0E14' : '#94A3B8'} strokeWidth="1.4" fill="none">
+          <line x1="-6" y1="-5" x2="6" y2="-5" />
+          <path d="M -5,-5 V 5 M -2,-5 V 4 M 2,-5 V 4 M 5,-5 V 5" />
+        </g>
+      )}
+      {label && (
+        <g transform="translate(15, 0)">
+          <rect x="0" y="-9" width={label.length * 6 + 10} height="18" fill="#0A0E14" fillOpacity="0.95" stroke={active ? activeColor : '#334155'} strokeWidth="1" />
+          <text
+            x={(label.length * 6 + 10) / 2}
+            y="3.5"
+            fill={active ? '#FFFFFF' : '#94A3B8'}
+            fontSize="8"
+            fontFamily="monospace"
+            fontWeight="bold"
+            textAnchor="middle"
+          >
+            {label}
+          </text>
+        </g>
+      )}
     </g>
   );
 }
@@ -123,7 +696,6 @@ export default function ApartmentModel3DViewer({
   curtainsOpen = true,
   doorLocked = true,
   doorAjar = false,
-  waterLeakActive = true,
   onToggleLight,
   onToggleDoor,
   onToggleDoorAjar,
@@ -134,24 +706,37 @@ export default function ApartmentModel3DViewer({
 }: ApartmentModel3DViewerProps) {
   const { currentUser } = useAuth();
   const { t, isEn } = useLanguage();
-  const userRole = currentUser?.role; // 'OWNER' | 'TENANT' | 'ADMIN' | undefined
+  const userRole = currentUser?.role;
   const isOwner = userRole === 'OWNER';
   const isTenant = userRole === 'TENANT';
 
-  // Chỉ cho phép điều khiển khi được đặt interactive=true VÀ người dùng đã đăng nhập đúng vai trò quản lý căn hộ
   const canControl = interactive && (isOwner || isTenant);
 
   const [viewMode, setViewMode] = useState<ViewMode>('3D_BLOCKS');
   const [selectedRoom, setSelectedRoom] = useState<string>('living');
   const [showDimensions, setShowDimensions] = useState(true);
+  // Góc nhìn 3D: yaw điều khiển cả hướng đổ khối tường đứng 3D thực tế!
+  const [yawAngle, setYawAngle] = useState<number>(-26);
+  const [pitchAngle, setPitchAngle] = useState<number>(42);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const dragStartRef = useRef<{ x: number; y: number; yaw: number; pitch: number } | null>(null);
 
-  // Chỉ hiển thị thước đo kích thước Dài x Rộng của phòng khi cư dân click chọn phòng đó ở chế độ Khám Phá Phòng (3D_EXPLODED)
-  const isRoomDimVisible = (roomId: string) => viewMode === '3D_EXPLODED' && showDimensions && selectedRoom === roomId;
+  const isExplodedMode = viewMode === '3D_EXPLODED';
+  const is3DView = viewMode !== '2D_BLUEPRINT';
+  const isRoomDimVisible = (roomId: string) =>
+    isExplodedMode && showDimensions && selectedRoom === roomId;
+
+  // Vector đùn chiều cao z thực sự trong không gian SVG (tạo tường đứng & đồ nội thất khối hộp nổi 3D rõ rệt)
+  const proj: Projection3D = {
+    enabled: is3DView,
+    ux: is3DView ? Number((Math.sin((-yawAngle * Math.PI) / 180) * 0.78).toFixed(3)) : 0,
+    uy: is3DView ? Number((-Math.cos((pitchAngle * Math.PI) / 180) * 1.15).toFixed(3)) : 0,
+  };
+
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState<number>(840);
 
-  // Theo dõi bề rộng khung chứa để tự động tính toán hệ số thu phóng vừa vặn trên mọi thiết bị
   useEffect(() => {
     if (!containerRef.current) return;
     const updateSize = () => {
@@ -165,10 +750,9 @@ export default function ApartmentModel3DViewer({
     return () => observer.disconnect();
   }, []);
 
-  // Tính toán baseScale theo containerWidth:
-  const targetCanvasWidth = viewMode === '2D_BLUEPRINT' ? 960 : 860;
-  const calculatedBase = (containerWidth - 32) / targetCanvasWidth;
-  const baseScale = Math.min(Math.max(calculatedBase, 0.38), 0.92);
+  const targetCanvasWidth = viewMode === '2D_BLUEPRINT' ? 980 : 940;
+  const calculatedBase = (containerWidth - 28) / targetCanvasWidth;
+  const baseScale = Math.min(Math.max(calculatedBase, 0.38), 0.94);
   const finalScale = Number((baseScale * zoomLevel).toFixed(2));
 
   const archetype: ApartmentLayoutArchetype =
@@ -182,145 +766,144 @@ export default function ApartmentModel3DViewer({
     switch (archetype) {
       case '1PN':
         return {
-          code: isEn ? 'MULTI-SPACE' : 'GÓC ĐA NĂNG',
-          shortTitle: isEn ? 'STUDY / +1' : 'GÓC ĐỌC SÁCH +1',
-          name: t('Không Gian Đa Năng 1PN+ (Làm Việc & Đọc Sách)', 'Multi-purpose Study & Work Nook'),
+          code: isEn ? 'Study Nook' : 'Góc làm việc',
+          shortTitle: isEn ? 'Study Nook' : 'Góc làm việc',
+          name: t('Góc làm việc & đọc sách yên tĩnh', 'Quiet Study & Reading Nook'),
           area: fmtArea(5.2),
-          dims: '2.4m x 2.2m',
-          desc: t('Góc làm việc yên tĩnh tích hợp bàn đọc sách, kệ trang trí và đèn hắt tập trung.', 'Quiet work & reading alcove with built-in desk and task lighting.'),
+          dims: '2.40m x 2.20m',
+          desc: t('Góc nhỏ riêng tư với bàn làm việc, kệ sách và sofa êm ái để đọc sách hoặc nghỉ trưa.', 'Cozy nook with built-in desk, bookshelves, and a comfy daybed for reading or resting.'),
           lightKey: 'studyLounge' as const,
           lightOn: Boolean(lights.studyLounge),
         };
       case '3PN':
         return {
-          code: isEn ? 'BEDROOMS 2 & 3' : 'PN 2 & PN 3',
-          shortTitle: isEn ? 'BEDS 2 & 3' : 'CỤM PN 2 & PN 3',
-          name: t('Cụm Phòng Ngủ 2 & Phòng Ngủ 3 Gia Đình', 'Secondary Bedrooms 2 & 3 Wing'),
+          code: isEn ? 'Bedrooms 2 & 3' : 'Phòng ngủ 2 & 3',
+          shortTitle: isEn ? 'Bedrooms 2 & 3' : 'Phòng ngủ 2 & 3',
+          name: t('Hai phòng ngủ nhỏ cho gia đình', 'Family Bedrooms 2 & 3'),
           area: fmtArea(26.4),
-          dims: '6.2m x 4.2m',
-          desc: t('Hai phòng ngủ phụ tách biệt cho con cái và khách lưu trú, cửa sổ kính lớn đón sáng.', 'Dual secondary bedrooms for children and guests with wide daylight windows.'),
+          dims: '6.20m x 4.25m',
+          desc: t('Hai phòng ngủ ấm áp cho các thành viên hoặc khách ghé chơi, sàn gỗ ấm chân và cửa sổ thoáng sáng.', 'Two bright, cozy bedrooms for family members or guests, with warm wood floors and wide windows.'),
           lightKey: 'bedroom2' as const,
           lightOn: Boolean(lights.bedroom2 || lights.bedroom3),
         };
       case 'DUPLEX_PENTHOUSE':
         return {
-          code: isEn ? 'SKY LOUNGE' : 'THÔNG TẦNG & BAR',
-          shortTitle: isEn ? 'DUPLEX LOUNGE' : 'SẢNH THÔNG TẦNG',
-          name: t('Sảnh Thông Tầng, Cầu Thang Kính & Hầm Rượu', 'Double-Height Sky Lounge & Wine Gallery'),
+          code: isEn ? 'Upper Lounge' : 'Sảnh thông tầng',
+          shortTitle: isEn ? 'Sky Lounge' : 'Sảnh thông tầng',
+          name: t('Không gian thông tầng & quầy thư giãn', 'Double-Height Lounge & Bar'),
           area: fmtArea(54.0),
-          dims: '7.8m x 6.9m',
-          desc: t('Không gian thông tầng 6.8m kết nối cầu thang kính nổi, quầy bar rượu vang và cụm phòng ngủ tầng trên.', '6.8m double-height gallery with floating glass staircase, wine bar, and upper suites.'),
+          dims: '7.80m x 6.90m',
+          desc: t('Khoảng thông tầng thoáng rộng kết nối cầu thang kính, quầy bar nhỏ và lối dẫn lên tầng trên.', 'Airy double-height lounge connecting the glass staircase, home bar, and upper-floor suites.'),
           lightKey: 'studyLounge' as const,
           lightOn: Boolean(lights.studyLounge || lights.bedroom2),
         };
       default:
         return {
-          code: isEn ? 'BEDROOM 2' : 'PN 2',
-          shortTitle: isEn ? 'BEDROOM 2' : 'PHÒNG NGỦ 2',
-          name: t('Phòng Ngủ 2', 'Bedroom 2'),
+          code: isEn ? 'Bedroom 2' : 'Phòng ngủ 2',
+          shortTitle: isEn ? 'Bedroom 2' : 'Phòng ngủ 2',
+          name: t('Phòng ngủ nhỏ ấm cúng', 'Cozy Second Bedroom'),
           area: fmtArea(12.2),
-          dims: '3.6m x 3.4m',
-          desc: t('Phòng ngủ phụ hoàn thiện sàn gỗ tự nhiên, cửa sổ đón gió và ánh sáng tự nhiên.', 'Secondary bedroom with natural wood flooring, breezy window, and daylight.'),
+          dims: '3.60m x 3.40m',
+          desc: t('Phòng ngủ phụ gọn gàng với sàn gỗ ấm, bàn học ngay cạnh cửa sổ đón nắng sớm và tủ đồ âm tường.', 'Comfortable second bedroom with warm oak flooring, sunny window desk, and built-in wardrobe.'),
           lightKey: 'bedroom2' as const,
           lightOn: Boolean(lights.bedroom2),
         };
     }
   })();
 
-  // Danh Mục Khối Không Gian Căn Hộ Chung Cư (Thích ứng động theo từng loại hình căn hộ: Studio, 1PN, 2PN, 3PN, Duplex)
   const rooms: Record<string, RoomDetails> = {
     foyer: {
       id: 'foyer',
-      code: isEn ? 'FOYER' : 'SẢNH',
-      name: t('Sảnh Đón & Cửa Vào', 'Entry Foyer & Door'),
+      code: isEn ? 'Entrance' : 'Cửa vào',
+      name: t('Lối vào nhà & tủ giày', 'Home Entrance & Shoe Bench'),
       area: fmtArea(archetype === 'STUDIO' ? 2.6 : archetype === '1PN' ? 3.0 : archetype === 'DUPLEX_PENTHOUSE' ? 9.5 : 3.8),
-      dimensions: archetype === 'DUPLEX_PENTHOUSE' ? '3.4m x 2.8m' : '1.9m x 1.6m',
-      color: '#64748B',
-      borderColor: '#94A3B8',
-      description: t('Khu vực cửa chính, chốt khóa FaceID thông minh và tủ giày âm tường.', 'Main entrance area with smart FaceID door lock and built-in shoe cabinet.'),
+      dimensions: archetype === 'DUPLEX_PENTHOUSE' ? '3.40m x 2.80m' : '1.90m x 1.60m',
+      color: '#94A3B8',
+      borderColor: '#CBD5E1',
+      description: t('Khoảng đón chân gọn gàng ngay cửa chính, có khóa khuôn mặt thông minh, tủ cất giày dép và ghế ngồi mang giày.', 'Welcoming entryway with smart FaceID lock, full-height shoe cabinet, and a comfortable seating bench.'),
       temperature: 26,
       humidity: 55,
       lightState: true
     },
     commonBath: {
       id: 'commonBath',
-      code: hasMasterBath ? (isEn ? 'BATH 2' : 'WC CHUNG') : (isEn ? 'BATHROOM' : 'PHÒNG TẮM'),
-      name: hasMasterBath ? t('Phòng Tắm & WC Chung', 'Common Bathroom') : t('Phòng Tắm Kính Đứng Hiện Đại', 'Modern Walk-in Glass Bathroom'),
+      code: hasMasterBath ? (isEn ? 'Shared Bath' : 'Phòng tắm chung') : (isEn ? 'Bathroom' : 'Phòng tắm'),
+      name: hasMasterBath ? t('Phòng tắm chung gia đình', 'Shared Family Bathroom') : t('Phòng tắm sạch thoáng', 'Modern Walk-in Bathroom'),
       area: fmtArea(archetype === 'STUDIO' ? 3.6 : archetype === '1PN' ? 4.0 : archetype === 'DUPLEX_PENTHOUSE' ? 8.5 : 4.2),
-      dimensions: '2.1m x 1.9m',
-      color: '#06B6D4',
-      borderColor: '#67E8F9',
-      description: t('Phòng vệ sinh hoàn thiện buồng tắm kính đứng, thiết bị Kohler và cảm biến tràn nước sàn.', 'Bathroom with glass walk-in shower, Kohler fixtures, and floor water leak sensor.'),
+      dimensions: '2.10m x 1.90m',
+      color: '#38BDF8',
+      borderColor: '#7DD3FC',
+      description: t('Sàn gạch chống trơn an toàn, khu tắm đứng vách kính khô ráo và bồn rửa mặt đá sạch sẽ.', 'Safe slip-resistant floor tiles, dry glass-enclosed walk-in shower, and clean stone vanity.'),
       temperature: 25,
-      humidity: 65,
+      humidity: 64,
       lightState: true
     },
     living: {
       id: 'living',
-      code: isEn ? 'LIVING' : 'PHÒNG KHÁCH',
+      code: isEn ? 'Living Room' : 'Phòng khách',
       name: archetype === 'STUDIO'
-        ? t('Không Gian Mở Phòng Khách & Nghỉ Ngơi Studio', 'Open-Plan Studio Living & Lounge')
+        ? t('Không gian tiếp khách & thư giãn mở', 'Open Living & Relaxing Space')
         : archetype === 'DUPLEX_PENTHOUSE'
-        ? t('Đại Sảnh Phòng Khách Thông Tầng Panorama', 'Double-Height Panoramic Grand Living Room')
-        : t('Phòng Khách & Sinh Hoạt Chung', 'Living & Common Room'),
+        ? t('Phòng khách lớn thông tầng thoáng đãng', 'Spacious Double-Height Living Room')
+        : t('Phòng khách & không gian sum họp', 'Living Room & Family Gathering Space'),
       area: fmtArea(archetype === 'STUDIO' ? 14.5 : archetype === '1PN' ? 14.8 : archetype === '2PN' ? 22.5 : archetype === '3PN' ? 34.0 : 68.0),
-      dimensions: archetype === 'DUPLEX_PENTHOUSE' ? '9.2m x 7.4m' : archetype === '3PN' ? '6.8m x 5.0m' : '4.6m x 3.4m',
+      dimensions: archetype === 'DUPLEX_PENTHOUSE' ? '9.20m x 7.40m' : archetype === '3PN' ? '6.80m x 5.00m' : '4.60m x 3.40m',
       color: '#C5A880',
-      borderColor: '#E2D4BF',
-      description: t('Không gian sinh hoạt trung tâm kết nối trực tiếp ban công kính, đèn âm trần Dimmable và điều hòa Daikin Inverter.', 'Central living space connected to glass balcony, dimmable lighting, and Daikin Inverter AC.'),
+      borderColor: '#E2C9A5',
+      description: t('Nơi cả nhà quây quần trò chuyện trên sofa êm, xem TV và mở cửa kính đón gió mát trực tiếp từ ban công.', 'Heart of the home with a plush L-sofa, media wall, and wide sliding glass doors opening onto the breezy balcony.'),
       temperature: acTemp,
-      humidity: 56,
+      humidity: 54,
       lightState: lights.livingRoom
     },
     diningKitchen: {
       id: 'diningKitchen',
-      code: isEn ? 'KITCHEN' : 'BẾP & ĂN',
+      code: isEn ? 'Kitchen' : 'Gian bếp',
       name: archetype === 'DUPLEX_PENTHOUSE'
-        ? t('Đảo Bếp Đá Marble & Phòng Ăn Tiệc 10 Ghế', 'Marble Island Kitchen & 10-Seat Dining')
-        : t('Khu Vực Bếp Mở & Bàn Ăn', 'Open Kitchen & Dining Area'),
+        ? t('Gian bếp đảo & bàn ăn lớn', 'Island Kitchen & Family Dining')
+        : t('Gian bếp mở & bàn ăn ấm cúng', 'Open Kitchen & Cozy Dining'),
       area: fmtArea(archetype === 'STUDIO' ? 5.2 : archetype === '1PN' ? 5.8 : archetype === '2PN' ? 8.5 : archetype === '3PN' ? 14.0 : 28.0),
-      dimensions: archetype === 'DUPLEX_PENTHOUSE' ? '5.8m x 4.8m' : '3.0m x 2.2m',
+      dimensions: archetype === 'DUPLEX_PENTHOUSE' ? '5.80m x 4.80m' : '3.20m x 2.40m',
       color: '#F59E0B',
       borderColor: '#FDE68A',
-      description: t('Hệ tủ bếp hoàn thiện đá thạch anh, bếp từ đôi Hafele, máy hút mùi và cảm biến khói/nhiệt PCCC.', 'Quartz countertop kitchen with Hafele induction hob, hood, and fire safety sensors.'),
-      temperature: 26,
+      description: t('Bếp chữ L rộng rãi dễ nấu nướng, có sẵn bếp từ an toàn, bồn rửa đôi, tủ lạnh lớn và bàn ăn cho cả gia đình.', 'Practical L-shaped counter with safe induction stove, dual sink, large fridge, and a warm family dining table.'),
+      temperature: 25,
       humidity: 52,
       lightState: lights.kitchen
     },
     masterBed: {
       id: 'masterBed',
-      code: archetype === 'STUDIO' ? (isEn ? 'SLEEP ZONE' : 'KHU NGỦ') : (isEn ? 'MASTER BR' : 'PN MASTER'),
+      code: archetype === 'STUDIO' ? (isEn ? 'Bed Area' : 'Giường ngủ') : (isEn ? 'Main Bedroom' : 'Phòng ngủ chính'),
       name: archetype === 'STUDIO'
-        ? t('Khu Giường Ngủ Studio Liền Kề Cửa Sổ Lớn', 'Studio Sleeping Alcove by Picture Window')
+        ? t('Góc giường ngủ êm ái cạnh cửa sổ', 'Cozy Bedside by the Window')
         : archetype === 'DUPLEX_PENTHOUSE'
-        ? t('Phòng Ngủ Master Suite Tầng Thượng & Phòng Thay Đồ', 'Upper-Level Master Suite & Walk-in Closet')
-        : t('Phòng Ngủ Master', 'Master Bedroom'),
+        ? t('Phòng ngủ lớn & khu thay đồ riêng', 'Main Suite & Walk-in Wardrobe')
+        : t('Phòng ngủ chính yên tĩnh', 'Peaceful Main Bedroom'),
       area: fmtArea(archetype === 'STUDIO' ? 6.0 : archetype === '1PN' ? 10.4 : archetype === '2PN' ? 15.8 : archetype === '3PN' ? 22.5 : 36.0),
-      dimensions: archetype === 'DUPLEX_PENTHOUSE' ? '6.5m x 5.5m' : '3.8m x 3.0m',
-      color: '#818CF8',
-      borderColor: '#C7D2FE',
+      dimensions: archetype === 'DUPLEX_PENTHOUSE' ? '6.50m x 5.50m' : '3.80m x 3.10m',
+      color: '#A78BFA',
+      borderColor: '#DDD6FE',
       description: hasMasterBath
-        ? t('Phòng ngủ chính khép kín có WC Master riêng, view thoáng rộng và đèn vàng dịu 2700K.', 'En-suite master bedroom with private bath, panoramic view, and warm 2700K lighting.')
-        : t('Không gian nghỉ ngơi yên tĩnh lát sàn gỗ xương cá, cửa kính cách âm 2 lớp Low-E.', 'Restful sleeping space with herringbone wood floor and double-glazed Low-E window.'),
+        ? t('Không gian nghỉ ngơi riêng tư với giường đôi rộng, tủ quần áo cánh kính và phòng tắm ngay bên trong.', 'Restful private bedroom with a spacious bed, glass-front wardrobe, and its own en-suite bathroom.')
+        : t('Phòng ngủ yên tĩnh với sàn gỗ ấm, tủ áo cao sát trần và cửa kính cách âm giúp ngủ ngon giấc.', 'Quiet sleeping space with warm wood floors, full-height wardrobe, and soundproof windows for deep sleep.'),
       temperature: acTemp - 1,
-      humidity: 58,
+      humidity: 56,
       lightState: lights.bedroomMaster
     },
     ...(hasMasterBath
       ? {
           masterBath: {
             id: 'masterBath',
-            code: isEn ? 'MASTER BATH' : 'WC MASTER',
+            code: isEn ? 'En-suite Bath' : 'Phòng tắm riêng',
             name: archetype === 'DUPLEX_PENTHOUSE'
-              ? t('Phòng Tắm Master Bồn Tắm Nằm Jacuzzi', 'Master Spa Bath with Jacuzzi Tub')
-              : t('Phòng Tắm & WC Master Khép Kín', 'En-suite Master Bathroom'),
+              ? t('Phòng tắm thư giãn có bồn ngâm', 'Private Spa Bath with Soaking Tub')
+              : t('Phòng tắm riêng trong phòng ngủ chính', 'Private Bathroom in Main Bedroom'),
             area: fmtArea(archetype === 'DUPLEX_PENTHOUSE' ? 11.0 : 4.5),
-            dimensions: archetype === 'DUPLEX_PENTHOUSE' ? '3.6m x 3.0m' : '2.2m x 2.0m',
-            color: '#3B82F6',
-            borderColor: '#93C5FD',
-            description: t('Phòng tắm riêng khép kín của phòng ngủ Master với vách tắm kính và sen cây nhiệt độ.', 'Private bathroom for master bedroom with glass shower cabin and thermostatic rain shower.'),
+            dimensions: archetype === 'DUPLEX_PENTHOUSE' ? '3.60m x 3.00m' : '2.20m x 2.05m',
+            color: '#60A5FA',
+            borderColor: '#BFDBFE',
+            description: t('Phòng tắm khép kín tiện lợi với bồn tắm nằm thư giãn, bồn rửa đôi và vòi sen nước ấm.', 'Convenient private bathroom featuring a relaxing soaking tub, double vanity, and warm rain shower.'),
             temperature: 25,
-            humidity: 62,
+            humidity: 60,
             lightState: true
           },
         }
@@ -337,128 +920,158 @@ export default function ApartmentModel3DViewer({
             borderColor: '#BAE6FD',
             description: secondaryZoneMeta.desc,
             temperature: 25,
-            humidity: 60,
+            humidity: 58,
             lightState: secondaryZoneMeta.lightOn
           },
         }
       : {}),
     balcony: {
       id: 'balcony',
-      code: archetype === 'DUPLEX_PENTHOUSE' ? (isEn ? 'SKY TERRACE' : 'SÂN VƯỜN SKY') : (isEn ? 'BALCONY' : 'BAN CÔNG'),
+      code: archetype === 'DUPLEX_PENTHOUSE' ? (isEn ? 'Sky Garden' : 'Sân vườn') : (isEn ? 'Balcony' : 'Ban công'),
       name: archetype === 'DUPLEX_PENTHOUSE'
-        ? t('Sân Vườn Thượng Uyển & Hồ Jacuzzi Ngoài Trời', 'Private Sky Garden Terrace & Outdoor Jacuzzi')
-        : t('Ban Công Kính & Lô Gia Đón Gió', 'Glass Balcony & Breezy Loggia'),
+        ? t('Sân vườn thoáng mát & bàn trà ngoài trời', 'Breezy Sky Garden & Tea Corner')
+        : t('Ban công đón gió & góc cây xanh', 'Breezy Balcony & Green Corner'),
       area: fmtArea(archetype === 'STUDIO' ? 3.1 : archetype === '1PN' ? 3.8 : archetype === '2PN' ? 6.5 : archetype === '3PN' ? 9.3 : 20.0),
-      dimensions: archetype === 'DUPLEX_PENTHOUSE' ? '8.0m x 2.5m' : '3.6m x 1.2m',
+      dimensions: archetype === 'DUPLEX_PENTHOUSE' ? '8.00m x 2.50m' : '3.80m x 1.25m',
       color: '#10B981',
       borderColor: '#A7F3D0',
-      description: t('Ban công lan can kính cường lực hướng công viên nội khu The Tropical, tích hợp rèm tự động và đèn cảnh quan.', 'Tempered glass balcony overlooking The Tropical park with smart motorized blinds and ambient lights.'),
+      description: t('Góc hóng gió thư giãn lát gỗ ngoài trời, có bàn trà nhỏ ngắm công viên nội khu xanh mát.', 'Relaxing outdoor wood-decked corner with a tea table overlooking the lush internal park.'),
       temperature: 28,
-      humidity: 66,
+      humidity: 65,
       lightState: lights.balcony
     }
   };
 
   const activeRoom = rooms[selectedRoom] || rooms['living'];
 
-  const getModeLabel = (mode: ViewMode) => {
-    switch (mode) {
-      case '3D_BLOCKS': return t('Phối Cảnh Không Gian', '3D Spatial Perspective');
-      case '2D_BLUEPRINT': return t('Sơ Đồ Mặt Bằng', '2D Floor Blueprint');
-      case '3D_EXPLODED': return t('Khám Phá Từng Phòng', 'Exploded Room View');
-    }
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (viewMode === '2D_BLUEPRINT') return;
+    setIsDragging(true);
+    dragStartRef.current = { x: e.clientX, y: e.clientY, yaw: yawAngle, pitch: pitchAngle };
   };
 
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || !dragStartRef.current || viewMode === '2D_BLUEPRINT') return;
+    const dx = e.clientX - dragStartRef.current.x;
+    const dy = e.clientY - dragStartRef.current.y;
+    const nextYaw = Math.max(-44, Math.min(34, dragStartRef.current.yaw + dx * 0.22));
+    const nextPitch = Math.max(28, Math.min(54, dragStartRef.current.pitch - dy * 0.16));
+    setYawAngle(Math.round(nextYaw));
+    setPitchAngle(Math.round(nextPitch));
+  };
+
+  const handlePointerUp = () => {
+    setIsDragging(false);
+    dragStartRef.current = null;
+  };
+
+  const resetCamera = () => {
+    setYawAngle(-26);
+    setPitchAngle(42);
+    setZoomLevel(1);
+  };
+
+  const masterWidth = hasMasterBath ? 270 : 400;
+  const masterHeight = hasSecondaryZone ? 200 : 360;
+
   return (
-    <div className="w-full bg-[#080B10] border border-[#222B35] rounded-none shadow-2xl flex flex-col overflow-hidden select-none">
-      {/* ------------------------------------------------------------- */}
-      {/* 1. THANH CÔNG CỤ CHẾ ĐỘ HIỂN THỊ (RESPONSIVE TOÀN DIỆN)      */}
-      {/* ------------------------------------------------------------- */}
-      <div className="p-2 sm:p-3 bg-[#0D1117] border-b border-[#222B35] flex flex-wrap items-center justify-between gap-2 text-xs">
-        {/* Bộ Chuyển Đổi Chế Độ Xem Căn Hộ */}
-        <div className="flex items-center gap-1 bg-[#121820] p-1 border border-[#222B35] rounded-none">
+    <div className="w-full bg-[#0A0E14] border border-[#C5A880]/35 rounded-none shadow-2xl flex flex-col overflow-hidden select-none">
+      {/* ============================================================= */}
+      {/* 1. THANH CÔNG CỤ CHẾ ĐỘ XEM                                    */}
+      {/* ============================================================= */}
+      <div className="p-2.5 sm:p-3 bg-[#0E131B] border-b border-[#1E293B] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-1 bg-[#141B24] p-1 border border-[#222D3D] rounded-none">
           <button
             type="button"
             onClick={() => setViewMode('3D_BLOCKS')}
-            className={`px-2.5 sm:px-3 py-1.5 font-bold uppercase tracking-wider text-[10px] sm:text-[10.5px] rounded-none flex items-center gap-1.5 transition-all ${
+            className={`px-2.5 sm:px-3 py-1.5 font-semibold text-[11px] rounded-none flex items-center gap-1.5 transition-all ${
               viewMode === '3D_BLOCKS'
-                ? 'bg-[#C5A880] text-[#0D1117] shadow font-extrabold'
-                : 'text-gray-400 hover:text-white'
+                ? 'bg-[#C5A880] text-[#0A0E14] shadow font-bold'
+                : 'text-gray-300 hover:text-white'
             }`}
           >
             <Box className="w-3.5 h-3.5 shrink-0" />
-            <span>{t('Phối Cảnh 3D', '3D View')}</span>
+            <span>{t('Không gian 3D', '3D Home View')}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setViewMode('2D_BLUEPRINT')}
-            className={`px-2.5 sm:px-3 py-1.5 font-bold uppercase tracking-wider text-[10px] sm:text-[10.5px] rounded-none flex items-center gap-1.5 transition-all ${
+            className={`px-2.5 sm:px-3 py-1.5 font-semibold text-[11px] rounded-none flex items-center gap-1.5 transition-all ${
               viewMode === '2D_BLUEPRINT'
-                ? 'bg-[#C5A880] text-[#0D1117] shadow font-extrabold'
-                : 'text-gray-400 hover:text-white'
+                ? 'bg-[#C5A880] text-[#0A0E14] shadow font-bold'
+                : 'text-gray-300 hover:text-white'
             }`}
           >
             <Layers className="w-3.5 h-3.5 shrink-0" />
-            <span>{t('Mặt Bằng 2D', '2D Blueprint')}</span>
+            <span>{t('Sơ đồ mặt bằng', 'Floor Plan')}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setViewMode('3D_EXPLODED')}
-            className={`px-2.5 sm:px-3 py-1.5 font-bold uppercase tracking-wider text-[10px] sm:text-[10.5px] rounded-none flex items-center gap-1.5 transition-all ${
+            className={`px-2.5 sm:px-3 py-1.5 font-semibold text-[11px] rounded-none flex items-center gap-1.5 transition-all ${
               viewMode === '3D_EXPLODED'
-                ? 'bg-amber-400 text-[#0D1117] shadow font-extrabold'
-                : 'text-gray-400 hover:text-white'
+                ? 'bg-[#C5A880] text-[#0A0E14] shadow font-bold'
+                : 'text-gray-300 hover:text-white'
             }`}
           >
             <SplitSquareVertical className="w-3.5 h-3.5 shrink-0" />
-            <span>{t('Tách Khối Phòng', 'Room Explorer')}</span>
+            <span>{t('Tách phòng & Đo đạc', 'Room Sizes')}</span>
           </button>
         </div>
 
-        {/* Cụm Tiện Ích: Kích Thước Đo & Nút Zoom Tương Tác */}
         <div className="flex items-center gap-1.5">
-          {/* Nút Bật / Tắt Thước Đo - Chỉ hiển thị khi đang ở chế độ Tách Khối Phòng */}
-          {viewMode === '3D_EXPLODED' && (
+          {isExplodedMode && (
             <button
               type="button"
               onClick={() => setShowDimensions(!showDimensions)}
-              className={`px-2 sm:px-2.5 py-1.5 border rounded-none transition-colors text-[10px] sm:text-[10.5px] flex items-center gap-1.5 ${
-                showDimensions 
-                  ? 'bg-amber-500/20 border-amber-400 text-amber-300' 
-                  : 'bg-[#121820] border-gray-700 text-gray-400 hover:text-gray-200'
+              className={`px-2.5 py-1.5 border rounded-none transition-colors text-[11px] flex items-center gap-1.5 ${
+                showDimensions
+                  ? 'bg-[#C5A880]/15 border-[#C5A880] text-[#E2C9A5] font-medium'
+                  : 'bg-[#141B24] border-[#263244] text-gray-400 hover:text-white'
               }`}
-              title={t('Bật / Tắt thước đo kích thước khi chạm vào phòng', 'Toggle laser dimension ruler')}
+              title={t('Ẩn hoặc hiện thước đo chiều rộng, chiều sâu của phòng', 'Show or hide room ruler')}
             >
               <Grid className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden xs:inline">{showDimensions ? t('Thước Đo: Bật', 'Ruler: On') : t('Thước Đo: Tắt', 'Ruler: Off')}</span>
+              <span className="hidden sm:inline">{showDimensions ? t('Thước đo: Đang bật', 'Ruler: On') : t('Thước đo: Đang ẩn', 'Ruler: Hidden')}</span>
             </button>
           )}
 
-          {/* Bộ Điều Khiển Zoom Thông Minh Cho Cả Mobile & Desktop */}
-          <div className="flex items-center bg-[#121820] border border-[#222B35] rounded-none overflow-hidden">
-            <button 
-              type="button" 
-              onClick={() => setZoomLevel(prev => Math.max(Number((prev - 0.15).toFixed(2)), 0.6))} 
+          {is3DView && (
+            <button
+              type="button"
+              onClick={() => setYawAngle((prev) => (prev >= 18 ? -36 : prev + 18))}
+              className="px-2.5 py-1.5 bg-[#141B24] hover:bg-[#1C2533] border border-[#263244] hover:border-[#C5A880]/60 text-gray-300 hover:text-white text-[11px] rounded-none flex items-center gap-1.5 transition-colors"
+              title={t('Đổi góc nhìn 3D (hoặc kéo trực tiếp trên mô hình)', 'Switch 3D angle (or drag on model)')}
+            >
+              <RotateCw className="w-3.5 h-3.5 text-[#C5A880]" />
+              <span className="hidden md:inline">{t('Đổi góc nhìn', 'Angle')}</span>
+            </button>
+          )}
+
+          <div className="flex items-center bg-[#141B24] border border-[#263244] rounded-none overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setZoomLevel((prev) => Math.max(Number((prev - 0.15).toFixed(2)), 0.65))}
               className="px-2 py-1.5 text-gray-400 hover:text-white hover:bg-[#1C2533] transition-colors"
-              title={t('Thu nhỏ mô hình', 'Zoom out')}
+              title={t('Thu nhỏ', 'Zoom out')}
             >
               <Minus className="w-3 h-3" />
             </button>
-            <button 
-              type="button" 
-              onClick={() => setZoomLevel(1)} 
-              className="px-2 py-1.5 font-mono text-[9.5px] sm:text-[10px] text-[#C5A880] hover:bg-[#1C2533] transition-colors border-x border-[#222B35]"
-              title={t('Khôi phục kích thước chuẩn vừa khung (Fit)', 'Fit model to screen')}
+            <button
+              type="button"
+              onClick={resetCamera}
+              className="px-2.5 py-1.5 font-mono text-[10px] text-[#C5A880] hover:bg-[#1C2533] transition-colors border-x border-[#263244]"
+              title={t('Đặt lại góc nhìn chuẩn', 'Reset view')}
             >
               {Math.round(zoomLevel * 100)}%
             </button>
-            <button 
-              type="button" 
-              onClick={() => setZoomLevel(prev => Math.min(Number((prev + 0.15).toFixed(2)), 1.8))} 
+            <button
+              type="button"
+              onClick={() => setZoomLevel((prev) => Math.min(Number((prev + 0.15).toFixed(2)), 1.75))}
               className="px-2 py-1.5 text-gray-400 hover:text-white hover:bg-[#1C2533] transition-colors"
-              title={t('Phóng to mô hình', 'Zoom in')}
+              title={t('Phóng to', 'Zoom in')}
             >
               <Plus className="w-3 h-3" />
             </button>
@@ -466,850 +1079,1552 @@ export default function ApartmentModel3DViewer({
         </div>
       </div>
 
-      {/* ------------------------------------------------------------- */}
-      {/* 2. KHÔNG GIAN BẢN VẼ / MÔ HÌNH CĂN HỘ CHUNG CƯ                 */}
-      {/* ------------------------------------------------------------- */}
-      <div 
+      {/* ============================================================= */}
+      {/* 2. THANH CHỌN PHÒNG NHANH                                      */}
+      {/* ============================================================= */}
+      <div className="px-2.5 py-1.5 bg-[#0A0E14] border-b border-[#1A2332] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        {Object.values(rooms).map((rm) => {
+          const isAct = selectedRoom === rm.id;
+          return (
+            <button
+              key={rm.id}
+              type="button"
+              onClick={() => setSelectedRoom(rm.id)}
+              className={`px-2.5 py-1 text-[11px] shrink-0 border rounded-none transition-all flex items-center gap-1.5 ${
+                isAct
+                  ? 'bg-[#C5A880]/20 border-[#C5A880] text-[#E2C9A5] font-semibold'
+                  : 'bg-[#0E131B] border-[#1E293B] text-gray-300 hover:text-white hover:border-[#334155]'
+              }`}
+            >
+              <span className="w-1.5 h-1.5 rounded-none" style={{ backgroundColor: rm.color }} />
+              <span>{rm.code}</span>
+              {isExplodedMode && <span className="text-[10px] font-mono text-[#C5A880]">{rm.area}m²</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ============================================================= */}
+      {/* 3. KHUNG MÔ HÌNH 3D KHỐI NỔI (DOLLHOUSE 3D) vs SƠ ĐỒ 2D PHẲNG */}
+      {/* ============================================================= */}
+      <div
         ref={containerRef}
-        className="relative w-full h-[380px] sm:h-[460px] md:h-[500px] bg-[#05070A] overflow-hidden flex items-center justify-center"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerLeave={handlePointerUp}
+        className={`relative w-full h-[400px] sm:h-[480px] md:h-[530px] bg-[#0A0E14] overflow-hidden flex items-center justify-center ${
+          is3DView ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'
+        }`}
       >
-        {/* Lưới Nền Kiến Trúc */}
-        <div 
-          className="absolute inset-0 opacity-20 pointer-events-none"
+        {/* Nền chiều sâu không gian: 3D dùng ánh sáng studio ấm áp, 2D dùng nền bản vẽ mặt bằng phẳng rõ nét */}
+        <div
+          className="absolute inset-0 pointer-events-none"
           style={{
-            backgroundImage: viewMode === '2D_BLUEPRINT'
-              ? 'linear-gradient(to right, #0284C7 1px, transparent 1px), linear-gradient(to bottom, #0284C7 1px, transparent 1px)'
-              : 'linear-gradient(to right, #1E293B 1px, transparent 1px), linear-gradient(to bottom, #1E293B 1px, transparent 1px)',
-            backgroundSize: viewMode === '2D_BLUEPRINT' ? '20px 20px' : '28px 28px'
+            background:
+              viewMode === '2D_BLUEPRINT'
+                ? '#0B121E'
+                : 'radial-gradient(ellipse at 52% 40%, #1C2636 0%, #0E141E 55%, #0A0E14 90%)',
+          }}
+        />
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            opacity: viewMode === '2D_BLUEPRINT' ? 0.25 : 0.14,
+            backgroundImage:
+              viewMode === '2D_BLUEPRINT'
+                ? 'linear-gradient(to right, #1E3A5F 1px, transparent 1px), linear-gradient(to bottom, #1E3A5F 1px, transparent 1px)'
+                : 'linear-gradient(to right, #C5A880 0.6px, transparent 0.6px), linear-gradient(to bottom, #C5A880 0.6px, transparent 0.6px)',
+            backgroundSize: viewMode === '2D_BLUEPRINT' ? '22px 22px' : '44px 44px',
           }}
         />
 
-        {/* Khung Chiếu Phối Cảnh Không Gian (Tự Co Giãn 100% Khung Chứa Mobile & Desktop) */}
-        <div 
-          className="relative transition-all duration-700 ease-out transform origin-center flex items-center justify-center shrink-0"
+        <div
+          className={`relative flex items-center justify-center shrink-0 origin-center ${
+            isDragging ? '' : 'transition-transform duration-500 ease-out'
+          }`}
           style={{
-            transform: viewMode === '2D_BLUEPRINT'
-              ? `perspective(0px) rotateX(0deg) rotateZ(0deg) scale(${finalScale})`
-              : `perspective(1400px) rotateX(52deg) rotateZ(-34deg) scale(${finalScale})`
+            transform:
+              viewMode === '2D_BLUEPRINT'
+                ? `scale(${finalScale})`
+                : `perspective(1700px) rotateX(${Math.round(pitchAngle * 0.48)}deg) rotateZ(${Math.round(yawAngle * 0.55)}deg) translateY(16px) scale(${finalScale})`,
           }}
         >
           <svg
-            viewBox="0 0 960 640"
-            className="w-[960px] h-[640px] max-w-none drop-shadow-[0_35px_70px_rgba(0,0,0,0.95)] cursor-pointer"
+            viewBox="-20 -10 1010 660"
+            className="w-[1000px] h-[650px] max-w-none"
           >
             <defs>
-              {/* Sàn Gỗ Tự Nhiên */}
-              <pattern id="oakFlooring" width="36" height="18" patternUnits="userSpaceOnUse">
-                <rect width="36" height="18" fill="#141820" stroke="#1F2633" strokeWidth="0.8" />
-                <line x1="0" y1="9" x2="36" y2="9" stroke="#1F2633" strokeWidth="0.6" />
-                <line x1="18" y1="0" x2="18" y2="9" stroke="#1F2633" strokeWidth="0.6" />
+              {/* Sàn gỗ sồi xương cá ấm áp */}
+              <pattern id="herringboneOak" width="40" height="20" patternUnits="userSpaceOnUse">
+                <rect width="40" height="20" fill="#31261E" />
+                <rect x="0" y="0" width="20" height="10" fill="#3B2E24" stroke="#221A14" strokeWidth="0.7" />
+                <rect x="20" y="10" width="20" height="10" fill="#372B22" stroke="#221A14" strokeWidth="0.7" />
+                <rect x="20" y="0" width="20" height="10" fill="#2D221B" stroke="#221A14" strokeWidth="0.7" />
+                <rect x="0" y="10" width="20" height="10" fill="#33271F" stroke="#221A14" strokeWidth="0.7" />
               </pattern>
 
-              {/* Sàn Đá Marble */}
-              <pattern id="marbleTile" width="32" height="32" patternUnits="userSpaceOnUse">
-                <rect width="32" height="32" fill="#0F141C" stroke="#1E2533" strokeWidth="0.8" />
-                <circle cx="16" cy="16" r="1.5" fill="#2A3649" />
+              {/* Đá cẩm thạch khu bếp & lối vào */}
+              <pattern id="luxuryMarble" width="48" height="48" patternUnits="userSpaceOnUse">
+                <rect width="48" height="48" fill="#1C2431" stroke="#2A3648" strokeWidth="0.9" />
+                <path d="M 0,14 Q 16,10 28,22 T 48,26" fill="none" stroke="#334155" strokeWidth="0.8" opacity="0.75" />
+                <path d="M 10,48 Q 22,34 38,38" fill="none" stroke="#C5A880" strokeWidth="0.5" opacity="0.32" />
               </pattern>
 
-              {/* Chiếu Sáng Phòng Khách */}
-              <radialGradient id="lightWarmGlow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#FFE8B0" stopOpacity="0.8" />
-                <stop offset="60%" stopColor="#C5A880" stopOpacity="0.22" />
+              {/* Gạch đá phòng tắm */}
+              <pattern id="bathPorcelain" width="24" height="24" patternUnits="userSpaceOnUse">
+                <rect width="24" height="24" fill="#162536" stroke="#243B53" strokeWidth="0.8" />
+              </pattern>
+
+              {/* Sàn gỗ ngoài trời ban công */}
+              <pattern id="teakDecking" width="48" height="12" patternUnits="userSpaceOnUse">
+                <rect width="48" height="12" fill="#35281E" />
+                <line x1="0" y1="6" x2="48" y2="6" stroke="#1E1610" strokeWidth="1.2" />
+                <line x1="0" y1="12" x2="48" y2="12" stroke="#1E1610" strokeWidth="1.2" />
+              </pattern>
+
+              {/* Kính cửa sổ đứng phản chiếu bầu trời */}
+              <linearGradient id="windowSky3D" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#7DD3FC" stopOpacity="0.65" />
+                <stop offset="55%" stopColor="#38BDF8" stopOpacity="0.30" />
+                <stop offset="100%" stopColor="#0EA5E9" stopOpacity="0.45" />
+              </linearGradient>
+
+              {/* Lan can kính cường lực đứng ở ban công */}
+              <linearGradient id="balconyGlass3D" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#BAE6FD" stopOpacity="0.42" />
+                <stop offset="100%" stopColor="#0284C7" stopOpacity="0.18" />
+              </linearGradient>
+
+              {/* Thảm dệt phòng khách */}
+              <linearGradient id="rugTexture" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#4A3E33" />
+                <stop offset="100%" stopColor="#332A22" />
+              </linearGradient>
+
+              {/* Quầng sáng đèn ấm 3D */}
+              <radialGradient id="warmAmbientLight" cx="50%" cy="50%" r="52%">
+                <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.48" />
+                <stop offset="50%" stopColor="#C5A880" stopOpacity="0.18" />
                 <stop offset="100%" stopColor="#C5A880" stopOpacity="0" />
               </radialGradient>
 
-              {/* Chiếu Sáng Phòng Ngủ */}
-              <radialGradient id="lightCoolGlow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#C7D2FE" stopOpacity="0.75" />
-                <stop offset="60%" stopColor="#818CF8" stopOpacity="0.2" />
-                <stop offset="100%" stopColor="#818CF8" stopOpacity="0" />
+              <radialGradient id="suiteSoftLight" cx="50%" cy="50%" r="52%">
+                <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.36" />
+                <stop offset="55%" stopColor="#A78BFA" stopOpacity="0.15" />
+                <stop offset="100%" stopColor="#A78BFA" stopOpacity="0" />
               </radialGradient>
 
-              {/* Animation Laser Đo Kích Thước Tương Tác Cư Dân */}
               <style>{`
                 @keyframes dimDashGrow {
                   0% { stroke-dashoffset: 40; opacity: 0.2; }
                   100% { stroke-dashoffset: 0; opacity: 1; }
                 }
                 @keyframes dimBadgePop {
-                  0% { transform: scale(0.65); opacity: 0; }
-                  70% { transform: scale(1.08); opacity: 1; }
+                  0% { transform: scale(0.75); opacity: 0; }
                   100% { transform: scale(1); opacity: 1; }
                 }
-                @keyframes laserPulseGlow {
-                  0%, 100% { filter: drop-shadow(0 0 1px #F59E0B); }
-                  50% { filter: drop-shadow(0 0 5px #FBBF24); }
-                }
                 .dim-line-anim {
-                  stroke-dasharray: 6 3;
+                  stroke-dasharray: 5 3;
                   stroke-dashoffset: 40;
-                  animation: dimDashGrow 0.45s ease-out forwards, laserPulseGlow 2.5s ease-in-out infinite;
+                  animation: dimDashGrow 0.35s ease-out forwards;
                 }
                 .dim-badge-anim {
-                  animation: dimBadgePop 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+                  animation: dimBadgePop 0.3s ease-out forwards;
                 }
               `}</style>
             </defs>
 
-            {/* ======================================================= */}
-            {/* 1. KHỐI SẢNH ĐÓN (Foyer: x=50, y=260, w=120, h=140)     */}
-            {/* ======================================================= */}
-            <g 
-              onClick={() => setSelectedRoom('foyer')}
-              className="transition-all duration-300 group"
-              transform={viewMode === '3D_EXPLODED' ? 'translate(-35, 0)' : 'translate(0, 0)'}
-            >
-              {viewMode === '3D_BLOCKS' && (
-                <path d="M 50,400 L 50,412 L 170,412 L 170,400 Z" fill="#0A0E17" stroke="#334155" strokeWidth="1" />
-              )}
-              <rect
-                x="50" y="260" width="120" height="140"
-                fill="url(#marbleTile)"
-                stroke={selectedRoom === 'foyer' ? '#C5A880' : '#334155'}
-                strokeWidth={selectedRoom === 'foyer' ? '3' : '1.5'}
-                className="transition-all hover:fill-[#161F2C]"
-              />
-              {/* CÁNH CỬA CHÍNH CĂN HỘ VÀ CUNG XOAY TƯƠNG TÁC */}
-              <path 
-                d="M 55,330 A 40,40 0 0,1 95,370" 
-                fill="none" 
-                stroke={doorAjar ? '#F59E0B' : doorLocked ? '#10B981' : '#38BDF8'} 
-                strokeWidth="1.5" 
-                strokeDasharray={doorLocked && !doorAjar ? '3 3' : 'none'} 
-                className="transition-colors duration-300"
-              />
-              <line 
-                x1="55" 
-                y1="330" 
-                x2={doorAjar ? 72 : doorLocked ? 55 : 91} 
-                y2={doorAjar ? 366 : doorLocked ? 370 : 347} 
-                stroke={doorAjar ? '#F59E0B' : doorLocked ? '#10B981' : '#38BDF8'} 
-                strokeWidth="3.5" 
-                strokeLinecap="round" 
-                className="transition-all duration-300"
-              />
-              <circle cx="55" cy="330" r="3" fill="#C5A880" />
-
-              {/* Huy hiệu cảnh báo khi cửa mở hé */}
-              {doorAjar && (
-                <g transform="translate(100, 316)" className="animate-pulse">
-                  <rect x="-26" y="-8" width="52" height="16" fill="#DC2626" stroke="#FEF08A" strokeWidth="1" />
-                  <text x="0" y="3.5" fill="#FFFFFF" fontSize="7" fontWeight="bold" textAnchor="middle">{isEn ? '⚠️ AJAR' : '⚠️ HÉ MỞ'}</text>
-                </g>
-              )}
-              <rect x="115" y="280" width="45" height="25" fill="#1E293B" stroke="#475569" strokeWidth="1" />
-              
-              {/* Thước đo Dài x Rộng hiển thị khi cư dân click chọn phòng */}
-              {isRoomDimVisible('foyer') && (
-                <g key={`dim-foyer-${selectedRoom}`}>
-                  <AnimatedDimH x1={50} x2={170} y={248} label="1.90 m" />
-                  <AnimatedDimV x={36} y1={260} y2={400} label="1.80 m" />
-                </g>
-              )}
-
-              {/* Thẻ Nhãn Phòng 2 Dòng Gọn Gàng, Không Tràn Viền */}
-              <g transform="translate(110, 345)">
-                <rect x="-44" y="-16" width="88" height="32" fill="#0A0E17" fillOpacity="0.92" stroke="#64748B" strokeWidth="1.2" />
-                <text x="0" y="-3" fill="#E2E8F0" fontSize="9" fontWeight="bold" textAnchor="middle" fontFamily="system-ui, sans-serif" letterSpacing="0.05em">
-                  {isEn ? 'FOYER' : 'SẢNH ĐÓN'}
-                </text>
-                <text x="0" y="10" fill="#94A3B8" fontSize="8.5" fontWeight="600" textAnchor="middle" fontFamily="system-ui, sans-serif">
-                  {rooms.foyer.area} m²
-                </text>
-              </g>
-            </g>
-
-            {/* ======================================================= */}
-            {/* 2. KHỐI WC CHUNG (commonBath: x=50, y=140, w=120, h=110)*/}
-            {/* ======================================================= */}
-            <g 
-              onClick={() => setSelectedRoom('commonBath')}
-              className="transition-all duration-300 group"
-              transform={viewMode === '3D_EXPLODED' ? 'translate(-35, -25)' : 'translate(0, 0)'}
-            >
-              {viewMode === '3D_BLOCKS' && (
-                <path d="M 50,250 L 50,260 L 170,260 L 170,250 Z" fill="#0A0E17" stroke="#334155" strokeWidth="1" />
-              )}
-              <rect
-                x="50" y="140" width="120" height="110"
-                fill="url(#marbleTile)"
-                stroke={selectedRoom === 'commonBath' ? '#06B6D4' : '#334155'}
-                strokeWidth={selectedRoom === 'commonBath' ? '3' : '1.5'}
-                className="transition-all hover:fill-[#12242E]"
-              />
-              <rect x="60" y="150" width="42" height="42" fill="#0E2330" stroke="#06B6D4" strokeWidth="1.2" strokeDasharray="3 2" />
-              <circle cx="81" cy="171" r="5" fill="#38BDF8" opacity="0.8" />
-              <rect x="115" y="150" width="38" height="22" fill="#1E293B" stroke="#64748B" />
-              <circle cx="134" cy="161" r="6" fill="#F8FAFC" />
-              <rect x="120" y="200" width="30" height="38" fill="#1E293B" stroke="#64748B" />
-
-              {/* Thước đo Dài x Rộng hiển thị khi cư dân click chọn phòng */}
-              {isRoomDimVisible('commonBath') && (
-                <g key={`dim-commonBath-${selectedRoom}`}>
-                  <AnimatedDimH x1={50} x2={170} y={126} label="2.00 m" />
-                  <AnimatedDimV x={36} y1={140} y2={250} label="1.90 m" />
-                </g>
-              )}
-
-              <g transform="translate(110, 205)">
-                <rect x="-44" y="-16" width="88" height="32" fill="#0A0E17" fillOpacity="0.92" stroke="#06B6D4" strokeWidth="1.2" />
-                <text x="0" y="-3" fill="#06B6D4" fontSize="9" fontWeight="bold" textAnchor="middle" fontFamily="system-ui, sans-serif" letterSpacing="0.05em">
-                  {hasMasterBath ? (isEn ? 'COMMON BATH' : 'WC CHUNG') : (isEn ? 'BATHROOM' : 'PHÒNG TẮM')}
-                </text>
-                <text x="0" y="10" fill="#67E8F9" fontSize="8.5" fontWeight="600" textAnchor="middle" fontFamily="system-ui, sans-serif">
-                  {rooms.commonBath.area} m²
-                </text>
-              </g>
-            </g>
-
-            {/* ======================================================= */}
-            {/* 3. KHỐI PHÒNG KHÁCH (Living: x=180, y=90, w=320, h=270) */}
-            {/* ======================================================= */}
-            <g 
-              onClick={() => setSelectedRoom('living')}
-              className="transition-all duration-300 group"
-              transform={viewMode === '3D_EXPLODED' ? 'translate(0, -30)' : 'translate(0, 0)'}
-            >
-              {viewMode === '3D_BLOCKS' && (
-                <path d="M 180,360 L 180,372 L 500,372 L 500,360 Z" fill="#0A0E17" stroke="#334155" strokeWidth="1" />
-              )}
-              <rect
-                x="180" y="90" width="320" height="270"
-                fill="url(#oakFlooring)"
-                stroke={selectedRoom === 'living' ? '#C5A880' : '#334155'}
-                strokeWidth={selectedRoom === 'living' ? '3' : '1.5'}
-                className="transition-all hover:fill-[#1B202B]"
-              />
-
-              {lights.livingRoom && viewMode !== '2D_BLUEPRINT' && (
-                <ellipse cx="340" cy="225" ry="110" fill="url(#lightWarmGlow)" pointerEvents="none" />
-              )}
-
-              {/* Nội thất cơ bản phòng khách */}
-              <rect x="230" y="195" width="145" height="44" fill="#1E293B" stroke="#475569" strokeWidth="1.5" />
-              <rect x="230" y="239" width="44" height="52" fill="#1E293B" stroke="#475569" strokeWidth="1.5" />
-              <rect x="300" y="255" width="68" height="34" fill="#C5A880" stroke="#E2D4BF" strokeWidth="1.5" opacity="0.95" />
-              <rect x="470" y="170" width="18" height="115" fill="#0D1117" stroke="#475569" strokeWidth="1.2" />
-              <line x1="477" y1="185" x2="477" y2="270" stroke="#38BDF8" strokeWidth="3" strokeLinecap="round" />
-
-              {/* Bàn Ăn Tiếp Giáp */}
-              <rect x="230" y="120" width="90" height="42" fill="#1E293B" stroke="#C5A880" strokeWidth="1.2" />
-              <circle cx="245" cy="112" r="5" fill="#475569" />
-              <circle cx="275" cy="112" r="5" fill="#475569" />
-              <circle cx="305" cy="112" r="5" fill="#475569" />
-              <circle cx="245" cy="170" r="5" fill="#475569" />
-              <circle cx="275" cy="170" r="5" fill="#475569" />
-              <circle cx="305" cy="170" r="5" fill="#475569" />
-
-              {/* Thước đo Dài x Rộng hiển thị khi cư dân click chọn phòng */}
-              {isRoomDimVisible('living') && (
-                <g key={`dim-living-${selectedRoom}`}>
-                  <AnimatedDimH x1={180} x2={500} y={76} label="5.60 m" />
-                  <AnimatedDimV x={166} y1={90} y2={360} label="4.40 m" />
-                </g>
-              )}
-
-              <g transform="translate(340, 310)">
-                <rect x="-58" y="-17" width="116" height="34" fill="#0A0E17" fillOpacity="0.92" stroke="#C5A880" strokeWidth="1.5" />
-                <text x="0" y="-3" fill="#C5A880" fontSize="9.5" fontWeight="bold" textAnchor="middle" fontFamily="system-ui, sans-serif" letterSpacing="0.05em">
-                  {archetype === 'STUDIO' ? 'STUDIO LIVING' : archetype === 'DUPLEX_PENTHOUSE' ? (isEn ? 'GRAND LIVING' : 'SẢNH KHÁCH') : (isEn ? 'LIVING ROOM' : 'PHÒNG KHÁCH')}
-                </text>
-                <text x="0" y="10" fill="#FDE68A" fontSize="9" fontWeight="600" textAnchor="middle" fontFamily="system-ui, sans-serif">
-                  {rooms.living.area} m²
-                </text>
-              </g>
-            </g>
-
-            {/* ======================================================= */}
-            {/* 4. KHỐI BẾP & BÀN ĂN (Kitchen: x=180, y=370, w=320, h=180)*/}
-            {/* ======================================================= */}
-            <g 
-              onClick={() => setSelectedRoom('diningKitchen')}
-              className="transition-all duration-300 group"
-              transform={viewMode === '3D_EXPLODED' ? 'translate(0, 30)' : 'translate(0, 0)'}
-            >
-              {viewMode === '3D_BLOCKS' && (
-                <path d="M 180,550 L 180,562 L 500,562 L 500,550 Z" fill="#0A0E17" stroke="#334155" strokeWidth="1" />
-              )}
-              <rect
-                x="180" y="370" width="320" height="180"
-                fill="url(#marbleTile)"
-                stroke={selectedRoom === 'diningKitchen' ? '#F59E0B' : '#334155'}
-                strokeWidth={selectedRoom === 'diningKitchen' ? '3' : '1.5'}
-                className="transition-all hover:fill-[#211E18]"
-              />
-
-              {lights.kitchen && viewMode !== '2D_BLUEPRINT' && (
-                <ellipse cx="340" cy="450" ry="65" fill="url(#lightWarmGlow)" pointerEvents="none" opacity="0.65" />
-              )}
-
-              <rect x="235" y="405" width="135" height="42" fill="#1E293B" stroke="#F59E0B" strokeWidth="1.5" />
-              <circle cx="260" cy="465" r="7" fill="#C5A880" />
-              <circle cx="300" cy="465" r="7" fill="#C5A880" />
-              <circle cx="340" cy="465" r="7" fill="#C5A880" />
-
-              <rect x="440" y="395" width="46" height="95" fill="#0D1117" stroke="#64748B" strokeWidth="1" />
-              <circle cx="463" cy="420" r="8" fill="#EF4444" opacity="0.85" />
-              <circle cx="463" cy="445" r="6" fill="#EF4444" opacity="0.7" />
-              <rect x="450" y="465" width="26" height="18" fill="#334155" />
-
-              {/* Thước đo Dài x Rộng hiển thị khi cư dân click chọn phòng */}
-              {isRoomDimVisible('diningKitchen') && (
-                <g key={`dim-diningKitchen-${selectedRoom}`}>
-                  <AnimatedDimH x1={180} x2={500} y={566} label="3.00 m" />
-                  <AnimatedDimV x={166} y1={370} y2={550} label="2.50 m" />
-                </g>
-              )}
-
-              <g transform="translate(340, 515)">
-                <rect x="-54" y="-17" width="108" height="34" fill="#0A0E17" fillOpacity="0.92" stroke="#F59E0B" strokeWidth="1.2" />
-                <text x="0" y="-3" fill="#F59E0B" fontSize="9.5" fontWeight="bold" textAnchor="middle" fontFamily="system-ui, sans-serif" letterSpacing="0.05em">
-                  {isEn ? 'KITCHEN' : 'BẾP & BÀN ĂN'}
-                </text>
-                <text x="0" y="10" fill="#FDE68A" fontSize="8.5" fontWeight="600" textAnchor="middle" fontFamily="system-ui, sans-serif">
-                  {rooms.diningKitchen.area} m²
-                </text>
-              </g>
-            </g>
-
-            {/* ======================================================= */}
-            {/* 5. KHỐI PHÒNG NGỦ MASTER / SLEEP ZONE                    */}
-            {/* ======================================================= */}
-            <g 
-              onClick={() => setSelectedRoom('masterBed')}
-              className="transition-all duration-300 group"
-              transform={viewMode === '3D_EXPLODED' ? 'translate(30, -30)' : 'translate(0, 0)'}
-            >
-              {viewMode === '3D_BLOCKS' && (
-                <path
-                  d={`M 510,${hasSecondaryZone ? 290 : 450} L 510,${hasSecondaryZone ? 302 : 462} L ${hasMasterBath ? 780 : 910},${hasSecondaryZone ? 302 : 462} L ${hasMasterBath ? 780 : 910},${hasSecondaryZone ? 290 : 450} Z`}
-                  fill="#0A0E17"
-                  stroke="#334155"
-                  strokeWidth="1"
+            {/* Bóng đổ tổng thể của khối căn hộ 3D xuống mặt nền (chỉ hiện ở chế độ Không gian 3D) */}
+            {viewMode === '3D_BLOCKS' && (
+              <g className="pointer-events-none">
+                <polygon
+                  points="36,108 914,108 914,578 166,578 166,424 36,424"
+                  fill="#05070B"
+                  opacity="0.82"
                 />
-              )}
-              <rect
-                x="510"
-                y="90"
-                width={hasMasterBath ? '270' : '400'}
-                height={hasSecondaryZone ? '200' : '360'}
-                fill="url(#oakFlooring)"
-                stroke={selectedRoom === 'masterBed' ? '#818CF8' : '#334155'}
-                strokeWidth={selectedRoom === 'masterBed' ? '3' : '1.5'}
-                className="transition-all hover:fill-[#1D2133]"
-              />
-
-              {lights.bedroomMaster && viewMode !== '2D_BLUEPRINT' && (
-                <ellipse cx={hasMasterBath ? '645' : '710'} cy={hasSecondaryZone ? '190' : '240'} rx={hasMasterBath ? '100' : '150'} ry={hasSecondaryZone ? '75' : '120'} fill="url(#lightCoolGlow)" pointerEvents="none" />
-              )}
-
-              <rect x={hasMasterBath ? '585' : '645'} y="120" width="125" height="108" fill="#1E293B" stroke="#818CF8" strokeWidth="1.5" />
-              <rect x={hasMasterBath ? '597' : '658'} y="130" width="40" height="20" fill="#F1F5F9" opacity="0.9" />
-              <rect x={hasMasterBath ? '652' : '715'} y="130" width="40" height="20" fill="#F1F5F9" opacity="0.9" />
-              <rect x={hasMasterBath ? '555' : '615'} y="135" width="22" height="20" fill="#334155" stroke="#64748B" />
-              <rect x={hasMasterBath ? '720' : '780'} y="135" width="22" height="20" fill="#334155" stroke="#64748B" />
-              <rect x="525" y={hasSecondaryZone ? '240' : '375'} width={hasMasterBath ? '150' : '220'} height="28" fill="#1E293B" stroke="#64748B" />
-
-              {isRoomDimVisible('masterBed') && (
-                <g key={`dim-masterBed-${selectedRoom}`}>
-                  <AnimatedDimH x1={510} x2={hasMasterBath ? 780 : 910} y={76} label={archetype === 'DUPLEX_PENTHOUSE' ? '6.50 m' : '3.80 m'} />
-                  <AnimatedDimV x={hasMasterBath ? 788 : 922} y1={90} y2={hasSecondaryZone ? 290 : 450} label={archetype === 'DUPLEX_PENTHOUSE' ? '5.50 m' : '3.00 m'} />
-                </g>
-              )}
-
-              <g transform={`translate(${hasMasterBath ? 645 : 710}, ${hasSecondaryZone ? 260 : 340})`}>
-                <rect x="-56" y="-17" width="112" height="34" fill="#0A0E17" fillOpacity="0.92" stroke="#818CF8" strokeWidth="1.2" />
-                <text x="0" y="-3" fill="#818CF8" fontSize="9.5" fontWeight="bold" textAnchor="middle" fontFamily="system-ui, sans-serif" letterSpacing="0.05em">
-                  {archetype === 'STUDIO' ? (isEn ? 'SLEEP ZONE' : 'KHU GIƯỜNG NGỦ') : (isEn ? 'MASTER BED' : 'PN MASTER')}
-                </text>
-                <text x="0" y="10" fill="#C7D2FE" fontSize="8.5" fontWeight="600" textAnchor="middle" fontFamily="system-ui, sans-serif">
-                  {rooms.masterBed.area} m²
-                </text>
-              </g>
-            </g>
-
-            {/* ======================================================= */}
-            {/* 6. KHỐI WC MASTER (chỉ hiển thị với căn 2PN, 3PN, Duplex)*/}
-            {/* ======================================================= */}
-            {hasMasterBath && rooms.masterBath && (
-              <g 
-                onClick={() => setSelectedRoom('masterBath')}
-                className="transition-all duration-300 group"
-                transform={viewMode === '3D_EXPLODED' ? 'translate(55, -30)' : 'translate(0, 0)'}
-              >
-                {viewMode === '3D_BLOCKS' && (
-                  <path d="M 790,290 L 790,302 L 910,302 L 910,290 Z" fill="#0A0E17" stroke="#334155" strokeWidth="1" />
-                )}
-                <rect
-                  x="790" y="90" width="120" height="200"
-                  fill="url(#marbleTile)"
-                  stroke={selectedRoom === 'masterBath' ? '#3B82F6' : '#334155'}
-                  strokeWidth={selectedRoom === 'masterBath' ? '3' : '1.5'}
-                  className="transition-all hover:fill-[#122338]"
-                />
-
-                <rect x="805" y="110" width="90" height="42" fill="#0D1117" stroke="#3B82F6" strokeWidth="1.5" />
-                <circle cx="825" cy="131" r="4" fill="#60A5FA" />
-                <rect x="815" y="170" width="70" height="24" fill="#1E293B" stroke="#64748B" />
-                <circle cx="850" cy="182" r="6" fill="#FFFFFF" />
-                <rect x="830" y="220" width="40" height="45" fill="#1E293B" stroke="#64748B" />
-
-                {isRoomDimVisible('masterBath') && (
-                  <g key={`dim-masterBath-${selectedRoom}`}>
-                    <AnimatedDimH x1={790} x2={910} y={76} label="2.20 m" />
-                    <AnimatedDimV x={922} y1={90} y2={290} label="2.00 m" />
-                  </g>
-                )}
-
-                <g transform="translate(850, 260)">
-                  <rect x="-44" y="-16" width="88" height="32" fill="#0A0E17" fillOpacity="0.92" stroke="#3B82F6" strokeWidth="1.2" />
-                  <text x="0" y="-3" fill="#60A5FA" fontSize="9" fontWeight="bold" textAnchor="middle" fontFamily="system-ui, sans-serif" letterSpacing="0.05em">
-                    {isEn ? 'MASTER BATH' : 'WC MASTER'}
-                  </text>
-                  <text x="0" y="10" fill="#93C5FD" fontSize="8.5" fontWeight="600" textAnchor="middle" fontFamily="system-ui, sans-serif">
-                    {rooms.masterBath.area} m²
-                  </text>
-                </g>
               </g>
             )}
 
-            {/* ======================================================= */}
-            {/* 7. KHỐI PHỤ ĐA HÌNH (1PN+: Góc đa năng | 2PN: PN 2 | 3PN: PN 2 & 3 | Duplex: Sảnh thông tầng) */}
-            {/* ======================================================= */}
-            {hasSecondaryZone && rooms.secondBed && (
-              <g 
-                onClick={() => setSelectedRoom('secondBed')}
-                className="transition-all duration-300 group"
-                transform={viewMode === '3D_EXPLODED' ? 'translate(30, 5)' : 'translate(0, 0)'}
-              >
-                {viewMode === '3D_BLOCKS' && (
-                  <path
-                    d={`M 510,450 L 510,462 L ${hasMasterBath ? 780 : 910},462 L ${hasMasterBath ? 780 : 910},450 Z`}
-                    fill="#0A0E17"
-                    stroke="#334155"
-                    strokeWidth="1"
+            {/* ===================================================================== */}
+            {/* THỨ TỰ VẼ PAINTER'S ORDER (TỪ HÀNG BẮC -> HÀNG GIỮA -> HÀNG NAM)     */}
+            {/* Đảm bảo các khối tường đứng 3D phía trước đè chuẩn lên tường phía sau */}
+            {/* ===================================================================== */}
+
+            {/* ------------------------------------------------------- */}
+            {/* [HÀNG BẮC - 1] PHÒNG TẮM CHUNG (x=50, y=135, w=120, h=118) */}
+            {/* ------------------------------------------------------- */}
+            <g
+              onClick={() => setSelectedRoom('commonBath')}
+              className="cursor-pointer transition-transform duration-300"
+              transform={isExplodedMode ? 'translate(-36, -24)' : 'translate(0, 0)'}
+            >
+              <CutawayRoomShell3D
+                x={50}
+                y={135}
+                w={120}
+                h={118}
+                proj={proj}
+                floorFill={viewMode === '2D_BLUEPRINT' ? '#0D1B2E' : 'url(#bathPorcelain)'}
+                accent="#38BDF8"
+                selected={selectedRoom === 'commonBath'}
+                wallHeight={52}
+              />
+
+              {/* Vách tắm kính đứng 3D trong suốt cao 44px */}
+              <IsoBox3D
+                x={58}
+                y={143}
+                w={46}
+                h={48}
+                z0={0}
+                z1={42}
+                proj={proj}
+                topFill="#38BDF8"
+                sideSouthFill="#38BDF8"
+                sideSideFill="#0284C7"
+                topOpacity={0.14}
+                sideOpacity={0.22}
+                stroke="#7DD3FC"
+                strokeWidth={1.1}
+              />
+              {/* Tủ Lavabo mặt đá có chiều cao 20px + chậu rửa nổi */}
+              <IsoBox3D
+                x={114}
+                y={143}
+                w={46}
+                h={22}
+                z0={0}
+                z1={20}
+                proj={proj}
+                topFill="#E2E8F0"
+                sideSouthFill="#334155"
+                sideSideFill="#1E293B"
+                stroke="#94A3B8"
+              />
+              <IsoBox3D
+                x={125}
+                y={147}
+                w={24}
+                h={14}
+                z0={20}
+                z1={24}
+                proj={proj}
+                topFill="#FFFFFF"
+                sideSouthFill="#CBD5E1"
+                sideSideFill="#94A3B8"
+                stroke="#64748B"
+              />
+              {/* Bồn cầu 3D (két nước cao 24px + bệ ngồi cao 12px) */}
+              <IsoBox3D
+                x={136}
+                y={176}
+                w={22}
+                h={8}
+                z0={0}
+                z1={24}
+                proj={proj}
+                topFill="#F8FAFC"
+                sideSouthFill="#CBD5E1"
+                sideSideFill="#94A3B8"
+                stroke="#64748B"
+              />
+              <IsoBox3D
+                x={136}
+                y={184}
+                w={22}
+                h={16}
+                z0={0}
+                z1={12}
+                proj={proj}
+                topFill="#FFFFFF"
+                sideSouthFill="#E2E8F0"
+                sideSideFill="#CBD5E1"
+                stroke="#64748B"
+              />
+
+              {isRoomDimVisible('commonBath') && (
+                <g>
+                  <AnimatedDimH x1={50} x2={170} y={96} roomY1={135} roomY2={253} axisText={isEn ? 'Wide' : 'Rộng'} valueText="2.10m" />
+                  <AnimatedDimV x={18} y1={135} y2={253} roomX1={50} roomX2={170} axisText={isEn ? 'Deep' : 'Sâu'} valueText="1.90m" />
+                </g>
+              )}
+
+              <RoomLabelTag
+                x={110}
+                y={226}
+                z={26}
+                proj={proj}
+                title={rooms.commonBath.code}
+                area={rooms.commonBath.area}
+                showArea={isExplodedMode}
+                accent="#38BDF8"
+                selected={selectedRoom === 'commonBath'}
+              />
+            </g>
+
+            {/* ------------------------------------------------------- */}
+            {/* [HÀNG BẮC - 2] PHÒNG KHÁCH (x=176, y=90, w=324, h=272)   */}
+            {/* ------------------------------------------------------- */}
+            <g
+              onClick={() => setSelectedRoom('living')}
+              className="cursor-pointer transition-transform duration-300"
+              transform={isExplodedMode ? 'translate(-4, -28)' : 'translate(0, 0)'}
+            >
+              <CutawayRoomShell3D
+                x={176}
+                y={90}
+                w={324}
+                h={272}
+                proj={proj}
+                floorFill={viewMode === '2D_BLUEPRINT' ? '#0F1C30' : 'url(#herringboneOak)'}
+                accent="#C5A880"
+                selected={selectedRoom === 'living'}
+                wallHeight={58}
+                hasNorthWindow={true}
+                windowX1={225}
+                windowX2={445}
+              />
+
+              {/* Thảm trải sàn phòng khách */}
+              <IsoBox3D
+                x={216}
+                y={148}
+                w={222}
+                h={152}
+                z0={0}
+                z1={2}
+                proj={proj}
+                topFill={viewMode === '2D_BLUEPRINT' ? '#13233B' : 'url(#rugTexture)'}
+                sideSouthFill="#2C231C"
+                sideSideFill="#241C17"
+                stroke="#8C7355"
+                strokeWidth={1}
+              />
+
+              {/* Sofa chữ L 3D có khối thật: Đệm ngồi cao 14px + Lưng tựa & tay vịn cao 26px + Gối tựa */}
+              <IsoBox3D
+                x={230}
+                y={162}
+                w={150}
+                h={14}
+                z0={0}
+                z1={26}
+                proj={proj}
+                topFill="#57493F"
+                sideSouthFill="#3E342D"
+                sideSideFill="#302823"
+                stroke="#8C7355"
+              />
+              <IsoBox3D
+                x={230}
+                y={176}
+                w={14}
+                h={92}
+                z0={0}
+                z1={25}
+                proj={proj}
+                topFill="#57493F"
+                sideSouthFill="#3E342D"
+                sideSideFill="#302823"
+                stroke="#8C7355"
+              />
+              {/* Đệm ngồi chính & ghế dài chữ L */}
+              <IsoBox3D
+                x={244}
+                y={176}
+                w={136}
+                h={36}
+                z0={0}
+                z1={14}
+                proj={proj}
+                topFill="#6B5B4E"
+                sideSouthFill="#4A3E35"
+                sideSideFill="#3D332C"
+                stroke="#2A221D"
+              />
+              <IsoBox3D
+                x={244}
+                y={212}
+                w={46}
+                h={56}
+                z0={0}
+                z1={14}
+                proj={proj}
+                topFill="#6B5B4E"
+                sideSouthFill="#4A3E35"
+                sideSideFill="#3D332C"
+                stroke="#2A221D"
+              />
+              {/* Gối tựa lưng màu vàng cát ấm */}
+              <IsoBox3D x={248} y={178} w={20} h={10} z0={14} z1={23} proj={proj} topFill="#D8BE98" sideSouthFill="#B6986E" sideSideFill="#9C8059" stroke="#8C7355" />
+              <IsoBox3D x={354} y={178} w={20} h={10} z0={14} z1={23} proj={proj} topFill="#D8BE98" sideSouthFill="#B6986E" sideSideFill="#9C8059" stroke="#8C7355" />
+
+              {/* Bàn trà mặt đá nổi 3D (cao 11px) */}
+              <IsoBox3D
+                x={308}
+                y={228}
+                w={66}
+                h={36}
+                z0={0}
+                z1={11}
+                proj={proj}
+                topFill="#222C3A"
+                sideSouthFill="#141B24"
+                sideSideFill="#0F141C"
+                stroke="#C5A880"
+                strokeWidth={1.2}
+              />
+
+              {/* Ghế Armchair đơn 3D */}
+              <IsoBox3D
+                x={394}
+                y={216}
+                w={32}
+                h={34}
+                z0={0}
+                z1={18}
+                proj={proj}
+                topFill="#5E4F44"
+                sideSouthFill="#433830"
+                sideSideFill="#362C26"
+                stroke="#8C7355"
+              />
+
+              {/* Kệ tủ TV gỗ óc chó (cao 14px) + Màn hình TV OLED 75" dựng đứng thẳng lên tường (z: 18 -> 48) */}
+              <IsoBox3D
+                x={466}
+                y={154}
+                w={22}
+                h={128}
+                z0={0}
+                z1={14}
+                proj={proj}
+                topFill="#3A2D24"
+                sideSouthFill="#261D17"
+                sideSideFill="#1E1712"
+                stroke="#8C7355"
+              />
+              <IsoBox3D
+                x={480}
+                y={170}
+                w={4}
+                h={96}
+                z0={17}
+                z1={48}
+                proj={proj}
+                topFill="#38BDF8"
+                sideSouthFill="#0F172A"
+                sideSideFill="#0B1324"
+                stroke="#38BDF8"
+                strokeWidth={1.1}
+              />
+
+              {/* Chậu cây xanh 3D góc phòng (Chậu sứ cao 14px + Tán lá cao 34px) */}
+              <IsoBox3D x={466} y={114} w={18} h={18} z0={0} z1={14} proj={proj} topFill="#CBD5E1" sideSouthFill="#94A3B8" sideSideFill="#64748B" stroke="#475569" />
+              <IsoBox3D x={463} y={111} w={24} h={24} z0={14} z1={34} proj={proj} topFill="#22C55E" sideSouthFill="#15803D" sideSideFill="#166534" stroke="#4ADE80" topOpacity={0.9} />
+
+              {lights.livingRoom && is3DView && (
+                <ellipse cx="338" cy="215" rx="145" ry="115" fill="url(#warmAmbientLight)" pointerEvents="none" />
+              )}
+
+              {isRoomDimVisible('living') && (
+                <g>
+                  <AnimatedDimH
+                    x1={176}
+                    x2={500}
+                    y={48}
+                    roomY1={90}
+                    roomY2={362}
+                    axisText={isEn ? 'Wide' : 'Rộng'}
+                    valueText={rooms.living.dimensions.split('x')[0].trim()}
                   />
-                )}
-                <rect
-                  x="510"
-                  y="300"
-                  width={hasMasterBath ? '270' : '400'}
-                  height="150"
-                  fill="url(#oakFlooring)"
-                  stroke={selectedRoom === 'secondBed' ? '#38BDF8' : '#334155'}
-                  strokeWidth={selectedRoom === 'secondBed' ? '3' : '1.5'}
-                  className="transition-all hover:fill-[#1A2533]"
+                  <AnimatedDimV
+                    x={142}
+                    y1={90}
+                    y2={362}
+                    roomX1={176}
+                    roomX2={500}
+                    axisText={isEn ? 'Deep' : 'Sâu'}
+                    valueText={rooms.living.dimensions.split('x')[1]?.trim() || '3.40m'}
+                  />
+                </g>
+              )}
+
+              <RoomLabelTag
+                x={338}
+                y={330}
+                z={24}
+                proj={proj}
+                title={
+                  archetype === 'STUDIO'
+                    ? (isEn ? 'Studio Lounge' : 'Không gian chung')
+                    : archetype === 'DUPLEX_PENTHOUSE'
+                    ? (isEn ? 'Grand Living' : 'Phòng khách lớn')
+                    : rooms.living.code
+                }
+                area={rooms.living.area}
+                showArea={isExplodedMode}
+                accent="#C5A880"
+                selected={selectedRoom === 'living'}
+                lightOn={lights.livingRoom}
+              />
+            </g>
+
+            {/* ------------------------------------------------------- */}
+            {/* [HÀNG BẮC - 3] PHÒNG NGỦ CHÍNH (x=508, y=90)             */}
+            {/* ------------------------------------------------------- */}
+            <g
+              onClick={() => setSelectedRoom('masterBed')}
+              className="cursor-pointer transition-transform duration-300"
+              transform={isExplodedMode ? 'translate(28, -28)' : 'translate(0, 0)'}
+            >
+              <CutawayRoomShell3D
+                x={508}
+                y={90}
+                w={masterWidth}
+                h={masterHeight}
+                proj={proj}
+                floorFill={viewMode === '2D_BLUEPRINT' ? '#101C30' : 'url(#herringboneOak)'}
+                accent="#A78BFA"
+                selected={selectedRoom === 'masterBed'}
+                wallHeight={58}
+                hasNorthWindow={true}
+                windowX1={555}
+                windowX2={hasMasterBath ? 735 : 855}
+              />
+
+              {/* Hệ tủ quần áo cao sát trần (z: 0 -> 48px) nhìn thấy rõ khối tủ đứng 3D */}
+              <IsoBox3D
+                x={516}
+                y={124}
+                w={24}
+                h={hasSecondaryZone ? 130 : 215}
+                z0={0}
+                z1={48}
+                proj={proj}
+                topFill="#46382E"
+                sideSouthFill="#2E241D"
+                sideSideFill="#231B16"
+                stroke="#8C7355"
+                strokeWidth={1.1}
+              />
+
+              {/* Giường đôi 3D: Thành đầu giường cao 32px + Khung đệm cao 15px + Gối nổi cao 20px + Chăn + 2 Tủ đầu giường */}
+              {(() => {
+                const bx = hasMasterBath ? 574 : 632;
+                return (
+                  <g>
+                    {/* 2 Tab đầu giường (cao 14px) */}
+                    <IsoBox3D x={bx - 26} y={106} w={22} h={22} z0={0} z1={14} proj={proj} topFill="#3D3028" sideSouthFill="#2A211B" sideSideFill="#201914" stroke="#8C7355" />
+                    <IsoBox3D x={bx + 134} y={106} w={22} h={22} z0={0} z1={14} proj={proj} topFill="#3D3028" sideSouthFill="#2A211B" sideSideFill="#201914" stroke="#8C7355" />
+                    {/* Vách đầu giường bọc nệm cao 32px */}
+                    <IsoBox3D x={bx} y={102} w={130} h={11} z0={0} z1={32} proj={proj} topFill="#524338" sideSouthFill="#3D3028" sideSideFill="#2D231D" stroke="#C5A880" />
+                    {/* Thân giường & Đệm ngủ dày (cao 15px) */}
+                    <IsoBox3D x={bx + 2} y={113} w={126} h={108} z0={0} z1={15} proj={proj} topFill="#F1F5F9" sideSouthFill="#CBD5E1" sideSideFill="#94A3B8" stroke="#94A3B8" />
+                    {/* 2 Gối nằm phồng trên mặt đệm (z: 15 -> 20) */}
+                    <IsoBox3D x={bx + 12} y={118} w={46} h={20} z0={15} z1={20} proj={proj} topFill="#FFFFFF" sideSouthFill="#E2E8F0" sideSideFill="#CBD5E1" stroke="#CBD5E1" />
+                    <IsoBox3D x={bx + 72} y={118} w={46} h={20} z0={15} z1={20} proj={proj} topFill="#FFFFFF" sideSouthFill="#E2E8F0" sideSideFill="#CBD5E1" stroke="#CBD5E1" />
+                    {/* Chăn phủ ấm áp nửa dưới giường (z: 15 -> 17.5) */}
+                    <IsoBox3D x={bx + 2} y={150} w={126} h={71} z0={15} z1={18} proj={proj} topFill="#483F60" sideSouthFill="#352E47" sideSideFill="#2A2438" stroke="#A78BFA" />
+                    {/* Ghế đôn dài cuối giường */}
+                    <IsoBox3D x={bx + 18} y={226} w={94} h={16} z0={0} z1={11} proj={proj} topFill="#4A3C32" sideSouthFill="#332922" sideSideFill="#261E19" stroke="#8C7355" />
+                  </g>
+                );
+              })()}
+
+              {lights.bedroomMaster && is3DView && (
+                <ellipse
+                  cx={hasMasterBath ? 642 : 708}
+                  cy={hasSecondaryZone ? 185 : 235}
+                  rx={hasMasterBath ? 115 : 165}
+                  ry={hasSecondaryZone ? 85 : 135}
+                  fill="url(#suiteSoftLight)"
+                  pointerEvents="none"
+                />
+              )}
+
+              {isRoomDimVisible('masterBed') && (
+                <g>
+                  <AnimatedDimH
+                    x1={508}
+                    x2={508 + masterWidth}
+                    y={48}
+                    roomY1={90}
+                    roomY2={90 + masterHeight}
+                    axisText={isEn ? 'Wide' : 'Rộng'}
+                    valueText={rooms.masterBed.dimensions.split('x')[0].trim()}
+                  />
+                  <AnimatedDimV
+                    x={508 + masterWidth + 28}
+                    y1={90}
+                    y2={90 + masterHeight}
+                    roomX1={508}
+                    roomX2={508 + masterWidth}
+                    axisText={isEn ? 'Deep' : 'Sâu'}
+                    valueText={rooms.masterBed.dimensions.split('x')[1]?.trim() || '3.10m'}
+                  />
+                </g>
+              )}
+
+              <RoomLabelTag
+                x={hasMasterBath ? 642 : 715}
+                y={hasSecondaryZone ? 268 : 395}
+                z={24}
+                proj={proj}
+                title={rooms.masterBed.code}
+                area={rooms.masterBed.area}
+                showArea={isExplodedMode}
+                accent="#A78BFA"
+                selected={selectedRoom === 'masterBed'}
+                lightOn={lights.bedroomMaster}
+              />
+            </g>
+
+            {/* ------------------------------------------------------- */}
+            {/* [HÀNG BẮC - 4] PHÒNG TẮM RIÊNG (2PN / 3PN / Duplex)      */}
+            {/* ------------------------------------------------------- */}
+            {hasMasterBath && rooms.masterBath && (
+              <g
+                onClick={() => setSelectedRoom('masterBath')}
+                className="cursor-pointer transition-transform duration-300"
+                transform={isExplodedMode ? 'translate(58, -28)' : 'translate(0, 0)'}
+              >
+                <CutawayRoomShell3D
+                  x={786}
+                  y={90}
+                  w={124}
+                  h={200}
+                  proj={proj}
+                  floorFill={viewMode === '2D_BLUEPRINT' ? '#0D1B2E' : 'url(#bathPorcelain)'}
+                  accent="#60A5FA"
+                  selected={selectedRoom === 'masterBath'}
+                  wallHeight={58}
                 />
 
-                {secondaryZoneMeta.lightOn && viewMode !== '2D_BLUEPRINT' && (
-                  <ellipse cx={hasMasterBath ? '645' : '710'} cy="375" ry="60" fill="url(#lightCoolGlow)" pointerEvents="none" />
+                {/* Bồn tắm nằm 3D thành cao 18px + mặt nước xanh trong */}
+                <IsoBox3D
+                  x={798}
+                  y={104}
+                  w={96}
+                  h={40}
+                  z0={0}
+                  z1={18}
+                  proj={proj}
+                  topFill="#F8FAFC"
+                  sideSouthFill="#CBD5E1"
+                  sideSideFill="#94A3B8"
+                  stroke="#94A3B8"
+                />
+                <IsoBox3D
+                  x={805}
+                  y={110}
+                  w={82}
+                  h={28}
+                  z0={18}
+                  z1={19}
+                  proj={proj}
+                  topFill="#7DD3FC"
+                  topOpacity={0.55}
+                  stroke="#38BDF8"
+                />
+
+                {/* Bàn đá Lavabo đôi cao 20px */}
+                <IsoBox3D
+                  x={858}
+                  y={160}
+                  w={42}
+                  h={58}
+                  z0={0}
+                  z1={20}
+                  proj={proj}
+                  topFill="#E2E8F0"
+                  sideSouthFill="#334155"
+                  sideSideFill="#1E293B"
+                  stroke="#94A3B8"
+                />
+
+                {/* Bồn cầu thông minh 3D */}
+                <IsoBox3D x={796} y={176} w={9} h={24} z0={0} z1={24} proj={proj} topFill="#F8FAFC" sideSouthFill="#CBD5E1" sideSideFill="#94A3B8" stroke="#64748B" />
+                <IsoBox3D x={805} y={177} w={16} h={22} z0={0} z1={12} proj={proj} topFill="#FFFFFF" sideSouthFill="#E2E8F0" sideSideFill="#CBD5E1" stroke="#64748B" />
+
+                {isRoomDimVisible('masterBath') && (
+                  <g>
+                    <AnimatedDimH x1={786} x2={910} y={48} roomY1={90} roomY2={290} axisText={isEn ? 'Wide' : 'Rộng'} valueText="2.20m" />
+                    <AnimatedDimV x={938} y1={90} y2={290} roomX1={786} roomX2={910} axisText={isEn ? 'Deep' : 'Sâu'} valueText="2.05m" />
+                  </g>
                 )}
+
+                <RoomLabelTag
+                  x={848}
+                  y={264}
+                  z={24}
+                  proj={proj}
+                  title={rooms.masterBath.code}
+                  area={rooms.masterBath.area}
+                  showArea={isExplodedMode}
+                  accent="#60A5FA"
+                  selected={selectedRoom === 'masterBath'}
+                />
+              </g>
+            )}
+
+            {/* ------------------------------------------------------- */}
+            {/* [HÀNG GIỮA - 5] LỐI CỬA VÀO & TỦ GIÀY (x=50, y=260)       */}
+            {/* ------------------------------------------------------- */}
+            <g
+              onClick={() => setSelectedRoom('foyer')}
+              className="cursor-pointer transition-transform duration-300"
+              transform={isExplodedMode ? 'translate(-36, 8)' : 'translate(0, 0)'}
+            >
+              <CutawayRoomShell3D
+                x={50}
+                y={260}
+                w={120}
+                h={140}
+                proj={proj}
+                floorFill={viewMode === '2D_BLUEPRINT' ? '#0C1626' : 'url(#luxuryMarble)'}
+                accent="#C5A880"
+                selected={selectedRoom === 'foyer'}
+                wallHeight={50}
+              />
+
+              {/* Tủ giày cao sát trần 3D (cao 46px) + Ghế ngồi mang giày (cao 12px) */}
+              <IsoBox3D
+                x={114}
+                y={268}
+                w={48}
+                h={22}
+                z0={0}
+                z1={46}
+                proj={proj}
+                topFill="#46382E"
+                sideSouthFill="#2C231C"
+                sideSideFill="#211A15"
+                stroke="#8C7355"
+              />
+              <IsoBox3D
+                x={120}
+                y={294}
+                w={36}
+                h={16}
+                z0={0}
+                z1={12}
+                proj={proj}
+                topFill="#6B5B4E"
+                sideSouthFill="#4A3E35"
+                sideSideFill="#3A3029"
+                stroke="#C5A880"
+              />
+
+              {/* Cánh cửa chính 3D dựng đứng thật sự (cao 44px) xoay theo trạng thái Đóng / Mở / Khép hờ */}
+              {(() => {
+                const endX = doorAjar ? 76 : doorLocked ? 56 : 94;
+                const endY = doorAjar ? 364 : doorLocked ? 370 : 344;
+                if (!proj.enabled) {
+                  return (
+                    <g>
+                      <path
+                        d="M 55,326 A 44,44 0 0,1 99,370"
+                        fill={doorAjar ? 'rgba(245,158,11,0.12)' : 'none'}
+                        stroke={doorAjar ? '#F59E0B' : doorLocked ? '#10B981' : '#38BDF8'}
+                        strokeWidth="1.3"
+                        strokeDasharray="4 3"
+                      />
+                      <line
+                        x1="55"
+                        y1="326"
+                        x2={endX}
+                        y2={endY}
+                        stroke={doorAjar ? '#F59E0B' : doorLocked ? '#10B981' : '#38BDF8'}
+                        strokeWidth="4.2"
+                      />
+                    </g>
+                  );
+                }
+                const dB1 = p3(55, 326, 0, proj);
+                const dB2 = p3(endX, endY, 0, proj);
+                const dT2 = p3(endX, endY, 44, proj);
+                const dT1 = p3(55, 326, 44, proj);
+                const doorAccent = doorAjar ? '#F59E0B' : doorLocked ? '#10B981' : '#38BDF8';
+                return (
+                  <g>
+                    <path
+                      d="M 55,326 A 44,44 0 0,1 99,370"
+                      fill="none"
+                      stroke={doorAccent}
+                      strokeWidth="1.2"
+                      strokeDasharray="4 3"
+                    />
+                    <polygon
+                      points={pts([dB1, dB2, dT2, dT1])}
+                      fill="#3B2D23"
+                      stroke={doorAccent}
+                      strokeWidth="1.6"
+                    />
+                  </g>
+                );
+              })()}
+
+              {doorAjar && (
+                <g transform={`translate(${p3(110, 322, 34, proj)[0]}, ${p3(110, 322, 34, proj)[1]})`}>
+                  <rect x="-32" y="-9" width="64" height="18" fill="#991B1B" stroke="#F59E0B" strokeWidth="1" />
+                  <text x="0" y="3.5" fill="#FEF08A" fontSize="8" fontWeight="bold" textAnchor="middle">
+                    {isEn ? 'Door ajar' : 'Khép hờ'}
+                  </text>
+                </g>
+              )}
+
+              {isRoomDimVisible('foyer') && (
+                <g>
+                  <AnimatedDimH
+                    x1={50}
+                    x2={170}
+                    y={240}
+                    roomY1={260}
+                    roomY2={400}
+                    axisText={isEn ? 'Wide' : 'Rộng'}
+                    valueText={rooms.foyer.dimensions.split('x')[0].trim()}
+                  />
+                  <AnimatedDimV
+                    x={18}
+                    y1={260}
+                    y2={400}
+                    roomX1={50}
+                    roomX2={170}
+                    axisText={isEn ? 'Deep' : 'Sâu'}
+                    valueText={rooms.foyer.dimensions.split('x')[1]?.trim() || '1.60m'}
+                  />
+                </g>
+              )}
+
+              <RoomLabelTag
+                x={112}
+                y={372}
+                z={22}
+                proj={proj}
+                title={rooms.foyer.code}
+                area={rooms.foyer.area}
+                showArea={isExplodedMode}
+                accent="#64748B"
+                selected={selectedRoom === 'foyer'}
+              />
+            </g>
+
+            {/* ------------------------------------------------------- */}
+            {/* [HÀNG GIỮA - 6] PHÒNG PHỤ / GÓC LÀM VIỆC (x=508, y=296)  */}
+            {/* ------------------------------------------------------- */}
+            {hasSecondaryZone && rooms.secondBed && (
+              <g
+                onClick={() => setSelectedRoom('secondBed')}
+                className="cursor-pointer transition-transform duration-300"
+                transform={isExplodedMode ? 'translate(28, 6)' : 'translate(0, 0)'}
+              >
+                <CutawayRoomShell3D
+                  x={508}
+                  y={296}
+                  w={402}
+                  h={154}
+                  proj={proj}
+                  floorFill={viewMode === '2D_BLUEPRINT' ? '#0F1C30' : 'url(#herringboneOak)'}
+                  accent="#38BDF8"
+                  selected={selectedRoom === 'secondBed'}
+                  wallHeight={48}
+                />
 
                 {archetype === '1PN' ? (
                   <>
-                    {/* Bàn làm việc / đọc sách & sofa bed 1PN+ */}
-                    <rect x="540" y="320" width="130" height="36" fill="#1E293B" stroke="#C5A880" strokeWidth="1.4" />
-                    <rect x="720" y="320" width="150" height="75" fill="#1E293B" stroke="#38BDF8" strokeWidth="1.4" />
+                    {/* Bàn làm việc cao 18px + Màn hình đứng + Sofa đọc sách 3D */}
+                    <IsoBox3D x={526} y={310} w={140} h={30} z0={0} z1={18} proj={proj} topFill="#4A3B31" sideSouthFill="#332820" sideSideFill="#261E18" stroke="#C5A880" />
+                    <IsoBox3D x={580} y={316} w={34} h={5} z0={18} z1={34} proj={proj} topFill="#38BDF8" sideSouthFill="#0F172A" sideSideFill="#1E293B" stroke="#38BDF8" />
+                    <IsoBox3D x={724} y={312} w={164} h={66} z0={0} z1={15} proj={proj} topFill="#354B63" sideSouthFill="#243547" sideSideFill="#1B2836" stroke="#38BDF8" />
+                    <IsoBox3D x={724} y={312} w={164} h={12} z0={15} z1={26} proj={proj} topFill="#463B34" sideSouthFill="#332A24" sideSideFill="#26201B" stroke="#8C7355" />
                   </>
                 ) : archetype === '3PN' ? (
                   <>
-                    {/* Vách ngăn đôi PN 2 & PN 3 */}
-                    <line x1="645" y1="300" x2="645" y2="450" stroke="#475569" strokeWidth="2" strokeDasharray="4 2" />
-                    <rect x="528" y="322" width="95" height="72" fill="#1E293B" stroke="#38BDF8" strokeWidth="1.4" />
-                    <rect x="664" y="322" width="95" height="72" fill="#1E293B" stroke="#38BDF8" strokeWidth="1.4" />
+                    {/* Vách tường đứng ngăn đôi Phòng Ngủ 2 & Phòng Ngủ 3 (cao 44px) */}
+                    <IsoBox3D x={706} y={302} w={6} h={144} z0={0} z1={44} proj={proj} topFill="#475569" sideSouthFill="#273244" sideSideFill="#1E293B" stroke="#64748B" />
+                    {/* Giường 3D PN 2 + Tủ đứng */}
+                    <IsoBox3D x={528} y={308} w={96} h={10} z0={0} z1={28} proj={proj} topFill="#4A3C32" sideSouthFill="#332922" sideSideFill="#261E19" stroke="#8C7355" />
+                    <IsoBox3D x={528} y={318} w={96} h={78} z0={0} z1={14} proj={proj} topFill="#2B4563" sideSouthFill="#1E3247" sideSideFill="#162536" stroke="#38BDF8" />
+                    <IsoBox3D x={640} y={308} w={54} h={22} z0={0} z1={44} proj={proj} topFill="#46382E" sideSouthFill="#2E241D" sideSideFill="#221A15" stroke="#8C7355" />
+                    {/* Giường 3D PN 3 + Tủ đứng */}
+                    <IsoBox3D x={728} y={308} w={96} h={10} z0={0} z1={28} proj={proj} topFill="#4A3C32" sideSouthFill="#332922" sideSideFill="#261E19" stroke="#8C7355" />
+                    <IsoBox3D x={728} y={318} w={96} h={78} z0={0} z1={14} proj={proj} topFill="#2B4563" sideSouthFill="#1E3247" sideSideFill="#162536" stroke="#38BDF8" />
+                    <IsoBox3D x={840} y={308} w={54} h={22} z0={0} z1={44} proj={proj} topFill="#46382E" sideSouthFill="#2E241D" sideSideFill="#221A15" stroke="#8C7355" />
                   </>
                 ) : archetype === 'DUPLEX_PENTHOUSE' ? (
                   <>
-                    {/* Cầu thang kính thông tầng & Quầy rượu vang */}
-                    <rect x="530" y="318" width="110" height="32" fill="#1E293B" stroke="#C5A880" strokeWidth="1.5" />
-                    {[0, 1, 2, 3, 4, 5].map((step) => (
-                      <rect key={step} x={665 + step * 16} y="320" width="13" height="90" fill="#1E293B" stroke="#38BDF8" strokeWidth="1" />
+                    {/* Quầy bar cao 26px + Cầu thang bậc leo cao dần thật sự trong không gian 3D! */}
+                    <IsoBox3D x={528} y={316} w={136} h={32} z0={0} z1={26} proj={proj} topFill="#222C3A" sideSouthFill="#161E29" sideSideFill="#10161F" stroke="#C5A880" strokeWidth={1.2} />
+                    {[0, 1, 2, 3, 4, 5, 6, 7].map((step) => (
+                      <IsoBox3D
+                        key={step}
+                        x={712 + step * 22}
+                        y={314}
+                        w={19}
+                        h={78}
+                        z0={step * 5}
+                        z1={(step + 1) * 6}
+                        proj={proj}
+                        topFill="#3B2E24"
+                        sideSouthFill="#241C16"
+                        sideSideFill="#1A1410"
+                        stroke="#C5A880"
+                      />
                     ))}
                   </>
                 ) : (
                   <>
-                    <rect x="655" y="325" width="105" height="85" fill="#1E293B" stroke="#38BDF8" strokeWidth="1.5" />
-                    <rect x="670" y="333" width="75" height="18" fill="#F1F5F9" opacity="0.9" />
-                    <rect x="530" y="325" width="80" height="35" fill="#334155" stroke="#64748B" />
+                    {/* Căn 2PN: Tủ áo đứng cao 44px + Giường ngủ 3D + Bàn học */}
+                    <IsoBox3D x={520} y={306} w={106} h={22} z0={0} z1={44} proj={proj} topFill="#46382E" sideSouthFill="#2E241D" sideSideFill="#221A15" stroke="#8C7355" />
+                    <IsoBox3D x={658} y={306} w={114} h={10} z0={0} z1={28} proj={proj} topFill="#4A3C32" sideSouthFill="#332922" sideSideFill="#261E19" stroke="#8C7355" />
+                    <IsoBox3D x={658} y={316} w={114} h={84} z0={0} z1={14} proj={proj} topFill="#2B4563" sideSouthFill="#1E3247" sideSideFill="#162536" stroke="#38BDF8" />
+                    <IsoBox3D x={668} y={320} w={42} h={16} z0={14} z1={19} proj={proj} topFill="#FFFFFF" sideSouthFill="#CBD5E1" sideSideFill="#94A3B8" stroke="#CBD5E1" />
+                    <IsoBox3D x={720} y={320} w={42} h={16} z0={14} z1={19} proj={proj} topFill="#FFFFFF" sideSouthFill="#CBD5E1" sideSideFill="#94A3B8" stroke="#CBD5E1" />
+                    <IsoBox3D x={802} y={312} w={92} h={28} z0={0} z1={18} proj={proj} topFill="#4A3B31" sideSouthFill="#332820" sideSideFill="#261E18" stroke="#C5A880" />
                   </>
                 )}
 
+                {secondaryZoneMeta.lightOn && is3DView && (
+                  <ellipse cx="708" cy="372" rx="165" ry="65" fill="url(#suiteSoftLight)" pointerEvents="none" />
+                )}
+
                 {isRoomDimVisible('secondBed') && (
-                  <g key={`dim-secondBed-${selectedRoom}`}>
-                    <AnimatedDimH x1={510} x2={hasMasterBath ? 780 : 910} y={286} label={secondaryZoneMeta.dims.split('x')[0].trim()} />
-                    <AnimatedDimV x={hasMasterBath ? 788 : 922} y1={300} y2={450} label={secondaryZoneMeta.dims.split('x')[1]?.trim() || '2.8m'} />
+                  <g>
+                    <AnimatedDimH
+                      x1={508}
+                      x2={910}
+                      y={272}
+                      roomY1={296}
+                      roomY2={450}
+                      axisText={isEn ? 'Wide' : 'Rộng'}
+                      valueText={secondaryZoneMeta.dims.split('x')[0].trim()}
+                    />
+                    <AnimatedDimV
+                      x={938}
+                      y1={296}
+                      y2={450}
+                      roomX1={508}
+                      roomX2={910}
+                      axisText={isEn ? 'Deep' : 'Sâu'}
+                      valueText={secondaryZoneMeta.dims.split('x')[1]?.trim() || '3.40m'}
+                    />
                   </g>
                 )}
 
-                <g transform="translate(595, 420)">
-                  <rect x="-58" y="-17" width="116" height="34" fill="#0A0E17" fillOpacity="0.92" stroke="#38BDF8" strokeWidth="1.2" />
-                  <text x="0" y="-3" fill="#38BDF8" fontSize="9" fontWeight="bold" textAnchor="middle" fontFamily="system-ui, sans-serif" letterSpacing="0.04em">
-                    {secondaryZoneMeta.shortTitle}
-                  </text>
-                  <text x="0" y="10" fill="#BAE6FD" fontSize="8.5" fontWeight="600" textAnchor="middle" fontFamily="system-ui, sans-serif">
-                    {rooms.secondBed.area} m²
-                  </text>
-                </g>
+                <RoomLabelTag
+                  x={605}
+                  y={426}
+                  z={22}
+                  proj={proj}
+                  title={secondaryZoneMeta.shortTitle}
+                  area={rooms.secondBed.area}
+                  showArea={isExplodedMode}
+                  accent="#38BDF8"
+                  selected={selectedRoom === 'secondBed'}
+                  lightOn={secondaryZoneMeta.lightOn}
+                />
               </g>
             )}
 
-            {/* ======================================================= */}
-            {/* 8. KHỐI BAN CÔNG & LÔ GIA (Balcony: x=510, y=460, w=400, h=90)*/}
-            {/* ======================================================= */}
-            <g 
-              onClick={() => setSelectedRoom('balcony')}
-              className="transition-all duration-300 group"
-              transform={viewMode === '3D_EXPLODED' ? 'translate(30, 35)' : 'translate(0, 0)'}
+            {/* ------------------------------------------------------- */}
+            {/* [HÀNG NAM - 7] GIAN BẾP & BÀN ĂN (x=176, y=368, w=324, h=182) */}
+            {/* ------------------------------------------------------- */}
+            <g
+              onClick={() => setSelectedRoom('diningKitchen')}
+              className="cursor-pointer transition-transform duration-300"
+              transform={isExplodedMode ? 'translate(-4, 30)' : 'translate(0, 0)'}
             >
-              {viewMode === '3D_BLOCKS' && (
-                <path d="M 510,550 L 510,562 L 910,562 L 910,550 Z" fill="#0A0E17" stroke="#334155" strokeWidth="1" />
-              )}
-              <rect
-                x="510" y="460" width="400" height="90"
-                fill="url(#marbleTile)"
-                stroke={selectedRoom === 'balcony' ? '#10B981' : '#334155'}
-                strokeWidth={selectedRoom === 'balcony' ? '3' : '1.5'}
-                className="transition-all hover:fill-[#142B23]"
+              <CutawayRoomShell3D
+                x={176}
+                y={368}
+                w={324}
+                h={182}
+                proj={proj}
+                floorFill={viewMode === '2D_BLUEPRINT' ? '#0C1626' : 'url(#luxuryMarble)'}
+                accent="#F59E0B"
+                selected={selectedRoom === 'diningKitchen'}
+                wallHeight={46}
               />
 
-              {lights.balcony && viewMode !== '2D_BLUEPRINT' && (
-                <ellipse cx="710" cy="505" ry="35" fill="url(#lightWarmGlow)" pointerEvents="none" opacity="0.55" />
-              )}
+              {/* Bàn ăn 3D cao 18px + 6 ghế ăn xung quanh cao 12px */}
+              <g>
+                <IsoBox3D x={268} y={382} w={24} h={12} z0={0} z1={12} proj={proj} topFill="#57493F" sideSouthFill="#3E342D" sideSideFill="#2E2621" stroke="#8C7355" />
+                <IsoBox3D x={312} y={382} w={24} h={12} z0={0} z1={12} proj={proj} topFill="#57493F" sideSouthFill="#3E342D" sideSideFill="#2E2621" stroke="#8C7355" />
+                <IsoBox3D x={356} y={382} w={24} h={12} z0={0} z1={12} proj={proj} topFill="#57493F" sideSouthFill="#3E342D" sideSideFill="#2E2621" stroke="#8C7355" />
 
-              <line x1="910" y1="460" x2="910" y2="550" stroke="#38BDF8" strokeWidth="3.5" strokeDasharray="6 3" opacity="0.9" />
-              <line x1="510" y1="550" x2="910" y2="550" stroke="#38BDF8" strokeWidth="3.5" strokeDasharray="6 3" opacity="0.9" />
+                <IsoBox3D
+                  x={254}
+                  y={395}
+                  w={140}
+                  h={48}
+                  z0={0}
+                  z1={18}
+                  proj={proj}
+                  topFill="#242E3D"
+                  sideSouthFill="#151C26"
+                  sideSideFill="#10151D"
+                  stroke="#C5A880"
+                  strokeWidth={1.3}
+                />
 
-              <circle cx="545" cy="505" r="14" fill="#10B981" opacity="0.75" />
-              <circle cx="580" cy="505" r="10" fill="#10B981" opacity="0.75" />
-              <rect x="670" y="485" width="95" height="38" fill="#1E293B" stroke="#10B981" strokeWidth="1.5" />
+                <IsoBox3D x={268} y={445} w={24} h={12} z0={0} z1={12} proj={proj} topFill="#57493F" sideSouthFill="#3E342D" sideSideFill="#2E2621" stroke="#8C7355" />
+                <IsoBox3D x={312} y={445} w={24} h={12} z0={0} z1={12} proj={proj} topFill="#57493F" sideSouthFill="#3E342D" sideSideFill="#2E2621" stroke="#8C7355" />
+                <IsoBox3D x={356} y={445} w={24} h={12} z0={0} z1={12} proj={proj} topFill="#57493F" sideSouthFill="#3E342D" sideSideFill="#2E2621" stroke="#8C7355" />
+              </g>
 
-              {/* Rèm Ban Công Thông Minh */}
-              <line
-                x1="510"
-                y1="460"
-                x2="910"
-                y2="460"
-                stroke={curtainsOpen ? '#C5A880' : '#475569'}
-                strokeWidth={curtainsOpen ? '3' : '6'}
-                strokeDasharray={curtainsOpen ? '8 4' : '0'}
+              {/* Hệ tủ bếp chữ L 3D mặt đá sáng cao 22px */}
+              <IsoBox3D
+                x={184}
+                y={420}
+                w={38}
+                h={86}
+                z0={0}
+                z1={22}
+                proj={proj}
+                topFill="#E2E8F0"
+                sideSouthFill="#334155"
+                sideSideFill="#1E293B"
+                stroke="#94A3B8"
+              />
+              <IsoBox3D
+                x={184}
+                y={506}
+                w={258}
+                h={36}
+                z0={0}
+                z1={22}
+                proj={proj}
+                topFill="#E2E8F0"
+                sideSouthFill="#334155"
+                sideSideFill="#1E293B"
+                stroke="#94A3B8"
+              />
+              {/* Chậu rửa đôi âm mặt đá (z=22) */}
+              <IsoBox3D x={190} y={440} w={24} h={44} z0={22} z1={23} proj={proj} topFill="#1E293B" stroke="#64748B" />
+              {/* Mặt bếp từ đen bóng trên mặt đá (z=22 -> 23) */}
+              <IsoBox3D x={304} y={512} w={64} h={24} z0={22} z1={23.5} proj={proj} topFill="#0A0E14" stroke="#EF4444" strokeWidth={0.9} />
+
+              {/* Tủ lạnh lớn 2 cánh cao 48px nổi bật góc bếp */}
+              <IsoBox3D
+                x={446}
+                y={494}
+                w={44}
+                h={48}
+                z0={0}
+                z1={48}
+                proj={proj}
+                topFill="#475569"
+                sideSouthFill="#293548"
+                sideSideFill="#1E293B"
+                stroke="#94A3B8"
+                strokeWidth={1.2}
               />
 
-              {/* Thước đo Dài x Rộng hiển thị khi cư dân click chọn phòng */}
-              {isRoomDimVisible('balcony') && (
-                <g key={`dim-balcony-${selectedRoom}`}>
-                  <AnimatedDimH x1={510} x2={910} y={566} label="4.50 m" />
-                  <AnimatedDimV x={922} y1={460} y2={550} label="1.50 m" />
+              {lights.kitchen && is3DView && (
+                <ellipse cx="330" cy="450" rx="135" ry="78" fill="url(#warmAmbientLight)" pointerEvents="none" />
+              )}
+
+              {isRoomDimVisible('diningKitchen') && (
+                <g>
+                  <AnimatedDimH
+                    x1={176}
+                    x2={500}
+                    y={580}
+                    roomY1={368}
+                    roomY2={550}
+                    axisText={isEn ? 'Wide' : 'Rộng'}
+                    valueText={rooms.diningKitchen.dimensions.split('x')[0].trim()}
+                  />
+                  <AnimatedDimV
+                    x={142}
+                    y1={368}
+                    y2={550}
+                    roomX1={176}
+                    roomX2={500}
+                    axisText={isEn ? 'Deep' : 'Sâu'}
+                    valueText={rooms.diningKitchen.dimensions.split('x')[1]?.trim() || '2.40m'}
+                  />
                 </g>
               )}
 
-              <g transform="translate(830, 515)">
-                <rect x="-48" y="-16" width="96" height="32" fill="#0A0E17" fillOpacity="0.92" stroke="#10B981" strokeWidth="1.2" />
-                <text x="0" y="-3" fill="#10B981" fontSize="9" fontWeight="bold" textAnchor="middle" fontFamily="system-ui, sans-serif" letterSpacing="0.05em">
-                  {rooms.balcony.code}
-                </text>
-                <text x="0" y="10" fill="#A7F3D0" fontSize="8.5" fontWeight="600" textAnchor="middle" fontFamily="system-ui, sans-serif">
-                  {rooms.balcony.area} m²
-                </text>
-              </g>
+              <RoomLabelTag
+                x={432}
+                y={416}
+                z={22}
+                proj={proj}
+                title={isEn ? 'Kitchen & Dining' : 'Bếp & Bàn ăn'}
+                area={rooms.diningKitchen.area}
+                showArea={isExplodedMode}
+                accent="#F59E0B"
+                selected={selectedRoom === 'diningKitchen'}
+                lightOn={lights.kitchen}
+              />
             </g>
 
-            {/* BIỂU TƯỢNG TƯƠNG TÁC THIẾT BỊ TRỰC TIẾP (CƯ DÂN CLICK THAO TÁC THẬT) */}
-            {canControl && (
-              <g className="pointer-events-auto">
-                {/* 1. Cụm Điều Hòa Trung Tâm Daikin (Phòng Khách) */}
-                <g 
-                  transform="translate(480, 115)" 
-                  className="cursor-pointer group" 
-                  onClick={onToggleAC}
-                >
-                  <circle cx="0" cy="0" r="14" fill={acPower ? '#0284C7' : '#334155'} stroke={acPower ? '#38BDF8' : '#64748B'} strokeWidth="1.8" className="transition-colors" />
-                  <text x="0" y="4" fill="#FFFFFF" fontSize="8.5" fontWeight="bold" textAnchor="middle" fontFamily="monospace">AC</text>
-                  
-                  {/* Nhãn trạng thái nhiệt độ */}
-                  <rect x="18" y="-10" width={acPower ? 42 : 32} height="20" fill="#0D1117" fillOpacity="0.9" stroke={acPower ? '#38BDF8' : '#64748B'} strokeWidth="1" />
-                  <text x={acPower ? 39 : 34} y="4" fill={acPower ? '#38BDF8' : '#94A3B8'} fontSize="8" fontWeight="bold" textAnchor="middle" fontFamily="monospace">
-                    {acPower ? `${acTemp}°C` : 'OFF'}
-                  </text>
+            {/* ------------------------------------------------------- */}
+            {/* [HÀNG NAM - 8] BAN CÔNG ĐÓN GIÓ (x=508, y=456, w=402, h=94) */}
+            {/* ------------------------------------------------------- */}
+            <g
+              onClick={() => setSelectedRoom('balcony')}
+              className="cursor-pointer transition-transform duration-300"
+              transform={isExplodedMode ? 'translate(28, 36)' : 'translate(0, 0)'}
+            >
+              <CutawayRoomShell3D
+                x={508}
+                y={456}
+                w={402}
+                h={94}
+                proj={proj}
+                floorFill={viewMode === '2D_BLUEPRINT' ? '#0B1F1D' : 'url(#teakDecking)'}
+                accent="#10B981"
+                selected={selectedRoom === 'balcony'}
+                isBalcony={true}
+              />
 
-                  {/* Luồng gió điều hòa Cyan */}
-                  {acPower && (
-                    <g className="opacity-90">
-                      <path d="M -16, -2 C -30, -5 -45, 0 -60, -2" fill="none" stroke="#38BDF8" strokeWidth="2" strokeDasharray="5 3" />
-                      <path d="M -16, 5 C -32, 2 -48, 8 -65, 5" fill="none" stroke="#38BDF8" strokeWidth="1.5" strokeDasharray="4 4" />
-                    </g>
-                  )}
-                </g>
+              {/* Rèm cửa & Hệ cửa kính trượt ngăn phòng với ban công (dựng cao 42px trong 3D!) */}
+              {proj.enabled ? (
+                <polygon
+                  points={pts([
+                    p3(512, 457, 0, proj),
+                    p3(906, 457, 0, proj),
+                    p3(906, 457, 42, proj),
+                    p3(512, 457, 42, proj),
+                  ])}
+                  fill={curtainsOpen ? '#7DD3FC' : '#C5A880'}
+                  fillOpacity={curtainsOpen ? 0.16 : 0.42}
+                  stroke={curtainsOpen ? '#7DD3FC' : '#E2C9A5'}
+                  strokeWidth={1.3}
+                />
+              ) : (
+                <line
+                  x1="512"
+                  y1="457"
+                  x2="906"
+                  y2="457"
+                  stroke={curtainsOpen ? '#C5A880' : '#64748B'}
+                  strokeWidth={curtainsOpen ? '3' : '6'}
+                  strokeDasharray={curtainsOpen ? '12 8' : 'none'}
+                />
+              )}
 
-                {/* 2. Chốt Khóa FaceID Cửa Chính (Sảnh Vào) */}
-                <g 
-                  transform="translate(55, 330)" 
-                  className="cursor-pointer group" 
-                  onClick={onToggleDoor}
-                >
-                  <circle 
-                    cx="0" 
-                    cy="0" 
-                    r="14" 
-                    fill={doorAjar ? '#D97706' : doorLocked ? '#059669' : '#DC2626'} 
-                    stroke="#FFFFFF" 
-                    strokeWidth="1.8" 
-                    className="transition-colors" 
+              {/* Bồn cây xanh 3D & Bàn trà ngoài trời 3D */}
+              <IsoBox3D x={520} y={474} w={68} h={56} z0={0} z1={14} proj={proj} topFill="#1E3528" sideSouthFill="#14241B" sideSideFill="#0F1C15" stroke="#10B981" />
+              <IsoBox3D x={526} y={480} w={56} h={44} z0={14} z1={30} proj={proj} topFill="#22C55E" sideSouthFill="#15803D" sideSideFill="#166534" stroke="#4ADE80" topOpacity={0.92} />
+
+              <IsoBox3D x={652} y={488} w={24} h={26} z0={0} z1={13} proj={proj} topFill="#57493F" sideSouthFill="#3E342D" sideSideFill="#2E2621" stroke="#8C7355" />
+              <IsoBox3D x={686} y={486} w={32} h={30} z0={0} z1={16} proj={proj} topFill="#222C3A" sideSouthFill="#141B24" sideSideFill="#0F141C" stroke="#C5A880" />
+              <IsoBox3D x={728} y={488} w={24} h={26} z0={0} z1={13} proj={proj} topFill="#57493F" sideSouthFill="#3E342D" sideSideFill="#2E2621" stroke="#8C7355" />
+
+              {/* Lan can kính cường lực 3D đứng dọc mép ngoài ban công (cao 28px trong suốt) */}
+              {proj.enabled ? (
+                <g>
+                  {/* Tấm kính mặt Nam */}
+                  <polygon
+                    points={pts([
+                      p3(508, 550, 0, proj),
+                      p3(910, 550, 0, proj),
+                      p3(910, 550, 28, proj),
+                      p3(508, 550, 28, proj),
+                    ])}
+                    fill="url(#balconyGlass3D)"
+                    stroke="#7DD3FC"
+                    strokeWidth={1.4}
                   />
-                  <text x="0" y="4" fill="#FFFFFF" fontSize="7" fontWeight="bold" textAnchor="middle">
-                    {doorAjar ? 'AJAR' : doorLocked ? 'LOCK' : 'OPEN'}
-                  </text>
+                  {/* Tấm kính mặt Đông */}
+                  <polygon
+                    points={pts([
+                      p3(910, 456, 0, proj),
+                      p3(910, 550, 0, proj),
+                      p3(910, 550, 28, proj),
+                      p3(910, 456, 28, proj),
+                    ])}
+                    fill="url(#balconyGlass3D)"
+                    stroke="#7DD3FC"
+                    strokeWidth={1.4}
+                  />
+                  {/* Tay vịn kim loại màu vàng champagne trên đỉnh kính */}
+                  <polyline
+                    points={pts([
+                      p3(508, 550, 28, proj),
+                      p3(910, 550, 28, proj),
+                      p3(910, 456, 28, proj),
+                    ])}
+                    fill="none"
+                    stroke="#E2C9A5"
+                    strokeWidth={2.2}
+                  />
                 </g>
+              ) : (
+                <g>
+                  <line x1="508" y1="549" x2="910" y2="549" stroke="#38BDF8" strokeWidth="4" />
+                  <line x1="909" y1="456" x2="909" y2="550" stroke="#38BDF8" strokeWidth="4" />
+                </g>
+              )}
 
-                {/* 3. Công Tắc Rèm Cửa Ban Công */}
-                <g 
-                  transform="translate(715, 460)" 
-                  className="cursor-pointer group" 
+              {lights.balcony && is3DView && (
+                <ellipse cx="702" cy="502" rx="125" ry="40" fill="url(#warmAmbientLight)" pointerEvents="none" />
+              )}
+
+              {isRoomDimVisible('balcony') && (
+                <g>
+                  <AnimatedDimH
+                    x1={508}
+                    x2={910}
+                    y={580}
+                    roomY1={456}
+                    roomY2={550}
+                    axisText={isEn ? 'Long' : 'Dài'}
+                    valueText={rooms.balcony.dimensions.split('x')[0].trim()}
+                  />
+                  <AnimatedDimV
+                    x={938}
+                    y1={456}
+                    y2={550}
+                    roomX1={508}
+                    roomX2={910}
+                    axisText={isEn ? 'Wide' : 'Rộng'}
+                    valueText={rooms.balcony.dimensions.split('x')[1]?.trim() || '1.25m'}
+                  />
+                </g>
+              )}
+
+              <RoomLabelTag
+                x={832}
+                y={506}
+                z={24}
+                proj={proj}
+                title={rooms.balcony.code}
+                area={rooms.balcony.area}
+                showArea={isExplodedMode}
+                accent="#10B981"
+                selected={selectedRoom === 'balcony'}
+                lightOn={lights.balcony}
+              />
+            </g>
+
+            {/* ======================================================= */}
+            {/* 9. NÚT BẬT/TẮT THIẾT BỊ NỔI TRONG KHÔNG GIAN 3D         */}
+            {/* ======================================================= */}
+            {canControl && (
+              <g>
+                <ArchitecturalDevicePin
+                  x={430}
+                  y={104}
+                  z={44}
+                  proj={proj}
+                  kind="AC"
+                  active={acPower}
+                  activeColor="#0284C7"
+                  label={acPower ? `${acTemp}°C` : 'OFF'}
+                  onClick={onToggleAC}
+                />
+                <ArchitecturalDevicePin
+                  x={55}
+                  y={326}
+                  z={32}
+                  proj={proj}
+                  kind="LOCK"
+                  active={doorLocked && !doorAjar}
+                  activeColor={doorAjar ? '#D97706' : doorLocked ? '#10B981' : '#F43F5E'}
+                  onClick={onToggleDoor}
+                />
+                <ArchitecturalDevicePin
+                  x={702}
+                  y={457}
+                  z={38}
+                  proj={proj}
+                  kind="CURTAIN"
+                  active={curtainsOpen}
+                  activeColor="#C5A880"
                   onClick={onToggleCurtains}
-                >
-                  <circle cx="0" cy="0" r="13" fill={curtainsOpen ? '#D97706' : '#334155'} stroke="#FFFFFF" strokeWidth="1.8" className="transition-colors" />
-                  <text x="0" y="4" fill="#FFFFFF" fontSize="7.5" fontWeight="bold" textAnchor="middle">{isEn ? 'CURTAIN' : 'RÈM'}</text>
-                </g>
-
-                {/* 4. Bóng Đèn Chiếu Sáng Từng Phòng (Click Bật / Tắt Ngay) */}
-                {/* Đèn Phòng Khách */}
-                <g 
-                  transform="translate(340, 225)" 
-                  className="cursor-pointer" 
+                />
+                <ArchitecturalDevicePin
+                  x={338}
+                  y={202}
+                  z={30}
+                  proj={proj}
+                  kind="LIGHT"
+                  active={lights.livingRoom}
+                  activeColor="#C5A880"
                   onClick={() => onToggleLight?.('livingRoom')}
-                >
-                  <circle cx="0" cy="0" r="11" fill={lights.livingRoom ? '#C5A880' : '#1E293B'} stroke={lights.livingRoom ? '#FFE8B0' : '#475569'} strokeWidth="1.5" />
-                  <text x="0" y="3.5" fill={lights.livingRoom ? '#0D1117' : '#94A3B8'} fontSize="8" fontWeight="bold" textAnchor="middle">💡</text>
-                </g>
-
-                {/* Đèn PN Master */}
-                <g 
-                  transform={`translate(${hasMasterBath ? 645 : 710}, ${hasSecondaryZone ? 190 : 240})`} 
-                  className="cursor-pointer" 
+                />
+                <ArchitecturalDevicePin
+                  x={hasMasterBath ? 637 : 693}
+                  y={172}
+                  z={30}
+                  proj={proj}
+                  kind="LIGHT"
+                  active={lights.bedroomMaster}
+                  activeColor="#A78BFA"
                   onClick={() => onToggleLight?.('bedroomMaster')}
-                >
-                  <circle cx="0" cy="0" r="11" fill={lights.bedroomMaster ? '#818CF8' : '#1E293B'} stroke={lights.bedroomMaster ? '#C7D2FE' : '#475569'} strokeWidth="1.5" />
-                  <text x="0" y="3.5" fill={lights.bedroomMaster ? '#0D1117' : '#94A3B8'} fontSize="8" fontWeight="bold" textAnchor="middle">💡</text>
-                </g>
-
-                {/* Đèn Không Gian Phụ (Góc đa năng 1PN+ / PN 2 / PN 2&3 / Sảnh thông tầng) */}
+                />
                 {hasSecondaryZone && (
-                  <g 
-                    transform={`translate(${hasMasterBath ? 645 : 710}, 365)`} 
-                    className="cursor-pointer" 
+                  <ArchitecturalDevicePin
+                    x={702}
+                    y={360}
+                    z={28}
+                    proj={proj}
+                    kind="LIGHT"
+                    active={secondaryZoneMeta.lightOn}
+                    activeColor="#38BDF8"
                     onClick={() => onToggleLight?.(secondaryZoneMeta.lightKey)}
-                  >
-                    <circle cx="0" cy="0" r="10" fill={secondaryZoneMeta.lightOn ? '#38BDF8' : '#1E293B'} stroke={secondaryZoneMeta.lightOn ? '#BAE6FD' : '#475569'} strokeWidth="1.5" />
-                    <text x="0" y="3.5" fill={secondaryZoneMeta.lightOn ? '#0D1117' : '#94A3B8'} fontSize="7.5" fontWeight="bold" textAnchor="middle">💡</text>
-                  </g>
+                  />
                 )}
-
-                {/* Đèn Bếp */}
-                <g 
-                  transform="translate(300, 420)" 
-                  className="cursor-pointer" 
+                <ArchitecturalDevicePin
+                  x={324}
+                  y={420}
+                  z={28}
+                  proj={proj}
+                  kind="LIGHT"
+                  active={lights.kitchen}
+                  activeColor="#F59E0B"
                   onClick={() => onToggleLight?.('kitchen')}
-                >
-                  <circle cx="0" cy="0" r="10" fill={lights.kitchen ? '#F59E0B' : '#1E293B'} stroke={lights.kitchen ? '#FDE68A' : '#475569'} strokeWidth="1.5" />
-                  <text x="0" y="3.5" fill={lights.kitchen ? '#0D1117' : '#94A3B8'} fontSize="7.5" fontWeight="bold" textAnchor="middle">💡</text>
-                </g>
-
-                {/* Đèn Ban Công */}
-                <g 
-                  transform="translate(620, 505)" 
-                  className="cursor-pointer" 
+                />
+                <ArchitecturalDevicePin
+                  x={612}
+                  y={502}
+                  z={26}
+                  proj={proj}
+                  kind="LIGHT"
+                  active={lights.balcony}
+                  activeColor="#10B981"
                   onClick={() => onToggleLight?.('balcony')}
-                >
-                  <circle cx="0" cy="0" r="10" fill={lights.balcony ? '#10B981' : '#1E293B'} stroke={lights.balcony ? '#A7F3D0' : '#475569'} strokeWidth="1.5" />
-                  <text x="0" y="3.5" fill={lights.balcony ? '#0D1117' : '#94A3B8'} fontSize="7.5" fontWeight="bold" textAnchor="middle">💡</text>
-                </g>
+                />
               </g>
             )}
           </svg>
         </div>
 
-        {/* HUD Góc Trên Bên Trái (Co giãn linh hoạt, không cản trở thao tác chạm trên mobile) */}
-        <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 bg-[#0D1117]/95 border border-[#222B35] px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-[9px] sm:text-[10px] space-y-0.5 sm:space-y-1 backdrop-blur-md rounded-none shadow-xl max-w-[calc(100%-6rem)] pointer-events-none">
+        {/* HUD Góc Trên Bên Trái */}
+        <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 bg-[#0E131B]/88 border border-[#C5A880]/35 px-3 py-2 text-[10.5px] space-y-0.5 backdrop-blur-xl rounded-none shadow-xl max-w-[calc(100%-7rem)] pointer-events-none">
           <div className="text-white font-bold flex items-center gap-1.5 truncate">
-            <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400 shrink-0"></span>
-            <span className="truncate">{t('Căn Hộ', 'Apartment')} {apartmentCode} ({clearArea} m² • {apartmentType})</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+            <span className="truncate font-serif tracking-wide">
+              {t('Căn hộ', 'Home')} {apartmentCode}
+            </span>
+            {isExplodedMode && <span className="text-[#C5A880] font-mono">• {clearArea} m²</span>}
           </div>
-          <div className="text-gray-300 font-mono truncate">
-            {t('Chế độ:', 'Mode:')} <strong className="text-[#C5A880]">{getModeLabel(viewMode)}</strong>
+          <div className="text-gray-300 text-[10px] truncate">
+            {t(apartmentType)} •{' '}
+            <span className="text-[#E2C9A5]">
+              {viewMode === '3D_BLOCKS'
+                ? t('Góc nhìn tổ ấm 3D', '3D Home View')
+                : viewMode === '2D_BLUEPRINT'
+                ? t('Sơ đồ các phòng', 'Room Layout')
+                : t('Đo kích thước từng phòng', 'Room Measurements')}
+            </span>
           </div>
         </div>
 
-        {/* Gợi ý tương tác cư dân */}
-        <div className="absolute bottom-2.5 right-2.5 sm:bottom-3 sm:right-3 bg-[#1C2533]/90 border border-[#C5A880]/60 px-2.5 py-1 text-[9px] sm:text-[10px] text-[#C5A880] font-mono rounded-none backdrop-blur-md pointer-events-none">
-          {viewMode === '3D_EXPLODED' 
-            ? t('✨ Chạm vào phòng để xem kích thước Dài × Rộng', '✨ Tap a room to view length × width dimensions') 
-            : t('💡 Chạm vào phòng hoặc thiết bị (💡 Điều Hòa 🔒) để thao tác', '💡 Tap a room or device (💡 AC 🔒) to interact')}
+        {/* Hướng gió ban công góc trên phải */}
+        <div className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 bg-[#0E131B]/85 border border-[#263244] px-2.5 py-1.5 text-[10px] text-gray-300 backdrop-blur-xl rounded-none flex items-center gap-1.5 pointer-events-none">
+          <Compass className="w-3.5 h-3.5 text-[#C5A880]" />
+          <span>{isEn ? 'Southeast breeze' : 'Gió Đông Nam'}</span>
+        </div>
+
+        {/* Gợi ý thao tác góc dưới */}
+        <div className="absolute bottom-2.5 right-2.5 sm:bottom-3 sm:right-3 bg-[#0E131B]/85 border border-[#C5A880]/35 px-2.5 py-1 text-[10px] text-[#E2C9A5] rounded-none backdrop-blur-xl pointer-events-none">
+          {isExplodedMode
+            ? t('Chạm vào phòng bất kỳ để xem số đo chiều rộng & chiều sâu', 'Tap any room to see its width & depth')
+            : viewMode === '2D_BLUEPRINT'
+            ? t('Chạm vào từng phòng để xem tiện nghi hoặc bật tắt thiết bị', 'Tap a room to view features or toggle devices')
+            : t('Kéo nhẹ để xoay khối nhà 3D • Chạm vào phòng để bật đèn, mở rèm', 'Drag gently to orbit 3D rooms • Tap to control lights & blinds')}
         </div>
       </div>
 
-      {/* ------------------------------------------------------------- */}
-      {/* 3. BẢNG THÔNG TIN PHÒNG & THIẾT BỊ CĂN HỘ                     */}
-      {/* ------------------------------------------------------------- */}
+      {/* ============================================================= */}
+      {/* 4. THÔNG TIN PHÒNG & ĐIỀU KHIỂN TRỰC TIẾP                      */}
+      {/* ============================================================= */}
       {activeRoom && (
-        <div className="p-3 sm:p-4 bg-[#0D1117] border-t border-[#222B35] flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-          {/* Thông Tin Không Gian Căn Hộ */}
-          <div className="space-y-1 min-w-0">
-            <div className="text-[10.5px] uppercase tracking-wider text-gray-400 font-mono flex items-center gap-2 flex-wrap">
-              <span>{t('Không Gian Đang Chọn:', 'Selected Space:')}</span>
-              <span className="text-[#C5A880] font-bold font-mono px-2 py-0.5 bg-[#1C2533] border border-[#2D3748] rounded-none">
-                {activeRoom.code}
-              </span>
-              <span className="text-white font-bold text-sm ml-1 truncate">{activeRoom.name}</span>
-            </div>
-            <div className="text-xs text-gray-300">
-              {t('Diện tích sử dụng:', 'Usable Area:')} <strong className="text-[#C5A880]">{activeRoom.area} m²</strong> • {t('Kích thước thực tế:', 'Dimensions:')} <strong>{activeRoom.dimensions}</strong>
-            </div>
-            <div className="text-xs text-gray-400 break-words">
-              {activeRoom.description}
-            </div>
-          </div>
-
-          {/* Quyền Thao Tác: CHỈ XUẤT HIỆN KHI ĐĂNG NHẬP VÀO TRANG QUẢN LÝ CĂN HỘ CỦA MÌNH */}
-          {canControl ? (
-            <div className="flex flex-wrap items-center gap-2.5 flex-shrink-0">
-              {/* 1. Điều khiển Đèn theo từng phòng */}
-              {(selectedRoom === 'living' || selectedRoom === 'masterBed' || selectedRoom === 'secondBed' || selectedRoom === 'diningKitchen' || selectedRoom === 'balcony') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (selectedRoom === 'living') onToggleLight?.('livingRoom');
-                    else if (selectedRoom === 'masterBed') onToggleLight?.('bedroomMaster');
-                    else if (selectedRoom === 'secondBed') onToggleLight?.(secondaryZoneMeta.lightKey);
-                    else if (selectedRoom === 'diningKitchen') onToggleLight?.('kitchen');
-                    else if (selectedRoom === 'balcony') onToggleLight?.('balcony');
-                  }}
-                  className={`h-9 px-3.5 text-xs font-bold uppercase tracking-wider transition-all rounded-none flex items-center gap-2 shadow-sm ${
-                    (selectedRoom === 'living' && lights.livingRoom) ||
-                    (selectedRoom === 'masterBed' && lights.bedroomMaster) ||
-                    (selectedRoom === 'secondBed' && secondaryZoneMeta.lightOn) ||
-                    (selectedRoom === 'diningKitchen' && lights.kitchen) ||
-                    (selectedRoom === 'balcony' && lights.balcony)
-                      ? 'bg-[#C5A880] text-[#0D1117] hover:bg-[#D6BC96]'
-                      : 'bg-[#161B22] text-gray-300 border border-[#2B3544] hover:border-[#C5A880] hover:text-white'
-                  }`}
-                >
-                  <Zap className="w-3.5 h-3.5 fill-current" />
-                  <span>
-                    {selectedRoom === 'living'
-                      ? (lights.livingRoom ? t('Tắt Đèn Phòng Khách', 'Turn Off Living Light') : t('Bật Đèn Phòng Khách', 'Turn On Living Light'))
-                      : selectedRoom === 'masterBed'
-                      ? (lights.bedroomMaster ? t('Tắt Đèn Phòng Ngủ', 'Turn Off Bedroom Light') : t('Bật Đèn Phòng Ngủ', 'Turn On Bedroom Light'))
-                      : selectedRoom === 'secondBed'
-                      ? (secondaryZoneMeta.lightOn ? t(`Tắt Đèn ${secondaryZoneMeta.shortTitle}`, 'Turn Off Zone Light') : t(`Bật Đèn ${secondaryZoneMeta.shortTitle}`, 'Turn On Zone Light'))
-                      : selectedRoom === 'diningKitchen'
-                      ? (lights.kitchen ? t('Tắt Đèn Bếp Ăn', 'Turn Off Kitchen Light') : t('Bật Đèn Bếp Ăn', 'Turn On Kitchen Light'))
-                      : (lights.balcony ? t('Tắt Đèn Ban Công', 'Turn Off Balcony Light') : t('Bật Đèn Ban Công', 'Turn On Balcony Light'))}
-                  </span>
-                </button>
-              )}
-
-              {/* 2. Điều khiển Điều Hòa khi chọn Phòng Khách */}
-              {selectedRoom === 'living' && onToggleAC && (
-                <div className={`h-9 inline-flex items-stretch rounded-none border transition-all shadow-sm overflow-hidden ${
-                  acPower
-                    ? 'bg-[#0E1724] border-sky-500/40'
-                    : 'bg-[#161B22] border-[#2B3544]'
-                }`}>
-                  <button
-                    type="button"
-                    onClick={onToggleAC}
-                    className={`h-full px-3 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors ${
-                      acPower
-                        ? 'bg-sky-500 hover:bg-sky-400 text-white'
-                        : 'text-gray-300 hover:text-white hover:bg-white/5'
-                    }`}
-                    title={acPower ? t('Bấm để tắt điều hòa', 'Turn off AC') : t('Bấm để bật điều hòa', 'Turn on AC')}
-                  >
-                    <Wind className={`w-3.5 h-3.5 ${acPower ? 'animate-pulse' : 'text-gray-400'}`} />
-                    <span>{acPower ? t('Điều Hòa: Bật', 'AC: On') : t('Bật Điều Hòa', 'Turn On AC')}</span>
-                  </button>
-
-                  {acPower && onChangeTemp && (
-                    <div className="h-full flex items-center px-2 gap-1.5 border-l border-sky-500/40 bg-[#0A131F]">
-                      <button
-                        type="button"
-                        onClick={() => onChangeTemp(-1)}
-                        className="w-5 h-5 rounded-none bg-[#162334] hover:bg-sky-500 hover:text-white text-sky-300 border border-sky-500/30 flex items-center justify-center text-xs font-bold transition-all active:scale-95"
-                        title={t('Giảm 1°C', 'Decrease 1°C')}
-                      >
-                        -
-                      </button>
-                      <span className="font-mono text-xs font-extrabold text-sky-400 px-1 min-w-[34px] text-center tracking-tight">
-                        {acTemp}°C
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onChangeTemp(1)}
-                        className="w-5 h-5 rounded-none bg-[#162334] hover:bg-sky-500 hover:text-white text-sky-300 border border-sky-500/30 flex items-center justify-center text-xs font-bold transition-all active:scale-95"
-                        title={t('Tăng 1°C', 'Increase 1°C')}
-                      >
-                        +
-                      </button>
-                    </div>
-                  )}
+        <div className="p-3.5 sm:p-4 bg-[#0E131B] border-t border-[#1E293B] flex flex-col gap-3.5">
+          {/* Bảng thông số đo đạc — CHỈ HIỆN KHI Ở CHẾ ĐỘ TÁCH PHÒNG & ĐO ĐẠC */}
+          {isExplodedMode && (() => {
+            const parts = activeRoom.dimensions.split('x').map((s) => s.trim());
+            const widthStr = parts[0] || '—';
+            const depthStr = parts[1] || '—';
+            const ratioPct = Math.min(100, Math.round((activeRoom.area / Math.max(clearArea, 1)) * 100));
+            return (
+              <div className="p-3 bg-[#141B24] border border-[#C5A880]/40 rounded-none grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="px-2.5 py-1.5 bg-[#0A0E14] border border-[#1E293B]">
+                  <div className="text-[10px] text-gray-400">{selectedRoom === 'balcony' ? t('Chiều dài ban công', 'Balcony length') : t('Chiều ngang phòng', 'Room width')}</div>
+                  <div className="text-sm font-bold text-[#E2C9A5] font-mono mt-0.5">{widthStr}</div>
                 </div>
-              )}
+                <div className="px-2.5 py-1.5 bg-[#0A0E14] border border-[#1E293B]">
+                  <div className="text-[10px] text-gray-400">{selectedRoom === 'balcony' ? t('Độ rộng lối đứng', 'Balcony depth') : t('Chiều sâu phòng', 'Room depth')}</div>
+                  <div className="text-sm font-bold text-[#E2C9A5] font-mono mt-0.5">{depthStr}</div>
+                </div>
+                <div className="px-2.5 py-1.5 bg-[#0A0E14] border border-[#1E293B]">
+                  <div className="text-[10px] text-gray-400">{t('Diện tích sử dụng', 'Usable floor space')}</div>
+                  <div className="text-sm font-bold text-white font-mono mt-0.5">{activeRoom.area} m²</div>
+                </div>
+                <div className="px-2.5 py-1.5 bg-[#0A0E14] border border-[#1E293B]">
+                  <div className="text-[10px] text-gray-400">{t('Tỉ lệ trong căn hộ', 'Share of home')}</div>
+                  <div className="text-sm font-bold text-emerald-400 font-mono mt-0.5">~{ratioPct}% ({clearArea} m²)</div>
+                </div>
+              </div>
+            );
+          })()}
 
-              {/* 3. Điều khiển Rèm khi chọn Ban Công */}
-              {selectedRoom === 'balcony' && (
-                <button
-                  type="button"
-                  onClick={onToggleCurtains}
-                  className={`h-9 px-3.5 text-xs font-bold uppercase tracking-wider transition-all rounded-none flex items-center gap-2 shadow-sm ${
-                    curtainsOpen
-                      ? 'bg-[#C5A880] text-[#0D1117] hover:bg-[#D6BC96]'
-                      : 'bg-[#161B22] text-gray-300 border border-[#2B3544] hover:border-[#C5A880] hover:text-white'
-                  }`}
-                >
-                  <Sun className="w-3.5 h-3.5" />
-                  <span>{curtainsOpen ? t('Đóng Rèm Ban Công', 'Close Balcony Blinds') : t('Mở Rèm Ban Công', 'Open Balcony Blinds')}</span>
-                </button>
-              )}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[10.5px] font-semibold px-2 py-0.5 bg-[#141B24] border border-[#C5A880]/50 text-[#E2C9A5] rounded-none">
+                  {activeRoom.code}
+                </span>
+                <h4 className="text-white font-serif font-bold text-sm sm:text-base truncate">
+                  {activeRoom.name}
+                </h4>
+                {activeRoom.temperature != null && (
+                  <span className="inline-flex items-center gap-1 text-xs text-sky-300 bg-[#141B24] px-2 py-0.5 border border-[#1E293B]">
+                    <Thermometer className="w-3.5 h-3.5" /> {activeRoom.temperature}°C
+                  </span>
+                )}
+                {activeRoom.humidity != null && (
+                  <span className="inline-flex items-center gap-1 text-xs text-emerald-300 bg-[#141B24] px-2 py-0.5 border border-[#1E293B]">
+                    <Droplets className="w-3.5 h-3.5" /> {t('Độ ẩm', 'Humidity')} {activeRoom.humidity}%
+                  </span>
+                )}
+              </div>
 
-              {/* 4. Điều khiển Khóa & Cảm Biến Cửa khi chọn Sảnh */}
-              {selectedRoom === 'foyer' && (
-                <div className="flex items-center gap-2">
+              <p className="text-xs text-gray-300 leading-relaxed">
+                {activeRoom.description}
+              </p>
+            </div>
+
+            {canControl ? (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {(selectedRoom === 'living' || selectedRoom === 'masterBed' || selectedRoom === 'secondBed' || selectedRoom === 'diningKitchen' || selectedRoom === 'balcony') && (
                   <button
                     type="button"
-                    onClick={onToggleDoor}
-                    className={`h-9 px-3.5 text-xs font-bold uppercase tracking-wider transition-all rounded-none flex items-center gap-2 shadow-sm ${
-                      doorLocked 
-                        ? 'bg-emerald-600 text-white hover:bg-emerald-500 border border-emerald-500/40' 
-                        : 'bg-rose-600 text-white hover:bg-rose-500 border border-rose-500/40'
+                    onClick={() => {
+                      if (selectedRoom === 'living') onToggleLight?.('livingRoom');
+                      else if (selectedRoom === 'masterBed') onToggleLight?.('bedroomMaster');
+                      else if (selectedRoom === 'secondBed') onToggleLight?.(secondaryZoneMeta.lightKey);
+                      else if (selectedRoom === 'diningKitchen') onToggleLight?.('kitchen');
+                      else if (selectedRoom === 'balcony') onToggleLight?.('balcony');
+                    }}
+                    className={`h-10 sm:h-9 px-3.5 text-xs font-bold uppercase tracking-wider transition-all rounded-none flex items-center gap-2 ${
+                      (selectedRoom === 'living' && lights.livingRoom) ||
+                      (selectedRoom === 'masterBed' && lights.bedroomMaster) ||
+                      (selectedRoom === 'secondBed' && secondaryZoneMeta.lightOn) ||
+                      (selectedRoom === 'diningKitchen' && lights.kitchen) ||
+                      (selectedRoom === 'balcony' && lights.balcony)
+                        ? 'bg-[#C5A880] text-[#0A0E14] hover:bg-[#E2C9A5]'
+                        : 'bg-[#141B24] text-gray-300 border border-[#2B3544] hover:border-[#C5A880] hover:text-white'
                     }`}
                   >
-                    <Lock className="w-3.5 h-3.5" />
-                    <span>{doorLocked ? t('Đang Khóa Chốt (Bấm Mở)', 'Locked (Click to Unlock)') : t('Đang Mở (Bấm Khóa)', 'Unlocked (Click to Lock)')}</span>
+                    <Zap className="w-3.5 h-3.5 fill-current" />
+                    <span>
+                      {selectedRoom === 'living'
+                        ? (lights.livingRoom ? t('Tắt Đèn Phòng Khách', 'Turn Off Living Light') : t('Bật Đèn Phòng Khách', 'Turn On Living Light'))
+                        : selectedRoom === 'masterBed'
+                        ? (lights.bedroomMaster ? t('Tắt Đèn Phòng Ngủ', 'Turn Off Bedroom Light') : t('Bật Đèn Phòng Ngủ', 'Turn On Bedroom Light'))
+                        : selectedRoom === 'secondBed'
+                        ? (secondaryZoneMeta.lightOn ? t(`Tắt Đèn ${secondaryZoneMeta.shortTitle}`, 'Turn Off Zone Light') : t(`Bật Đèn ${secondaryZoneMeta.shortTitle}`, 'Turn On Zone Light'))
+                        : selectedRoom === 'diningKitchen'
+                        ? (lights.kitchen ? t('Tắt Đèn Bếp & Ăn', 'Turn Off Kitchen Light') : t('Bật Đèn Bếp & Ăn', 'Turn On Kitchen Light'))
+                        : (lights.balcony ? t('Tắt Đèn Ban Công', 'Turn Off Balcony Light') : t('Bật Đèn Ban Công', 'Turn On Balcony Light'))}
+                    </span>
                   </button>
+                )}
 
-                  {onToggleDoorAjar && (
+                {selectedRoom === 'living' && onToggleAC && (
+                  <div
+                    className={`h-10 sm:h-9 inline-flex items-stretch rounded-none border transition-all overflow-hidden ${
+                      acPower ? 'bg-[#0E1724] border-sky-500/50' : 'bg-[#141B24] border-[#2B3544]'
+                    }`}
+                  >
                     <button
                       type="button"
-                      onClick={onToggleDoorAjar}
-                      className={`h-9 px-3 text-xs font-bold uppercase tracking-wider transition-all rounded-none flex items-center gap-1.5 border shadow-sm ${
-                        doorAjar
-                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 hover:bg-amber-500/30'
-                          : 'bg-[#161B22] text-gray-300 border-[#2B3544] hover:border-gray-500 hover:text-white'
+                      onClick={onToggleAC}
+                      className={`h-full px-3 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors ${
+                        acPower ? 'bg-sky-600 hover:bg-sky-500 text-white' : 'text-gray-300 hover:text-white'
                       }`}
-                      title={t('Mô phỏng đóng hoặc hé mở cánh cửa vật lý', 'Simulate opening or closing physical door')}
                     >
-                      <DoorOpen className="w-3.5 h-3.5" />
-                      <span>{doorAjar ? t('Cánh: Đang Hé Mở', 'Door: Ajar') : t('Cánh: Đóng Khít', 'Door: Closed')}</span>
+                      <Wind className="w-3.5 h-3.5" />
+                      <span>{acPower ? t('Điều Hòa: Bật', 'AC: On') : t('Bật Điều Hòa', 'Turn On AC')}</span>
                     </button>
-                  )}
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="text-[11px] text-gray-400 italic bg-[#121820] px-3.5 py-2 border border-[#222B35] rounded-none flex items-center gap-2 flex-shrink-0">
-              <Info className="w-3.5 h-3.5 text-[#C5A880]" />
-              <span>{t('Chế độ xem sơ đồ. Đăng nhập trang quản lý để điều khiển căn hộ.', 'Blueprint view mode. Log in to resident portal to control devices.')}</span>
-            </div>
-          )}
+
+                    {acPower && onChangeTemp && (
+                      <div className="h-full flex items-center px-2 gap-1.5 border-l border-sky-500/40 bg-[#0A0E14]">
+                        <button
+                          type="button"
+                          onClick={() => onChangeTemp(-1)}
+                          className="w-6 h-6 rounded-none bg-[#141B24] hover:bg-sky-600 hover:text-white text-sky-300 border border-sky-500/30 flex items-center justify-center text-xs font-bold"
+                        >
+                          -
+                        </button>
+                        <span className="font-mono text-xs font-bold text-sky-400 px-1 min-w-[36px] text-center">
+                          {acTemp}°C
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onChangeTemp(1)}
+                          className="w-6 h-6 rounded-none bg-[#141B24] hover:bg-sky-600 hover:text-white text-sky-300 border border-sky-500/30 flex items-center justify-center text-xs font-bold"
+                        >
+                          +
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {selectedRoom === 'balcony' && (
+                  <button
+                    type="button"
+                    onClick={onToggleCurtains}
+                    className={`h-10 sm:h-9 px-3.5 text-xs font-bold uppercase tracking-wider transition-all rounded-none flex items-center gap-2 ${
+                      curtainsOpen
+                        ? 'bg-[#C5A880] text-[#0A0E14] hover:bg-[#E2C9A5]'
+                        : 'bg-[#141B24] text-gray-300 border border-[#2B3544] hover:border-[#C5A880] hover:text-white'
+                    }`}
+                  >
+                    <Sun className="w-3.5 h-3.5" />
+                    <span>{curtainsOpen ? t('Đóng Rèm Ban Công', 'Close Balcony Blinds') : t('Mở Rèm Ban Công', 'Open Balcony Blinds')}</span>
+                  </button>
+                )}
+
+                {selectedRoom === 'foyer' && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={onToggleDoor}
+                      className={`h-10 sm:h-9 px-3.5 text-xs font-bold uppercase tracking-wider transition-all rounded-none flex items-center gap-2 ${
+                        doorLocked
+                          ? 'bg-emerald-600 text-white hover:bg-emerald-500 border border-emerald-500/40'
+                          : 'bg-rose-600 text-white hover:bg-rose-500 border border-rose-500/40'
+                      }`}
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>{doorLocked ? t('Đang Khóa (Mở)', 'Locked (Unlock)') : t('Đang Mở (Khóa)', 'Unlocked (Lock)')}</span>
+                    </button>
+
+                    {onToggleDoorAjar && (
+                      <button
+                        type="button"
+                        onClick={onToggleDoorAjar}
+                        className={`h-10 sm:h-9 px-3 text-xs font-bold uppercase tracking-wider transition-all rounded-none flex items-center gap-1.5 border ${
+                          doorAjar
+                            ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
+                            : 'bg-[#141B24] text-gray-300 border-[#2B3544] hover:text-white'
+                        }`}
+                      >
+                        <DoorOpen className="w-3.5 h-3.5" />
+                        <span>{doorAjar ? t('Cửa đang khép hờ', 'Door is ajar') : t('Cửa đã đóng kín', 'Door closed tight')}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="text-[11px] text-gray-300 bg-[#141B24] px-3.5 py-2 border border-[#222D3D] rounded-none flex items-center gap-2 shrink-0">
+                <Info className="w-3.5 h-3.5 text-[#C5A880]" />
+                <span>{t('Bạn đang xem mô hình không gian căn hộ.', 'Viewing home space layout.')}</span>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

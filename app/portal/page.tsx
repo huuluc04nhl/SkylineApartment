@@ -25,35 +25,46 @@ import { UserRole } from '@/lib/dataStore';
 // Shell & Nav
 import Topbar from '@/components/portal/Topbar';
 import Sidebar from '@/components/portal/Sidebar';
-import LoginModal from '@/components/landing/LoginModal';
+import dynamic from 'next/dynamic';
+
+// Tách mỗi module thành chunk riêng: chỉ tải tab đang mở thay vì toàn bộ portal (~460 kB)
+const TabLoading = () => (
+  <div className="p-8 text-xs font-mono text-[#C5A880] animate-pulse" role="status">Đang tải...</div>
+);
+const lazy = <P,>(load: () => Promise<{ default: React.ComponentType<P> }>) =>
+  dynamic(load, { ssr: false, loading: TabLoading });
+const lazyQuiet = <P,>(load: () => Promise<{ default: React.ComponentType<P> }>) =>
+  dynamic(load, { ssr: false });
+
+const LoginModal = lazyQuiet(() => import('@/components/landing/LoginModal'));
 
 // Admin Core Modules (Includes Tech Desk)
-import AdminDashboard from '@/components/portal/admin/AdminDashboard';
-import AdminBuildingApartmentManager from '@/components/portal/admin/AdminBuildingApartmentManager';
-import EkycApproval from '@/components/portal/admin/EkycApproval';
-import KanbanBoard from '@/components/portal/admin/KanbanBoard';
-import BillingStudio from '@/components/portal/admin/BillingStudio';
-import DeviceHealth from '@/components/portal/admin/DeviceHealth';
-import SmartParking from '@/components/portal/admin/SmartParking';
-import SurveysVoting from '@/components/portal/resident/SurveysVoting';
-import AdminVisitorControl from '@/components/portal/admin/AdminVisitorControl';
+const AdminDashboard = lazy(() => import('@/components/portal/admin/AdminDashboard'));
+const AdminBuildingApartmentManager = lazy(() => import('@/components/portal/admin/AdminBuildingApartmentManager'));
+const EkycApproval = lazy(() => import('@/components/portal/admin/EkycApproval'));
+const KanbanBoard = lazy(() => import('@/components/portal/admin/KanbanBoard'));
+const BillingStudio = lazy(() => import('@/components/portal/admin/BillingStudio'));
+const DeviceHealth = lazy(() => import('@/components/portal/admin/DeviceHealth'));
+const SmartParking = lazy(() => import('@/components/portal/admin/SmartParking'));
+const SurveysVoting = lazy(() => import('@/components/portal/resident/SurveysVoting'));
+const AdminVisitorControl = lazy(() => import('@/components/portal/admin/AdminVisitorControl'));
 
 // Resident Core Modules
-import ResidentHome from '@/components/portal/resident/ResidentHome';
-import ProfileEkyc from '@/components/portal/resident/ProfileEkyc';
-import SmartHomeHub from '@/components/portal/resident/SmartHomeHub';
-import SmartFacilityPass from '@/components/portal/resident/SmartFacilityPass';
-import TicketService from '@/components/portal/resident/TicketService';
-import FinanceBilling from '@/components/portal/resident/FinanceBilling';
-import FamilyMembers from '@/components/portal/resident/FamilyMembers';
-import VisitorQrModal from '@/components/portal/resident/VisitorQrModal';
-import AiConciergePage from '@/components/portal/resident/AiConciergePage';
-import ResidentServices from '@/components/portal/resident/ResidentServices';
-import ResidentHandbook from '@/components/portal/resident/ResidentHandbook';
-import ResidentAllServicesModal from '@/components/portal/resident/ResidentAllServicesModal';
+const ResidentHome = lazy(() => import('@/components/portal/resident/ResidentHome'));
+const ProfileEkyc = lazy(() => import('@/components/portal/resident/ProfileEkyc'));
+const SmartHomeHub = lazy(() => import('@/components/portal/resident/SmartHomeHub'));
+const SmartFacilityPass = lazy(() => import('@/components/portal/resident/SmartFacilityPass'));
+const TicketService = lazy(() => import('@/components/portal/resident/TicketService'));
+const FinanceBilling = lazy(() => import('@/components/portal/resident/FinanceBilling'));
+const FamilyMembers = lazy(() => import('@/components/portal/resident/FamilyMembers'));
+const VisitorQrModal = lazyQuiet(() => import('@/components/portal/resident/VisitorQrModal'));
+const AiConciergePage = lazy(() => import('@/components/portal/resident/AiConciergePage'));
+const ResidentServices = lazy(() => import('@/components/portal/resident/ResidentServices'));
+const ResidentHandbook = lazy(() => import('@/components/portal/resident/ResidentHandbook'));
+const ResidentAllServicesModal = lazyQuiet(() => import('@/components/portal/resident/ResidentAllServicesModal'));
 
 // Floating Luxury AI Concierge Widget
-import AiConciergeFloating from '@/components/portal/shared/AiConciergeFloating';
+const AiConciergeFloating = lazyQuiet(() => import('@/components/portal/shared/AiConciergeFloating'));
 
 function PortalContent() {
   const router = useRouter();

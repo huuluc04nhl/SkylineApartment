@@ -388,9 +388,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
   }, [facilityTimeSlots, bookingTimeSlot]);
 
   // Tra cứu trạng thái số chỗ khả dụng trong thời gian thực (Bilingual)
-  const currentSlotStatus = useMemo(() => {
-    return getFacilitySlotStatus(bookingFacilityId, bookingDate, bookingTimeSlot, aptCode, isEn);
-  }, [bookingFacilityId, bookingDate, bookingTimeSlot, aptCode, bookings, isEn]);
+  const currentSlotStatus = getFacilitySlotStatus(bookingFacilityId, bookingDate, bookingTimeSlot, aptCode, isEn);
 
   const currentLimitRule = FACILITY_LIMIT_RULES[bookingFacilityId] || {
     facilityId: bookingFacilityId,
@@ -770,7 +768,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
                     <div className="absolute inset-0 bg-gradient-to-t from-[#121820] via-[#121820]/30 to-transparent" />
 
                     {/* Badge Giờ Hoạt Động */}
-                    <div className="absolute top-3 left-3 bg-black/80 backdrop-blur-sm border border-[#222B35] px-2.5 py-1 text-[10px] text-white flex items-center gap-1.5 font-mono rounded-none">
+                    <div className="absolute top-3 left-3 bg-[#0A0E14]/80 backdrop-blur-sm border border-[#222B35] px-2.5 py-1 text-[10px] text-white flex items-center gap-1.5 font-mono rounded-none">
                       <Clock className="w-3 h-3 text-[#C5A880]" />
                       <span>{fac.hours}</span>
                     </div>

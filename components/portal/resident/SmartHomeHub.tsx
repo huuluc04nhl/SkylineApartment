@@ -124,10 +124,6 @@ const ROOM_ZONES: Record<ApartmentLayoutArchetype, { title: string; items: ZoneI
   ]
 };
 
-const ARCHETYPE_LABELS: Record<ApartmentLayoutArchetype, string> = {
-  STUDIO: 'Studio', '1PN': '1PN+', '2PN': '2PN', '3PN': '3PN', DUPLEX_PENTHOUSE: 'Duplex'
-};
-
 const SCENES: { id: SceneType; label: string; desc: string; Icon: typeof Sun; color: string }[] = [
   { id: 'WELCOME', label: 'Về Nhà', desc: 'Đèn bật, AC 24°C, mở rèm', Icon: Sun, color: 'text-amber-400' },
   { id: 'WORK_FOCUS', label: 'Làm Việc', desc: 'Sáng góc làm việc, AC 24°C', Icon: Cpu, color: 'text-sky-400' },
@@ -191,20 +187,21 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
   const aptType = liveApt?.type_label || aptUnit?.typeLabel || '1PN - 1WC';
   const towerCode = liveApt?.tower_code || aptUnit?.tower || 'BS-07';
   const floorNumber = liveApt?.floor_number ?? aptUnit?.floor;
-  const realArchetype = resolveApartmentArchetype(liveApt?.apt_type || aptType, aptArea, liveApt?.bedrooms ?? aptUnit?.bedrooms);
-  const [previewArchetype, setPreviewArchetype] = useState<ApartmentLayoutArchetype | null>(null);
-  const archetype = previewArchetype || realArchetype;
+  const archetype = resolveApartmentArchetype(liveApt?.apt_type || aptType, aptArea, liveApt?.bedrooms ?? aptUnit?.bedrooms);
   const residentName = currentUser.full_name || 'Cư Dân';
   const [testPin, setTestPin] = useState('');
 
   useEffect(() => {
     if (!aptCode) return;
     let alive = true;
+    const normalizedCode = aptCode.trim().toUpperCase();
     fetch('/api/apartments', { credentials: 'include' })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         const list: LiveApt[] & { apt_code?: string }[] = Array.isArray(data) ? data : data?.apartments || data?.data || [];
-        const found = (list as (LiveApt & { apt_code?: string })[]).find((a) => a.apt_code === aptCode);
+        const found = (list as (LiveApt & { apt_code?: string; code?: string })[]).find(
+          (a) => String(a.apt_code || a.code || '').trim().toUpperCase() === normalizedCode
+        );
         if (alive && found) setLiveApt(found);
       })
       .catch(() => {});
@@ -226,7 +223,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
 
   // App Navigation Segment Tab
   const [activeTab, setActiveTab] = useState<AppTab>('DEVICES');
-  const [is3dMode, setIs3dMode] = useState<boolean>(false);
+  const [is3dMode, setIs3dMode] = useState<boolean>(true);
 
   // Dữ liệu Thẻ & FaceID
   const [faceProfile, setFaceProfile] = useState<EnrolledFaceProfile | null>(null);
@@ -326,7 +323,9 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
     const nextLights = { ...lights, [roomKey]: nextVal };
     const updated = saveSmartHomeState(aptCode, { lights: nextLights });
     setSmartState(updated);
-    showToast(`💡 Đèn ${LIGHT_NAMES[roomKey]}: ${nextVal ? 'ĐÃ BẬT' : 'ĐÃ TẮT'}`);
+    showToast(isEn
+      ? `💡 ${t(LIGHT_NAMES[roomKey])}: ${nextVal ? 'ON' : 'OFF'}`
+      : `💡 Đèn ${LIGHT_NAMES[roomKey]}: ${nextVal ? 'ĐÃ BẬT' : 'ĐÃ TẮT'}`);
   };
 
   const handleToggleBedroomAC = () => {
@@ -470,15 +469,17 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
     setResidentCards(updated);
     const target = updated.find(c => c.cardUid === cardUid);
     showToast(target?.status === 'LOCKED' 
-      ? `🔒 Đã TẠM KHÓA thẻ NFC (${holderName})!` 
-      : `🔓 Đã KÍCH HOẠT lại thẻ NFC (${holderName}).`);
+      ? (isEn ? `🔒 Temporarily LOCKED NFC card (${holderName})!` : `🔒 Đã TẠM KHÓA thẻ NFC (${holderName})!`)
+      : (isEn ? `🔓 RE-ACTIVATED NFC card (${holderName}).` : `🔓 Đã KÍCH HOẠT lại thẻ NFC (${holderName}).`));
   };
 
   // Bật/tắt Intercom đàm thoại
   const handleToggleIntercom = () => {
     setIsIntercomActive(prev => {
       const next = !prev;
-      showToast(next ? '🎙️ Đã bật đàm thoại 2 chiều với chuông cửa.' : '🔇 Đã ngắt đàm thoại intercom.');
+      showToast(next
+        ? (isEn ? '🎙️ 2-way door intercom activated.' : '🎙️ Đã bật đàm thoại 2 chiều với chuông cửa.')
+        : (isEn ? '🔇 Door intercom muted.' : '🔇 Đã ngắt đàm thoại intercom.'));
       return next;
     });
   };
@@ -486,7 +487,9 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
   // Chụp ảnh snapshot
   const handleSnapshot = () => {
     setSnapshotCount(prev => prev + 1);
-    showToast(`📸 Đã lưu ảnh khách viếng thăm #${snapshotCount + 1} vào bộ nhớ an toàn.`);
+    showToast(isEn
+      ? `📸 Saved visitor snapshot #${snapshotCount + 1} securely.`
+      : `📸 Đã lưu ảnh khách viếng thăm #${snapshotCount + 1} vào bộ nhớ an toàn.`);
   };
 
   // Dịch kịch bản tự động hóa sang tiếng Anh khi isEn = true
@@ -717,35 +720,35 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
       {/* ============================================================= */}
       {activeTab === 'DEVICES' && (
         <div className="space-y-4">
-          {/* Nút Toggle Bật/Tắt Chế Độ 3D Xoay Lật (Thống nhất Button Style) */}
+          {/* Nút Toggle Bật/Tắt Mô Hình Không Gian Căn Hộ */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-[#121820] border border-[#222B35]">
             <div className="text-xs text-gray-300 flex items-center gap-2">
               <Layers className="w-4 h-4 text-[#C5A880] shrink-0" />
-              <span>{isEn ? 'Spatial Display Mode:' : 'Chế độ hiển thị không gian:'}</span>
+              <span>{isEn ? 'How you view your home:' : 'Cách xem căn hộ:'}</span>
             </div>
             <div className="grid grid-cols-2 gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setIs3dMode(false)}
-                className={`h-9 sm:h-8 px-3 text-xs font-bold transition-all flex items-center justify-center gap-1.5 active:scale-95 truncate ${
+                className={`h-9 sm:h-8 px-3 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 active:scale-95 truncate ${
                   !is3dMode 
-                    ? 'bg-[#C5A880] text-[#0D1117] shadow-sm' 
+                    ? 'bg-[#C5A880] text-[#0D1117] shadow-sm font-bold' 
                     : 'bg-[#161D26] hover:bg-[#1C2533] border border-[#2D3A4B] text-gray-300 hover:text-white'
                 }`}
               >
-                <span>{isEn ? 'Quick Cards' : 'Bảng Thẻ Nhanh'}</span>
+                <span>{isEn ? 'Room Switches' : 'Công tắc theo phòng'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setIs3dMode(true)}
-                className={`h-9 sm:h-8 px-3 text-xs font-bold transition-all flex items-center justify-center gap-1.5 active:scale-95 truncate ${
+                className={`h-9 sm:h-8 px-3 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 active:scale-95 truncate ${
                   is3dMode 
-                    ? 'bg-[#C5A880] text-[#0D1117] shadow-sm' 
+                    ? 'bg-[#C5A880] text-[#0D1117] shadow-sm font-bold' 
                     : 'bg-[#161D26] hover:bg-[#1C2533] border border-[#2D3A4B] text-gray-300 hover:text-white'
                 }`}
               >
                 <Maximize2 className="w-3.5 h-3.5 shrink-0" /> 
-                <span className="truncate">{isEn ? '3D Model' : 'Mô Hình 3D'}<span className="hidden sm:inline"> {isEn ? 'Rotate' : 'Xoay Lật'}</span></span>
+                <span className="truncate">{isEn ? '3D Home Model' : 'Mô hình căn hộ 3D'}</span>
               </button>
             </div>
           </div>
@@ -776,31 +779,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
             </div>
           )}
 
-          {/* Mô típ không gian: mặc định theo căn hộ thật, cho phép xem trước các loại căn khác */}
-          <div className="flex flex-wrap items-center gap-2 p-3 bg-[#121820] border border-[#222B35]">
-            <Building className="w-4 h-4 text-[#C5A880] shrink-0" />
-            <span className="text-xs text-gray-300 mr-1">{isEn ? 'Layout profile:' : 'Mô típ không gian:'}</span>
-            {(Object.keys(ARCHETYPE_LABELS) as ApartmentLayoutArchetype[]).map((a) => (
-              <button
-                key={a}
-                type="button"
-                onClick={() => setPreviewArchetype(a === realArchetype ? null : a)}
-                aria-pressed={archetype === a}
-                className={`h-10 sm:h-8 px-3 text-xs font-bold rounded-none border transition-all ${
-                  archetype === a
-                    ? 'bg-[#C5A880] text-[#0D1117] border-[#C5A880]'
-                    : 'bg-[#161D26] border-[#2D3A4B] text-gray-300 hover:text-white'
-                }`}
-              >
-                {ARCHETYPE_LABELS[a]}{a === realArchetype ? (isEn ? ' (yours)' : ' (căn của bạn)') : ''}
-              </button>
-            ))}
-            {previewArchetype && (
-              <span className="text-[10px] text-amber-400 font-mono">{isEn ? 'Preview only' : 'Đang xem trước'}</span>
-            )}
-          </div>
-
-          {/* Bảng điều khiển theo phòng, thay đổi theo loại căn hộ */}
+          {/* Bảng điều khiển theo phòng, tương ứng đúng căn hộ cư dân đứng tên */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {ROOM_ZONES[archetype].map((zone, zi) => (
               <div key={zone.title} className="p-4 bg-[#121820] border border-[#222B35] space-y-3.5">
@@ -892,13 +871,13 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
 
                 {/* Viewport Camera Góc Rộng Giả Lập */}
                 <div className="relative aspect-video bg-gradient-to-br from-[#121A24] via-[#0E151E] to-[#0A0E14] border border-[#2A374A] flex flex-col items-center justify-center overflow-hidden">
-                  <div className="absolute top-2.5 left-2.5 px-2 py-0.5 bg-black/70 text-[9px] font-mono text-emerald-400 border border-emerald-500/40">
-                    LIVE • SẢNH TẦNG {floorNumber ?? ''} CHUNG CƯ {towerCode}
+                  <div className="absolute top-2.5 left-2.5 px-2 py-0.5 bg-[#0A0E14]/70 text-[9px] font-mono text-emerald-400 border border-emerald-500/40">
+                    {isEn ? `LIVE • FLOOR ${floorNumber ?? ''} TOWER ${towerCode}` : `LIVE • SẢNH TẦNG ${floorNumber ?? ''} CHUNG CƯ ${towerCode}`}
                   </div>
 
                   {isMotionAlertActive && (
                     <div className="absolute top-2.5 right-2.5 px-2 py-0.5 bg-red-950/80 text-[9px] font-mono text-red-300 border border-red-500 animate-pulse">
-                      PHÁT HIỆN CHUYỂN ĐỘNG
+                      {isEn ? 'MOTION DETECTED' : 'PHÁT HIỆN CHUYỂN ĐỘNG'}
                     </div>
                   )}
 
@@ -908,7 +887,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
                       <Video className="w-7 h-7 text-[#C5A880]" />
                     </div>
                     <span className="text-[11px] font-mono text-gray-300">
-                      {isIntercomActive ? '🎙️ Đang đàm thoại 2 chiều...' : 'Khu vực cửa chính an toàn'}
+                      {isIntercomActive ? t('🎙️ Đang đàm thoại 2 chiều...', '🎙️ 2-way intercom active...') : t('Khu vực cửa chính an toàn', 'Main door area secure')}
                     </span>
                   </div>
 
@@ -947,7 +926,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
                     <span>{isEn ? 'Skyline Smart FaceID Lock v4.2' : 'Khóa Thông Minh Skyline FaceID v4.2'}</span>
                   </div>
                   <div className="text-[11px] text-gray-400 font-mono">
-                    Pin khóa: <span className="text-emerald-400 font-bold">{doorBatteryLevel}%</span> • Tín hiệu: Sóng mạnh
+                    {isEn ? 'Battery:' : 'Pin khóa:'} <span className="text-emerald-400 font-bold">{doorBatteryLevel}%</span> • {isEn ? 'Signal: Strong' : 'Tín hiệu: Sóng mạnh'}
                   </div>
                 </div>
 
@@ -972,7 +951,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
               <div className="p-4 bg-[#121820] border border-[#222B35] space-y-3">
                 <div className="flex items-center justify-between border-b border-[#1C2533] pb-2">
                   <h3 className="font-bold text-xs uppercase tracking-wider text-white flex items-center gap-1.5">
-                    <KeyRound className="w-3.5 h-3.5 text-cyan-400" /> Cấp Mã Khách / Shipper (OTP)
+                    <KeyRound className="w-3.5 h-3.5 text-cyan-400" /> {t('Cấp Mã Khách / Shipper (OTP)', 'Issue Guest / Delivery PIN (OTP)')}
                   </h3>
                   <span className="text-[9px] font-mono text-emerald-400">{isEn ? '1-Tap Self-Destruct' : '1-Chạm Tự Hủy'}</span>
                 </div>
@@ -981,7 +960,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
                 <div className="grid grid-cols-3 gap-1.5">
                   <button
                     type="button"
-                    onClick={() => handleQuickCreatePin(15, 'Giao Hàng Shipper')}
+                    onClick={() => handleQuickCreatePin(15, isEn ? 'Courier Delivery' : 'Giao Hàng Shipper')}
                     className="p-2 sm:p-2.5 bg-[#0D1117] hover:bg-[#161D26] hover:border-[#C5A880] border border-[#222B35] text-left transition-all active:scale-[0.98]"
                   >
                     <div className="text-[11px] sm:text-xs font-bold text-white">{isEn ? '15 Mins' : '15 Phút'}</div>
@@ -990,7 +969,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
 
                   <button
                     type="button"
-                    onClick={() => handleQuickCreatePin(60, 'Bạn Bè Viếng Thăm')}
+                    onClick={() => handleQuickCreatePin(60, isEn ? 'Visiting Friends' : 'Bạn Bè Viếng Thăm')}
                     className="p-2 sm:p-2.5 bg-[#0D1117] hover:bg-[#161D26] hover:border-[#C5A880] border border-[#222B35] text-left transition-all active:scale-[0.98]"
                   >
                     <div className="text-[11px] sm:text-xs font-bold text-white">{isEn ? '1 Hour' : '1 Giờ'}</div>
@@ -999,7 +978,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
 
                   <button
                     type="button"
-                    onClick={() => handleQuickCreatePin(1440, 'Khách Ở Lại Qua Đêm')}
+                    onClick={() => handleQuickCreatePin(1440, isEn ? 'Overnight Guest' : 'Khách Ở Lại Qua Đêm')}
                     className="p-2 sm:p-2.5 bg-[#0D1117] hover:bg-[#161D26] hover:border-[#C5A880] border border-[#222B35] text-left transition-all active:scale-[0.98]"
                   >
                     <div className="text-[11px] sm:text-xs font-bold text-white">{isEn ? '24 Hours' : '24 Giờ'}</div>
@@ -1012,7 +991,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
                   <div className="text-[10px] text-gray-400 font-mono">{isEn ? `Active Guest PINs (${guestPins.length}):` : `Mã PIN đang hoạt động (${guestPins.length}):`}</div>
                   {guestPins.length === 0 ? (
                     <div className="p-3 text-center bg-[#0D1117] text-[11px] text-gray-500 font-mono border border-[#1C2533]">
-                      Chưa có mã PIN tạm thời nào. Bấm nút trên để tạo nhanh.
+                      {t('Chưa có mã PIN tạm thời nào. Bấm nút trên để tạo nhanh.', 'No active temporary PINs. Tap above to create one.')}
                     </div>
                   ) : (
                     guestPins.map(pin => (
@@ -1023,7 +1002,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
                             <span className="text-[10px] font-sans text-gray-400">({pin.label})</span>
                           </div>
                           <div className="text-[9px] text-emerald-400 font-mono">
-                            Hết hạn: {formatPinExpiry(pin.expiresAt)}
+                            {isEn ? 'Expires:' : 'Hết hạn:'} {formatPinExpiry(pin.expiresAt)}
                           </div>
                         </div>
 
@@ -1102,7 +1081,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
                             onClick={() => handleSimulateTapCard(card)}
                             className="h-7 px-2.5 bg-[#161D26] hover:bg-[#C5A880] hover:text-[#0D1117] border border-[#2D3A4B] text-[#C5A880] font-mono text-[11px] font-semibold transition-all flex items-center justify-center active:scale-95"
                           >
-                            [DEMO] Quẹt Thử
+                            Quẹt Thử
                           </button>
                         )}
                         <button

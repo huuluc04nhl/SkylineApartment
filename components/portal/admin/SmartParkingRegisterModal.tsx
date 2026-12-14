@@ -111,7 +111,7 @@ export default function SmartParkingRegisterModal({ ctx }: { ctx: SmartParkingCo
   } = ctx;
 
   return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A0E14]/80 backdrop-blur-md">
           <div className="w-full max-w-lg bg-[#0E131B] border border-[#C5A880]/50 p-6 space-y-5 text-gray-200 rounded-none shadow-2xl">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">

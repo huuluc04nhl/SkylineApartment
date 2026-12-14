@@ -528,7 +528,7 @@ export default function VisitorQrModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm animate-fadeIn">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0A0E14]/85 backdrop-blur-sm animate-fadeIn">
       <div className="bg-[#0D1117] border border-[#C5A880]/80 max-w-3xl w-full p-4 sm:p-6 text-white space-y-4 sm:space-y-5 shadow-2xl rounded-none max-h-[94vh] overflow-y-auto relative">
         
         {/* Toast Notification */}

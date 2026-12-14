@@ -128,7 +128,7 @@ export default function SmartParkingMatrixTabView({ ctx }: { ctx: SmartParkingCo
                 type="button"
                 onClick={() => setSelectedFloorMap('B2_FIXED')}
                 className={`px-2.5 py-1 text-xs font-mono font-semibold uppercase tracking-wider transition-colors rounded-none flex items-center gap-1.5 ${selectedFloorMap === 'B2_FIXED'
-                  ? 'bg-[#C5A880] text-black font-bold'
+                  ? 'bg-[#C5A880] text-[#0A0E14] font-bold'
                   : 'bg-[#161B22] text-gray-400 hover:text-white border border-[#2D3748]'
                   }`}
               >
@@ -139,7 +139,7 @@ export default function SmartParkingMatrixTabView({ ctx }: { ctx: SmartParkingCo
                 type="button"
                 onClick={() => setSelectedFloorMap('B2_FLOATING')}
                 className={`px-2.5 py-1 text-xs font-mono font-semibold uppercase tracking-wider transition-colors rounded-none flex items-center gap-1.5 ${selectedFloorMap === 'B2_FLOATING'
-                  ? 'bg-[#C5A880] text-black font-bold'
+                  ? 'bg-[#C5A880] text-[#0A0E14] font-bold'
                   : 'bg-[#161B22] text-gray-400 hover:text-white border border-[#2D3748]'
                   }`}
               >
@@ -150,7 +150,7 @@ export default function SmartParkingMatrixTabView({ ctx }: { ctx: SmartParkingCo
                 type="button"
                 onClick={() => setSelectedFloorMap('SOLARI_HUB')}
                 className={`px-2.5 py-1 text-xs font-mono font-semibold uppercase tracking-wider transition-colors rounded-none flex items-center gap-1.5 ${selectedFloorMap === 'SOLARI_HUB'
-                  ? 'bg-[#C5A880] text-black font-bold'
+                  ? 'bg-[#C5A880] text-[#0A0E14] font-bold'
                   : 'bg-[#161B22] text-gray-400 hover:text-white border border-[#2D3748]'
                   }`}
               >
@@ -161,7 +161,7 @@ export default function SmartParkingMatrixTabView({ ctx }: { ctx: SmartParkingCo
                 type="button"
                 onClick={() => setSelectedFloorMap('B1_MOTO')}
                 className={`px-2.5 py-1 text-xs font-mono font-semibold uppercase tracking-wider transition-colors rounded-none flex items-center gap-1.5 ${selectedFloorMap === 'B1_MOTO'
-                  ? 'bg-[#C5A880] text-black font-bold'
+                  ? 'bg-[#C5A880] text-[#0A0E14] font-bold'
                   : 'bg-[#161B22] text-gray-400 hover:text-white border border-[#2D3748]'
                   }`}
               >
@@ -178,7 +178,7 @@ export default function SmartParkingMatrixTabView({ ctx }: { ctx: SmartParkingCo
               <div className="text-[11px] font-mono text-gray-400 mb-3 flex justify-between items-center border-b border-[#222B35] pb-2">
                 <span className="text-gray-300 font-semibold uppercase">
                   {selectedFloorMap === 'B2_FIXED'
-                    ? t('HẦM B2 ZONE A: Ô CỐ ĐỊNH ĐỊNH DANH VIP', 'BASEMENT B2 ZONE A: DEDICATED VIP FIXED SLOTS')
+                    ? t('HẦM B2 ZONE A: Ô ĐỖ CỐ ĐỊNH VIP', 'BASEMENT B2 ZONE A: DEDICATED VIP FIXED SLOTS')
                     : selectedFloorMap === 'B2_FLOATING'
                       ? t('HẦM B2 ZONE B: KHU ĐỖ TỰ DO CHIA SẺ', 'BASEMENT B2 ZONE B: SHARED FLOATING SLOTS')
                       : selectedFloorMap === 'SOLARI_HUB'
@@ -351,7 +351,7 @@ export default function SmartParkingMatrixTabView({ ctx }: { ctx: SmartParkingCo
                           setRegActionType('DIRECT_ISSUE');
                           setIsRegisterModalOpen(true);
                         }}
-                        className="w-full py-2 bg-[#C5A880] hover:bg-[#E2C9A5] text-black text-xs font-semibold uppercase tracking-wider transition-colors rounded-none flex items-center justify-center gap-1.5"
+                        className="w-full py-2 bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0A0E14] text-xs font-semibold uppercase tracking-wider transition-colors rounded-none flex items-center justify-center gap-1.5"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         {t('Cấp Xe Vào Ô', 'Assign Vehicle to Slot')} {currentSlotDetail.code}

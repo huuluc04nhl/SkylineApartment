@@ -108,7 +108,7 @@ export default function SurroundingRadarSvgModel({
             <button aria-label="Phóng to"
               type="button"
               onClick={onOpenZoomModal}
-              className="p-1 bg-[#121A26] hover:bg-[#C5A880] hover:text-black border border-[#223247] text-gray-300 transition-all ml-0.5"
+              className="p-1 bg-[#121A26] hover:bg-[#C5A880] hover:text-[#0A0E14] border border-[#223247] text-gray-300 transition-all ml-0.5"
               title={t('Phóng to toàn màn hình', 'Fullscreen view')}
             >
               <Maximize2 className="w-3.5 h-3.5" />
@@ -136,7 +136,7 @@ export default function SurroundingRadarSvgModel({
                 <feDropShadow dx="0" dy="0" stdDeviation="5" floodColor="#38BDF8" floodOpacity="0.85" />
               </filter>
               <filter id="photoBadgeShadow" x="-30%" y="-30%" width="160%" height="160%">
-                <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#000000" floodOpacity="0.9" />
+                <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#0A0E14" floodOpacity="0.9" />
               </filter>
             </defs>
 
@@ -192,7 +192,7 @@ export default function SurroundingRadarSvgModel({
                   {/* Số thứ tự tiện ích */}
                   <text
                     y="3.5"
-                    fill={isHighlighted ? '#000000' : '#FFFFFF'}
+                    fill={isHighlighted ? '#0A0E14' : '#FFFFFF'}
                     fontSize={isHighlighted ? 10 : 8.5}
                     fontWeight="bold"
                     fontFamily="monospace"

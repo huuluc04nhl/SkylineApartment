@@ -85,7 +85,7 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
           onClick={(e) => {
             if (e.target === e.currentTarget) handleCloseEkycModal();
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0A0E14]/85 backdrop-blur-md animate-fadeIn"
         >
           <div className="bg-[#0D1117] border border-[#C5A880]/80 max-w-3xl w-full p-5 sm:p-7 text-white space-y-5 shadow-2xl rounded-none max-h-[92vh] overflow-y-auto">
             
@@ -97,10 +97,10 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
                 </div>
                 <div>
                   <h3 className="text-base font-serif font-bold text-white flex items-center gap-2">
-                    Thông Tin Thẻ & Khuôn Mặt Người Thân
+                    {t('Thông Tin Thẻ & Khuôn Mặt Người Thân', 'Family Member ID & Face Info')}
                   </h3>
                   <p className="text-xs text-gray-400">
-                    Căn {aptCode} • Chủ hộ {ownerName}
+                    {t('Căn', 'Unit')} {aptCode} • {t('Chủ hộ', 'Owner')} {ownerName}
                   </p>
                 </div>
               </div>
@@ -111,7 +111,7 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
                   onClick={() => setIsMemberOcrModalOpen(true)}
                   className="px-3 py-1.5 bg-gradient-to-r from-[#C5A880] to-[#E2C799] hover:brightness-110 text-[#0D1117] text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow rounded-none active:scale-95"
                 >
-                  <Scan className="w-3.5 h-3.5 text-[#0D1117]" /> Tải Ảnh CCCD
+                  <Scan className="w-3.5 h-3.5 text-[#0D1117]" /> {t('Tải Ảnh CCCD', 'Upload ID Card')}
                 </button>
                 <button aria-label="Đóng"
                   type="button"
@@ -144,14 +144,14 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
               <div className="space-y-2.5 p-3.5 bg-[#121820] border border-[#222B35] rounded-none">
                 <div className="flex items-center justify-between border-b border-[#222B35] pb-2">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-[#C5A880] flex items-center gap-2">
-                    <User className="w-4 h-4" /> 1. Thông Tin Người Thân
+                    <User className="w-4 h-4" /> 1. {t('Thông Tin Người Thân', 'Family Member Info')}
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="text-gray-300 font-semibold block mb-1">
-                      Họ và Tên (Theo CCCD): *
+                      {t('Họ và Tên (Theo CCCD):', 'Full Name (as on ID):')} *
                     </label>
                     <input
                       type="text"
@@ -183,7 +183,7 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
 
                   <div>
                     <label className="text-gray-300 font-semibold block mb-1">
-                      Số Điện Thoại Liên Hệ (10 số): *
+                      {t('Số Điện Thoại (10 số):', 'Phone Number (10 digits):')} *
                     </label>
                     <input
                       type="tel"
@@ -203,7 +203,7 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
 
                   <div>
                     <label className="text-gray-300 font-semibold block mb-1">
-                      Số CCCD / Định Danh (12 số): *
+                      {t('Số CCCD (12 số):', 'ID Card No. (12 digits):')} *
                     </label>
                     <input
                       type="text"
@@ -219,56 +219,6 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
                         {getCccdValidationError(ekycIdCard)}
                       </span>
                     )}
-                  </div>
-
-                  <div>
-                    <label className="text-gray-300 font-semibold block mb-1">
-                      Ngày Sinh:
-                    </label>
-                    <input
-                      type="date"
-                      value={ekycDob}
-                      onChange={(e) => setEkycDob(e.target.value)}
-                      className="w-full bg-[#161B22] border border-[#2D3748] p-2.5 text-white rounded-none focus:border-[#C5A880] outline-none font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-gray-300 font-semibold block mb-1">
-                      Nơi Thường Trú / Quê Quán:
-                    </label>
-                    <input
-                      type="text"
-                      value={ekycPob}
-                      onChange={(e) => setEkycPob(e.target.value)}
-                      placeholder={isEn ? 'Enter hometown / permanent address' : 'Nhập quê quán / nơi thường trú'}
-                      className="w-full bg-[#161B22] border border-[#2D3748] p-2.5 text-white rounded-none focus:border-[#C5A880] outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-gray-300 font-semibold block mb-1">
-                      Ngày Cấp CCCD:
-                    </label>
-                    <input
-                      type="date"
-                      value={ekycIdDate}
-                      onChange={(e) => setEkycIdDate(e.target.value)}
-                      className="w-full bg-[#161B22] border border-[#2D3748] p-2.5 text-white rounded-none focus:border-[#C5A880] outline-none font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-gray-300 font-semibold block mb-1">
-                      Biển Số Xe Đăng Ký (Nếu có):
-                    </label>
-                    <input
-                      type="text"
-                      value={ekycLicensePlate}
-                      onChange={(e) => setEkycLicensePlate(e.target.value)}
-                      placeholder={isEn ? 'Enter license plate (if any)' : 'Nhập biển số xe (nếu có)'}
-                      className="w-full bg-[#161B22] border border-[#2D3748] p-2.5 text-cyan-300 font-mono rounded-none focus:border-[#C5A880] outline-none"
-                    />
                   </div>
                 </div>
               </div>
@@ -305,7 +255,7 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
                         />
                       ) : (
                         <>
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={ekycAvatarUrl || getInitialsAvatar('Skyline Resident')}
                             alt="Resident Avatar"
                             onError={(e) => {
@@ -313,7 +263,7 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
                             }}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                           />
-                          <div className="absolute top-2 left-2 px-2 py-0.5 bg-black/75 backdrop-blur rounded-none text-[9.5px] font-mono text-[#C5A880] border border-[#C5A880]/30">
+                          <div className="absolute top-2 left-2 px-2 py-0.5 bg-[#0A0E14]/75 backdrop-blur rounded-none text-[9.5px] font-mono text-[#C5A880] border border-[#C5A880]/30">
                             ẢNH ĐẠI DIỆN • AVATAR
                           </div>
                           {ekycAvatarUrl && !ekycAvatarUrl.includes('default.png') && (
@@ -387,7 +337,7 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
 
                     <div className="relative w-full h-44 bg-[#0D1117] rounded-none border border-gray-700 overflow-hidden flex items-center justify-center group shadow-inner">
                       {ekycFrontImage ? (
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={ekycFrontImage}
                           alt={t('CCCD Mặt Trước', 'National ID Front')}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform"
@@ -399,7 +349,7 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
                           <span className="text-[9.5px] text-gray-600">{t('Bấm "Tải Lên Mặt Trước" bên dưới', 'Click "Upload Front Photo" below')}</span>
                         </div>
                       )}
-                      <div className="absolute top-2 left-2 px-2 py-0.5 bg-black/75 backdrop-blur rounded-none text-[9.5px] font-mono text-cyan-300 border border-cyan-500/30">
+                      <div className="absolute top-2 left-2 px-2 py-0.5 bg-[#0A0E14]/75 backdrop-blur rounded-none text-[9.5px] font-mono text-cyan-300 border border-cyan-500/30">
                         VỊ TRÍ 1 • MẶT TRƯỚC
                       </div>
                       {ekycFrontImage && (
@@ -441,7 +391,7 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
 
                     <div className="relative w-full h-44 bg-[#0D1117] rounded-none border border-gray-700 overflow-hidden flex items-center justify-center group shadow-inner">
                       {ekycBackImage ? (
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={ekycBackImage}
                           alt={t('CCCD Mặt Sau', 'National ID Back')}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform"
@@ -453,7 +403,7 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
                           <span className="text-[9.5px] text-gray-600">{t('Bấm "Tải Lên Mặt Sau" bên dưới', 'Click "Upload Back Photo" below')}</span>
                         </div>
                       )}
-                      <div className="absolute top-2 left-2 px-2 py-0.5 bg-black/75 backdrop-blur rounded-none text-[9.5px] font-mono text-purple-300 border border-purple-500/30">
+                      <div className="absolute top-2 left-2 px-2 py-0.5 bg-[#0A0E14]/75 backdrop-blur rounded-none text-[9.5px] font-mono text-purple-300 border border-purple-500/30">
                         VỊ TRÍ 2 • MẶT SAU
                       </div>
                       {ekycBackImage && (
@@ -486,7 +436,7 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
               {/* Submit Buttons */}
               <div className="pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#222B35]">
                 <div className="text-[11px] text-gray-400">
-                  Hồ sơ sẽ được chuyển tới Ban Quản Lý để xác nhận ngay lập tức.
+                  {t('Hồ sơ sẽ được chuyển tới Ban Quản Lý để xác nhận ngay lập tức.', 'Dossier will be sent to Management for review.')}
                 </div>
 
                 <button
@@ -496,11 +446,11 @@ export default function FamilyEkycModal({ ctx }: { ctx: FamilyModalContext }) {
                 >
                   {isSubmittingEkyc ? (
                     <>
-                      <RefreshCw className="w-4 h-4 animate-spin" /> Đang Gửi...
+                      <RefreshCw className="w-4 h-4 animate-spin" /> {t('Đang Gửi...', 'Submitting...')}
                     </>
                   ) : (
                     <>
-                      <Check className="w-4 h-4" /> Gửi BQL Duyệt Hồ Sơ
+                      <Check className="w-4 h-4" /> {t('Gửi BQL Duyệt Hồ Sơ', 'Submit to Management')}
                     </>
                   )}
                 </button>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   getApartmentUnits,
   syncApartmentsFromApi,
@@ -284,7 +284,7 @@ export function useSmartParking() {
   }, [regAptCode, activeApartmentUnit, hasResident, isEn]);
 
   // AI Spatial Slot Routing Function
-  const computeOptimalSlot = (
+  const computeOptimalSlot = useCallback((
     type: 'CAR' | 'MOTORBIKE',
     targetZone: 'FIXED_B2' | 'FLOATING_B2' | 'SOLARI_HUB',
     wing: string
@@ -313,7 +313,7 @@ export function useSmartParking() {
     }
     const anyFree = solariHubSlots.find(s => !s.assigned);
     return anyFree ? anyFree.code : 'HUB-08';
-  };
+  }, [b1Slots, b2FixedSlots, b2FloatingSlots, solariHubSlots]);
 
   // ZERO-CLICK AUTO-DETECTION & AUTO-FILL HANDLER:
   // Directly and synchronously auto-fills license plate, brand, and slot when an apartment is selected.
@@ -388,7 +388,7 @@ export function useSmartParking() {
       setRegBrand('');
       setRegCustomSlot('');
     }
-  }, [regAptCode, activeApartmentUnit, hasResident, detectedResidentVehicles, selectedVehicleIdx, regTargetZone]);
+  }, [regAptCode, activeApartmentUnit, hasResident, detectedResidentVehicles, selectedVehicleIdx, regTargetZone, computeOptimalSlot]);
 
   // Handler: Register New Vehicle or Enqueue to Waitlist
   const handleRegisterVehicle = async (e: React.FormEvent) => {

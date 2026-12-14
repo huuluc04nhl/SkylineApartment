@@ -730,7 +730,7 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
                 {/* POST HEADER */}
                 <div className="p-5 border-b border-[#1A222D] flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={post.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(post.authorName)}&background=1C2533&color=C5A880`}
                       alt={post.authorName}
                       onError={e => { e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(post.authorName)}&background=1C2533&color=C5A880`; }}
@@ -864,12 +864,12 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
                                 onClick={() => setPreviewZoomImage(img)}
                                 className="relative aspect-video sm:aspect-square bg-[#141B24] border border-[#C5A880]/30 overflow-hidden cursor-pointer group"
                               >
-                                <img 
+                                <img loading="lazy" decoding="async" 
                                   src={img} 
                                   alt={`Ảnh đính kèm ${imgIdx + 1}`} 
                                   className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                                 />
-                                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-[11px] gap-1 font-mono">
+                                <div className="absolute inset-0 bg-[#0A0E14]/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-[11px] gap-1 font-mono">
                                   <Eye className="w-3.5 h-3.5 text-[#C5A880]" />
                                   <span>{isEn ? 'View photo' : 'Xem ảnh'}</span>
                                 </div>
@@ -1149,7 +1149,7 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
 
       {/* CREATE POST & RESIDENT POLL MODAL */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-[#0A0E14]/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-hidden">
           <div className="bg-[#0E131B] border border-[#C5A880]/60 max-w-4xl w-full max-h-[92vh] sm:max-h-[88vh] flex flex-col shadow-[0_25px_70px_rgba(0,0,0,0.95)] rounded-none overflow-hidden relative">
             {/* 1. STICKY MODAL HEADER */}
             <div className="px-5 py-3.5 bg-[#121820] border-b border-[#222B35] flex items-center justify-between shrink-0">
@@ -1312,11 +1312,11 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
                       <div className="flex items-center gap-2 flex-wrap">
                         {createImages.map((img, idx) => (
                           <div key={idx} className="relative w-14 h-14 bg-[#141B24] border border-[#C5A880]/50 overflow-hidden">
-                            <img src={img} alt="Preview" className="w-full h-full object-cover" />
+                            <img loading="lazy" decoding="async" src={img} alt="Preview" className="w-full h-full object-cover" />
                             <button
                               type="button"
                               onClick={() => handleRemoveImage(idx)}
-                              className="absolute top-0 right-0 p-1 bg-black/80 text-white hover:text-rose-400"
+                              className="absolute top-0 right-0 p-1 bg-[#0A0E14]/80 text-white hover:text-rose-400"
                             >
                               <X className="w-3 h-3" />
                             </button>
@@ -1525,11 +1525,11 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
                       <div className="flex items-center gap-2 flex-wrap">
                         {createImages.map((img, idx) => (
                           <div key={idx} className="relative w-12 h-12 bg-[#141B24] border border-[#C5A880]/50 overflow-hidden">
-                            <img src={img} alt="Preview" className="w-full h-full object-cover" />
+                            <img loading="lazy" decoding="async" src={img} alt="Preview" className="w-full h-full object-cover" />
                             <button
                               type="button"
                               onClick={() => handleRemoveImage(idx)}
-                              className="absolute top-0 right-0 p-0.5 bg-black/80 text-white hover:text-rose-400"
+                              className="absolute top-0 right-0 p-0.5 bg-[#0A0E14]/80 text-white hover:text-rose-400"
                             >
                               <X className="w-3 h-3" />
                             </button>
@@ -1613,7 +1613,7 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
 
       {/* MODAL: AI COMMUNITY SENTIMENT REPORT (Admin Only) */}
       {isAdmin && isReportModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-[#0A0E14]/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-[#0E131B] border border-[#C5A880] max-w-2xl w-full p-6 space-y-5 shadow-2xl relative my-8">
             <button
               onClick={() => setIsReportModalOpen(false)}
@@ -1754,7 +1754,7 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
       {/* LIGHTBOX MODAL: FULL VIEW ATTACHED IMAGE */}
       {previewZoomImage && (
         <div 
-          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 cursor-pointer animate-fadeIn"
+          className="fixed inset-0 z-50 bg-[#0A0E14]/90 backdrop-blur-md flex items-center justify-center p-4 cursor-pointer animate-fadeIn"
           onClick={() => setPreviewZoomImage(null)}
         >
           <div 
@@ -1763,12 +1763,12 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
           >
             <button 
               onClick={() => setPreviewZoomImage(null)}
-              className="absolute -top-10 right-0 text-gray-300 hover:text-white p-2 flex items-center justify-center rounded-none bg-black/60 border border-gray-700"
+              className="absolute -top-10 right-0 text-gray-300 hover:text-white p-2 flex items-center justify-center rounded-none bg-[#0A0E14]/60 border border-gray-700"
               title={isEn ? 'Close image' : 'Đóng hình ảnh'}
             >
               <X className="w-5 h-5" />
             </button>
-            <img 
+            <img loading="lazy" decoding="async" 
               src={previewZoomImage} 
               alt={isEn ? 'Attached photo' : 'Hình ảnh đính kèm'} 
               className="max-w-full max-h-[82vh] object-contain mx-auto"

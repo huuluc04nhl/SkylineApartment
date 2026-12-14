@@ -67,7 +67,7 @@ export default function ConfirmDeleteModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn select-none">
+    <div className="fixed inset-0 z-50 bg-[#0A0E14]/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn select-none">
       <div 
         className="w-full max-w-md bg-[#0E131B] border border-[#2D3748] shadow-[0_25px_50px_-12px_rgba(0,0,0,0.85)] rounded-none flex flex-col overflow-hidden text-gray-200"
         role="dialog"

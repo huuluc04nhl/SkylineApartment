@@ -212,7 +212,7 @@ export default function TropicalCampusSvgModel({
               <button aria-label="Phóng to"
                 type="button"
                 onClick={onOpenZoomModal}
-                className="p-1 bg-[#121A26] hover:bg-[#C5A880] hover:text-black border border-[#223247] text-gray-300 transition-all ml-0.5"
+                className="p-1 bg-[#121A26] hover:bg-[#C5A880] hover:text-[#0A0E14] border border-[#223247] text-gray-300 transition-all ml-0.5"
                 title={t('Phóng to toàn màn hình', 'Fullscreen view')}
               >
                 <Maximize2 className="w-3.5 h-3.5" />
@@ -289,7 +289,7 @@ export default function TropicalCampusSvgModel({
                     />
                     <text
                       y="3"
-                      fill={isSelected ? '#000000' : '#E2E8F0'}
+                      fill={isSelected ? '#0A0E14' : '#E2E8F0'}
                       fontSize="7.5"
                       fontWeight="bold"
                       fontFamily="monospace"
@@ -368,7 +368,7 @@ export default function TropicalCampusSvgModel({
                       {/* Ký hiệu / Số trên ghim */}
                       <text
                         y="2.8"
-                        fill={isSelected || isGold ? '#000000' : '#FFFFFF'}
+                        fill={isSelected || isGold ? '#0A0E14' : '#FFFFFF'}
                         fontSize="7.5"
                         fontWeight="bold"
                         fontFamily="monospace"
@@ -424,13 +424,13 @@ export default function TropicalCampusSvgModel({
               onClick={() => setActiveAmenityCategory(cat.id as any)}
               className={`px-2 py-0.5 text-[10.5px] sm:text-[11px] font-mono whitespace-nowrap transition-all flex items-center gap-1 shrink-0 ${
                 activeAmenityCategory === cat.id
-                  ? 'bg-[#C5A880] text-black font-bold shadow'
+                  ? 'bg-[#C5A880] text-[#0A0E14] font-bold shadow'
                   : 'bg-[#0E1522] border border-[#23354C] text-gray-400 hover:text-white hover:border-gray-500'
               }`}
             >
               <span>{cat.label}</span>
               <span className={`text-[9.5px] px-1 py-0.1 font-bold ${
-                activeAmenityCategory === cat.id ? 'bg-black/20 text-black' : 'text-gray-500'
+                activeAmenityCategory === cat.id ? 'bg-[#0A0E14]/20 text-[#0A0E14]' : 'text-gray-500'
               }`}>
                 {cat.count}
               </span>
@@ -464,11 +464,11 @@ export default function TropicalCampusSvgModel({
                   <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                     <span className={`w-5 h-5 rounded-full font-mono text-[9px] font-bold flex items-center justify-center shrink-0 ${
                       isSelected
-                        ? 'bg-[#F59E0B] text-black ring-1 ring-white'
+                        ? 'bg-[#F59E0B] text-[#0A0E14] ring-1 ring-white'
                         : isHovered
-                        ? 'bg-[#C5A880] text-black'
+                        ? 'bg-[#C5A880] text-[#0A0E14]'
                         : item.isGoldBadge
-                        ? 'bg-[#F59E0B] text-black font-bold'
+                        ? 'bg-[#F59E0B] text-[#0A0E14] font-bold'
                         : 'bg-[#0A0E14] text-white border border-gray-600'
                     }`}>
                       {item.displayNumber || item.id}
@@ -508,11 +508,11 @@ export default function TropicalCampusSvgModel({
                   <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                     <span className={`w-5 h-5 rounded-full font-mono text-[9px] font-bold flex items-center justify-center shrink-0 ${
                       isSelected
-                        ? 'bg-[#F59E0B] text-black ring-1 ring-white'
+                        ? 'bg-[#F59E0B] text-[#0A0E14] ring-1 ring-white'
                         : isHovered
-                        ? 'bg-[#C5A880] text-black'
+                        ? 'bg-[#C5A880] text-[#0A0E14]'
                         : item.isGoldBadge
-                        ? 'bg-[#F59E0B] text-black font-bold'
+                        ? 'bg-[#F59E0B] text-[#0A0E14] font-bold'
                         : 'bg-[#0A0E14] text-white border border-gray-600'
                     }`}>
                       {item.displayNumber || item.id}

@@ -114,7 +114,7 @@ export default function CccdCardViewer({
   const hasImage = Boolean(activeImage && activeImage.trim().length > 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fadeIn select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A0E14]/90 backdrop-blur-md animate-fadeIn select-none">
       <div className="relative w-full max-w-4xl bg-[#0D1117] border border-[#C5A880] p-6 text-white space-y-4 shadow-2xl rounded-none max-h-[95vh] flex flex-col justify-between overflow-hidden">
         
         {/* Header */}
@@ -263,7 +263,7 @@ export default function CccdCardViewer({
                 transform: `scale(${zoomLevel}) rotate(${rotation}deg)`,
               }}
             >
-              <img
+              <img loading="lazy" decoding="async"
                 src={activeImage}
                 alt={t('Ảnh chụp thật CCCD', 'Actual ID Card Photo')}
                 className="max-h-64 sm:max-h-84 w-auto max-w-full object-contain rounded-none shadow-2xl border border-gray-700"

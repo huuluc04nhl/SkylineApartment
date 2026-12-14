@@ -83,7 +83,7 @@ export default function ApartmentProfilePanel({
                 {/* Ảnh thực tế căn hộ từ Supabase Storage */}
                 {activeUnit.imageUrl && (
                   <div className="relative h-28 w-full overflow-hidden border border-[#222B35] bg-[#0A0E14]">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={activeUnit.imageUrl}
                       alt={`Căn ${activeUnit.code}`}
                       className="w-full h-full object-cover"
@@ -160,7 +160,7 @@ export default function ApartmentProfilePanel({
                         {/* Chủ hộ súc tích */}
                         <div className="p-2.5 bg-[#121820] border border-[#222B35] flex items-center justify-between">
                           <div className="flex items-center gap-2.5">
-                            <img
+                            <img loading="lazy" decoding="async"
                               src={activeUnit.owner.avatar}
                               alt={activeUnit.owner.name}
                               className="w-10 h-10 rounded-none object-cover border border-[#C5A880] shrink-0"

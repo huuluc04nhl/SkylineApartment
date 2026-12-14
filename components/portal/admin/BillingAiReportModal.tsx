@@ -63,7 +63,7 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A0E14]/80 backdrop-blur-md">
       <div className="bg-[#0E131B] border border-[#C5A880]/60 max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 text-gray-200 space-y-5">
         
         {/* Header */}

@@ -86,14 +86,14 @@ export default function ProfileInfoTabView({ ctx }: ProfileInfoTabViewProps) {
               className="relative group cursor-pointer shrink-0"
               title={isEn ? 'Click here to change profile picture or edit avatar' : 'Nhấp vào đây để đổi ảnh đại diện hoặc tùy chỉnh ảnh'}
             >
-              <img
+              <img loading="lazy" decoding="async"
                 src={avatarUrl || currentUser.avatar_url || 'https://ui-avatars.com/api/?name=User&background=1C2533&color=C5A880&bold=true'}
                 alt="Avatar"
                 className="w-14 h-14 sm:w-20 sm:h-20 rounded-none object-cover border-2 border-[#C5A880] group-hover:border-white shadow-lg transition-all group-hover:brightness-90"
               />
               {/* Desktop Hover Overlay */}
               <div
-                className="hidden sm:flex absolute inset-0 bg-black/60 rounded-none flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-white text-[10px] font-bold"
+                className="hidden sm:flex absolute inset-0 bg-[#0A0E14]/60 rounded-none flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-white text-[10px] font-bold"
               >
                 <Camera className="w-4 h-4 mb-0.5 text-[#C5A880]" />
                 {t('Đổi Ảnh')}
@@ -128,15 +128,15 @@ export default function ProfileInfoTabView({ ctx }: ProfileInfoTabViewProps) {
                   </strong>
                   <span className="text-gray-300 text-[11px]">
                     {isEn
-                      ? <>Please review the information and click <strong>[Save Contact Information Changes]</strong> at the bottom of the form.</>
-                      : <>{isEn ? 'Please check information and click Save Contact Info at bottom of form.' : 'Vui lòng kiểm tra lại thông tin và nhấn nút [Lưu Thay Đổi Thông Tin Liên Hệ] ở cuối biểu mẫu để lưu dữ liệu.'}</>}
+                      ? <>Please review and click <strong>Save Changes</strong> below.</>
+                      : 'Vui lòng kiểm tra lại và nhấn Lưu Thay Đổi ở cuối biểu mẫu.'}
                   </span>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setOcrFilledNotice(false)}
-                className="px-2 py-1 bg-black/40 hover:bg-black/80 text-amber-300 hover:text-white text-[11px] font-bold rounded-none transition-colors"
+                className="px-2 py-1 bg-[#0A0E14]/40 hover:bg-[#0A0E14]/80 text-amber-300 hover:text-white text-[11px] font-bold rounded-none transition-colors"
               >
                 {isEn ? 'Got it' : 'Đã Hiểu'}
               </button>
@@ -158,87 +158,34 @@ export default function ProfileInfoTabView({ ctx }: ProfileInfoTabViewProps) {
           )}
 
           {/* ========================================================= */}
-          {/* KHỐI 1: THÔNG TIN CĂN HỘ & CƯ DÂN                         */}
+          {/* KHỐI 1: THÔNG TIN ĐỊNH DANH CỐ ĐỊNH (KHÔNG DÙNG Ô INPUT GIẢ) */}
           {/* ========================================================= */}
-          <div className="p-4 sm:p-6 bg-[#161D26] border border-[#2D3748] rounded-none space-y-4 sm:space-y-5 shadow-lg">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#222B35] pb-3 sm:pb-4">
-              <div>
-                <div className="text-[10px] uppercase tracking-wider text-[#C5A880] font-bold flex items-center gap-1.5 font-mono">
-                  <Building className="w-3.5 h-3.5" /> {t('Không Gian Cư Trú')}
-                </div>
-                <h3 className="font-serif text-base sm:text-lg font-bold text-white mt-0.5">
-                  1. {t('Thông Tin Căn Hộ & Cư Dân')}
-                </h3>
-              </div>
-              <span className="px-2.5 py-1 bg-[#121820] text-[#C5A880] border border-[#263140] text-xs font-mono rounded-none">
-                {t('Căn hộ')} {aptCode} • The Tropical
+          <div className="p-4 sm:p-5 bg-[#161D26] border border-[#2D3748] rounded-none space-y-3 shadow-lg">
+            <div className="flex items-center justify-between gap-3 border-b border-[#222B35] pb-2.5">
+              <h3 className="font-serif text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                <Building className="w-4 h-4 text-[#C5A880]" /> 1. {t('Thông Tin Cư Trú')}
+              </h3>
+              <span className="px-2.5 py-0.5 bg-[#121820] text-[#C5A880] border border-[#263140] text-[11px] font-mono rounded-none">
+                {aptCode} • The Tropical
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 text-xs">
-              {/* Field: Mã Căn Hộ */}
-              <div className="space-y-1.5">
-                <label className="text-gray-300 font-semibold flex items-center gap-1.5">
-                  <Building className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Căn Hộ Cư Trú:')}
-                </label>
-                <input
-                  type="text"
-                  value={`${t('Căn hộ')} ${aptCode} • ${t('Chung cư Skyline Smart Residence')}`}
-                  readOnly
-                  className="w-full bg-[#0D1117] border border-[#263140] p-2.5 sm:p-3 text-white font-semibold rounded-none cursor-not-allowed select-all"
-                />
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+              <div className="p-2.5 bg-[#0D1117] border border-[#263140]">
+                <span className="text-gray-400 block text-[10.5px]">{t('Căn hộ')}</span>
+                <strong className="text-white font-mono mt-0.5 block">{aptCode}</strong>
               </div>
-
-              {/* Field: Tư Cách Cư Trú */}
-              <div className="space-y-1.5">
-                <label className="text-gray-300 font-semibold flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Tư Cách Cư Trú:')}
-                </label>
-                <input
-                  type="text"
-                  value={isOwner ? t('Chủ Sở Hữu Căn Hộ (Chính Chủ)') : t('Thành Viên Gia Đình (Được Bảo Lãnh)')}
-                  readOnly
-                  className="w-full bg-[#0D1117] border border-[#263140] p-2.5 sm:p-3 text-[#C5A880] font-semibold rounded-none cursor-not-allowed"
-                />
+              <div className="p-2.5 bg-[#0D1117] border border-[#263140]">
+                <span className="text-gray-400 block text-[10.5px]">{t('Tư cách')}</span>
+                <strong className="text-[#C5A880] mt-0.5 block truncate">{isOwner ? t('Chủ hộ') : t('Thành viên')}</strong>
               </div>
-
-              {/* Field: Họ và Tên */}
-              <div className="space-y-1.5">
-                <label className="text-gray-300 font-semibold flex items-center gap-1.5">
-                  <UserIcon className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Họ và Tên:')}
-                </label>
-                <input
-                  type="text"
-                  value={fullName}
-                  readOnly
-                  className="w-full bg-[#0D1117] border border-[#263140] p-2.5 sm:p-3 text-gray-200 font-semibold rounded-none cursor-not-allowed select-all"
-                />
+              <div className="p-2.5 bg-[#0D1117] border border-[#263140]">
+                <span className="text-gray-400 block text-[10.5px]">{t('Giới tính')}</span>
+                <strong className="text-gray-200 mt-0.5 block">{gender === '1' ? t('Nam') : t('Nữ')}</strong>
               </div>
-
-              {/* Field: Giới Tính */}
-              <div className="space-y-1.5">
-                <label className="text-gray-300 font-semibold flex items-center gap-1.5">
-                  <UserIcon className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Giới Tính:')}
-                </label>
-                <input
-                  type="text"
-                  value={gender === '1' ? t('Nam') : t('Nữ')}
-                  readOnly
-                  className="w-full bg-[#0D1117] border border-[#263140] p-2.5 sm:p-3 text-gray-200 font-semibold rounded-none cursor-not-allowed"
-                />
-              </div>
-
-              {/* Field: Ngày Sinh */}
-              <div className="space-y-1.5 md:col-span-2">
-                <label className="text-gray-300 font-semibold flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Ngày Sinh:')}
-                </label>
-                <input
-                  type="text"
-                  value={formatToDisplayDate(birthday) || birthday || t('Chưa cập nhật')}
-                  readOnly
-                  className="w-full bg-[#0D1117] border border-[#263140] p-2.5 sm:p-3 font-mono text-gray-200 rounded-none cursor-not-allowed"
-                />
+              <div className="p-2.5 bg-[#0D1117] border border-[#263140]">
+                <span className="text-gray-400 block text-[10.5px]">{t('Ngày sinh')}</span>
+                <strong className="text-gray-200 font-mono mt-0.5 block">{formatToDisplayDate(birthday) || birthday || t('Chưa cập nhật')}</strong>
               </div>
             </div>
           </div>
@@ -300,24 +247,10 @@ export default function ProfileInfoTabView({ ctx }: ProfileInfoTabViewProps) {
                 />
               </div>
 
-              {/* Field: Tỉnh / Thành Phố */}
-              <div className="space-y-1.5 md:col-span-2">
-                <label className="text-gray-300 flex items-center gap-1.5 font-semibold">
-                  <Globe className="w-3.5 h-3.5 text-[#C5A880]" /> {isEn ? 'Permanent City / Province:' : <>Tỉnh / Thành Phố <span className="hidden sm:inline">Thường Trú</span>:</>}
-                </label>
-                <input
-                  type="text"
-                  value={province}
-                  onChange={(e) => setProvince(e.target.value)}
-                  placeholder={isEn ? 'Enter city / province...' : 'Nhập tỉnh thành...'}
-                  className="w-full bg-[#161B22] border border-[#2D3748] p-2.5 sm:p-3 text-white focus:outline-none focus:border-[#C5A880] transition-colors rounded-none"
-                />
-              </div>
-
               {/* Field: Biển Số Xe */}
-              <div className="space-y-1.5 md:col-span-2">
+              <div className="space-y-1.5">
                 <label className="text-gray-300 flex items-center gap-1.5 font-semibold">
-                  <Car className="w-3.5 h-3.5 text-[#C5A880]" /> {isEn ? 'License Plate:' : 'Biển Số Xe Đăng Ký:'}
+                  <Car className="w-3.5 h-3.5 text-[#C5A880]" /> {isEn ? 'License Plate:' : 'Biển Số Xe:'}
                 </label>
                 <input
                   type="text"
@@ -328,17 +261,17 @@ export default function ProfileInfoTabView({ ctx }: ProfileInfoTabViewProps) {
                 />
               </div>
 
-              {/* Field: Tiểu Sử / Ghi Chú Căn Hộ */}
-              <div className="space-y-1.5 md:col-span-2">
+              {/* Field: Ghi Chú Căn Hộ */}
+              <div className="space-y-1.5">
                 <label className="text-gray-300 flex items-center gap-1.5 font-semibold">
-                  <FileText className="w-3.5 h-3.5 text-[#C5A880]" /> {isEn ? 'Apartment Notes:' : 'Ghi Chú Căn Hộ:'}
+                  <FileText className="w-3.5 h-3.5 text-[#C5A880]" /> {isEn ? 'Delivery / Doorbell Note:' : 'Ghi Chú Giao Hàng / Chuông Cửa:'}
                 </label>
-                <textarea
-                  rows={2}
+                <input
+                  type="text"
                   value={intro}
                   onChange={(e) => setIntro(e.target.value)}
-                  placeholder={isEn ? 'E.g.: Small children at home, please call before ringing doorbell or delivery...' : 'Ví dụ: Căn hộ có trẻ nhỏ, vui lòng gọi điện trước khi bấm chuông hoặc giao bưu phẩm...'}
-                  className="w-full bg-[#161B22] border border-[#2D3748] p-2.5 sm:p-3 text-white focus:outline-none focus:border-[#C5A880] transition-colors rounded-none resize-none"
+                  placeholder={isEn ? 'E.g.: Call before delivery...' : 'VD: Gọi điện trước khi giao bưu phẩm...'}
+                  className="w-full bg-[#161B22] border border-[#2D3748] p-2.5 sm:p-3 text-white focus:outline-none focus:border-[#C5A880] transition-colors rounded-none"
                 />
               </div>
             </div>

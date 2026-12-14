@@ -88,48 +88,12 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
               <button
                 type="button"
                 onClick={() => setEkycFeedback(null)}
-                className="text-gray-400 hover:text-white p-1 rounded-none hover:bg-black/30"
+                className="text-gray-400 hover:text-white p-1 rounded-none hover:bg-[#0A0E14]/30"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
           )}
-
-          {/* Header & Trạng Thái e-KYC Tinh Gọn */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 p-3.5 sm:p-4 bg-[#161D26] border border-[#2D3748] rounded-none shadow">
-            <div>
-              <div className="text-[10px] uppercase tracking-wider text-[#C5A880] font-bold flex items-center gap-1.5 font-mono">
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" /> {isEn ? `Resident Verification • Unit ${aptCode}` : `Xác Thực Cư Dân • Căn Hộ ${aptCode}`}
-              </div>
-              <h3 className="font-serif text-base sm:text-lg font-bold text-white mt-0.5 truncate">
-                {isEn ? 'National ID (CCCD) & Face Photo' : 'Căn Cước (CCCD) & Khuôn Mặt'}
-              </h3>
-              <p className="text-xs text-gray-400 line-clamp-1 sm:line-clamp-none mt-0.5">
-                {isEn ? 'Citizen identity card and face photo to authorize lobby entrance access.' : 'Thông tin căn cước công dân và khuôn mặt để cấp quyền mở cửa sảnh đón.'}
-              </p>
-            </div>
-
-            {/* Trạng thái duyệt tổng thể */}
-            <div className="flex items-center gap-2 flex-shrink-0">
-              {ekycStatus === 'VERIFIED' ? (
-                <span className="px-2.5 sm:px-3 py-1 bg-emerald-950/80 border border-emerald-500 text-emerald-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 rounded-none shadow-sm">
-                  <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0" /> {isEn ? 'Approved' : 'Đã Phê Duyệt'}
-                </span>
-              ) : ekycStatus === 'PENDING' ? (
-                <span className="px-2.5 sm:px-3 py-1 bg-amber-950/80 border border-amber-500 text-amber-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 rounded-none animate-pulse">
-                  <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" /> {isEn ? 'Pending Review' : 'Chờ BQL Duyệt'}
-                </span>
-              ) : ekycStatus === 'REJECTED' ? (
-                <span className="px-2.5 sm:px-3 py-1 bg-rose-950/80 border border-rose-500 text-rose-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 rounded-none">
-                  <XCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-400 shrink-0" /> {isEn ? 'Rescan Required' : 'Yêu Cầu Chụp Lại'}
-                </span>
-              ) : (
-                <span className="px-2.5 sm:px-3 py-1 bg-[#121820] border border-gray-600 text-gray-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 rounded-none">
-                  <AlertCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#C5A880] shrink-0" /> {isEn ? 'Not Submitted' : 'Chưa Gửi Hồ Sơ'}
-                </span>
-              )}
-            </div>
-          </div>
 
           {/* ========================================================= */}
           {/* KHỐI 1: THẺ CĂN CƯỚC CÔNG DÂN (CCCD 2 MẶT)                */}
@@ -183,7 +147,7 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
               </div>
 
               <div className="p-2 sm:p-2.5 bg-[#161B22] border border-[#263140] space-y-1">
-                <span className="text-gray-400 block text-[10px] sm:text-[11px] font-semibold">{isEn ? '2. Issue Date:' : '2. Ngày Cấp (API):'}</span>
+                <span className="text-gray-400 block text-[10px] sm:text-[11px] font-semibold">{isEn ? '2. Issue Date:' : '2. Ngày Cấp:'}</span>
                 <input
                   type="date"
                   value={formatToApiDate(idDate)}
@@ -193,7 +157,7 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
               </div>
 
               <div className="p-2 sm:p-2.5 bg-[#161B22] border border-[#263140] space-y-1">
-                <span className="text-gray-400 block text-[10px] sm:text-[11px] font-semibold">{isEn ? '3. Issue Place:' : '3. Nơi Cấp (API):'}</span>
+                <span className="text-gray-400 block text-[10px] sm:text-[11px] font-semibold">{isEn ? '3. Issue Place:' : '3. Nơi Cấp:'}</span>
                 <input
                   type="text"
                   value={idPlace}
@@ -204,7 +168,7 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
               </div>
 
               <div className="p-2 sm:p-2.5 bg-[#161B22] border border-[#263140] space-y-1">
-                <span className="text-gray-400 block text-[10px] sm:text-[11px] font-semibold">{isEn ? '4. Hometown / Domicile:' : '4. Quê Quán (API):'}</span>
+                <span className="text-gray-400 block text-[10px] sm:text-[11px] font-semibold">{isEn ? '4. Hometown:' : '4. Quê Quán:'}</span>
                 <input
                   type="text"
                   value={pob}
@@ -235,8 +199,8 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                 <div className="relative w-full aspect-[85.6/54] rounded-none overflow-hidden border border-gray-800 group-hover:border-[#C5A880]/40 transition-colors bg-[#0A0E14] flex items-center justify-center">
                   {cccdImage ? (
                     <>
-                      <img src={cccdImage} alt="CCCD Front" className="w-full h-full object-contain group-hover:scale-[1.02] transition-transform" />
-                      <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-xs text-[#C5A880] font-bold">
+                      <img loading="lazy" decoding="async" src={cccdImage} alt="CCCD Front" className="w-full h-full object-contain group-hover:scale-[1.02] transition-transform" />
+                      <div className="absolute inset-0 bg-[#0A0E14]/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-xs text-[#C5A880] font-bold">
                         <Eye className="w-4 h-4" /> {isEn ? 'Click for Details' : 'Bấm Xem Chi Tiết'}
                       </div>
                     </>
@@ -268,8 +232,8 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                 <div className="relative w-full aspect-[85.6/54] rounded-none overflow-hidden border border-gray-800 group-hover:border-[#C5A880]/40 transition-colors bg-[#0A0E14] flex items-center justify-center">
                   {cccdBackImage ? (
                     <>
-                      <img src={cccdBackImage} alt="CCCD Back" className="w-full h-full object-contain group-hover:scale-[1.02] transition-transform" />
-                      <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-xs text-[#C5A880] font-bold">
+                      <img loading="lazy" decoding="async" src={cccdBackImage} alt="CCCD Back" className="w-full h-full object-contain group-hover:scale-[1.02] transition-transform" />
+                      <div className="absolute inset-0 bg-[#0A0E14]/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-xs text-[#C5A880] font-bold">
                         <Eye className="w-4 h-4" /> {isEn ? 'Click for Details' : 'Bấm Xem Chi Tiết'}
                       </div>
                     </>
@@ -330,12 +294,12 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                     <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
                       <div className="space-y-1">
                         <div className={`relative aspect-square border ${enrolledFaceProfile.status === 'PENDING' ? 'border-amber-500/60' : 'border-emerald-500/60'} bg-[#0A0E14] overflow-hidden group`}>
-                          <img 
+                          <img loading="lazy" decoding="async" 
                             src={enrolledFaceProfile.samples.front} 
                             alt="Front" 
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform" 
                           />
-                          <span className="absolute bottom-0 inset-x-0 bg-black/80 text-white text-[8.5px] sm:text-[9px] font-mono text-center py-0.5">
+                          <span className="absolute bottom-0 inset-x-0 bg-[#0A0E14]/80 text-white text-[8.5px] sm:text-[9px] font-mono text-center py-0.5">
                             {isEn ? '1. Straight' : '1. Thẳng'}
                           </span>
                         </div>
@@ -343,12 +307,12 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
 
                       <div className="space-y-1">
                         <div className={`relative aspect-square border ${enrolledFaceProfile.status === 'PENDING' ? 'border-amber-500/60' : 'border-emerald-500/60'} bg-[#0A0E14] overflow-hidden group`}>
-                          <img 
+                          <img loading="lazy" decoding="async" 
                             src={enrolledFaceProfile.samples.left} 
                             alt="Left" 
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform" 
                           />
-                          <span className="absolute bottom-0 inset-x-0 bg-black/80 text-white text-[8.5px] sm:text-[9px] font-mono text-center py-0.5">
+                          <span className="absolute bottom-0 inset-x-0 bg-[#0A0E14]/80 text-white text-[8.5px] sm:text-[9px] font-mono text-center py-0.5">
                             {isEn ? '2. Left' : '2. Trái'}
                           </span>
                         </div>
@@ -356,12 +320,12 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
 
                       <div className="space-y-1">
                         <div className={`relative aspect-square border ${enrolledFaceProfile.status === 'PENDING' ? 'border-amber-500/60' : 'border-emerald-500/60'} bg-[#0A0E14] overflow-hidden group`}>
-                          <img 
+                          <img loading="lazy" decoding="async" 
                             src={enrolledFaceProfile.samples.right} 
                             alt="Right" 
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform" 
                           />
-                          <span className="absolute bottom-0 inset-x-0 bg-black/80 text-white text-[8.5px] sm:text-[9px] font-mono text-center py-0.5">
+                          <span className="absolute bottom-0 inset-x-0 bg-[#0A0E14]/80 text-white text-[8.5px] sm:text-[9px] font-mono text-center py-0.5">
                             {isEn ? '3. Right' : '3. Phải'}
                           </span>
                         </div>
@@ -369,12 +333,12 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
 
                       <div className="space-y-1">
                         <div className={`relative aspect-square border ${enrolledFaceProfile.status === 'PENDING' ? 'border-amber-500/60' : 'border-emerald-500/60'} bg-[#0A0E14] overflow-hidden group`}>
-                          <img 
+                          <img loading="lazy" decoding="async" 
                             src={enrolledFaceProfile.samples.smile} 
                             alt="Closer" 
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform" 
                           />
-                          <span className="absolute bottom-0 inset-x-0 bg-black/80 text-white text-[8.5px] sm:text-[9px] font-mono text-center py-0.5">
+                          <span className="absolute bottom-0 inset-x-0 bg-[#0A0E14]/80 text-white text-[8.5px] sm:text-[9px] font-mono text-center py-0.5">
                             {isEn ? '4. Closer' : '4. Tiến gần'}
                           </span>
                         </div>
@@ -472,11 +436,7 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                 )}
               </div>
 
-              <div className="space-y-2 text-xs text-gray-300 bg-[#161B22] p-3 sm:p-3.5 border border-[#222B35] rounded-none mt-3 sm:mt-4">
-                <div className="flex justify-between">
-                  <span className="text-gray-400">{isEn ? 'Door Opening Speed:' : 'Tốc độ mở cửa:'}</span>
-                  <strong className="text-emerald-400 font-mono">{isEn ? '< 0.5s (Instant)' : '< 0.5s (Tức thì)'}</strong>
-                </div>
+              <div className="space-y-2 text-xs text-gray-300 bg-[#161B22] p-3 border border-[#222B35] rounded-none mt-3">
                 <div className="flex justify-between">
                   <span className="text-gray-400">{isEn ? 'Status:' : 'Trạng thái:'}</span>
                   <span className={
@@ -491,21 +451,17 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                     {enrolledFaceProfile?.status === 'ACTIVE' 
                       ? (isEn ? 'Active ✓' : 'Đã Kích Hoạt ✓') 
                       : enrolledFaceProfile?.status === 'PENDING_OWNER'
-                      ? (isEn ? 'Pending Owner ⏳' : 'Chờ Chủ Hộ ⏳')
+                      ? (isEn ? 'Pending Owner' : 'Chờ Chủ Hộ')
                       : enrolledFaceProfile?.status === 'PENDING'
-                      ? (isEn ? 'Pending BQL ⏳' : 'Chờ BQL Duyệt ⏳')
+                      ? (isEn ? 'Pending BQL' : 'Chờ BQL Duyệt')
                       : (isEn ? 'Not Collected' : 'Chưa Thu Thập')}
                   </span>
                 </div>
                 <div className="flex justify-between items-center gap-2">
-                  <span className="text-gray-400 shrink-0">{isEn ? 'Permission to Apply:' : 'Quyền áp dụng:'}</span>
-                  <span className="text-gray-200 text-right truncate max-w-[170px] sm:max-w-none">
+                  <span className="text-gray-400 shrink-0">{isEn ? 'Access Scope:' : 'Phạm vi mở cửa:'}</span>
+                  <span className="text-gray-200 text-right truncate">
                     {isEn ? 'Lobby gates, elevators, sign-in' : 'Sảnh đón, thang máy, đăng nhập'}
                   </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-400">{isEn ? 'License Plate:' : 'Biển số xe:'}</span>
-                  <strong className="text-[#C5A880] font-mono">{licensePlate || '51K-889.99'}</strong>
                 </div>
               </div>
             </div>
@@ -536,16 +492,14 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
           <div className="p-4 sm:p-6 bg-gradient-to-r from-[#161D26] via-[#121820] to-[#0D1117] border border-[#C5A880] rounded-none space-y-3.5 sm:space-y-4 shadow-2xl">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-[#222B35] pb-3 sm:pb-4">
               <div className="space-y-0.5 sm:space-y-1">
-                <div className="text-[10px] uppercase tracking-wider text-[#C5A880] font-bold flex items-center gap-1.5 font-mono">
-                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" /> {isEn ? 'Step 3: Confirm & Submit Dossier to Management' : 'Bước 3: Xác Nhận & Gửi Hồ Sơ Cho Ban Quản Lý'}
-                </div>
-                <h3 className="font-serif text-base sm:text-lg font-bold text-white truncate">
-                  {isEn ? 'Confirm & Submit to Management (ID & Face Photo)' : 'Xác Nhận & Gửi Hồ Sơ (CCCD & Khuôn Mặt)'}
+                <h3 className="font-serif text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[#C5A880] shrink-0" />
+                  {isEn ? 'Submit Dossier (ID & FaceID)' : 'Gửi Duyệt Hồ Sơ (CCCD & Khuôn Mặt)'}
                 </h3>
-                <p className="text-xs text-gray-400 max-w-2xl leading-relaxed hidden sm:block">
+                <p className="text-xs text-gray-400 hidden sm:block">
                   {isEn
-                    ? 'When scanning ID or taking face photos, each record is saved independently. Once both steps are complete, click below to submit your dossier to Management for review and access authorization.'
-                    : 'Thông tin CCCD và hình ảnh khuôn mặt được lưu tự động. Sau khi hoàn tất cả 2 mục, bạn chỉ cần bấm nút bên dưới để gửi Ban Quản Lý Skyline kích hoạt quyền mở cửa.'}
+                    ? 'Complete both ID sides and 4-angle FaceID, then submit to activate lobby & elevator access.'
+                    : 'Hoàn tất đủ 2 mặt CCCD và 4 góc khuôn mặt, sau đó gửi Ban Quản Lý duyệt mở cửa.'}
                 </p>
               </div>
 
@@ -652,14 +606,10 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
               >
                 {isScanningOcr ? <RefreshCw className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
                 {isScanningOcr
-                  ? (isEn ? 'Submitting Dossier...' : 'Đang Gửi Chốt Hồ Sơ...')
-                  : ekycStatus === 'VERIFIED'
-                  ? (isEn ? 'Resubmit Update to Ban Quản Lý Skyline' : 'Gửi Cập Nhật Lại Cho Ban Quản Lý Skyline')
-                  : ekycStatus === 'REJECTED'
-                  ? (isEn ? 'Resubmit for Ban Quản Lý Skyline Review' : 'Gửi Lại Ban Quản Lý Skyline Thẩm Định')
-                  : ekycStatus === 'PENDING'
-                  ? (isEn ? 'Resubmit / Update Dossier' : 'Gửi Lại / Cập Nhật Chốt Hồ Sơ')
-                  : (isEn ? 'Submit Dossier to Ban Quản Lý Skyline' : 'Gửi Hồ Sơ Cho Ban Quản Lý Skyline Xác Nhận')}
+                  ? (isEn ? 'Submitting...' : 'Đang Gửi...')
+                  : ekycStatus === 'VERIFIED' || ekycStatus === 'PENDING' || ekycStatus === 'REJECTED'
+                  ? (isEn ? 'Update Dossier' : 'Cập Nhật Hồ Sơ')
+                  : (isEn ? 'Submit to Management' : 'Gửi BQL Phê Duyệt')}
               </button>
             </div>
           </div>

@@ -1,79 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { requireAuth } from '@/lib/auth/guard';
 import { checkRateLimit } from '@/lib/server/rateLimit';
-import { GEMINI_API_KEY } from '@/lib/geminiClient';
+import { generateJson } from '@/lib/server/ai/gemini';
 
 export const maxDuration = 45;
 
-const GEMINI_MODELS = [
-  'gemini-flash-lite-latest',
-  'gemini-2.5-flash-lite',
-  'gemini-flash-latest',
-];
+const PostAnalysisSchema = z.object({
+  moderation: z.enum(['Clean', 'Warning', 'Toxic']),
+  moderationReason: z.string().nullable().optional(),
+  sentiment: z.number(),
+  sentimentLabel: z.enum(['Tích cực', 'Trung lập', 'Góp ý', 'Bức xúc']),
+  isHotspot: z.boolean(),
+  suggestedTags: z.array(z.string()),
+  aiQuickReply: z.string().nullable().optional(),
+});
 
-const GEMINI_TIMEOUT_MS = 8000;
-
-async function callGemini(
-  prompt: string,
-  systemInstruction: string,
-  timeoutMs = GEMINI_TIMEOUT_MS
-): Promise<string> {
-  if (!GEMINI_API_KEY) {
-    throw new Error('GEMINI_API_KEY not configured');
-  }
-
-  let lastError: unknown = null;
-
-  for (const model of GEMINI_MODELS) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-      const payload = {
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: `${systemInstruction}\n\n${prompt}` }],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: 'application/json',
-          maxOutputTokens: 1024,
-        },
-      };
-
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': GEMINI_API_KEY,
-        },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timer);
-
-      if (!res.ok) {
-        const err = await res.text();
-        throw new Error(`Gemini ${model} error: ${err}`);
-      }
-
-      const data = await res.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!text) throw new Error(`No text returned from ${model}`);
-      return text.trim();
-    } catch (err: unknown) {
-      clearTimeout(timer);
-      lastError = err;
-      console.warn(`Community AI call to ${model} failed (${(err instanceof Error ? err.message : String(err))}), trying next model...`);
-    }
-  }
-
-  throw lastError || new Error('All Gemini models failed');
-}
+const CommunityReportSchema = z.object({
+  summary: z.string(),
+  hotspots: z.array(z.string()),
+  actionableRecommendations: z.array(z.string()),
+  overallSatisfactionScore: z.number(),
+});
 
 // Fallback logic when Gemini is offline or timeout
 function localDeterministicAnalysis(title: string, content: string): {
@@ -187,23 +135,25 @@ Nhiệm vụ:
 Nội dung: ${content}
 Tác giả: ${authorRole || 'Cư dân'} (Căn hộ: ${aptCode || 'N/A'})`;
 
-      try {
-        const rawJson = await callGemini(userPrompt, systemInstruction);
-        const parsed = JSON.parse(rawJson);
+      const aiRes = await generateJson({
+        system: systemInstruction,
+        user: userPrompt,
+        schema: PostAnalysisSchema,
+        temperature: 0.1,
+      });
+      if (aiRes.ok) {
         return NextResponse.json({
           success: true,
           source: 'GEMINI_AI',
-          data: parsed,
-        });
-      } catch (aiErr: unknown) {
-        console.warn('Gemini community analysis failed, falling back to local engine:', (aiErr instanceof Error ? aiErr.message : String(aiErr)));
-        const fallback = localDeterministicAnalysis(title || '', content || '');
-        return NextResponse.json({
-          success: true,
-          source: 'LOCAL_ENGINE_FALLBACK',
-          data: fallback,
+          data: aiRes.data,
         });
       }
+      const fallback = localDeterministicAnalysis(title || '', content || '');
+      return NextResponse.json({
+        success: true,
+        source: 'LOCAL_ENGINE_FALLBACK',
+        data: fallback,
+      });
     }
 
     // 2. ACTION: GENERATE COMMUNITY SENTIMENT REPORT FOR ADMIN
@@ -246,26 +196,28 @@ Nhiệm vụ: Phân tích danh sách các bài viết diễn đàn cư dân gầ
         `#${idx + 1} [${p.category}] "${p.title}": ${p.content.slice(0, 150)} (Cảm xúc: ${p.aiSentimentLabel || 'Trung lập'})`
       ).join('\n');
 
-      try {
-        const rawJson = await callGemini(`Danh sách bài viết:\n${promptPosts}`, systemInstruction);
-        const parsed = JSON.parse(rawJson);
-        return NextResponse.json({ success: true, source: 'GEMINI_AI', data: parsed });
-      } catch (aiErr: unknown) {
-        console.warn('Gemini report generation failed, using local aggregate:', (aiErr instanceof Error ? aiErr.message : String(aiErr)));
-        return NextResponse.json({
-          success: true,
-          source: 'LOCAL_ENGINE_FALLBACK',
-          data: {
-            summary: `Đã phân tích ${postList.length} bài viết thực tế. Đa số cư dân có thái độ hợp tác và đóng góp tích cực cho chất lượng sống tòa nhà.`,
-            hotspots: postList.filter((p: any) => p.isHotspot).map((p: any) => p.title),
-            actionableRecommendations: [
-              'Tiếp tục theo dõi các phản hồi về tiện ích hồ bơi và biểu phí dịch vụ.',
-              'Phản hồi nhanh các thắc mắc của cư dân trong vòng 30 phút để duy trì chỉ số hài lòng cao.',
-            ],
-            overallSatisfactionScore: 90,
-          },
-        });
+      const aiRes = await generateJson({
+        system: systemInstruction,
+        user: `Danh sách bài viết:\n${promptPosts}`,
+        schema: CommunityReportSchema,
+        temperature: 0.1,
+      });
+      if (aiRes.ok) {
+        return NextResponse.json({ success: true, source: 'GEMINI_AI', data: aiRes.data });
       }
+      return NextResponse.json({
+        success: true,
+        source: 'LOCAL_ENGINE_FALLBACK',
+        data: {
+          summary: `Đã phân tích ${postList.length} bài viết thực tế. Đa số cư dân có thái độ hợp tác và đóng góp tích cực cho chất lượng sống tòa nhà.`,
+          hotspots: postList.filter((p: any) => p.isHotspot).map((p: any) => p.title),
+          actionableRecommendations: [
+            'Tiếp tục theo dõi các phản hồi về tiện ích hồ bơi và biểu phí dịch vụ.',
+            'Phản hồi nhanh các thắc mắc của cư dân trong vòng 30 phút để duy trì chỉ số hài lòng cao.',
+          ],
+          overallSatisfactionScore: 90,
+        },
+      });
     }
 
     return NextResponse.json({ success: false, message: 'Hành động không hợp lệ' }, { status: 400 });

@@ -118,9 +118,10 @@ export default function AssignResidentModal({
     setPob(defaultPob);
     setAvatar(defaultAvatar);
 
+    const currentTodayStr = new Date().toLocaleDateString('vi-VN');
     const protocol = unit.owner?.handoverProtocol;
     if (protocol) {
-      setHandoverDate(protocol.handoverDate || todayStr);
+      setHandoverDate(protocol.handoverDate || currentTodayStr);
       setHandoverOfficer(protocol.handoverOfficer || 'Ban Quản Lý Skyline');
       setKeysCount(protocol.keysCount || 3);
       setCardsCount(protocol.cardsCount || 2);
@@ -128,7 +129,7 @@ export default function AssignResidentModal({
       setInitialWaterMeter(protocol.initialWaterMeter || 1.5);
       setHandoverNotes(protocol.notes || 'Đã kiểm tra hệ thống điều hòa, thiết bị vệ sinh, điện nước, khóa cửa và PCCC hoạt động tốt.');
     } else {
-      setHandoverDate(todayStr);
+      setHandoverDate(currentTodayStr);
       setHandoverOfficer('Ban Quản Lý Skyline');
       setKeysCount(3);
       setCardsCount(2);
@@ -255,7 +256,7 @@ export default function AssignResidentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fadeIn select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0A0E14]/85 backdrop-blur-md animate-fadeIn select-none">
       <div className="relative w-full max-w-2xl bg-[#0D1117] border border-[#C5A880]/80 shadow-2xl p-5 sm:p-6 text-white rounded-none space-y-4 max-h-[92vh] overflow-y-auto">
         
         {/* ========================================================= */}
@@ -406,54 +407,16 @@ export default function AssignResidentModal({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-gray-300 font-semibold mb-1">
-                        {t('Email nhận thông báo & hóa đơn', 'Notification & Invoice Email')}
-                      </label>
-                      <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="cudan@skyline.vn"
-                        className="w-full bg-[#161B22] border border-[#2D3748] px-3 py-2 text-white rounded-none focus:outline-none focus:border-[#C5A880]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-gray-300 font-semibold mb-1">{t('Ngày sinh', 'Date of Birth')}</label>
-                      <input
-                        type="text"
-                        value={dob}
-                        onChange={(e) => setDob(e.target.value)}
-                        placeholder="DD/MM/YYYY"
-                        className="w-full bg-[#161B22] border border-[#2D3748] px-3 py-2 text-white font-mono rounded-none focus:outline-none focus:border-[#C5A880]"
-                      />
-                    </div>
-                  </div>
-
                   <div>
                     <label className="block text-gray-300 font-semibold mb-1">
-                      {t('Địa chỉ thường trú / Quê quán', 'Permanent Residence / Place of Origin')}
+                      {t('Email nhận thông báo & hóa đơn (tùy chọn)', 'Notification & Invoice Email (optional)')}
                     </label>
                     <input
-                      type="text"
-                      value={pob}
-                      onChange={(e) => setPob(e.target.value)}
-                      placeholder={isEn ? 'e.g. Long Thanh My Ward, Thu Duc City, HCMC' : 'VD: Phường Long Thạnh Mỹ, TP. Thủ Đức, TP. Hồ Chí Minh'}
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="cudan@skyline.vn"
                       className="w-full bg-[#161B22] border border-[#2D3748] px-3 py-2 text-white rounded-none focus:outline-none focus:border-[#C5A880]"
-                    />
-                  </div>
-
-                  <div className="p-3 bg-[#121820] border border-[#222B35] flex items-center justify-between">
-                    <div>
-                      <div className="font-semibold text-white">{t('Ảnh đại diện cư dân', 'Resident Avatar Photo')}</div>
-                      <div className="text-[10.5px] text-gray-400">{t('Hình ảnh nhận diện trên ứng dụng và hệ thống an ninh', 'Identification portrait on app and security system')}</div>
-                    </div>
-                    <img 
-                      src={avatar} 
-                      alt="Avatar" 
-                      className="w-10 h-10 rounded-none border border-[#C5A880] object-cover" 
                     />
                   </div>
                 </div>
@@ -738,7 +701,7 @@ export default function AssignResidentModal({
                   {t('Chủ hộ', 'Owner')} <strong>{name}</strong> {t('có thể sử dụng ngay thông tin sau để đăng nhập vào Cổng Cư Dân:', 'can immediately use the following credentials to sign in to the Resident Portal:')}
                 </p>
 
-                <div className="font-mono text-white bg-black/60 p-3 border border-[#222B35] space-y-1.5">
+                <div className="font-mono text-white bg-[#0A0E14]/60 p-3 border border-[#222B35] space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-gray-400">{t('Tên đăng nhập (Số điện thoại):', 'Username (Phone Number):')}</span>
                     <strong className="text-emerald-400 text-sm">{phone}</strong>

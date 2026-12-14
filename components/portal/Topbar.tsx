@@ -269,7 +269,7 @@ export default function Topbar({
             className="px-2.5 sm:px-3 py-1.5 bg-[#161B22] border border-[#2D3748] hover:border-[#C5A880] text-xs flex items-center gap-2 text-gray-200 transition-colors shadow rounded-none active:scale-95"
           >
             <div className="w-6 h-6 rounded-none overflow-hidden border border-[#C5A880]/60 flex-shrink-0 bg-[#0E131A]">
-              <img
+              <img decoding="async"
                 src={liveAvatar || getUserApiAvatar(currentUser)}
                 alt={userName}
                 onError={(e) => {
@@ -294,7 +294,7 @@ export default function Topbar({
               {/* Profile Summary Header */}
               <div className="flex items-center gap-3 pb-3 border-b border-[#222B35]">
                 <div className="w-10 h-10 rounded-none overflow-hidden border border-[#C5A880] flex-shrink-0 bg-[#0E131A]">
-                  <img
+                  <img decoding="async"
                     src={liveAvatar || getUserApiAvatar(currentUser)}
                     alt={userName}
                     onError={(e) => {

@@ -91,7 +91,7 @@ export default function MasterPlanFullscreenModal({
               }}
               className={`px-3 py-1 rounded-none transition-all font-medium ${
                 masterPlanTab === tab
-                  ? 'bg-[#C5A880] text-black font-bold shadow'
+                  ? 'bg-[#C5A880] text-[#0A0E14] font-bold shadow'
                   : 'text-gray-400 hover:text-white'
               }`}
             >

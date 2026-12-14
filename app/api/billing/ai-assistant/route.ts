@@ -219,7 +219,7 @@ async function generateSmartBillingResponse(query: string, ctx: { user: StoredUs
       if (waterLine) {
         explanation += `💧 **Tiền Nước:** Tiêu thụ **${waterLine.usage} m³** (thành tiền: ${waterLine.total_line_amount.toLocaleString('vi-VN')} đ). `;
         if (waterLine.ai_anomaly) {
-          explanation += `⚠️ **Cảnh báo bất thường:** ${waterLine.anomaly_reason || 'Lưu lượng nước tăng cao hơn 110% so với trung bình 3 tháng trước, cảm biến IoT phát hiện có rò rỉ rỉ van nước.'}\n`;
+          explanation += `⚠️ **Cảnh báo bất thường:** ${waterLine.anomaly_reason || 'Lưu lượng nước tăng cao hơn 110% so với trung bình 3 tháng trước, cảm biến IoT phát hiện có rò rỉ van nước.'}\n`;
         } else {
           explanation += `Mức tiêu thụ bình thường, đơn giá định mức 17.700 đ/m³.\n`;
         }

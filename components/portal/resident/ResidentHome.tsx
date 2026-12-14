@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useResidentApartment } from '@/lib/hooks/useResidentApartment';
 import MissingApartmentNotice from '@/components/portal/resident/MissingApartmentNotice';
 import { User as UserType } from '@/lib/dataStore';
@@ -62,7 +62,7 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
   const [communityFeed, setCommunityFeed] = useState(() => getCommunityPosts());
   const [latestBillTotal, setLatestBillTotal] = useState<number>(2193000);
 
-  const checkFaceStatuses = () => {
+  const checkFaceStatuses = useCallback(() => {
     const p = getEnrolledFaceProfile(currentUser.phone || currentUser.id || currentUser.username || '');
     if (p) {
       if (p.status === 'ACTIVE') setUserFaceStatus('ACTIVE');
@@ -85,7 +85,7 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
         console.warn('Lỗi tải số lượng yêu cầu e-KYC chờ duyệt:', e);
       }
     }
-  };
+  }, [aptCode, isOwner, currentUser]);
 
   useEffect(() => {
     checkFaceStatuses();
@@ -141,7 +141,7 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
       window.removeEventListener('skyline_faceid_enrolled', handleFaceUpdate);
       window.removeEventListener('skyline_community_updated', handleCommunityUpdate);
     };
-  }, [aptCode, isOwner, currentUser]);
+  }, [aptCode, isOwner, currentUser, checkFaceStatuses]);
 
   useEffect(() => {
     const handleUpdate = (e: any) => {

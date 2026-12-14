@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import { useResidentApartment } from '@/lib/hooks/useResidentApartment';
 import MissingApartmentNotice from '@/components/portal/resident/MissingApartmentNotice';
@@ -83,10 +83,10 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
   const [bookingSuccessMsg, setBookingSuccessMsg] = useState<string | null>(null);
   const [cancelBookingTargetId, setCancelBookingTargetId] = useState<string | null>(null);
 
-  const refreshBookings = () => {
+  const refreshBookings = useCallback(() => {
     const list = getResidentBookings(aptCode);
     setBookings(list);
-  };
+  }, [aptCode]);
 
   useEffect(() => {
     refreshBookings();
@@ -98,7 +98,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
     const handleUpdate = () => refreshBookings();
     window.addEventListener('skyline_services_updated', handleUpdate);
     return () => window.removeEventListener('skyline_services_updated', handleUpdate);
-  }, [aptCode]);
+  }, [aptCode, refreshBookings]);
 
   useEffect(() => {
     let active = true;
@@ -595,7 +595,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
       {/* 4. MODAL ĐẶT LỊCH DỊCH VỤ                                      */}
       {/* ------------------------------------------------------------- */}
       {selectedService && selectedPackage && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#0A0E14]/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#121820] border border-[#C5A880] max-w-xl w-full p-6 space-y-5 shadow-2xl animate-scaleUp max-h-[90vh] overflow-y-auto">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">

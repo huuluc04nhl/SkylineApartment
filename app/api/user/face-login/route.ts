@@ -165,9 +165,13 @@ export async function POST(req: Request) {
     // 5. Chỉ lấy hồ sơ APPROVED của đúng user và đúng descriptor_model chuẩn neural (không tải cột samples nặng)
     const safeId = sanitizePostgrestValue(profileRow.id);
     const safeLegacy = profileRow.legacy_user_id ? sanitizePostgrestValue(profileRow.legacy_user_id) : '';
-    const orExpr = safeLegacy
-      ? `user_id.eq.${safeId},auth_user_id.eq.${safeId},user_id.eq.${safeLegacy}`
-      : `user_id.eq.${safeId},auth_user_id.eq.${safeId}`;
+    const safePhone = profileRow.phone ? sanitizePostgrestValue(profileRow.phone) : '';
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(safeId);
+    const orParts = [`user_id.eq.${safeId}`];
+    if (isUuid) orParts.push(`auth_user_id.eq.${safeId}`);
+    if (safeLegacy) orParts.push(`user_id.eq.${safeLegacy}`);
+    if (safePhone) orParts.push(`phone.eq.${safePhone}`);
+    const orExpr = orParts.join(',');
 
     const { data: candidateRow, error: fetchError } = await supabaseAdmin
       .from('face_enrollments')

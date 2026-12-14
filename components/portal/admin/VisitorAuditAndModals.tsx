@@ -157,7 +157,7 @@ export default function VisitorAuditAndModals({ ctx }: { ctx: any }) {
       {/* MODAL 1: CẤP THẺ KHÁCH NHANH TẠI QUẦY (QUICK PASS MODAL)       */}
       {/* ============================================================= */}
       {isQuickPassModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#0A0E14]/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="relative w-full max-w-lg bg-[#0D1117] border border-[#C5A880] text-white shadow-2xl p-6 rounded-none space-y-4 animate-fadeIn">
             
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
@@ -301,7 +301,7 @@ export default function VisitorAuditAndModals({ ctx }: { ctx: any }) {
 
                 <div className="p-4 bg-[#161D26] border border-[#2D3748] rounded-none flex flex-col items-center space-y-3">
                   {createdQrUrl && (
-                    <img src={createdQrUrl} alt={isEn ? 'Visitor QR Code' : 'Mã QR Khách'} className="w-44 h-44 border-4 border-white shadow-lg" />
+                    <img loading="lazy" decoding="async" src={createdQrUrl} alt={isEn ? 'Visitor QR Code' : 'Mã QR Khách'} className="w-44 h-44 border-4 border-white shadow-lg" />
                   )}
                   <div className="text-center space-y-1">
                     <div className="text-xs text-gray-400">{t('MÃ PIN BÀN PHÍM CỬA / THANG MÁY:', 'DOOR / ELEVATOR KEYPAD PIN:')}</div>
@@ -346,7 +346,7 @@ export default function VisitorAuditAndModals({ ctx }: { ctx: any }) {
       {/* MODAL 2: XEM CHI TIẾT THẺ KHÁCH & MÃ QR (DETAIL MODAL)         */}
       {/* ============================================================= */}
       {selectedPassForDetail && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#0A0E14]/80 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="relative w-full max-w-md bg-[#0D1117] border border-[#C5A880] text-white shadow-2xl p-6 rounded-none space-y-4 animate-fadeIn">
             
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
@@ -367,7 +367,7 @@ export default function VisitorAuditAndModals({ ctx }: { ctx: any }) {
 
             <div className="p-4 bg-[#161D26] border border-[#2D3748] rounded-none flex flex-col items-center space-y-3">
               {detailQrDataUrl && (
-                <img src={detailQrDataUrl} alt={isEn ? 'QR Code' : 'Mã QR'} className="w-48 h-48 border-4 border-white shadow-lg" />
+                <img loading="lazy" decoding="async" src={detailQrDataUrl} alt={isEn ? 'QR Code' : 'Mã QR'} className="w-48 h-48 border-4 border-white shadow-lg" />
               )}
               
               <div className="text-center space-y-1 w-full">

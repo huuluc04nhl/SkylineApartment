@@ -405,7 +405,7 @@ export default function CccdOcrScannerModal({
   const hasBothImages = Boolean(frontImage && backImage);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fadeIn select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0A0E14]/85 backdrop-blur-md animate-fadeIn select-none">
       <div className="bg-[#0D1117] border border-[#C5A880] max-w-3xl w-full p-4 sm:p-8 text-white space-y-5 sm:space-y-6 shadow-2xl overflow-y-auto max-h-[94vh] rounded-none">
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-[#222B35] pb-3 sm:pb-4">
@@ -497,11 +497,11 @@ export default function CccdOcrScannerModal({
                 {/* Front Image Content */}
                 <div 
                   onClick={() => frontInputRef.current?.click()}
-                  className="flex-1 my-1 sm:my-2 bg-black/60 border border-dashed border-gray-700 hover:border-[#C5A880] rounded-none overflow-hidden relative group cursor-pointer flex items-center justify-center"
+                  className="flex-1 my-1 sm:my-2 bg-[#0A0E14]/60 border border-dashed border-gray-700 hover:border-[#C5A880] rounded-none overflow-hidden relative group cursor-pointer flex items-center justify-center"
                 >
                   {frontImage ? (
                     <>
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={frontImage}
                         alt="CCCD Front"
                         className="w-full h-full object-contain sm:object-cover group-hover:scale-105 transition-transform"
@@ -510,7 +510,7 @@ export default function CccdOcrScannerModal({
                       {isScanning && scanStage === 'SCANNING_FRONT' && (
                         <div className="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-[#C5A880] to-transparent shadow-[0_0_20px_#C5A880] animate-bounce top-1/2 pointer-events-none" />
                       )}
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-xs font-bold text-white transition-opacity">
+                      <div className="absolute inset-0 bg-[#0A0E14]/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-xs font-bold text-white transition-opacity">
                         <Upload className="w-4 h-4 mr-1" /> {t('Chọn Lại Ảnh Mặt Trước')}
                       </div>
                     </>
@@ -566,11 +566,11 @@ export default function CccdOcrScannerModal({
                 {/* Back Image Content */}
                 <div 
                   onClick={() => backInputRef.current?.click()}
-                  className="flex-1 my-1 sm:my-2 bg-black/60 border border-dashed border-gray-700 hover:border-cyan-400 rounded-none overflow-hidden relative group cursor-pointer flex items-center justify-center"
+                  className="flex-1 my-1 sm:my-2 bg-[#0A0E14]/60 border border-dashed border-gray-700 hover:border-cyan-400 rounded-none overflow-hidden relative group cursor-pointer flex items-center justify-center"
                 >
                   {backImage ? (
                     <>
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={backImage}
                         alt="CCCD Back"
                         className="w-full h-full object-contain sm:object-cover group-hover:scale-105 transition-transform"
@@ -579,7 +579,7 @@ export default function CccdOcrScannerModal({
                       {isScanning && scanStage === 'SCANNING_BACK' && (
                         <div className="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_20px_#38BDF8] animate-bounce top-1/2 pointer-events-none" />
                       )}
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-xs font-bold text-white transition-opacity">
+                      <div className="absolute inset-0 bg-[#0A0E14]/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-xs font-bold text-white transition-opacity">
                         <Upload className="w-4 h-4 mr-1" /> {t('Chọn Lại Ảnh Mặt Sau')}
                       </div>
                     </>

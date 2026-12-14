@@ -138,7 +138,7 @@ export default function MasterPlanAmenitiesConsole({
                             setSelectedAmenityId(null);
                             setHoveredAmenityId(null);
                           }}
-                          className="w-full py-2 bg-[#141E2D] hover:bg-[#C5A880] text-[#C5A880] hover:text-black border border-[#23354C] text-xs font-mono font-bold transition-all flex items-center justify-center gap-1.5"
+                          className="w-full py-2 bg-[#141E2D] hover:bg-[#C5A880] text-[#C5A880] hover:text-[#0A0E14] border border-[#23354C] text-xs font-mono font-bold transition-all flex items-center justify-center gap-1.5"
                         >
                           <ChevronLeft className="w-3.5 h-3.5" />
                           <span>{t('Quay Lại Tổng Quan Phân Khu', 'Back to Master Plan Overview')}</span>
@@ -210,7 +210,7 @@ export default function MasterPlanAmenitiesConsole({
                               >
                                 <div className="flex items-center justify-between">
                                   <strong className={isCur ? 'text-[#C5A880]' : 'text-white'}>{blk.name}</strong>
-                                  <span className={`text-[10px] px-1.5 py-0.5 ${isCur ? 'bg-[#C5A880] text-black font-bold' : 'bg-[#182333] text-gray-400'}`}>
+                                  <span className={`text-[10px] px-1.5 py-0.5 ${isCur ? 'bg-[#C5A880] text-[#0A0E14] font-bold' : 'bg-[#182333] text-gray-400'}`}>
                                     {blk.floors}T
                                   </span>
                                 </div>

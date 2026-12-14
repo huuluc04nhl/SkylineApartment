@@ -30,6 +30,8 @@ import { useTheme } from '@/lib/themeContext';
 import { useAuth } from '@/lib/authContext';
 import { useLanguage } from '@/lib/languageContext';
 import { SUPABASE_ASSETS_BASE } from '@/lib/dataStore';
+import { getApartmentByCode } from '@/lib/apartmentStore';
+import { resolveApartmentArchetype } from '@/lib/smartHomeStore';
 
 interface FloorPlanExplorerProps {
   onOpenLogin?: () => void;
@@ -404,13 +406,40 @@ export const APARTMENT_MODELS: Record<ApartmentCategory, ApartmentData> = {
   }
 };
 
-function getUserAptCategory(code?: string): ApartmentCategory | null {
+interface LiveResidentApt {
+  apt_code?: string;
+  code?: string;
+  tower_code?: string;
+  floor_number?: number;
+  apt_type?: string;
+  type_label?: string;
+  clear_area?: number;
+  wall_area?: number;
+  bedrooms?: number;
+  bathrooms?: number;
+  balcony_direction?: string;
+}
+
+function mapArchetypeToCategory(archetype: ReturnType<typeof resolveApartmentArchetype>): ApartmentCategory {
+  if (archetype === 'DUPLEX_PENTHOUSE') return 'DUPLEX';
+  if (archetype === '3PN') return '3PN';
+  if (archetype === '2PN') return '2PN';
+  return '1PN';
+}
+
+function getUserAptCategory(code?: string, liveApt?: LiveResidentApt | null): ApartmentCategory | null {
   if (!code) return null;
+  const localApt = getApartmentByCode(code);
+  const aptType = liveApt?.apt_type || liveApt?.type_label || localApt?.typeLabel || localApt?.type;
+  const area = Number(liveApt?.clear_area ?? localApt?.area ?? 0);
+  const bedrooms = liveApt?.bedrooms ?? localApt?.bedrooms;
+  if (aptType || area || bedrooms) {
+    return mapArchetypeToCategory(resolveApartmentArchetype(aptType, area || undefined, bedrooms));
+  }
   const upper = code.toUpperCase();
-  if (upper.includes('CH-06')) return '1PN';
-  if (upper.includes('CH-01') || upper.includes('CH-08')) return '2PN';
-  if (upper.includes('CH-04')) return '3PN';
   if (upper.includes('PH') || upper.includes('DUPLEX')) return 'DUPLEX';
+  if (upper.includes('CH-04') || upper.includes('CH04')) return '3PN';
+  if (upper.includes('CH-01') || upper.includes('CH01') || upper.includes('CH-08') || upper.includes('CH08') || upper.includes('CH-12') || upper.includes('CH12')) return '2PN';
   return '1PN';
 }
 
@@ -422,20 +451,49 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
 
   const [selectedCategory, setSelectedCategory] = useState<ApartmentCategory>('1PN');
   const [activeHotspotId, setActiveHotspotId] = useState<string>('living');
+  const [liveResidentApt, setLiveResidentApt] = useState<LiveResidentApt | null>(null);
 
   const isOwnerOrResident = isAuthenticated && (currentUser?.role === 'OWNER' || currentUser?.role === 'TENANT');
   const isAdmin = isAuthenticated && currentUser?.role === 'ADMIN';
   const isTechnician = isAuthenticated && currentUser?.role === 'TECHNICIAN';
+  const residentAptCode = (currentUser?.apartment_code || '').trim();
 
-  // Xác định loại căn hộ mà cư dân đang sở hữu
+  useEffect(() => {
+    if (!isOwnerOrResident || !residentAptCode) {
+      setLiveResidentApt(null);
+      return;
+    }
+    let alive = true;
+    const normalized = residentAptCode.toUpperCase();
+    fetch('/api/apartments', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const list: LiveResidentApt[] = Array.isArray(data) ? data : data?.apartments || data?.data || [];
+        const found = list.find((a) => String(a.apt_code || a.code || '').trim().toUpperCase() === normalized);
+        if (alive && found) setLiveResidentApt(found);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isOwnerOrResident, residentAptCode]);
+
+  // Xác định loại căn hộ mà cư dân đang sở hữu/đứng tên
   const userAptCategory = useMemo(() => {
-    if (isOwnerOrResident && currentUser) {
-      return getUserAptCategory(currentUser?.apartment_code || '');
+    if (isOwnerOrResident && residentAptCode) {
+      return getUserAptCategory(residentAptCode, liveResidentApt);
     }
     return null;
-  }, [isOwnerOrResident, currentUser]);
+  }, [isOwnerOrResident, residentAptCode, liveResidentApt]);
 
-  // Nếu cư dân đăng nhập, tự động ưu tiên hiển thị căn hộ của họ trước
+  const visibleCategories: ApartmentCategory[] = useMemo(() => {
+    if (isOwnerOrResident && userAptCategory) {
+      return [userAptCategory];
+    }
+    return ['1PN', '2PN', '3PN', 'DUPLEX'];
+  }, [isOwnerOrResident, userAptCategory]);
+
+  // Nếu cư dân đăng nhập, khóa hiển thị đúng mô hình căn hộ cư dân đứng tên
   useEffect(() => {
     if (userAptCategory) {
       setSelectedCategory(userAptCategory);
@@ -443,7 +501,28 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
     }
   }, [userAptCategory]);
 
-  const currentApartment = APARTMENT_MODELS[selectedCategory];
+  const currentApartment = useMemo(() => {
+    const base = APARTMENT_MODELS[selectedCategory];
+    if (!isOwnerOrResident || !residentAptCode || userAptCategory !== selectedCategory) return base;
+    const localApt = getApartmentByCode(residentAptCode);
+    const tower = liveResidentApt?.tower_code || localApt?.tower || 'BS-07';
+    const floor = liveResidentApt?.floor_number ?? localApt?.floor;
+    const area = Number(liveResidentApt?.clear_area ?? localApt?.area ?? base.area);
+    const wallArea = Number(liveResidentApt?.wall_area ?? localApt?.wallArea ?? Number((area * 1.085).toFixed(1)));
+    const bedrooms = Number(liveResidentApt?.bedrooms ?? localApt?.bedrooms ?? base.bedrooms);
+    const bathrooms = Number(liveResidentApt?.bathrooms ?? localApt?.bathrooms ?? base.bathrooms);
+    const direction = liveResidentApt?.balcony_direction || localApt?.direction || base.direction;
+    return {
+      ...base,
+      code: residentAptCode,
+      floorText: floor ? `${isEn ? 'Floor' : 'Tầng'} ${floor} • ${isEn ? 'Tower' : 'Chung Cư'} ${tower} (The Tropical)` : base.floorText,
+      area,
+      wallArea,
+      bedrooms,
+      bathrooms,
+      direction,
+    };
+  }, [selectedCategory, isOwnerOrResident, residentAptCode, userAptCategory, liveResidentApt, isEn]);
   const [viewMode, setViewMode] = useState<'3D' | 'INTERIOR'>('3D');
 
   // Người dùng đang xem đúng loại căn hộ mà họ sở hữu
@@ -478,23 +557,23 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
           isDark ? 'border-[#1E293B]' : 'border-gray-200'
         }`}>
           <div className="space-y-2 max-w-2xl">
-            <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-none text-[11px] font-mono uppercase tracking-[0.2em] ${
+            <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-none text-[11px] font-mono uppercase tracking-[0.16em] ${
               isDark 
                 ? 'bg-[#161F2E] border border-[#C5A880]/40 text-[#C5A880]' 
                 : 'bg-white border border-[#C5A880]/60 text-amber-800 shadow-sm'
             }`}>
               <Box className="w-3.5 h-3.5 text-[#C5A880]" />
-              <span>{t('Mặt Bằng 3D Minh Bạch • Chung Cư BS-07 The Tropical')}</span>
+              <span>{t('Khám Phá Tổ Ấm • Chung Cư The Tropical', 'Explore Living Spaces • The Tropical')}</span>
             </div>
             <h2 className={`text-2xl sm:text-3xl lg:text-4xl font-serif font-bold tracking-tight ${
               isDark ? 'text-white' : 'text-[#0D1117]'
             }`}>
-              {t('Sơ Đồ Không Gian 3D Căn Hộ')}
+              {t('Không Gian Sống Trong Từng Căn Hộ', 'Inside Every Living Space')}
             </h2>
             <p className={`text-xs sm:text-sm font-light leading-relaxed ${
               isDark ? 'text-gray-300' : 'text-gray-600'
             }`}>
-              {t('Thông tin diện tích, mặt bằng bóc mái 3D và hiện trạng kỹ thuật được hiển thị minh bạch. Click trực tiếp vào các phòng trên mô hình để xem công năng chi tiết.')}
+              {t('Hình dung trực quan cách bố trí từng căn phòng và góc đón nắng, đón gió tự nhiên. Chạm nhẹ vào từng phòng trên hình để xem tiện nghi bên trong.', 'Visualize how each room flows with natural light and breeze. Tap any room on the visual to explore its interior comfort.')}
             </p>
           </div>
 
@@ -554,10 +633,11 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
         </div>
 
         {/* ============================================================= */}
-        {/* 2. BỘ CHỌN 4 LOẠI CĂN HỘ (ĐÁNH DẤU CĂN CỦA CƯ DÂN NẾU CÓ)      */}
+        {/* 2. BỘ CHỌN MÔ HÌNH (ẨN KHI CƯ DÂN ĐĂNG NHẬP - CHỈ HIỆN CĂN ĐỨNG TÊN) */}
         {/* ============================================================= */}
+        {visibleCategories.length > 1 && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
-          {(['1PN', '2PN', '3PN', 'DUPLEX'] as ApartmentCategory[]).map((cat) => {
+          {visibleCategories.map((cat) => {
             const apt = APARTMENT_MODELS[cat];
             const isSelected = selectedCategory === cat;
             const isThisUserApt = Boolean(isOwnerOrResident && userAptCategory === cat);
@@ -618,6 +698,7 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
             );
           })}
         </div>
+        )}
 
         {/* ============================================================= */}
         {/* 3. KHU VỰC HIỂN THỊ PHỐI CẢNH 3D & THÔNG TIN THEO TỪNG VAI TRÒ */}
@@ -705,7 +786,7 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
                     className={`absolute z-20 transform -translate-x-1/2 -translate-y-1/2 transition-all duration-300 group/pin focus:outline-none flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-none text-[11px] sm:text-xs cursor-pointer ${
                       isActive
                         ? 'bg-[#0E131C] text-white border-2 border-[#C5A880] shadow-[0_0_25px_rgba(197,168,128,0.8)] scale-110 opacity-100 z-30 font-bold ring-2 ring-[#C5A880]/50'
-                        : 'bg-black/60 text-gray-300 border border-white/20 backdrop-blur-md opacity-60 hover:opacity-100 hover:border-white/60 hover:scale-105'
+                        : 'bg-[#0A0E14]/60 text-gray-300 border border-white/20 backdrop-blur-md opacity-60 hover:opacity-100 hover:border-white/60 hover:scale-105'
                     }`}
                     style={{ top: `${spot.top}%`, left: `${spot.left}%` }}
                   >
@@ -748,7 +829,6 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
                     isDark ? 'text-white' : 'text-gray-900'
                   }`}>
                     <span>{t(activeRoom.name)}</span>
-                    <span className="text-[#C5A880] font-mono text-xs font-semibold">({activeRoom.area})</span>
                   </div>
                   <div className={`text-[11px] font-light truncate mt-0.5 ${
                     isDark ? 'text-gray-300' : 'text-gray-600'
@@ -784,7 +864,7 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                       </div>
                       <div className={`text-[11px] mt-0.5 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
-                        {t('Chủ Hộ:')} <strong>{currentUser?.full_name}</strong> • {t('Tầng 30')} • {t('Chung Cư BS-07')}
+                        {t('Chủ Hộ:')} <strong>{currentUser?.full_name}</strong> • {currentApartment.floorText}
                       </div>
                     </div>
                   </div>
@@ -877,13 +957,13 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
                 <div className={`p-3 rounded-none ${
                   isDark ? 'bg-[#121824] border border-[#1E293B]' : 'bg-slate-50 border border-gray-200'
                 }`}>
-                  <div className="text-[10px] text-gray-400 font-mono uppercase">{t('Diện Tích Thông Thủy')}</div>
+                  <div className="text-[10px] text-gray-400 uppercase">{t('Không gian sử dụng', 'Living Space')}</div>
                   <div className={`font-mono text-base sm:text-lg font-bold mt-0.5 ${
                     isDark ? 'text-white' : 'text-gray-900'
                   }`}>
                     {currentApartment.area} m²
                   </div>
-                  <div className="text-[10px] text-gray-400 mt-0.5">{isEn ? `Gross Area: ${currentApartment.wallArea} m²` : `Tim tường: ${currentApartment.wallArea} m²`}</div>
+                  <div className="text-[10px] text-gray-400 mt-0.5">{isEn ? `Total floor: ${currentApartment.wallArea} m²` : `Tổng sàn: ${currentApartment.wallArea} m²`}</div>
                 </div>
 
                 <div className={`p-3 rounded-none ${

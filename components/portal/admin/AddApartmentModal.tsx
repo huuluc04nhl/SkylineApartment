@@ -226,7 +226,7 @@ export default function AddApartmentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-fadeIn select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#0A0E14]/85 backdrop-blur-md animate-fadeIn select-none">
       <div className="relative w-full max-w-4xl bg-[#090D14] border border-[#C5A880]/80 shadow-2xl flex flex-col max-h-[92vh] text-white rounded-none overflow-hidden">
         
         {/* ============================================================= */}

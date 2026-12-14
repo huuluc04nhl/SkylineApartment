@@ -61,7 +61,7 @@ export default function HeroSection({ onOpenLogin }: HeroSectionProps) {
                 ) : (
                   <>
                     Nơi Chuẩn Mực Kiến Trúc Gặp Gỡ <br />
-                    <span className="italic text-[#C5A880] font-light">{isEn ? 'Artificial Intelligence 4.0' : 'Trí Tuệ Nhân Tạo 4.0'}</span>
+                    <span className="italic text-[#C5A880] font-light">Trí Tuệ Nhân Tạo 4.0</span>
                   </>
                 )}
               </h1>
@@ -200,7 +200,7 @@ export default function HeroSection({ onOpenLogin }: HeroSectionProps) {
                 ) : (
                   <>
                     Nơi Chuẩn Mực Kiến Trúc Gặp Gỡ <br />
-                    <span className="italic text-[#C5A880] font-light">{isEn ? 'Artificial Intelligence 4.0' : 'Trí Tuệ Nhân Tạo 4.0'}</span>
+                    <span className="italic text-[#C5A880] font-light">Trí Tuệ Nhân Tạo 4.0</span>
                   </>
                 )}
               </h1>
@@ -325,12 +325,12 @@ export default function HeroSection({ onOpenLogin }: HeroSectionProps) {
                   >
                     <LayoutDashboard className="w-4 h-4" />
                     {currentUser.role === 'ADMIN' 
-                      ? t('Vào Bảng Quản Trị Ban Quản Lý Skyline', 'Go to Ban Quản Lý Skyline Dashboard') 
+                      ? t('Vào Cổng Quản Trị BQL', 'Go to Management Dashboard') 
                       : currentUser.role === 'TECHNICIAN' 
                       ? t('Vào Bảng Việc Kỹ Thuật', 'Go to Technician Board') 
                       : currentUser.role === 'RECEPTIONIST'
-                      ? t('Vào Quầy Tiếp Đón & Kiểm Soát Khách', 'Go to Visitor Control Desk')
-                      : t('Vào Bảng Điều Khiển Căn Hộ', 'Go to Resident Portal')}
+                      ? t('Vào Quầy Kiểm Soát Khách', 'Go to Visitor Desk')
+                      : t('Vào Cổng Cư Dân', 'Go to Resident Portal')}
                   </Link>
                 </div>
               </div>

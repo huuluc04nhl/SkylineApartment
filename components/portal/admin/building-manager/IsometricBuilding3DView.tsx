@@ -120,7 +120,7 @@ export default function IsometricBuilding3DView({
                     <button
                       type="button"
                       onClick={() => setBuilding3dZoom(z => Math.max(0.75, Number((z - 0.15).toFixed(2))))}
-                      className="w-6 h-6 flex items-center justify-center bg-[#141E2B] hover:bg-[#C5A880] text-gray-300 hover:text-black font-bold transition-all"
+                      className="w-6 h-6 flex items-center justify-center bg-[#141E2B] hover:bg-[#C5A880] text-gray-300 hover:text-[#0A0E14] font-bold transition-all"
                       title={t('Thu nhỏ mô hình', 'Zoom out')}
                     >
                       -
@@ -131,7 +131,7 @@ export default function IsometricBuilding3DView({
                     <button
                       type="button"
                       onClick={() => setBuilding3dZoom(z => Math.min(2.8, Number((z + 0.15).toFixed(2))))}
-                      className="w-6 h-6 flex items-center justify-center bg-[#141E2B] hover:bg-[#C5A880] text-gray-300 hover:text-black font-bold transition-all"
+                      className="w-6 h-6 flex items-center justify-center bg-[#141E2B] hover:bg-[#C5A880] text-gray-300 hover:text-[#0A0E14] font-bold transition-all"
                       title={t('Phóng to mô hình', 'Zoom in')}
                     >
                       +

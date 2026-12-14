@@ -27,32 +27,6 @@ vi.mock('@/lib/server/userDb', () => ({
   updateApartmentMemberDb: vi.fn().mockResolvedValue([]),
 }));
 
-vi.mock('@/lib/biometricFaceEngine', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/biometricFaceEngine')>();
-  return {
-    ...actual,
-    analyzeBiometric4Samples: vi.fn(() => ({
-      valid: true,
-      livenessPassed: true,
-      poseVarianceScore: 95,
-      faceScore: 98,
-      compositeDescriptor: sampleVector,
-      descriptorsByAngle: {
-        front: sampleVector,
-        left: sampleVector,
-        right: sampleVector,
-        smile: sampleVector,
-      },
-      details: {
-        frontLeftSim: 88,
-        frontRightSim: 89,
-        frontSmileSim: 90,
-        leftRightSim: 85,
-      },
-    })),
-  };
-});
-
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: () => ({
     auth: {
@@ -117,15 +91,26 @@ vi.mock('@/lib/supabase/admin', () => ({
                   error: null,
                 }),
             }),
-            or: (expr: string) => ({
-              maybeSingle: async () => {
-                const ids = Array.from(expr.matchAll(/\.eq\.([^,]+)/g)).map((m) => m[1]);
+            or: (expr: string) => {
+              const runLookup = async () => {
+                if (/auth_user_id\.eq\.(?!([0-9a-f]{8}-[0-9a-f]{4}-))/i.test(expr)) {
+                  return { data: null, error: { message: 'invalid input syntax for type uuid' } };
+                }
+                const ids = Array.from(expr.matchAll(/\.(?:eq|ilike)\.([^,]+)/g)).map((m) => m[1]);
                 const found = Array.from(dbState.face.values()).find(
-                  (r) => ids.includes(r.user_id) || ids.includes(r.auth_user_id)
+                  (r) =>
+                    ids.includes(r.user_id) ||
+                    ids.includes(r.auth_user_id) ||
+                    ids.includes(r.phone) ||
+                    ids.includes(r.email)
                 );
                 return { data: found || null, error: null };
-              },
-            }),
+              };
+              return {
+                maybeSingle: runLookup,
+                limit: () => ({ maybeSingle: runLookup }),
+              };
+            },
           }),
           upsert: async (row: any) => {
             dbState.face.set(row.user_id, row);
@@ -379,5 +364,85 @@ describe('e-KYC -> FaceID atomic status sync flow', () => {
       })
     );
     expect(loginAfterRevoke.status).toBe(401);
+  });
+
+  it('allows OWNER and TENANT to submit and query FaceID when client passes phone/email as userId without UUID error or 403', async () => {
+    const { POST: faceEnrollPost, GET: faceEnrollGet } = await import('@/app/api/user/face-enroll/route');
+
+    const makeSampleImg = (fill: number) => {
+      const buf = Buffer.alloc(3500, fill);
+      buf[0] = 0x89; buf[1] = 0x50; buf[2] = 0x4e; buf[3] = 0x47;
+      buf.writeUInt32BE(640, 16);
+      buf.writeUInt32BE(480, 20);
+      return 'data:image/png;base64,' + buf.toString('base64');
+    };
+
+    // OWNER passes phone '0364967082' as userId -> treated as self, stored under session.profile.id ('user-owner-1')
+    mockGetAuthenticatedUser.mockResolvedValueOnce({
+      authUserId: '06765636-4940-495c-a114-8920a2820d06',
+      email: 'huuluc04@gmail.com',
+      role: 'OWNER',
+      apartment_code: 'CH-06',
+      profile: {
+        id: 'user-owner-1',
+        username: '0364967082',
+        fullname: 'Trần Hữu Lực',
+        phone: '0364967082',
+        email: 'huuluc04@gmail.com',
+        role: 'OWNER',
+        apartment_code: 'CH-06',
+      },
+    });
+
+    const ownerEnrollRes = await faceEnrollPost(
+      new Request('http://localhost/api/user/face-enroll', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          userId: '0364967082',
+          apartmentCode: 'CH-06',
+          phone: '0364967082',
+          descriptor: sampleVector,
+          descriptorsByAngle: {
+            front: sampleVector,
+            left: sampleTurnVector,
+            right: sampleTurnVector,
+            smile: sampleVector,
+          },
+          samples: {
+            front: makeSampleImg(1),
+            left: makeSampleImg(2),
+            right: makeSampleImg(3),
+            smile: makeSampleImg(4),
+          },
+          submittedByRole: 'OWNER',
+        }),
+      })
+    );
+    expect(ownerEnrollRes.status).toBe(200);
+    expect(dbState.face.get('user-owner-1')?.status).toBe('PENDING');
+
+    // GET ?userId=0364967082 -> 200 without invalid UUID syntax error
+    mockGetAuthenticatedUser.mockResolvedValueOnce({
+      authUserId: '06765636-4940-495c-a114-8920a2820d06',
+      email: 'huuluc04@gmail.com',
+      role: 'OWNER',
+      apartment_code: 'CH-06',
+      profile: {
+        id: 'user-owner-1',
+        username: '0364967082',
+        fullname: 'Trần Hữu Lực',
+        phone: '0364967082',
+        email: 'huuluc04@gmail.com',
+        role: 'OWNER',
+        apartment_code: 'CH-06',
+      },
+    });
+    const getByPhoneRes = await faceEnrollGet(
+      new Request('http://localhost/api/user/face-enroll?userId=0364967082')
+    );
+    expect(getByPhoneRes.status).toBe(200);
+    const getJson = await getByPhoneRes.json();
+    expect(getJson.profile?.user_id).toBe('user-owner-1');
   });
 });

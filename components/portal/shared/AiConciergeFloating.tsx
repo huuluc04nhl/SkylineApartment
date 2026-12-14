@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useResidentApartment } from '@/lib/hooks/useResidentApartment';
 import MissingApartmentNotice from '@/components/portal/resident/MissingApartmentNotice';
 import { 
@@ -351,12 +351,12 @@ export default function AiConciergeFloating({
     }
   }, [isOpen]);
 
-  const getInitialAiMessage = (english: boolean): Message => ({
+  const getInitialAiMessage = useCallback((english: boolean): Message => ({
     id: 'm-initial',
     sender: 'ai',
     text: english
-      ? `Greetings Resident **${residentName}** (Unit **${aptCode}** - Tower The Tropical BS-07, 30th Floor)!\n\nI am **Skyline AI Concierge**, dedicated to supporting you 24/7 at The Tropical Complex (Beverly Solari):\n* 🏢 **Apartment & Tower Scale:** Details on 4 towers BS-07 (34 fl.), BS-08 (39 fl.), BS-09 (34 fl.), BS-10 (34 fl.).\n* 🍽️ **5-Star Amenities:** Resort Pool hours, 1st Fl. Restaurant, 24/7 Gym & VIP Sauna.\n* 💳 **Bills & Rates:** Inquire electricity, water, management fees & periodic vehicle parking.\n* 🛠️ **Skyline Technical Support:** Prompt issue reception with on-duty technicians arriving within 15 - 60 minutes.\n\nFeel free to tap a suggestion below or type your question directly!`
-      : `Kính chào Quý cư dân **${residentName}** (Căn **${aptCode}** - Tòa The Tropical BS-07, Tầng 30)!\n\nTôi là **Skyline AI Concierge**, luôn đồng hành và hỗ trợ Quý vị 24/7 tại Khu Phức Hợp The Tropical (Beverly Solari):\n* 🏢 **Tra cứu căn hộ & quy mô tòa nhà:** Thông tin 4 chung cư BS-07 (34 tầng), BS-08 (39 tầng), BS-09 (34 tầng), BS-10 (34 tầng).\n* 🍽️ **Dịch vụ tiện ích 5 sao:** Giờ mở cửa Cụm Bể bơi Resort, Nhà hàng ẩm thực tầng 1, Gym 24/7 & Phòng xông hơi VIP.\n* 💳 **Hóa đơn & Biểu phí:** Tra cứu tiền điện, nước, phí quản lý & tiền gửi xe định kỳ.\n* 🛠️ **Hỗ trợ kỹ thuật Skyline:** Tiếp nhận sự cố với KTV túc trực có mặt trong 15 - 60 phút.\n\nQuý cư dân có thể chọn câu hỏi gợi ý bên dưới hoặc nhập câu hỏi trực tiếp nhé!`,
+      ? `Greetings **${residentName}** (Unit **${aptCode}**).\nI am **Skyline AI Concierge** — ask me about your apartment, utility bills, amenities, or 24/7 technical support.`
+      : `Xin chào **${residentName}** (Căn **${aptCode}**).\nTôi là **Skyline AI Concierge** — hỗ trợ tra cứu căn hộ, hóa đơn, tiện ích và kỹ thuật 24/7.`,
     timestamp: '08:00',
     suggestions: english
       ? [
@@ -371,9 +371,9 @@ export default function AiConciergeFloating({
           '🍽️ Dịch vụ nhà hàng, hồ bơi & vệ sinh hoạt động thế nào?',
           '💳 Xem hóa đơn sinh hoạt tháng này'
         ]
-  });
+  }), [residentName, aptCode]);
 
-  const [messages, setMessages] = useState<Message[]>([getInitialAiMessage(isEn)]);
+  const [messages, setMessages] = useState<Message[]>(() => [getInitialAiMessage(isEn)]);
 
   // Synchronize initial greeting when language toggles
   useEffect(() => {
@@ -383,7 +383,7 @@ export default function AiConciergeFloating({
       }
       return prev;
     });
-  }, [isEn, residentName, aptCode]);
+  }, [isEn, getInitialAiMessage]);
 
   // Contextual Messenger-style Quick Replies from the latest AI response
   const latestAiMessage = [...messages].reverse().find((m) => m.sender === 'ai');

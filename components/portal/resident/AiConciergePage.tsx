@@ -401,8 +401,8 @@ const getInitialAiMessage = (isEn: boolean, name: string, code: string): AiMessa
   id: 'm-0',
   sender: 'ai',
   text: isEn
-    ? `Greetings Resident **${name}** (Apt **${code}** - Tower The Tropical BS-07, 30th Floor)!\n\nI am **Skyline AI Concierge**, always ready to assist you with inquiries about the 4 The Tropical towers (BS-07 34 fl., BS-08 39 fl., BS-09, BS-10), 1st floor restaurant services, resort pool complex, utility bills, and 24/7 Skyline technical service!`
-    : `Kính chào Quý cư dân **${name}** (Căn **${code}** - Tòa The Tropical BS-07, Tầng 30)!\n\nTôi là **Skyline AI Concierge**, luôn sẵn sàng hỗ trợ Quý vị tra cứu thông tin 4 tòa chung cư The Tropical (BS-07 34 tầng, BS-08 39 tầng, BS-09, BS-10), dịch vụ nhà hàng tầng 1, cụm hồ bơi nhiệt đới resort, giải đáp hóa đơn sinh hoạt và tiếp nhận hỗ trợ kỹ thuật Skyline 24/7!`,
+    ? `Greetings **${name}** (Unit **${code}**). How can **Skyline AI Concierge** assist you today with tower info, amenities, utility bills, or 24/7 technical support?`
+    : `Xin chào **${name}** (Căn **${code}**). **Skyline AI Concierge** sẵn sàng hỗ trợ tra cứu tòa nhà, tiện ích, hóa đơn và kỹ thuật 24/7.`,
   timestamp: '08:00',
   ragSource: isEn ? 'Skyline Standard Data & The Tropical Plan (Beverly Solari)' : 'Dữ liệu chuẩn Skyline & Quy hoạch The Tropical (Beverly Solari)',
   suggestions: isEn ? [

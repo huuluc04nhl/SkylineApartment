@@ -159,6 +159,7 @@ export default function FaceEnrollModal({
   const isProcessingRef = useRef<boolean>(false);
   const stepLockedRef = useRef<boolean>(false);
   const baselineCoverageRef = useRef<number>(38);
+  const latestCoverageRef = useRef<number>(0);
   const stepGracePeriodUntilRef = useRef<number>(0);
 
   // Optical Environmental Lighting Assessment
@@ -173,11 +174,6 @@ export default function FaceEnrollModal({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitSuccess, setSubmitSuccess] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [accountIdentifier, setAccountIdentifier] = useState<string>(email || phone || '');
-
-  useEffect(() => {
-    setAccountIdentifier(email || phone || '');
-  }, [email, phone]);
 
   const currentStep = STEPS[currentStepIndex] || STEPS[0];
 
@@ -286,8 +282,12 @@ export default function FaceEnrollModal({
     const canvas = canvasRef.current;
     if (!video || !canvas || video.readyState < 2) return null;
 
-    const width = video.videoWidth || 640;
-    const height = video.videoHeight || 480;
+    const rawW = video.videoWidth || 640;
+    const rawH = video.videoHeight || 480;
+    const maxDim = 640;
+    const scaleRatio = rawW > maxDim ? maxDim / rawW : 1;
+    const width = Math.round(rawW * scaleRatio);
+    const height = Math.round(rawH * scaleRatio);
     canvas.width = width;
     canvas.height = height;
 
@@ -300,7 +300,7 @@ export default function FaceEnrollModal({
     ctx.drawImage(video, 0, 0, width, height);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-    return canvasToBase64(canvas, 'image/jpeg', 0.92);
+    return canvasToBase64(canvas, 'image/jpeg', 0.85);
   }, []);
 
   // 3. Trigger Step Capture with Audio-Visual Feedback & Seamless Auto Advancement
@@ -333,8 +333,8 @@ export default function FaceEnrollModal({
 
     if (stepKey === 'FRONT') {
       newSamples.front = photo;
-      if (poseData?.faceCoverage) {
-        baselineCoverageRef.current = poseData.faceCoverage;
+      if (latestCoverageRef.current > 0) {
+        baselineCoverageRef.current = latestCoverageRef.current;
       }
     }
     if (stepKey === 'LEFT') newSamples.left = photo;
@@ -373,7 +373,7 @@ export default function FaceEnrollModal({
               smile: newSamples.smile,
             });
             if (!deepRes.valid) {
-              setErrorMessage(deepRes.error || 'Ảnh chụp chưa rõ. Bạn vui lòng thực hiện lại các bước nhé.');
+              setErrorMessage(t('Ảnh chụp chưa rõ. Bạn vui lòng thực hiện lại các bước nhé.', 'Photos are unclear. Please retake the steps.'));
               stepLockedRef.current = false;
               setStepLocked(false);
               return;
@@ -389,7 +389,7 @@ export default function FaceEnrollModal({
         setIsReviewMode(true);
       }
     }, 550);
-  }, [captureFrame, stopCamera]);
+  }, [captureFrame, stopCamera, t]);
 
   const handleCaptureCurrentStep = () => {
     triggerStepCapture(currentStepIndex);
@@ -411,6 +411,7 @@ export default function FaceEnrollModal({
       isScanningRef.current = true;
       try {
         const result = await scanRealtimeFace(videoRef.current, false);
+        if (result.faceCoverage) latestCoverageRef.current = result.faceCoverage;
         setPoseData(result);
         if (!result.isNeuralVision) {
           setAutoFeedback(t('Đang nạp mô hình AI nhận diện khuôn mặt...'));
@@ -594,14 +595,8 @@ export default function FaceEnrollModal({
 
   // 6. Submit 4 Biometric Samples Officially (Strict Neural 4-Angle Descriptors Only)
   const handleFinalSubmit = async () => {
-    const cleanId = accountIdentifier.trim();
-    if (!cleanId) {
-      setErrorMessage('Vui lòng nhập số điện thoại hoặc email liên kết tài khoản trước khi đăng ký.');
-      return;
-    }
-
     if (!samples.front || !samples.left || !samples.right || !samples.smile) {
-      setErrorMessage('Vui lòng chụp đủ cả 4 góc khuôn mặt trước khi xác nhận.');
+      setErrorMessage('Vui lòng chụp đủ 4 góc khuôn mặt trước khi gửi duyệt.');
       return;
     }
 
@@ -609,15 +604,28 @@ export default function FaceEnrollModal({
     setErrorMessage(null);
 
     try {
-      const modelsReady = await loadFaceVisionModels();
-      if (!modelsReady) {
-        setErrorMessage('Không thể tải mô hình nhận diện khuôn mặt AI. Vui lòng kiểm tra kết nối mạng và thử lại.');
-        setIsSubmitting(false);
-        return;
-      }
-
       const normalizedSamples = await normalizeBiometricSamplesToBase64(samples);
-      const finalAnalysis = await verifyAndAnalyzeBiometricSamples(normalizedSamples);
+
+      let finalAnalysis =
+        biometricAnalysis &&
+        biometricAnalysis.valid &&
+        biometricAnalysis.compositeDescriptor.length === 128 &&
+        biometricAnalysis.descriptorsByAngle.front.length === 128 &&
+        biometricAnalysis.descriptorsByAngle.left.length === 128 &&
+        biometricAnalysis.descriptorsByAngle.right.length === 128 &&
+        biometricAnalysis.descriptorsByAngle.smile.length === 128
+          ? biometricAnalysis
+          : null;
+
+      if (!finalAnalysis) {
+        const modelsReady = await loadFaceVisionModels();
+        if (!modelsReady) {
+          setErrorMessage('Không thể tải mô hình nhận diện khuôn mặt AI. Vui lòng kiểm tra kết nối mạng.');
+          setIsSubmitting(false);
+          return;
+        }
+        finalAnalysis = await verifyAndAnalyzeBiometricSamples(normalizedSamples);
+      }
 
       if (
         !finalAnalysis.valid ||
@@ -627,38 +635,39 @@ export default function FaceEnrollModal({
         finalAnalysis.descriptorsByAngle.right.length !== 128 ||
         finalAnalysis.descriptorsByAngle.smile.length !== 128
       ) {
-        setErrorMessage(finalAnalysis.error || 'Không trích xuất đủ 4 đặc trưng khuôn mặt neural. Vui lòng chụp lại ở nơi đủ sáng.');
+        setErrorMessage(finalAnalysis.error || 'Chưa trích xuất đủ đặc trưng 4 góc khuôn mặt. Vui lòng chụp lại ở nơi đủ sáng.');
         setIsSubmitting(false);
         return;
       }
 
+      const cleanId = (email || phone || userId || '').trim();
       let challengeToken: string | undefined;
-      try {
-        const chRes = await fetch('/api/user/face-challenge', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ identifier: cleanId }),
-        });
-        const chJson = await chRes.json().catch(() => ({}));
-        if (chRes.ok && typeof chJson?.challengeToken === 'string') {
-          challengeToken = chJson.challengeToken;
+      if (cleanId) {
+        try {
+          const chRes = await fetch('/api/user/face-challenge', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier: cleanId }),
+          });
+          const chJson = await chRes.json().catch(() => ({}));
+          if (chRes.ok && typeof chJson?.challengeToken === 'string') {
+            challengeToken = chJson.challengeToken;
+          }
+        } catch {
+          // Optional challenge token on enrollment
         }
-      } catch {
-        // Optional challenge token on enrollment
       }
 
       const verifiedDescriptor = finalAnalysis.compositeDescriptor;
       const verifiedScore = finalAnalysis.faceScore || 92.5;
-      const resolvedEmail = cleanId.includes('@') ? cleanId : email;
-      const resolvedPhone = !cleanId.includes('@') ? cleanId : phone;
 
       // Gọi API chính thức backend (gửi đủ 4 vector neural, không dùng đặc trưng pixel)
       const res = await skylineEnrollFaceId({
         userId,
         fullName,
         apartmentCode,
-        phone: resolvedPhone,
-        email: resolvedEmail,
+        phone,
+        email,
         isFamilyMemberSelfEnroll,
         submittedByRole,
         challengeToken,
@@ -692,6 +701,9 @@ export default function FaceEnrollModal({
       };
 
       saveEnrolledFaceProfile(fullProfile);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('skyline_ekyc_updated', { detail: fullProfile }));
+      }
 
       setSubmitSuccess(true);
       if (onEnrollSuccess) {
@@ -721,7 +733,7 @@ export default function FaceEnrollModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fadeIn select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0A0E14]/85 backdrop-blur-md animate-fadeIn select-none">
       {/* Hidden Canvas for Frame Capturing */}
       <canvas ref={canvasRef} className="hidden" />
 
@@ -763,21 +775,6 @@ export default function FaceEnrollModal({
           >
             <X className="w-5 h-5" />
           </button>
-        </div>
-
-        {/* Ô nhập SĐT/Email liên kết tài khoản trước bước quét */}
-        <div className="px-5 py-2.5 border-b border-[#222B35] bg-[#0E131B] flex flex-col sm:flex-row sm:items-center gap-2">
-          <label className="text-[11px] font-semibold uppercase tracking-wider text-gray-300 shrink-0">
-            {t('SĐT / Email tài khoản:')}
-          </label>
-          <input
-            type="text"
-            value={accountIdentifier}
-            onChange={(e) => setAccountIdentifier(e.target.value)}
-            placeholder={t('Nhập số điện thoại hoặc email cư dân')}
-            disabled={isSubmitting}
-            className="flex-1 px-3 py-1.5 bg-[#141B24] border border-[#222B35] focus:border-[#C5A880] rounded-none text-xs text-white placeholder-gray-500 outline-none"
-          />
         </div>
 
         {/* Error Feedback Banner */}
@@ -843,12 +840,12 @@ export default function FaceEnrollModal({
 
               {/* Real-time Status */}
               <div className="absolute top-2 inset-x-2 flex items-center justify-between pointer-events-none z-20">
-                <div className="flex items-center gap-1.5 px-2 py-1 bg-black/85 border border-[#222B35] text-[10px]">
+                <div className="flex items-center gap-1.5 px-2 py-1 bg-[#0A0E14]/85 border border-[#222B35] text-[10px]">
                   <span className={`w-1.5 h-1.5 rounded-full ${isAiReady ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
                   <span className="text-gray-300 font-semibold">{t('Tự động nhận diện')}</span>
                 </div>
                 {poseData && poseData.hasFace && (
-                  <div className="flex items-center gap-2 px-2 py-1 bg-black/85 border border-[#222B35] text-[10px]">
+                  <div className="flex items-center gap-2 px-2 py-1 bg-[#0A0E14]/85 border border-[#222B35] text-[10px]">
                     <span className="text-[#C5A880]">
                       {currentStep.key === 'FRONT' ? t('Hướng thẳng') :
                        currentStep.key === 'LEFT' ? t('Góc trái') :
@@ -875,7 +872,7 @@ export default function FaceEnrollModal({
                       🔍 {t('Tiến gần camera hơn')}
                     </span>
                   ) : (
-                    <span className="px-2.5 py-0.5 bg-black/85 border border-emerald-500/70 text-emerald-300 text-[10px] font-semibold flex items-center gap-1">
+                    <span className="px-2.5 py-0.5 bg-[#0A0E14]/85 border border-emerald-500/70 text-emerald-300 text-[10px] font-semibold flex items-center gap-1">
                       ✓ {t('Cự ly chuẩn')}
                     </span>
                   )}
@@ -975,9 +972,9 @@ export default function FaceEnrollModal({
 
                   {/* Step Locked Success Stamp */}
                   {stepLocked && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/40">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0E14]/40">
                       <CheckCircle2 className="w-14 h-14 text-emerald-400" />
-                      <span className="mt-1.5 text-[10px] font-bold text-emerald-300 uppercase tracking-widest bg-black/90 px-2.5 py-0.5 border border-emerald-500/60">
+                      <span className="mt-1.5 text-[10px] font-bold text-emerald-300 uppercase tracking-widest bg-[#0A0E14]/90 px-2.5 py-0.5 border border-emerald-500/60">
                         {currentStep.key === 'FRONT' ? t('ĐÃ LƯU: NHÌN THẲNG ✓') :
                          currentStep.key === 'LEFT' ? t('ĐÃ LƯU: NGHIÊNG TRÁI ✓') :
                          currentStep.key === 'RIGHT' ? t('ĐÃ LƯU: NGHIÊNG PHẢI ✓') : t('ĐÃ LƯU: TIẾN GẦN ✓')}
@@ -995,7 +992,7 @@ export default function FaceEnrollModal({
 
               {/* Bottom Target Label */}
               <div className="absolute bottom-2 inset-x-0 flex justify-center pointer-events-none">
-                <span className="px-2.5 py-0.5 bg-black/80 text-[10px] text-gray-300 border border-[#222B35]">
+                <span className="px-2.5 py-0.5 bg-[#0A0E14]/80 text-[10px] text-gray-300 border border-[#222B35]">
                   {fullName} • {apartmentCode}
                 </span>
               </div>
@@ -1067,9 +1064,9 @@ export default function FaceEnrollModal({
                       }`}
                     >
                       <div className="text-[9px] font-bold uppercase truncate">{stepLabel}</div>
-                      <div className="w-full h-9 mt-1 flex items-center justify-center overflow-hidden bg-black/70">
+                      <div className="w-full h-9 mt-1 flex items-center justify-center overflow-hidden bg-[#0A0E14]/70">
                         {sampleImg ? (
-                          <img src={sampleImg} alt={s.key} className="w-full h-full object-cover" />
+                          <img loading="lazy" decoding="async" src={sampleImg} alt={s.key} className="w-full h-full object-cover" />
                         ) : (
                           <span className="text-[10px] text-gray-500">
                             {isActive ? t('Đang chờ', 'Waiting') : t('Trống', 'Empty')}
@@ -1116,12 +1113,12 @@ export default function FaceEnrollModal({
                 </div>
                 <div className="w-full h-32 bg-[#0A0E14] border border-gray-700 overflow-hidden relative group">
                   {samples.front && (
-                    <img src={samples.front} alt="Front" className="w-full h-full object-cover" />
+                    <img loading="lazy" decoding="async" src={samples.front} alt="Front" className="w-full h-full object-cover" />
                   )}
                   <button
                     type="button"
                     onClick={() => handleRetakeStep(0)}
-                    className="absolute inset-0 bg-black/70 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-[10px] text-white font-bold"
+                    className="absolute inset-0 bg-[#0A0E14]/70 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-[10px] text-white font-bold"
                   >
                     {t('Chụp Lại')}
                   </button>
@@ -1136,12 +1133,12 @@ export default function FaceEnrollModal({
                 </div>
                 <div className="w-full h-32 bg-[#0A0E14] border border-gray-700 overflow-hidden relative group">
                   {samples.left && (
-                    <img src={samples.left} alt="Left" className="w-full h-full object-cover" />
+                    <img loading="lazy" decoding="async" src={samples.left} alt="Left" className="w-full h-full object-cover" />
                   )}
                   <button
                     type="button"
                     onClick={() => handleRetakeStep(1)}
-                    className="absolute inset-0 bg-black/70 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-[10px] text-white font-bold"
+                    className="absolute inset-0 bg-[#0A0E14]/70 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-[10px] text-white font-bold"
                   >
                     {t('Chụp Lại')}
                   </button>
@@ -1158,12 +1155,12 @@ export default function FaceEnrollModal({
                 </div>
                 <div className="w-full h-32 bg-[#0A0E14] border border-gray-700 overflow-hidden relative group">
                   {samples.right && (
-                    <img src={samples.right} alt="Right" className="w-full h-full object-cover" />
+                    <img loading="lazy" decoding="async" src={samples.right} alt="Right" className="w-full h-full object-cover" />
                   )}
                   <button
                     type="button"
                     onClick={() => handleRetakeStep(2)}
-                    className="absolute inset-0 bg-black/70 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-[10px] text-white font-bold"
+                    className="absolute inset-0 bg-[#0A0E14]/70 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-[10px] text-white font-bold"
                   >
                     {t('Chụp Lại')}
                   </button>
@@ -1180,12 +1177,12 @@ export default function FaceEnrollModal({
                 </div>
                 <div className="w-full h-32 bg-[#0A0E14] border border-gray-700 overflow-hidden relative group">
                   {samples.smile && (
-                    <img src={samples.smile} alt="Closer" className="w-full h-full object-cover" />
+                    <img loading="lazy" decoding="async" src={samples.smile} alt="Closer" className="w-full h-full object-cover" />
                   )}
                   <button
                     type="button"
                     onClick={() => handleRetakeStep(3)}
-                    className="absolute inset-0 bg-black/70 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-[10px] text-white font-bold"
+                    className="absolute inset-0 bg-[#0A0E14]/70 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-[10px] text-white font-bold"
                   >
                     {t('Chụp Lại')}
                   </button>

@@ -35,8 +35,8 @@ export default function DebtReminderModal({
   useEffect(() => {
     if (selectedBillId) {
       setActiveBillId(selectedBillId);
-    } else if (unpaidBills.length > 0 && !activeBillId) {
-      setActiveBillId(unpaidBills[0].id);
+    } else if (unpaidBills.length > 0) {
+      setActiveBillId((prev) => prev || unpaidBills[0].id);
     }
   }, [selectedBillId, unpaidBills]);
 
@@ -116,7 +116,7 @@ export default function DebtReminderModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A0E14]/80 backdrop-blur-md">
       <div className="bg-[#0E131B] border border-[#C5A880]/60 max-w-2xl w-full max-h-[92vh] overflow-y-auto shadow-2xl p-6 text-gray-200 space-y-5">
         
         {/* Header */}

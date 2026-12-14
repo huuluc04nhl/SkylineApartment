@@ -62,7 +62,7 @@ export default function InvoiceExplanationModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A0E14]/80 backdrop-blur-md animate-fadeIn">
       <div className="relative w-full max-w-2xl bg-[#0D1117] border border-[#C5A880]/60 shadow-[0_20px_50px_rgba(0,0,0,0.9)] max-h-[90vh] flex flex-col rounded-none overflow-hidden">
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-[#222B35] bg-[#121820] flex items-center justify-between">

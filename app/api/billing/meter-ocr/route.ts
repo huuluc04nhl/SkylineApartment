@@ -5,6 +5,7 @@ import { requireAuth } from '@/lib/auth/guard';
 import { checkRateLimit } from '@/lib/server/rateLimit';
 import { listMeterReadingsDb, insertMeterReadingDb } from '@/lib/server/billingDb';
 import { MeterReadingRecord } from '@/lib/db/schema';
+import { generateJson } from '@/lib/server/ai/gemini';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -39,68 +40,25 @@ const OcrResultSchema = z.object({
  * Call Gemini Vision to extract meter reading from image
  */
 async function callGeminiVision(base64Data: string, mimeType: string, meterHint?: string) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return null;
-
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent`;
-
-  const prompt = `You are an automated high-precision utility meter reading system (đồng hồ điện và đồng hồ nước) for Skyline Smart Residence.
-Analyze the provided image of the utility meter.
+  const system = 'You are an automated high-precision utility meter reading system (đồng hồ điện và đồng hồ nước) for Skyline Smart Residence.';
+  const prompt = `Analyze the provided image of the utility meter.
 Identify:
 1. "meter_type": either "ELECTRIC" (đồng hồ điện, kWh) or "WATER" (đồng hồ nước, m³). Hint: ${meterHint || 'detect from dial/units'}.
 2. "reading": the exact primary numeric display counter / dial reading as a positive number. Ignore small secondary red decimal sub-dials if unclear.
 3. "confidence": a float between 0.0 and 1.0 representing how clearly the digits are visible (e.g. 0.95 for sharp clear digits, 0.75 if glare or blurred, 0.50 if difficult to read).
 4. "notes": concise Vietnamese explanation of what digits you identified.
 
-Return ONLY a valid JSON object matching this schema without markdown codeblocks or quotes:
-{
-  "meter_type": "ELECTRIC" | "WATER",
-  "reading": number,
-  "confidence": number,
-  "notes": string
-}`;
+Return ONLY a valid JSON object matching this schema:
+{"meter_type":"ELECTRIC"|"WATER","reading":number,"confidence":number,"notes":string}`;
 
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              {
-                inline_data: {
-                  mime_type: mimeType,
-                  data: base64Data
-                }
-              }
-            ]
-          }
-        ],
-        generationConfig: {
-          response_mime_type: 'application/json',
-          temperature: 0.1,
-        }
-      })
-    });
-
-    if (!res.ok) return null;
-    const data = await res.json();
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) return null;
-
-    const cleaned = text.trim().replace(/^```json/i, '').replace(/```$/i, '').trim();
-    const parsed = JSON.parse(cleaned);
-    const validated = OcrResultSchema.safeParse(parsed);
-    if (validated.success) return validated.data;
-  } catch (err) {
-    console.warn('Gemini vision OCR call error:', err);
-  }
-  return null;
+  const res = await generateJson({
+    system,
+    user: prompt,
+    images: [{ base64: base64Data, mimeType }],
+    schema: OcrResultSchema,
+    temperature: 0.1,
+  });
+  return res.ok ? res.data : null;
 }
 
 export async function POST(req: Request) {

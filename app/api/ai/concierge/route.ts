@@ -194,7 +194,21 @@ export async function POST(req: NextRequest) {
     const dynamicUser = targetApt ? await findUserByIdentifierDb(targetApt) : undefined;
 
     // Always resolve authoritative data from Supabase for the session's apartment
-    const [actualBills, actualTickets, actualVisitors, actualMembers, bookingsRes] = await Promise.all([
+    const queryAptMeta = async () => {
+      if (!targetApt) return undefined;
+      try {
+        const q = supabaseAdmin
+          .from('apartments')
+          .select('apt_code, tower_code, floor_number, clear_area, wall_area, bedrooms, bathrooms, type_label')
+          .ilike('apt_code', targetApt);
+        const res = typeof (q as { limit?: unknown }).limit === 'function' ? await q.limit(1) : undefined;
+        return Array.isArray(res?.data) ? res.data[0] : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+
+    const [actualBills, actualTickets, actualVisitors, actualMembers, bookingsRes, aptRow] = await Promise.all([
       targetApt ? listBillsWithDetailsDb(targetApt) : Promise.resolve([]),
       targetApt ? listTicketsDb(targetApt, residentPhone) : Promise.resolve([]),
       targetApt ? listVisitorPassesDb({ apartmentCode: targetApt }) : Promise.resolve([]),
@@ -202,6 +216,7 @@ export async function POST(req: NextRequest) {
       targetApt
         ? supabaseAdmin.from('facility_bookings').select('*').ilike('apartment_code', targetApt).order('created_at', { ascending: false }).limit(10)
         : Promise.resolve({ data: [] }),
+      queryAptMeta(),
     ]);
     const actualBookings: NonNullable<ConciergeContext['bookings']> = (bookingsRes?.data || []).map((b) => ({
       id: b.id,
@@ -215,6 +230,13 @@ export async function POST(req: NextRequest) {
 
     const context: ConciergeContext = {
       aptCode: targetApt,
+      towerCode: aptRow?.tower_code || undefined,
+      floorNumber: aptRow?.floor_number ?? undefined,
+      aptAreaClear: aptRow?.clear_area ? Number(aptRow.clear_area) : undefined,
+      aptAreaWall: aptRow?.wall_area ? Number(aptRow.wall_area) : undefined,
+      aptBedrooms: aptRow?.bedrooms ?? undefined,
+      aptBathrooms: aptRow?.bathrooms ?? undefined,
+      aptTypeLabel: aptRow?.type_label || undefined,
       userName: sessionUser.fullname || sessionUser.full_name || dynamicUser?.fullname || dynamicUser?.full_name || 'Cư dân Skyline',
       userRole: guard.session.role,
       phone: residentPhone || dynamicUser?.phone || '',

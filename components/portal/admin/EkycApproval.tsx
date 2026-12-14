@@ -424,7 +424,7 @@ export default function EkycApproval() {
                   {/* Left: Avatar & Face Match Score */}
                   <div className="lg:col-span-4 flex items-center gap-4">
                     <div className="relative flex-shrink-0">
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={req.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(req.fullName)}&background=1C2533&color=C5A880`}
                         alt={req.fullName}
                         onError={(e) => {
@@ -492,8 +492,8 @@ export default function EkycApproval() {
                           className="w-14 h-9 bg-[#0A0E14] border border-gray-700 hover:border-[#C5A880] overflow-hidden cursor-pointer relative group"
                           title={t('Xem mặt trước CCCD')}
                         >
-                          <img src={req.idCardFrontUrl} alt={isEn ? 'Front' : 'Trước'} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                          <span className="absolute bottom-0 inset-x-0 bg-black/80 text-[7px] text-gray-300 text-center font-mono">{t('Trước')}</span>
+                          <img loading="lazy" decoding="async" src={req.idCardFrontUrl} alt={isEn ? 'Front' : 'Trước'} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                          <span className="absolute bottom-0 inset-x-0 bg-[#0A0E14]/80 text-[7px] text-gray-300 text-center font-mono">{t('Trước')}</span>
                         </div>
                       )}
                       {req.idCardBackUrl && (
@@ -502,8 +502,8 @@ export default function EkycApproval() {
                           className="w-14 h-9 bg-[#0A0E14] border border-gray-700 hover:border-[#C5A880] overflow-hidden cursor-pointer relative group"
                           title={t('Xem mặt sau CCCD')}
                         >
-                          <img src={req.idCardBackUrl} alt="Sau" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                          <span className="absolute bottom-0 inset-x-0 bg-black/80 text-[7px] text-gray-300 text-center font-mono">{t('Sau')}</span>
+                          <img loading="lazy" decoding="async" src={req.idCardBackUrl} alt="Sau" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                          <span className="absolute bottom-0 inset-x-0 bg-[#0A0E14]/80 text-[7px] text-gray-300 text-center font-mono">{t('Sau')}</span>
                         </div>
                       )}
                     </div>
@@ -616,7 +616,7 @@ export default function EkycApproval() {
       {/* MODAL: THẨM ĐỊNH HỒ SƠ SINH TRẮC HỌC CHI TIẾT (BQL INSPECTION)  */}
       {/* ============================================================= */}
       {inspectingRequest && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A0E14]/85 backdrop-blur-sm animate-fadeIn">
           <div className="bg-[#0D1117] border border-[#C5A880]/70 max-w-4xl w-full p-5 sm:p-6 rounded-none space-y-5 shadow-2xl overflow-y-auto max-h-[92vh]">
             
             {/* Modal Header */}
@@ -693,7 +693,7 @@ export default function EkycApproval() {
                   <AlertTriangle className="w-4 h-4 text-rose-400" />
                   {t('Hồ Sơ Đã Bị Từ Chối / Yêu Cầu Cung Cấp Lại', 'Dossier Rejected / Resubmission Required')}
                 </div>
-                <div className="text-xs text-rose-200 bg-black/40 p-2.5 border border-rose-900/60 space-y-1">
+                <div className="text-xs text-rose-200 bg-[#0A0E14]/40 p-2.5 border border-rose-900/60 space-y-1">
                   <span className="text-gray-400 block text-[10px]">{t('Lý do từ chối gửi cư dân:', 'Rejection reason sent to resident:')}</span>
                   <strong>&quot;{inspectingRequest.rejectionReason || t('Ảnh chụp CCCD không đạt tiêu chuẩn rõ nét.', 'Citizen ID photo does not meet clarity standards.')}&quot;</strong>
                 </div>
@@ -724,15 +724,15 @@ export default function EkycApproval() {
                       
                       <div className="w-36 h-44 sm:w-40 sm:h-48 mx-auto rounded-none overflow-hidden border-2 border-[#C5A880] shadow-lg bg-[#0A0E14] relative group cursor-pointer"
                            onClick={() => setZoomImage({ url: samples?.front || inspectingRequest.avatarUrl || '', title: `${t('Chân dung FaceID (Mặt trước)', 'FaceID Front Portrait')} - ${inspectingRequest.fullName}` })}>
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={samples?.front || inspectingRequest.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(inspectingRequest.fullName)}&background=1C2533&color=C5A880`}
                           alt="FaceID Portrait"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                         />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <div className="absolute inset-0 bg-[#0A0E14]/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                           <ZoomIn className="w-6 h-6 text-white" />
                         </div>
-                        <div className="absolute bottom-2 inset-x-2 bg-black/70 backdrop-blur text-[9px] font-mono text-[#C5A880] py-0.5 rounded-none">
+                        <div className="absolute bottom-2 inset-x-2 bg-[#0A0E14]/70 backdrop-blur text-[9px] font-mono text-[#C5A880] py-0.5 rounded-none">
                           {samples?.front ? t('ẢNH MẶT CHÍNH DIỆN', 'FRONT FACE PHOTO') : t('ẢNH ĐẠI DIỆN HỒ SƠ', 'PROFILE AVATAR')}
                         </div>
                       </div>
@@ -755,11 +755,11 @@ export default function EkycApproval() {
                                    onClick={() => s.img && setZoomImage({ url: s.img, title: `${s.label} - ${inspectingRequest.fullName}` })}
                                    className="border border-[#263140] bg-[#0A0E14] aspect-square overflow-hidden relative group cursor-pointer">
                                 {s.img ? (
-                                  <img src={s.img} alt={s.label} className="w-full h-full object-cover" />
+                                  <img loading="lazy" decoding="async" src={s.img} alt={s.label} className="w-full h-full object-cover" />
                                 ) : (
                                   <div className="w-full h-full flex items-center justify-center text-[8px] text-gray-500">{t('Chưa có', 'None')}</div>
                                 )}
-                                <div className="absolute bottom-0 inset-x-0 bg-black/80 text-[8px] text-gray-300 py-0.5 truncate">
+                                <div className="absolute bottom-0 inset-x-0 bg-[#0A0E14]/80 text-[8px] text-gray-300 py-0.5 truncate">
                                   {s.label}
                                 </div>
                               </div>
@@ -824,12 +824,12 @@ export default function EkycApproval() {
                             >
                               {activeCardUrl ? (
                                 <>
-                                  <img
+                                  <img loading="lazy" decoding="async"
                                     src={activeCardUrl}
                                     alt="CCCD"
                                     className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                                   />
-                                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                  <div className="absolute inset-0 bg-[#0A0E14]/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                     <ZoomIn className="w-6 h-6 text-white" />
                                   </div>
                                 </>
@@ -844,7 +844,7 @@ export default function EkycApproval() {
                                   </div>
                                 </div>
                               )}
-                              <div className="absolute top-2 left-2 px-2 py-0.5 bg-black/80 backdrop-blur rounded-none text-[9.5px] font-mono text-gray-300">
+                              <div className="absolute top-2 left-2 px-2 py-0.5 bg-[#0A0E14]/80 backdrop-blur rounded-none text-[9.5px] font-mono text-gray-300">
                                 {inspectingSide === 'FRONT' ? t('MẶT TRƯỚC (CÓ ẢNH & SỐ ĐỊNH DANH)', 'FRONT (PHOTO & CITIZEN ID NO)') : t('MẶT SAU (CHIP ĐIỆN TỬ & VÂN TAY)', 'BACK (CHIP & FINGERPRINT)')}
                               </div>
                             </div>
@@ -1078,7 +1078,7 @@ export default function EkycApproval() {
 
       {/* Modal: Rejection Reason Dialog */}
       {rejectingId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A0E14]/85 backdrop-blur-sm animate-fadeIn">
           <div className="bg-[#0D1117] border border-rose-500/80 max-w-md w-full p-5 rounded-none space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
               <h3 className="font-serif text-base font-bold text-white flex items-center gap-2 text-rose-400">
@@ -1140,7 +1140,7 @@ export default function EkycApproval() {
 
       {/* Modal: Revoke Access Dialog (Tạm Khóa / Thu Hồi Quyền Sau Khi Đã Duyệt) */}
       {revokingId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A0E14]/85 backdrop-blur-sm animate-fadeIn">
           <div className="bg-[#0D1117] border border-rose-500/90 max-w-md w-full p-5 rounded-none space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
               <h3 className="font-serif text-base font-bold text-white flex items-center gap-2 text-rose-400">
@@ -1207,7 +1207,7 @@ export default function EkycApproval() {
       {zoomImage && (
         <div 
           onClick={() => setZoomImage(null)}
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fadeIn cursor-zoom-out"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#0A0E14]/90 backdrop-blur-md animate-fadeIn cursor-zoom-out"
         >
           <div 
             onClick={(e) => e.stopPropagation()}
@@ -1226,7 +1226,7 @@ export default function EkycApproval() {
               </button>
             </div>
             <div className="overflow-auto max-h-[75vh] flex items-center justify-center bg-[#070A0E] p-2">
-              <img src={zoomImage.url} alt="Zoomed" className="max-w-full max-h-[70vh] object-contain rounded-none shadow-xl" />
+              <img loading="lazy" decoding="async" src={zoomImage.url} alt="Zoomed" className="max-w-full max-h-[70vh] object-contain rounded-none shadow-xl" />
             </div>
             <div className="text-right text-[11px] text-gray-400">
               Nhấp vào biểu tượng dấu X hoặc bên ngoài khung để đóng

@@ -119,7 +119,7 @@ export default function EditApartmentModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A0E14]/85 backdrop-blur-md animate-fadeIn select-none">
       <div className="relative w-full max-w-xl bg-[#0D1117] border border-[#C5A880]/80 shadow-2xl p-6 text-white rounded-none space-y-4 max-h-[90vh] overflow-y-auto">
         
         {/* Header */}
@@ -279,7 +279,7 @@ export default function EditApartmentModal({
                 <button
                   type="button"
                   onClick={() => setIsDeleting(false)}
-                  className="px-2.5 py-1 bg-black/50 text-gray-300 border border-gray-600 text-[11px]"
+                  className="px-2.5 py-1 bg-[#0A0E14]/50 text-gray-300 border border-gray-600 text-[11px]"
                 >
                   {t('Hủy', 'Cancel')}
                 </button>

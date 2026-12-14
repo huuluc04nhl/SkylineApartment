@@ -9,33 +9,9 @@
  */
 
 import { listBillsWithDetailsDb, getBillWithDetailsByIdDb, listMeterReadingsDb } from './server/billingDb';
-import { BillRecord, MeterReadingRecord } from './db/schema';
-import { StoredUser, findUserStore } from './userStore';
-import { GEMINI_API_KEY } from './geminiClient';
+import { MeterReadingRecord } from './db/schema';
+import { StoredUser } from './userStore';
 import { z } from 'zod';
-
-// ============================================================================
-// RATE LIMITING (In-Memory Sliding Window)
-// ============================================================================
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
-const MAX_REQUESTS_PER_MINUTE = 20;
-
-export function checkBillingAiRateLimit(userId: string): { allowed: boolean; remaining: number } {
-  const now = Date.now();
-  const entry = rateLimitMap.get(userId);
-
-  if (!entry || now > entry.resetAt) {
-    rateLimitMap.set(userId, { count: 1, resetAt: now + 60000 });
-    return { allowed: true, remaining: MAX_REQUESTS_PER_MINUTE - 1 };
-  }
-
-  if (entry.count >= MAX_REQUESTS_PER_MINUTE) {
-    return { allowed: false, remaining: 0 };
-  }
-
-  entry.count++;
-  return { allowed: true, remaining: MAX_REQUESTS_PER_MINUTE - entry.count };
-}
 
 // ============================================================================
 // ZOD VALIDATION SCHEMAS FOR TOOLS & STRUCTURED OUTPUT

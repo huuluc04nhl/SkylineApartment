@@ -1,7 +1,7 @@
 'use client';
 import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
 
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { 
   X, 
   Building, 
@@ -103,14 +103,15 @@ export default function ApartmentDetailModal({
   const [deleteMemberTarget, setDeleteMemberTarget] = useState<{ id: string; name: string } | null>(null);
 
   // Đồng bộ danh sách người nhà thời gian thực
-  const refreshMembers = () => {
-    if (!unit) return;
-    const currentMems = getApartmentMembers(unit.code);
+  const unitCode = unit?.code;
+  const refreshMembers = useCallback(() => {
+    if (!unitCode) return;
+    const currentMems = getApartmentMembers(unitCode);
     setMembersList(currentMems);
-  };
+  }, [unitCode]);
 
   React.useEffect(() => {
-    if (!unit) return;
+    if (!unitCode) return;
     refreshMembers();
 
     const handleSync = () => {
@@ -126,7 +127,7 @@ export default function ApartmentDetailModal({
       window.removeEventListener('skyline_ekyc_updated', handleSync);
       window.removeEventListener('skyline_apartments_updated', handleSync);
     };
-  }, [unit?.code]);
+  }, [unitCode, refreshMembers]);
 
   if (!isOpen || !unit) return null;
 
@@ -248,7 +249,7 @@ export default function ApartmentDetailModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-fadeIn">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#0A0E14]/85 backdrop-blur-md animate-fadeIn">
       <div className="relative w-full max-w-5xl bg-[#0D1117] border border-[#C5A880]/80 shadow-2xl flex flex-col max-h-[92vh] overflow-hidden text-white rounded-none">
         
         {/* ============================================================= */}
@@ -460,7 +461,7 @@ export default function ApartmentDetailModal({
                     </div>
 
                     <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={unit.owner.avatar || unit.owner.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(unit.owner.name)}&background=1C2533&color=C5A880`}
                         alt={unit.owner.name}
                         className="w-16 h-16 object-cover border-2 border-emerald-500/80 shadow-md"
@@ -568,7 +569,7 @@ export default function ApartmentDetailModal({
                         <button
                           type="button"
                           onClick={() => setIsConfirmingEvict(false)}
-                          className="px-3 py-1.5 bg-black/50 hover:bg-[#0A0E14] text-gray-300 hover:text-white border border-gray-600 text-[11px] transition-colors"
+                          className="px-3 py-1.5 bg-[#0A0E14]/50 hover:bg-[#0A0E14] text-gray-300 hover:text-white border border-gray-600 text-[11px] transition-colors"
                         >
                           {t('Hủy Bỏ', 'Cancel')}
                         </button>
@@ -618,7 +619,7 @@ export default function ApartmentDetailModal({
                           return (
                             <div key={member.id} className="p-3.5 bg-[#121820] border border-[#222B35] flex flex-col md:flex-row md:items-center justify-between gap-3 hover:border-[#C5A880]/50 transition-colors">
                               <div className="flex items-start sm:items-center gap-3 min-w-0">
-                                <img
+                                <img loading="lazy" decoding="async"
                                   src={member.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(member.fullName)}&background=1C2533&color=C5A880`}
                                   alt={member.fullName}
                                   className="w-12 h-12 object-cover border border-[#2D3748] flex-shrink-0"
@@ -959,7 +960,7 @@ export default function ApartmentDetailModal({
       {/* 5. SUB-MODAL: BQL THÊM NGƯỜI NHÀ TRỰC TIẾP                    */}
       {/* ============================================================= */}
       {showAddMemberModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A0E14]/80 backdrop-blur-sm animate-fadeIn">
           <div className="bg-[#0E131B] border border-[#C5A880]/40 w-full max-w-lg shadow-2xl rounded-none overflow-hidden">
             <div className="p-4 bg-[#161D26] border-b border-[#222B35] flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1104,7 +1105,7 @@ export default function ApartmentDetailModal({
       {/* 6. SUB-MODAL: BQL TỪ CHỐI / TẠM KHÓA QUYỀN                    */}
       {/* ============================================================= */}
       {rejectingMember && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A0E14]/80 backdrop-blur-sm animate-fadeIn">
           <div className="bg-[#0E131B] border border-rose-500/40 w-full max-w-md shadow-2xl rounded-none overflow-hidden">
             <div className="p-4 bg-[#1B1215] border-b border-rose-900/50 flex items-center justify-between">
               <div className="flex items-center gap-2">

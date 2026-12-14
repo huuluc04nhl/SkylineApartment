@@ -83,7 +83,7 @@ import { POST as ocrCccdPost } from '@/app/api/ai/ocr-cccd/route';
 import { POST as ticketAiPost } from '@/app/api/ai/ticket-assistant/route';
 import { POST as loginPost } from '@/app/api/user/login/route';
 import { getAuthenticatedUser } from '@/lib/server/auth';
-import { identifyFaceAmongEnrolled } from '@/lib/biometricFaceEngine';
+import { matchEnrollment } from '@/lib/server/faceMatch';
 
 describe('AI routes auth, profile requirement & rate-limit enforcement', () => {
   beforeEach(() => {
@@ -193,21 +193,10 @@ describe('AI routes auth, profile requirement & rate-limit enforcement', () => {
     expect(loginRes.status).toBe(401);
   });
 
-  it('rejects FaceID profile missing apartmentCode instead of defaulting to CH-06', () => {
-    const vec = Array.from({ length: 128 }, () => 0.5);
-    const result = identifyFaceAmongEnrolled(vec, [
-      {
-        userId: 'u-1',
-        fullName: 'No Apt',
-        apartmentCode: '',
-        avatarUrl: '',
-        samples: { front: '', left: '', right: '', smile: '' },
-        descriptor: vec,
-        enrolledAt: new Date().toISOString(),
-        status: 'APPROVED',
-        faceScore: 99,
-      },
-    ]);
-    expect(result.matched).toBe(false);
+  it('rejects FaceID match when live vector has zero norm or missing enrollment vectors', () => {
+    const zeroVec = Array.from({ length: 128 }, () => 0);
+    const validVec = [1, ...Array(127).fill(0)];
+    expect(matchEnrollment([zeroVec], { descriptor: validVec }).passed).toBe(false);
+    expect(matchEnrollment([validVec], {}).passed).toBe(false);
   });
 });

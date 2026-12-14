@@ -267,7 +267,7 @@ export default function ResidentAllServicesModal({
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center animate-fadeIn select-none">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/85 backdrop-blur-md transition-opacity"
+        className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-md transition-opacity"
         onClick={onClose}
       />
 

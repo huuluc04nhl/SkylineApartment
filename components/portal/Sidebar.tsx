@@ -238,7 +238,7 @@ export default function Sidebar({
             {!collapsed ? (
               <div className="flex items-center gap-3 overflow-hidden">
                 <div className="relative flex-shrink-0">
-                  <img
+                  <img decoding="async"
                     src={liveAvatar || getUserApiAvatar(currentUser)}
                     alt="Avatar"
                     onError={(e) => {
@@ -261,7 +261,7 @@ export default function Sidebar({
             ) : (
               <button type="button" className="relative group cursor-pointer flex flex-col items-center bg-transparent border-0 p-0" onClick={onToggleCollapse} aria-label={t('Mở rộng thanh điều hướng', 'Expand sidebar')}>
                 <div className="relative">
-                  <img
+                  <img decoding="async"
                     src={liveAvatar || getUserApiAvatar(currentUser)}
                     alt="Avatar"
                     onError={(e) => {
@@ -413,7 +413,7 @@ export default function Sidebar({
         <div className="fixed inset-0 z-50 md:hidden flex">
           {/* Backdrop */}
           <div 
-            className="fixed inset-0 bg-black/80 backdrop-blur-sm transition-opacity"
+            className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-sm transition-opacity"
             onClick={onCloseMobile}
           />
           {/* Drawer: Always expanded on mobile with high touch ergonomics */}

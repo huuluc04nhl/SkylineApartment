@@ -166,7 +166,7 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
       {/* MODAL 1: CỔNG VÀO TIỆN ÍCH THÔNG MINH (QUẸT THẺ / KHUÔN MẶT) */}
       {/* ============================================================= */}
       {turnstileModalFac && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md animate-fadeIn p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0E14]/80 backdrop-blur-md animate-fadeIn p-4">
           <div className="bg-[#121820] border-2 border-[#C5A880] rounded-none shadow-2xl max-w-md w-full overflow-hidden space-y-4">
             {/* Modal Header */}
             <div className="p-4 bg-[#161F2C] border-b border-[#2A374A] flex items-center justify-between">
@@ -270,7 +270,7 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
       {/* MODAL 2: XEM THẺ CƯ DÂN KIM LOẠI VIP 3D                       */}
       {/* ============================================================= */}
       {showSmartCardModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md animate-fadeIn p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0E14]/85 backdrop-blur-md animate-fadeIn p-4">
           <div className="bg-[#121820] border-2 border-[#C5A880] rounded-none shadow-2xl max-w-lg w-full overflow-hidden space-y-4">
             <div className="p-4 bg-[#161F2C] border-b border-[#2A374A] flex items-center justify-between">
               <div className="text-xs uppercase tracking-[0.2em] text-[#C5A880] font-bold flex items-center gap-2">
@@ -308,7 +308,7 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
         const isNone = refundEstimate.policyTier === 'NO_REFUND_0';
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md animate-fadeIn p-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0E14]/85 backdrop-blur-md animate-fadeIn p-4">
             <div className="bg-[#121820] border border-[#C5A880] rounded-none shadow-2xl max-w-md w-full overflow-hidden space-y-4">
               {/* Header */}
               <div className="p-4 bg-[#161F2C] border-b border-[#2A374A] flex items-center justify-between">

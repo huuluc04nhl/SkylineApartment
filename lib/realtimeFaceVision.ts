@@ -549,17 +549,17 @@ export async function verifyAndAnalyzeBiometricSamples(samples: {
   if (!rRes.hasFace) return fail('Ảnh 3 (Nghiêng phải) chưa nhìn rõ khuôn mặt. Bạn vui lòng nghiêng nhẹ sang phải và chụp lại nhé.');
   if (!cRes.hasFace) return fail('Ảnh 4 (Tiến lại gần) chưa nhìn rõ khuôn mặt. Bạn vui lòng tiến gần camera và chụp lại nhé.');
 
-  // 2. Kiểm tra tư thế góc quay thực tế của từng ảnh (hỗ trợ cả ảnh gốc và ảnh lật gương)
-  if (Math.abs(fRes.yawDegrees) > 15) {
+  // 2. Kiểm tra tư thế góc quay thực tế của từng ảnh (hỗ trợ cả ảnh gốc và ảnh lật gương, đồng bộ sai số inputSize 160 -> 224)
+  if (Math.abs(fRes.yawDegrees) > 20) {
     return fail('Ảnh 1 chưa đạt: Bạn vui lòng nhìn thẳng vào camera.');
   }
-  if (Math.abs(lRes.yawDegrees) < 5) {
+  if (Math.abs(lRes.yawDegrees) < 3) {
     return fail('Ảnh 2 chưa đạt: Bạn vui lòng quay nhẹ mặt sang bên trái.');
   }
-  if (Math.abs(rRes.yawDegrees) < 5 || lRes.yawDegrees * rRes.yawDegrees >= 0) {
+  if (Math.abs(rRes.yawDegrees) < 3 || lRes.yawDegrees * rRes.yawDegrees >= 0) {
     return fail('Ảnh 3 chưa đạt: Bạn vui lòng quay nhẹ mặt sang bên phải (ngược hướng với bước 2).');
   }
-  const isCloserThanFront = cRes.faceCoverage >= 46 || cRes.faceCoverage >= fRes.faceCoverage + 2;
+  const isCloserThanFront = cRes.faceCoverage >= 38 || cRes.faceCoverage >= fRes.faceCoverage;
   if (!isCloserThanFront) {
     return fail('Ảnh 4 chưa đạt: Bạn vui lòng tiến lại gần camera hơn so với ảnh 1 để hoàn tất nhận diện.');
   }

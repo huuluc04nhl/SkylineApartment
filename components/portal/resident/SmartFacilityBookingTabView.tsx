@@ -242,12 +242,12 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                 </div>
                 <div className="text-[11px] text-gray-300 leading-relaxed">
                   {currentSlotStatus.isPast
-                    ? (isEn ? 'This time slot has already passed today. Please select a later time slot.' : 'Khung giờ này đã trôi qua trong ngày hôm nay. Quý cư dân vui lòng chọn khung giờ kế tiếp.')
+                    ? (isEn ? 'This time slot has passed. Please pick a later slot.' : 'Khung giờ đã qua. Vui lòng chọn khung giờ kế tiếp.')
                     : currentSlotStatus.isUserBooked
-                    ? (isEn ? `Apartment ${aptCode} already has an active reservation in this slot. Duplicate bookings are not allowed.` : `Căn hộ ${aptCode} đã có phiếu giữ chỗ đang có hiệu lực trong khung giờ này. Hệ thống không cho phép tạo phiếu trùng lặp.`)
+                    ? (isEn ? `Unit ${aptCode} already reserved this slot.` : `Căn ${aptCode} đã giữ chỗ trong khung giờ này.`)
                     : currentSlotStatus.isFull
-                    ? (isEn ? `This facility has reached maximum building capacity (${currentLimitRule.maxSlotsPerTime} reservations) in this time slot. Please choose another slot.` : `Tiện ích đã đạt tối đa sức chứa của toàn tòa nhà (${currentLimitRule.maxSlotsPerTime} lượt) trong khung giờ này. Vui lòng chọn khung giờ khác để giữ chỗ thành công.`)
-                    : (isEn ? `${currentLimitRule.descriptionEn || currentLimitRule.description}. System instantly locks the slot to prevent conflicts upon confirmation.` : `${currentLimitRule.description}. Hệ thống lập tức khóa chỗ chống trùng giờ toàn bộ cư dân ngay sau khi xác nhận.`)}
+                    ? (isEn ? `Maximum capacity (${currentLimitRule.maxSlotsPerTime}) reached. Please choose another slot.` : `Đã kín chỗ (${currentLimitRule.maxSlotsPerTime} lượt). Vui lòng chọn khung giờ khác.`)
+                    : (isEn ? `${currentLimitRule.descriptionEn || currentLimitRule.description}.` : `${currentLimitRule.description}.`)}
                 </div>
               </div>
 
@@ -275,11 +275,11 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                 </div>
               )}
 
-              {/* Bước 3: Số người & Ghi chú */}
-              <div className="grid grid-cols-2 gap-2.5">
+              {/* Bước 3: Số người & Ghi chú trên cùng 1 hàng (bỏ ô input Người đại diện thừa) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div className="space-y-1">
                   <label className="text-[10.5px] text-gray-300 font-semibold uppercase block">
-                    {isEn ? '3. Number of participants:' : '3. Số người tham gia:'}
+                    {isEn ? '3. Guests:' : '3. Số người:'}
                   </label>
                   <input
                     type="number"
@@ -292,23 +292,10 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                   />
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-1 sm:col-span-2">
                   <label className="text-[10.5px] text-gray-300 font-semibold uppercase block">
-                    {isEn ? 'Representative booker:' : 'Người đại diện đặt:'}
+                    {isEn ? 'Notes (optional):' : 'Ghi chú (tùy chọn):'}
                   </label>
-                  <input
-                    type="text"
-                    value={userName}
-                    disabled
-                    className="w-full bg-[#0D1117] border border-[#2A374A] p-2 text-gray-400 text-xs rounded-none cursor-not-allowed"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[10.5px] text-gray-300 font-semibold uppercase block">
-                  {isEn ? 'Special requests (optional):' : 'Ghi chú yêu cầu phục vụ (tùy chọn):'}
-                </label>
                 <input
                   type="text"
                   value={bookingNotes}
@@ -327,7 +314,8 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                           : 'VD: Mượn vợt tennis, bóng tập...')
                   }
                   className="w-full bg-[#161D26] border border-[#2A374A] p-2 text-white text-xs rounded-none focus:outline-none focus:border-[#C5A880]"
-                />
+                  />
+                </div>
               </div>
 
               {/* Chi phí & Chính sách */}

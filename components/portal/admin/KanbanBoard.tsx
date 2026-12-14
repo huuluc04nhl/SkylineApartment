@@ -611,7 +611,7 @@ export default function KanbanBoard() {
           <button
             onClick={() => setIsCreateModalOpen(true)}
             className="px-3.5 py-1.5 bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0A0E14] text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors shadow-md rounded-none"
-            title={t('Ban Quản Lý trực tiếp tiếp nhận sự cố kỹ thuật từ Hotline 1900 8899 hoặc cư dân báo trực tiếp')}
+            title={t('Ban Quản Lý trực tiếp ghi nhận sự cố kỹ thuật từ Hotline 1900 8899')}
           >
             <Plus className="w-3.5 h-3.5 text-[#0A0E14] stroke-[2.5]" />
             <span>{t('Tiếp Nhận Sự Cố', 'New Incident Intake')}</span>

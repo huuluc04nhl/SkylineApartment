@@ -64,7 +64,7 @@ export default function QrImage({
 
   if (externalImageUrl && !extFailed) {
     return (
-      <img
+      <img decoding="async"
         src={externalImageUrl}
         alt={alt}
         className={className}
@@ -86,5 +86,5 @@ export default function QrImage({
     );
   }
 
-  return <img src={dataUrl} alt={alt} className={className} />;
+  return <img decoding="async" src={dataUrl} alt={alt} className={className} />;
 }

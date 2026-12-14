@@ -155,7 +155,7 @@ export default function AccountPasswordSection({
 
   // Password Strength Meter
   const getPasswordStrength = (pass: string) => {
-    if (!pass) return { score: 0, label: 'Chưa nhập', color: 'bg-gray-600 text-gray-400' };
+    if (!pass) return { score: 0, label: t('Chưa nhập', 'Empty'), color: 'bg-gray-600 text-gray-400' };
     let score = 0;
     if (pass.length >= 6) score += 1;
     if (pass.length >= 8) score += 1;
@@ -163,10 +163,10 @@ export default function AccountPasswordSection({
     if (/\d/.test(pass)) score += 1;
     if (/[^A-Za-z0-9]/.test(pass)) score += 1;
 
-    if (score <= 2) return { score: 25, label: 'Yếu', color: 'bg-rose-500 text-rose-400' };
-    if (score <= 3) return { score: 50, label: 'Trung bình', color: 'bg-amber-500 text-amber-400' };
-    if (score <= 4) return { score: 75, label: 'Khá mạnh', color: 'bg-blue-500 text-blue-400' };
-    return { score: 100, label: 'Rất an toàn', color: 'bg-emerald-500 text-emerald-400' };
+    if (score <= 2) return { score: 25, label: t('Yếu', 'Weak'), color: 'bg-rose-500 text-rose-400' };
+    if (score <= 3) return { score: 50, label: t('Trung bình', 'Medium'), color: 'bg-amber-500 text-amber-400' };
+    if (score <= 4) return { score: 75, label: t('Khá mạnh', 'Strong'), color: 'bg-blue-500 text-blue-400' };
+    return { score: 100, label: t('Rất an toàn', 'Very Strong'), color: 'bg-emerald-500 text-emerald-400' };
   };
 
   const passwordStrength = getPasswordStrength(newPassword);
@@ -178,7 +178,7 @@ export default function AccountPasswordSection({
     setErrorMessage(null);
 
     if (!oldPassword.trim()) {
-      setErrorMessage('Vui lòng nhập mật khẩu hiện tại để xác thực chủ tài khoản.');
+      setErrorMessage(t('Vui lòng nhập mật khẩu hiện tại để xác thực chủ tài khoản.', 'Please enter your current password to verify.'));
       return;
     }
 
@@ -193,7 +193,7 @@ export default function AccountPasswordSection({
     }
 
     if (oldPassword === newPassword) {
-      setErrorMessage('Mật khẩu mới không được trùng với mật khẩu hiện tại.');
+      setErrorMessage(t('Mật khẩu mới không được trùng với mật khẩu hiện tại.', 'New password must differ from current password.'));
       return;
     }
 
@@ -206,7 +206,7 @@ export default function AccountPasswordSection({
       });
 
       setSuccessMessage(
-        res.message || 'Đổi mật khẩu tài khoản thành công! Mật khẩu mới có hiệu lực ngay lập tức trên toàn hệ thống.'
+        res.message || t('Đổi mật khẩu tài khoản thành công! Mật khẩu mới có hiệu lực ngay lập tức trên toàn hệ thống.', 'Password updated successfully! Your new password is active immediately.')
       );
       setOldPassword('');
       setNewPassword('');
@@ -217,7 +217,7 @@ export default function AccountPasswordSection({
         onSuccess();
       }
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Không thể cập nhật mật khẩu. Vui lòng kiểm tra lại mật khẩu hiện tại.');
+      setErrorMessage(err?.message || t('Không thể cập nhật mật khẩu. Vui lòng kiểm tra lại mật khẩu hiện tại.', 'Unable to update password. Please verify your current password.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -229,7 +229,7 @@ export default function AccountPasswordSection({
       <div className="p-4 sm:p-6 bg-[#121820] border border-[#222B35] flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-2xl rounded-none">
         <div className="flex items-center gap-3 sm:gap-4">
           <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-none overflow-hidden border-2 border-[#C5A880] flex-shrink-0 bg-[#0E131A] shadow-md">
-            <img
+            <img loading="lazy" decoding="async"
               src={getUserApiAvatar(currentUser)}
               alt={currentUser.full_name || currentUser.username}
               onError={(e) => {
@@ -312,10 +312,10 @@ export default function AccountPasswordSection({
           {/* Section Subheading */}
           <div className="border-b border-[#222B35] pb-3">
             <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-              <Lock className="w-4 h-4 text-[#C5A880]" /> Biểu Mẫu Thay Đổi Mật Khẩu
+              <Lock className="w-4 h-4 text-[#C5A880]" /> {t('Biểu Mẫu Thay Đổi Mật Khẩu', 'Change Password Form')}
             </h3>
             <p className="text-xs text-gray-400 mt-1 line-clamp-2 sm:line-clamp-none">
-              Bạn có thể tự đặt mật khẩu mới hoặc sử dụng tính năng tạo mật khẩu ngẫu nhiên an toàn ngay bên dưới.
+              {t('Bạn có thể tự đặt mật khẩu mới hoặc sử dụng tính năng tạo mật khẩu ngẫu nhiên an toàn ngay bên dưới.', 'Enter a new password or use the secure password generator below.')}
             </p>
           </div>
 
@@ -470,7 +470,7 @@ export default function AccountPasswordSection({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="space-y-0.5">
                     <span className="text-gray-300 text-[11px] font-semibold flex items-center gap-1.5">
-                      <SlidersHorizontal className="w-3 h-3 text-[#C5A880]" /> Độ Dài Mật Khẩu:
+                      <SlidersHorizontal className="w-3 h-3 text-[#C5A880]" /> {t('Độ Dài Mật Khẩu:', 'Password Length:')}
                       <strong className="text-[#C5A880] font-mono text-xs">{genLength} {isEn ? 'characters' : 'ký tự'}</strong>
                     </span>
                     <span className="text-[10.5px] text-gray-500 block">{isEn ? 'Recommended 12 - 16 characters for maximum security.' : 'Khuyến nghị từ 12 - 16 ký tự để bảo mật tối ưu.'}</span>
@@ -502,7 +502,7 @@ export default function AccountPasswordSection({
                       onChange={(e) => setGenUppercase(e.target.checked)}
                       className="rounded-none accent-[#C5A880] cursor-pointer"
                     />
-                    <span>Hoa (A-Z)</span>
+                    <span>{isEn ? 'Uppercase (A-Z)' : 'Hoa (A-Z)'}</span>
                   </label>
                   <label className="flex items-center gap-1.5 text-gray-300 cursor-pointer select-none">
                     <input
@@ -544,7 +544,7 @@ export default function AccountPasswordSection({
               </span>
               {confirmPassword && (
                 <span className={`text-[10px] font-mono font-bold ${newPassword === confirmPassword ? 'text-emerald-400' : 'text-rose-400'}`}>
-                  {newPassword === confirmPassword ? '✓ Khớp mật khẩu' : '✕ Chưa khớp'}
+                  {newPassword === confirmPassword ? t('✓ Khớp mật khẩu', '✓ Passwords match') : t('✕ Chưa khớp', '✕ Do not match')}
                 </span>
               )}
             </label>

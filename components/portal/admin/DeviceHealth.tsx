@@ -205,7 +205,7 @@ export default function DeviceHealth() {
       showToast(
         t('Hoàn Tất Kiểm Tra Trạng Thái Thiết Bị', 'Device Status Check Completed'),
         process.env.NEXT_PUBLIC_DEMO_MODE === 'true'
-          ? t(`[DEMO] Đã chạy mô phỏng cập nhật cho ${devices.length} trạm thiết bị.`, `[DEMO] Simulated refresh for ${devices.length} equipment stations.`)
+          ? t(`Đã làm mới mô phỏng cho ${devices.length} trạm thiết bị.`, `Refreshed simulation for ${devices.length} equipment stations.`)
           : t(`Đã kiểm tra danh sách ${devices.length} thiết bị hiện có trong hệ thống.`, `Checked ${devices.length} existing equipment stations in the system.`)
       );
     }, 600);
@@ -811,7 +811,7 @@ export default function DeviceHealth() {
       {/* MODAL 1: XEM HỒ SƠ LÝ LỊCH VẬN HÀNH THIẾT BỊ                  */}
       {/* ------------------------------------------------------------- */}
       {selectedDeviceForHistory && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+        <div className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
           <div className="bg-[#121820] border border-[#C5A880] max-w-2xl w-full p-5 sm:p-6 space-y-4 shadow-2xl animate-fadeIn text-white max-h-[90vh] overflow-y-auto rounded-none">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
               <div className="flex items-center gap-2">
@@ -929,7 +929,7 @@ export default function DeviceHealth() {
       {/* MODAL 2: TẠO PHIẾU BẢO TRÌ DỰ PHÒNG THEO AI DỰ BÁO           */}
       {/* ------------------------------------------------------------- */}
       {selectedDeviceForMaintenance && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+        <div className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
           <div className="bg-[#121820] border border-[#C5A880] max-w-xl w-full p-5 sm:p-6 space-y-4 shadow-2xl animate-fadeIn text-white rounded-none max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
               <div className="flex items-center gap-2">
@@ -1071,7 +1071,7 @@ export default function DeviceHealth() {
       {/* MODAL 3: THÊM MỚI THIẾT BỊ                                   */}
       {/* ------------------------------------------------------------- */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+        <div className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
           <form 
             onSubmit={handleSaveAddDevice} 
             className="bg-[#121820] border border-[#C5A880] max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-2xl animate-fadeIn text-white rounded-none max-h-[90vh] overflow-y-auto"
@@ -1206,7 +1206,7 @@ export default function DeviceHealth() {
       {/* MODAL 4: CHỈNH SỬA THÔNG SỐ THIẾT BỊ                          */}
       {/* ------------------------------------------------------------- */}
       {editingDevice && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+        <div className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
           <form 
             onSubmit={handleSaveEditDevice} 
             className="bg-[#121820] border border-[#C5A880] max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-2xl animate-fadeIn text-white rounded-none max-h-[90vh] overflow-y-auto"

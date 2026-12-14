@@ -606,10 +606,10 @@ export default function AdminDashboard() {
                 height={240}
                 className="w-full h-full object-cover"
               />
-              <div className="absolute top-1.5 left-1.5 bg-black/80 px-1.5 py-0.5 text-[8.5px] font-mono text-red-400 border border-red-800">
+              <div className="absolute top-1.5 left-1.5 bg-[#0A0E14]/80 px-1.5 py-0.5 text-[8.5px] font-mono text-red-400 border border-red-800">
                 CAM-{selectedFloor} • {activeThreat.id}
               </div>
-              <div className="absolute bottom-1.5 right-1.5 bg-black/80 px-1.5 py-0.5 text-[8.5px] font-mono text-gray-300">
+              <div className="absolute bottom-1.5 right-1.5 bg-[#0A0E14]/80 px-1.5 py-0.5 text-[8.5px] font-mono text-gray-300">
                 {activeThreat.time}
               </div>
             </div>

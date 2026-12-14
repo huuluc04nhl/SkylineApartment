@@ -61,15 +61,9 @@ export default function AboutConcept() {
               )}
             </p>
             <p className={`text-sm sm:text-base ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
-              {isEn ? (
-                <>
-                  The breakthrough of the project is the integration of an <strong className="text-[#C5A880]">AI Core</strong> running seamlessly underneath all engineering infrastructure. Residents no longer need manual maintenance requests or paperwork: all support tickets, access control, billing, and security are automated with near-absolute precision.
-                </>
-              ) : (
-                <>
-                  {isEn ? 'The breakthrough of the project is the integration of an AI Core running seamlessly underneath all engineering infrastructure. Residents no longer need manual maintenance requests or paperwork: all support tickets, access control, billing, and security are automated with near-absolute precision.' : 'Điểm đột phá của dự án là việc tích hợp một Lõi Trí Tuệ Nhân Tạo (AI Core) chạy ngầm trong toàn bộ hạ tầng kỹ thuật. Cư dân không còn phải chờ đợi bảo dưỡng thủ công hay gặp phiền toái với các thủ tục giấy tờ: mọi yêu cầu hỗ trợ, kiểm soát ra vào, hóa đơn và an ninh đều được tự động hóa với độ chính xác gần như tuyệt đối.'}
-                </>
-              )}
+              {isEn
+                ? <>An integrated <strong className="text-[#C5A880]">AI Core</strong> connects access control, billing, amenities, and 24/7 technical dispatch without manual paperwork.</>
+                : <>Hệ thống <strong className="text-[#C5A880]">AI Core</strong> kết nối đồng bộ kiểm soát ra vào, hóa đơn, tiện ích và điều phối kỹ thuật 24/7 không cần thủ tục giấy tờ.</>}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
@@ -113,7 +107,7 @@ export default function AboutConcept() {
                 height={800}
                 className="w-full h-[360px] sm:h-[400px] object-cover rounded-none transition-transform duration-700 group-hover:scale-105"
               />
-              <div className="absolute inset-0 pointer-events-none rounded-none bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+              <div className="absolute inset-0 pointer-events-none rounded-none bg-gradient-to-t from-[#0A0E14]/75 via-transparent to-transparent" />
 
               <div className={`absolute bottom-5 left-5 right-5 sm:right-auto p-4 border rounded-none max-w-sm backdrop-blur-md shadow-2xl transition-colors ${
                 isDark 

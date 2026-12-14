@@ -4,11 +4,14 @@ import React, { useState } from 'react';
 import HeaderNav from '@/components/landing/HeaderNav';
 import HeroSection from '@/components/landing/HeroSection';
 import AboutConcept from '@/components/landing/AboutConcept';
-import FloorPlanExplorer from '@/components/landing/FloorPlanExplorer';
-import AmenitiesSection from '@/components/landing/AmenitiesSection';
-import SmartTechSection from '@/components/landing/SmartTechSection';
+import dynamic from 'next/dynamic';
 import Footer from '@/components/landing/Footer';
-import LoginModal from '@/components/landing/LoginModal';
+
+// Các section dưới màn hình đầu và modal đăng nhập (face-api) tải sau
+const FloorPlanExplorer = dynamic(() => import('@/components/landing/FloorPlanExplorer'));
+const AmenitiesSection = dynamic(() => import('@/components/landing/AmenitiesSection'));
+const SmartTechSection = dynamic(() => import('@/components/landing/SmartTechSection'));
+const LoginModal = dynamic(() => import('@/components/landing/LoginModal'), { ssr: false });
 import { UserRole } from '@/lib/dataStore';
 import { useLanguage } from '@/lib/languageContext';
 
@@ -60,11 +63,13 @@ export default function HomePage() {
       <Footer />
 
       {/* Login & Role Switcher Modal */}
-      <LoginModal
-        isOpen={isLoginOpen}
-        defaultAccount={defaultAccount}
-        onClose={() => setIsLoginOpen(false)}
-      />
+      {isLoginOpen && (
+        <LoginModal
+          isOpen={isLoginOpen}
+          defaultAccount={defaultAccount}
+          onClose={() => setIsLoginOpen(false)}
+        />
+      )}
     </div>
   );
 }

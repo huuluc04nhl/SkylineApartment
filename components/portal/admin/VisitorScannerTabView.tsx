@@ -130,7 +130,7 @@ export default function VisitorScannerTabView({ ctx }: { ctx: any }) {
                             <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-4 border-l-4 border-emerald-400"></div>
                             <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-4 border-r-4 border-emerald-400"></div>
                             <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-emerald-400 to-transparent absolute top-0 animate-[bounce_2.2s_infinite]"></div>
-                            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 bg-black/80 rounded-none text-[9.5px] text-emerald-300 font-mono whitespace-nowrap">
+                            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 bg-[#0A0E14]/80 rounded-none text-[9.5px] text-emerald-300 font-mono whitespace-nowrap">
                               Đang quét mã QR khách...
                             </div>
                           </div>
@@ -158,7 +158,7 @@ export default function VisitorScannerTabView({ ctx }: { ctx: any }) {
                     )}
 
                     {isScanning && (
-                      <div className="absolute inset-0 bg-black/75 backdrop-blur-xs flex items-center justify-center text-white z-20 animate-fadeIn">
+                      <div className="absolute inset-0 bg-[#0A0E14]/75 backdrop-blur-xs flex items-center justify-center text-white z-20 animate-fadeIn">
                         <div className="text-center space-y-1.5">
                           <RefreshCw className="w-6 h-6 text-[#C5A880] animate-spin mx-auto" />
                           <div className="text-xs font-bold text-[#C5A880]">{t('Đang Đối Chiếu Thông Tin...', 'Matching Visitor Details...')}</div>

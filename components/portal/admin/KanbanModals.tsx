@@ -81,7 +81,7 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
   return (
     <>
       {isCreateModalOpen && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
           <form onSubmit={handleCreateTicketSubmit} className="bg-[#0E131B] border border-[#C5A880]/60 max-w-xl w-full p-6 space-y-4 shadow-2xl rounded-none animate-fadeIn">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
               <div>
@@ -230,7 +230,7 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
       {/* MODAL 1: PHÂN CÔNG KỸ THUẬT VIÊN                                         */}
       {/* ========================================================================= */}
       {assigningTicket && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <form onSubmit={handleConfirmAssign} className="bg-[#121820] border border-[#C5A880] max-w-lg w-full p-6 space-y-4 shadow-2xl animate-fadeIn">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
               <h3 className="font-serif text-lg font-bold text-white flex items-center gap-2">
@@ -326,7 +326,7 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
       {/* MODAL 2: NGHIỆM THU & TẢI ẢNH HOÀN TẤT                                    */}
       {/* ========================================================================= */}
       {resolvingTicket && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+        <div className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
           <form 
             onSubmit={handleConfirmResolve} 
             className="bg-[#121820] border border-[#C5A880] max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl animate-fadeIn rounded-none"
@@ -390,7 +390,7 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
 
                   {afterImageBase64 ? (
                     <div className="flex items-center gap-2">
-                      <img 
+                      <img loading="lazy" decoding="async" 
                         src={afterImageBase64} 
                         alt="After Preview" 
                         className="w-8 h-8 object-cover border border-emerald-500"
@@ -551,7 +551,7 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
       {/* MODAL 3: XEM CHI TIẾT PHIẾU LƯƠNG KỸ THUẬT VIÊN                           */}
       {/* ========================================================================= */}
       {viewingPayrollTech && (
-        <div className="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-[#0D1117] border border-[#C5A880] max-w-xl w-full p-6 text-white space-y-5 shadow-2xl animate-fadeIn">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
               <div>
@@ -620,7 +620,7 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
       {/* MODAL 4: XEM ẢNH HIỆN TRƯỜNG CỦA PHIẾU                                    */}
       {/* ========================================================================= */}
       {inspectingTicket && (
-        <div className="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-[#121820] border border-[#C5A880] max-w-2xl w-full p-6 space-y-4 shadow-2xl animate-fadeIn">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
               <div className="flex items-center gap-2">
@@ -641,7 +641,7 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
                 {inspectingTicket.before_image && (
                   <div className="space-y-1">
                     <span className="text-[11px] text-red-400 font-semibold">{isEn ? 'Initial scene photo:' : 'Ảnh hiện trường lúc báo:'}</span>
-                    <img 
+                    <img loading="lazy" decoding="async" 
                       src={inspectingTicket.before_image} 
                       alt={isEn ? 'Initial scene' : 'Hiện trường'} 
                       className="w-full h-56 object-cover border border-red-500/50"
@@ -652,7 +652,7 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
                 {inspectingTicket.after_image && (
                   <div className="space-y-1">
                     <span className="text-[11px] text-emerald-400 font-semibold">{isEn ? 'Acceptance photo after repair:' : 'Ảnh nghiệm thu sau khi sửa:'}</span>
-                    <img 
+                    <img loading="lazy" decoding="async" 
                       src={inspectingTicket.after_image} 
                       alt={isEn ? 'Acceptance photo' : 'Nghiệm thu'} 
                       className="w-full h-56 object-cover border border-emerald-500/50"
@@ -724,7 +724,7 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
       {/* MODAL 5: BAN QUẢN LÝ PHẢN HỒI Ý KIẾN / KHIẾU NẠI CƯ DÂN                  */}
       {/* ========================================================================= */}
       {feedbackReplyTicket && (
-        <div className="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-[#121820] border border-[#C5A880] max-w-xl w-full p-6 text-white space-y-4 shadow-2xl animate-fadeIn">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
               <div className="flex items-center gap-2">

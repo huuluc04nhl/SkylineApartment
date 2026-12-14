@@ -135,6 +135,45 @@ describe('lib/server/ai helpers', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
+    it('falls back to second model when first model times out within totalTimeoutMs', async () => {
+      let callIdx = 0;
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => {
+        callIdx++;
+        if (callIdx === 1) {
+          return new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              const err = new Error('The operation was aborted');
+              err.name = 'AbortError';
+              reject(err);
+            });
+          });
+        }
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              candidates: [{ content: { parts: [{ text: JSON.stringify({ category: 'Điện', priority: 2 }) }] } }],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      });
+
+      const res = await generateJson({
+        system: 'Classify ticket',
+        user: 'Broken switch',
+        schema: SampleSchema,
+        timeoutMs: 20,
+        totalTimeoutMs: 500,
+      });
+
+      expect(res.ok).toBe(true);
+      if (res.ok) {
+        expect(res.data).toEqual({ category: 'Điện', priority: 2 });
+        expect(res.model).toBe('gemini-2.5-flash-lite');
+      }
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
     it('returns ok:false without calling fetch when GEMINI_API_KEY is missing', async () => {
       delete process.env.GEMINI_API_KEY;
       const fetchMock = vi.spyOn(globalThis, 'fetch');

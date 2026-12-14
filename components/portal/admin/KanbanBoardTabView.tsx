@@ -291,7 +291,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
 
                         {ticket.before_image && (
                           <div className="flex items-center gap-2 pt-0.5">
-                            <img 
+                            <img loading="lazy" decoding="async" 
                               src={ticket.before_image} 
                               alt="Before" 
                               className="w-10 h-10 object-cover border border-[#222B35] cursor-pointer hover:border-[#C5A880] transition-colors"
@@ -650,7 +650,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                           <div className="flex items-center justify-between gap-2 pt-0.5">
                             <div className="flex items-center gap-1.5">
                               {ticket.before_image && (
-                                <img 
+                                <img loading="lazy" decoding="async" 
                                   src={ticket.before_image} 
                                   alt="Before" 
                                   className="w-8 h-8 object-cover border border-[#222B35] cursor-pointer hover:border-[#C5A880] transition-colors"
@@ -659,7 +659,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                                 />
                               )}
                               {ticket.after_image && (
-                                <img 
+                                <img loading="lazy" decoding="async" 
                                   src={ticket.after_image} 
                                   alt="After" 
                                   className="w-8 h-8 object-cover border border-[#10B981]/50 cursor-pointer hover:border-[#10B981] transition-colors"

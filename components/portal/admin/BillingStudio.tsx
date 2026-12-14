@@ -693,7 +693,7 @@ export default function BillingStudio() {
       {/* MODAL XEM CHI TIẾT HÓA ĐƠN VÀ BIỂU PHÍ                                   */}
       {/* ========================================================================= */}
       {selectedDetailBill && (
-        <div className="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-[#121820] border border-[#C5A880] max-w-lg w-full p-6 space-y-4 shadow-2xl animate-fadeIn text-white">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
               <div>
@@ -887,7 +887,7 @@ export default function BillingStudio() {
       />
 
       {pendingReviewModal && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <form
             onSubmit={handleSubmitReview}
             className="bg-[#0E131B] border border-[#C5A880]/60 max-w-md w-full p-5 space-y-4 shadow-2xl rounded-none text-white"

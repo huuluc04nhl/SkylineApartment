@@ -80,6 +80,7 @@ export default function AvatarEditorModal({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const imageObjRef = useRef<HTMLImageElement | null>(null);
+  const drawCanvasRef = useRef<() => void>(() => {});
 
   // Initialize with current avatar if open
   useEffect(() => {
@@ -164,7 +165,7 @@ export default function AvatarEditorModal({
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       imageObjRef.current = img;
-      drawCanvas();
+      drawCanvasRef.current();
     };
     img.src = sourceImage;
   }, [sourceImage]);
@@ -278,6 +279,7 @@ export default function AvatarEditorModal({
       }
     }
   }, [position, rotation, scale, flipHorizontal, getFilterString]);
+  drawCanvasRef.current = drawCanvas;
 
   // Re-draw when any transform changes
   useEffect(() => {
@@ -359,7 +361,7 @@ export default function AvatarEditorModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 animate-fadeIn">
+    <div className="fixed inset-0 z-50 bg-[#0A0E14]/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 animate-fadeIn">
       <div className="bg-[#121820] border border-[#C5A880]/60 rounded-none w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 bg-[#161D26] border-b border-[#222B35] flex items-center justify-between">
@@ -489,7 +491,7 @@ export default function AvatarEditorModal({
                       sourceImage === url ? 'border-[#C5A880] ring-2 ring-[#C5A880]' : 'border-gray-700'
                     }`}
                   >
-                    <img src={url} alt={`Preset ${idx + 1}`} className="w-full h-full object-cover" />
+                    <img loading="lazy" decoding="async" src={url} alt={`Preset ${idx + 1}`} className="w-full h-full object-cover" />
                   </button>
                 ))}
               </div>
@@ -516,7 +518,7 @@ export default function AvatarEditorModal({
                   />
 
                   {/* Drag Hint Overlay */}
-                  <div className="absolute bottom-2.5 left-2.5 px-2.5 py-1 bg-black/70 backdrop-blur text-[10px] text-gray-300 rounded-none border border-white/10 flex items-center gap-1.5 pointer-events-none">
+                  <div className="absolute bottom-2.5 left-2.5 px-2.5 py-1 bg-[#0A0E14]/70 backdrop-blur text-[10px] text-gray-300 rounded-none border border-white/10 flex items-center gap-1.5 pointer-events-none">
                     <Move className="w-3 h-3 text-[#C5A880]" />
                     <span>{t('Giữ & Kéo để căn chỉnh • Lăn chuột để Zoom', 'Drag to pan • Scroll to Zoom')}</span>
                   </div>

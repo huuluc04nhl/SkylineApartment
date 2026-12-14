@@ -23,7 +23,7 @@ export default function AccountPasswordModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-md animate-fadeIn select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-[#0A0E14]/80 backdrop-blur-md animate-fadeIn select-none">
       <div 
         className="relative w-full max-w-4xl bg-[#0D1117] border border-[#C5A880] shadow-2xl rounded-none flex flex-col max-h-[92vh] overflow-hidden"
         onClick={(e) => e.stopPropagation()}

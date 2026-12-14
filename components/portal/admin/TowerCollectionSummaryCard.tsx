@@ -71,13 +71,13 @@ export default function TowerCollectionSummaryCard({ bills, onSelectTower }: Tow
 
         <div className="flex items-center gap-3 text-xs">
           <div className="p-2 bg-[#161D26] border border-[#2A3441] text-right">
-            <div className="text-[10px] text-gray-400">Tỷ Lệ Thu Toàn Khu:</div>
+            <div className="text-[10px] text-gray-400">{t('Tỷ Lệ Thu Toàn Khu:', 'Overall Collection Rate:')}</div>
             <div className="text-sm font-mono font-bold text-emerald-400">
               {overallRate}%
             </div>
           </div>
           <div className="p-2 bg-[#161D26] border border-[#2A3441] text-right">
-            <div className="text-[10px] text-gray-400">Tổng Nợ Tồn:</div>
+            <div className="text-[10px] text-gray-400">{t('Tổng Nợ Tồn:', 'Total Outstanding:')}</div>
             <div className="text-sm font-mono font-bold text-amber-400">
               {totalAllDebt.toLocaleString('vi-VN')} đ
             </div>
@@ -105,7 +105,7 @@ export default function TowerCollectionSummaryCard({ bills, onSelectTower }: Tow
               {/* Progress bar */}
               <div className="mt-2 space-y-1">
                 <div className="flex items-center justify-between text-[10px] font-mono">
-                  <span className="text-gray-400">Thu hồi:</span>
+                  <span className="text-gray-400">{t('Thu hồi:', 'Collected:')}</span>
                   <span className="font-bold text-emerald-400">
                     {tItem.collectionRate.toFixed(1)}%
                   </span>
@@ -121,13 +121,13 @@ export default function TowerCollectionSummaryCard({ bills, onSelectTower }: Tow
               {/* Numbers */}
               <div className="mt-3 pt-2 border-t border-[#222B35] space-y-1 text-xs font-mono">
                 <div className="flex items-center justify-between text-gray-300">
-                  <span className="text-[10px] text-gray-400">Đã thu:</span>
+                  <span className="text-[10px] text-gray-400">{t('Đã thu:', 'Collected:')}</span>
                   <span className="text-emerald-400 font-bold">
                     {tItem.totalCollected.toLocaleString('vi-VN')} đ
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-gray-300">
-                  <span className="text-[10px] text-gray-400">Còn nợ:</span>
+                  <span className="text-[10px] text-gray-400">{t('Còn nợ:', 'Outstanding:')}</span>
                   <span className={tItem.totalDebt > 0 ? 'text-amber-400 font-bold' : 'text-gray-500'}>
                     {tItem.totalDebt.toLocaleString('vi-VN')} đ
                   </span>
@@ -138,9 +138,11 @@ export default function TowerCollectionSummaryCard({ bills, onSelectTower }: Tow
             <div className="pt-2 border-t border-[#222B35] flex items-center justify-between text-[10px]">
               <span className="text-gray-400">
                 {tItem.unpaidCount > 0 ? (
-                  <span className="text-amber-400 font-bold">Còn {tItem.unpaidCount} căn chưa nộp</span>
+                  <span className="text-amber-400 font-bold">
+                    {isEn ? `${tItem.unpaidCount} unpaid units` : `Còn ${tItem.unpaidCount} căn chưa nộp`}
+                  </span>
                 ) : (
-                  <span className="text-emerald-400 font-bold">Hoàn tất 100% ✓</span>
+                  <span className="text-emerald-400 font-bold">{t('Hoàn tất 100% ✓', '100% Collected ✓')}</span>
                 )}
               </span>
               {onSelectTower && (
@@ -149,7 +151,7 @@ export default function TowerCollectionSummaryCard({ bills, onSelectTower }: Tow
                   onClick={() => onSelectTower(tItem.code)}
                   className="text-[#C5A880] hover:underline flex items-center gap-0.5"
                 >
-                  <span>Xem</span>
+                  <span>{t('Xem', 'View')}</span>
                   <ChevronRight className="w-3 h-3" />
                 </button>
               )}
@@ -162,19 +164,35 @@ export default function TowerCollectionSummaryCard({ bills, onSelectTower }: Tow
       <div className="p-3 bg-[#161B22] border border-[#2D3A4D] space-y-2 text-xs">
         <div className="text-[10px] uppercase font-mono tracking-wider text-[#C5A880] font-bold flex items-center gap-1.5">
           <Sparkles className="w-3.5 h-3.5 text-[#C5A880]" />
-          <span>Điểm Đáng Chú Ý Trong Kỳ Thu (AI Synthesis):</span>
+          <span>{t('Điểm Đáng Chú Ý Trong Kỳ Thu:', 'Key Collection Highlights:')}</span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] text-gray-300 leading-relaxed">
           <div className="flex items-start gap-1.5">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
             <span>
-              Tòa <strong>{topRateTower?.code || 'BS-07'}</strong> dẫn đầu tiến độ thu hồi với tỷ lệ <strong>{topRateTower?.collectionRate.toFixed(1)}%</strong>, phần lớn cư dân thanh toán chủ động qua VietQR / VNPAY trong 5 ngày đầu kỳ.
+              {isEn ? (
+                <>
+                  Tower <strong>{topRateTower?.code || 'BS-07'}</strong> leads collection at <strong>{topRateTower?.collectionRate.toFixed(1)}%</strong> via VietQR / VNPAY.
+                </>
+              ) : (
+                <>
+                  Tòa <strong>{topRateTower?.code || 'BS-07'}</strong> dẫn đầu tiến độ thu hồi với tỷ lệ <strong>{topRateTower?.collectionRate.toFixed(1)}%</strong> qua VietQR / VNPAY.
+                </>
+              )}
             </span>
           </div>
           <div className="flex items-start gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
             <span>
-              Tòa <strong>{lowestRateTower?.code || 'BS-08'}</strong> có số lượng căn hộ chưa nộp cao nhất ({lowestRateTower?.unpaidCount} căn). Khuyến nghị Ban Quản Lý mở công cụ <strong>Soạn Nhắc Nợ (Mức 1 &amp; Mức 2)</strong> để đôn đốc kịp thời.
+              {isEn ? (
+                <>
+                  Tower <strong>{lowestRateTower?.code || 'BS-08'}</strong> has the most unpaid units ({lowestRateTower?.unpaidCount}). Use <strong>Debt Reminder</strong> to follow up.
+                </>
+              ) : (
+                <>
+                  Tòa <strong>{lowestRateTower?.code || 'BS-08'}</strong> có nhiều căn chưa nộp nhất ({lowestRateTower?.unpaidCount} căn). Khuyến nghị dùng <strong>Soạn Nhắc Nợ</strong> để đôn đốc.
+                </>
+              )}
             </span>
           </div>
         </div>

@@ -115,7 +115,7 @@ export default function FloorPlanDeepDiveModal({
   };
 
   return (
-          <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 text-white animate-fadeIn select-none">
+          <div className="fixed inset-0 z-50 bg-[#0A0E14]/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 text-white animate-fadeIn select-none">
             <div className="relative w-full h-[95vh] max-w-7xl bg-[#090D14] border border-[#C5A880]/80 shadow-2xl flex flex-col overflow-hidden">
               
               <div className="p-3 sm:p-4 bg-[#101620] border-b border-[#222B35] flex items-center justify-between gap-4">
@@ -166,7 +166,7 @@ export default function FloorPlanDeepDiveModal({
                       onClick={() => setFloorPlanViewMode('CAD_VECTOR')}
                       className={`px-2.5 py-1 text-xs transition-all ${
                         floorPlanViewMode === 'CAD_VECTOR'
-                          ? 'bg-[#C5A880] text-black font-bold shadow'
+                          ? 'bg-[#C5A880] text-[#0A0E14] font-bold shadow'
                           : 'text-gray-400 hover:text-white'
                       }`}
                     >
@@ -177,7 +177,7 @@ export default function FloorPlanDeepDiveModal({
                       onClick={() => setFloorPlanViewMode('BLUEPRINT_IMAGE')}
                       className={`px-2.5 py-1 text-xs transition-all ${
                         floorPlanViewMode === 'BLUEPRINT_IMAGE'
-                          ? 'bg-[#C5A880] text-black font-bold shadow'
+                          ? 'bg-[#C5A880] text-[#0A0E14] font-bold shadow'
                           : 'text-gray-400 hover:text-white'
                       }`}
                     >
@@ -199,7 +199,7 @@ export default function FloorPlanDeepDiveModal({
                           onClick={() => setFloorPlanFilterWing(item.key as any)}
                           className={`px-2 py-0.5 text-[10.5px] border transition-all ${
                             floorPlanFilterWing === item.key
-                              ? 'bg-[#C5A880] text-black font-bold border-[#C5A880]'
+                              ? 'bg-[#C5A880] text-[#0A0E14] font-bold border-[#C5A880]'
                               : 'bg-[#141E2B] text-gray-300 border-[#233345] hover:text-white'
                           }`}
                         >

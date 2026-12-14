@@ -199,7 +199,7 @@ export default function MacroCitySvgModel({
               <button aria-label="Phóng to"
                 type="button"
                 onClick={onOpenZoomModal}
-                className="p-1 bg-[#121A26] hover:bg-[#C5A880] hover:text-black border border-[#223247] text-gray-300 transition-all ml-0.5"
+                className="p-1 bg-[#121A26] hover:bg-[#C5A880] hover:text-[#0A0E14] border border-[#223247] text-gray-300 transition-all ml-0.5"
                 title={t('Phóng to toàn màn hình', 'Fullscreen view')}
               >
                 <Maximize2 className="w-3.5 h-3.5" />
@@ -224,7 +224,7 @@ export default function MacroCitySvgModel({
                 <feDropShadow dx="0" dy="0" stdDeviation="6" floodColor="#F59E0B" floodOpacity="0.9" />
               </filter>
               <filter id="macroBadgeShadow" x="-30%" y="-30%" width="160%" height="160%">
-                <feDropShadow dx="0" dy="3" stdDeviation="4" floodColor="#000000" floodOpacity="0.85" />
+                <feDropShadow dx="0" dy="3" stdDeviation="4" floodColor="#0A0E14" floodOpacity="0.85" />
               </filter>
             </defs>
 
@@ -291,7 +291,7 @@ export default function MacroCitySvgModel({
                   {/* Icon / Tâm ghim */}
                   <circle
                     r={isHighlighted ? 5 : 3.5}
-                    fill={isCore ? '#000000' : '#FFFFFF'}
+                    fill={isCore ? '#0A0E14' : '#FFFFFF'}
                   />
 
                   {/* Badge nhãn địa điểm */}
@@ -312,7 +312,7 @@ export default function MacroCitySvgModel({
                     />
                     <text
                       y="3.5"
-                      fill={isCore ? '#000000' : '#FFFFFF'}
+                      fill={isCore ? '#0A0E14' : '#FFFFFF'}
                       fontSize="9.5"
                       fontWeight="bold"
                       fontFamily="sans-serif"

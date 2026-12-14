@@ -26,10 +26,30 @@ import {
   ExternalLink
 } from 'lucide-react';
 import ApartmentModel3DViewer from '@/components/portal/shared/ApartmentModel3DViewer';
-import { getSmartHomeState, saveSmartHomeState, type SmartHomeState } from '@/lib/smartHomeStore';
+import {
+  getSmartHomeState,
+  saveSmartHomeState,
+  resolveApartmentArchetype,
+  type ApartmentLayoutArchetype,
+  type SmartHomeState,
+} from '@/lib/smartHomeStore';
 import { getApartmentByCode } from '@/lib/apartmentStore';
 import { useAuth } from '@/lib/authContext';
 import { useLanguage } from '@/lib/languageContext';
+
+interface LiveApartmentMeta {
+  apt_code?: string;
+  code?: string;
+  tower_code?: string;
+  floor_number?: number;
+  apt_type?: string;
+  type_label?: string;
+  clear_area?: number;
+  bedrooms?: number;
+  bathrooms?: number;
+  balcony_direction?: string;
+  main_door_direction?: string;
+}
 
 interface ResidentApartmentModalProps {
   isOpen: boolean;
@@ -51,11 +71,45 @@ export default function ResidentApartmentModal({
   const { t, isEn } = useLanguage();
   const [activeTab, setActiveTab] = useState<TabType>('3D_VIEWER');
   const [smartState, setSmartState] = useState(() => getSmartHomeState(apartmentCode));
+  const [liveApt, setLiveApt] = useState<LiveApartmentMeta | null>(null);
 
   const aptData = getApartmentByCode(apartmentCode);
 
+  useEffect(() => {
+    if (!isOpen || !apartmentCode) return;
+    let alive = true;
+    const normalizedCode = apartmentCode.trim().toUpperCase();
+    fetch('/api/apartments', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const list: LiveApartmentMeta[] = Array.isArray(data) ? data : data?.apartments || data?.data || [];
+        const found = list.find(
+          (a) => String(a.apt_code || a.code || '').trim().toUpperCase() === normalizedCode
+        );
+        if (alive && found) setLiveApt(found);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isOpen, apartmentCode]);
+
+  const resolvedFloor = liveApt?.floor_number ?? aptData?.floor ?? 12;
+  const resolvedTower = liveApt?.tower_code || aptData?.tower || 'BS-07';
+  const resolvedTypeLabel = liveApt?.type_label || aptData?.typeLabel || liveApt?.apt_type || '1PN - 1WC';
+  const resolvedArea = Number(liveApt?.clear_area ?? aptData?.area ?? 42);
+  const resolvedBedrooms = liveApt?.bedrooms ?? aptData?.bedrooms;
+  const resolvedBalconyDir = liveApt?.balcony_direction || aptData?.direction || 'Đông Nam';
+  const resolvedDoorDir = liveApt?.main_door_direction || aptData?.mainDoorDirection || 'Tây Bắc';
+  const archetype: ApartmentLayoutArchetype = resolveApartmentArchetype(
+    liveApt?.apt_type || resolvedTypeLabel,
+    resolvedArea,
+    resolvedBedrooms
+  );
+
   // Lắng nghe cập nhật Smart Home
   useEffect(() => {
+    setSmartState({ ...getSmartHomeState(apartmentCode) });
     const handleUpdate = () => {
       setSmartState({ ...getSmartHomeState(apartmentCode) });
     };
@@ -112,7 +166,14 @@ export default function ResidentApartmentModal({
       id: 'eq-2',
       name: t('Hệ Thống Điều Hòa Trung Tâm Multi-Split Inverter', 'Multi-Split Inverter Central Air Conditioning'),
       brand: t('Daikin VRV-S Multi / Nhật Bản', 'Daikin VRV-S Multi / Japan'),
-      location: t('Phòng Khách, PN Master, PN 2', 'Living Room, Master Bedroom, Bed 2'),
+      location:
+        archetype === 'STUDIO'
+          ? t('Không gian mở Studio', 'Open-plan Studio')
+          : archetype === '1PN'
+          ? t('Phòng Khách & PN Master', 'Living Room & Master Bedroom')
+          : archetype === '2PN'
+          ? t('Phòng Khách, PN Master, PN 2', 'Living Room, Master Bedroom, Bed 2')
+          : t('Đại Phòng Khách & Cụm Phòng Ngủ', 'Grand Living & Bedroom Wing'),
       specs: t('Gas R32 tiết kiệm điện 65%, công nghệ lọc ion Streamer diệt 99% vi khuẩn, điều khiển nhiệt độ độc lập từng phòng.', 'R32 refrigerant saving 65% energy, Streamer ion filtration eliminating 99% bacteria, independent room controls.'),
       status: smartState.acPower ? `${t('Đang Bật', 'Running')} (${smartState.acTemp}°C)` : t('Đang Tắt Chờ', 'Standby Off'),
       warranty: t('Bảo hành chính hãng 5 năm máy nén', '5-year manufacturer compressor warranty'),
@@ -145,7 +206,10 @@ export default function ResidentApartmentModal({
       id: 'eq-5',
       name: t('Thiết Bị Vệ Sinh Thông Minh & Buồng Tắm Kính', 'Smart Sanitary Ware & Glass Shower Enclosure'),
       brand: t('Kohler & TOTO Neorest / Mỹ - Nhật', 'Kohler & TOTO Neorest / USA - Japan'),
-      location: t('WC Master & WC Chung', 'Master & Common Bathrooms'),
+      location:
+        archetype === 'STUDIO' || archetype === '1PN'
+          ? t('Phòng tắm kính đứng', 'Walk-in Glass Bathroom')
+          : t('WC Master & WC Chung', 'Master & Common Bathrooms'),
       specs: t('Bồn cầu thông minh tự đóng mở nắp & sưởi ấm nắp ngồi, sen cây điều nhiệt âm tường mạ Chrome chống bám cặn, kính cường lực 12mm.', 'Smart auto lid-opening toilet with heated seat, concealed thermostatic shower mixer, 12mm tempered safety glass.'),
       status: t('Hệ thống cấp thoát nước ổn định (6.2 Bar)', 'Stable plumbing pressure (6.2 Bar)'),
       warranty: t('Bảo hành 5 năm', '5-year warranty'),
@@ -177,7 +241,7 @@ export default function ResidentApartmentModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/85 backdrop-blur-md animate-fadeIn">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-[#0A0E14]/85 backdrop-blur-md animate-fadeIn">
       <div className="relative w-full max-w-5xl bg-[#0D1117] border border-[#C5A880]/80 shadow-[0_25px_70px_rgba(0,0,0,0.9)] flex flex-col max-h-[94vh] overflow-hidden text-white rounded-none">
         
         {/* ============================================================= */}
@@ -189,7 +253,9 @@ export default function ResidentApartmentModal({
               <Sparkles className="w-3.5 h-3.5 text-[#C5A880]" />
               <span>{t('Sổ Tay Căn Hộ', 'Apartment Handbook')}</span>
               <span>•</span>
-              <span>{t(`Tầng ${aptData?.floor || 12}`, `Floor ${aptData?.floor || 12}`)}</span>
+              <span>{t('Chung Cư')} {resolvedTower}</span>
+              <span>•</span>
+              <span>{t(`Tầng ${resolvedFloor}`, `Floor ${resolvedFloor}`)}</span>
             </div>
             
             <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 mt-1.5">
@@ -198,16 +264,16 @@ export default function ResidentApartmentModal({
               </h2>
               
               <span className="px-2.5 py-0.5 text-xs bg-[#1C2533] text-[#C5A880] border border-[#C5A880]/40 font-semibold">
-                {t('Loại Căn:', 'Unit Type:')} {aptData?.typeLabel || '1PN - 1WC'}
+                {t('Loại Căn:', 'Unit Type:')} {t(resolvedTypeLabel)}
               </span>
 
-              <span className="px-2.5 py-0.5 text-xs bg-emerald-950/80 text-emerald-300 border border-emerald-500/50 font-mono font-semibold flex items-center gap-1">
+              <span className="px-2.5 py-0.5 text-xs bg-emerald-950/80 text-emerald-300 border border-emerald-500/50 font-semibold flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                {t(`Diện Tích Thông Thủy: ${aptData?.area || 42} m²`, `Carpet Area: ${aptData?.area || 42} m²`)}
+                {t(`Diện tích sử dụng: ${resolvedArea} m²`, `Usable area: ${resolvedArea} m²`)}
               </span>
 
               <span className="text-xs text-gray-300 hidden md:inline">
-                {t('Chủ Hộ:', 'Owner:')} <strong className="text-white">{currentUser?.full_name || aptData?.owner?.name || 'Nguyễn Hữu Lực'}</strong>
+                {t('Chủ Hộ:', 'Owner:')} <strong className="text-white">{currentUser?.full_name || aptData?.owner?.name || t('Cư Dân')}</strong>
               </span>
             </div>
           </div>
@@ -236,7 +302,7 @@ export default function ResidentApartmentModal({
             }`}
           >
             <Maximize2 className="w-3.5 h-3.5" />
-            <span>{t('1. Phối Cảnh & Mặt Bằng', '1. 3D & Floor Plan')}</span>
+            <span>{t('1. Không gian căn hộ', '1. Home Space')}</span>
           </button>
 
           <button
@@ -249,7 +315,7 @@ export default function ResidentApartmentModal({
             }`}
           >
             <Cpu className="w-3.5 h-3.5" />
-            <span>{t('2. Thiết Bị Bàn Giao', '2. Equipment List')} ({PREMIUM_EQUIPMENTS.length})</span>
+            <span>{t('2. Trang bị trong nhà', '2. Home Equipment')} ({PREMIUM_EQUIPMENTS.length})</span>
           </button>
 
           <button
@@ -262,7 +328,7 @@ export default function ResidentApartmentModal({
             }`}
           >
             <HelpCircle className="w-3.5 h-3.5" />
-            <span>{t('3. Cẩm Nang & Hotline', '3. Handbook & Hotline')}</span>
+            <span>{t('3. Sổ tay & Hỗ trợ', '3. Guide & Support')}</span>
           </button>
         </div>
 
@@ -276,24 +342,25 @@ export default function ResidentApartmentModal({
           {/* ----------------------------------------------------------- */}
           {activeTab === '3D_VIEWER' && (
             <div className="space-y-4 animate-fadeIn">
-              {/* Thẻ mô tả nhanh không gian */}
+              {/* Thẻ giới thiệu hướng nhà thân thiện */}
               <div className="p-3 bg-[#121820] border border-[#222B35] flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-3">
                   <div className="w-2 h-2 rounded-full bg-emerald-400"></div>
                   <span className="text-gray-300">
-                    {t('Hướng Cửa Chính:', 'Main Door Facing:')} <strong className="text-white">{t('Tây Bắc', 'Northwest')}</strong> • {t('Hướng Ban Công:', 'Balcony Facing:')} <strong className="text-[#C5A880]">{t('Đông Nam (Đón gió mát & view sông Sài Gòn)', 'Southeast (Cool breeze & Saigon River view)')}</strong>
+                    {t('Cửa vào hướng', 'Main door faces')} <strong className="text-white">{t(resolvedDoorDir)}</strong> • {t('Ban công đón gió', 'Balcony breeze')} <strong className="text-[#C5A880]">{t(resolvedBalconyDir)}</strong>
                   </span>
                 </div>
-                <span className="text-[11px] text-[#C5A880] font-mono">
-                  {t('✨ Chạm vào từng phòng để xem kích thước thực tế & điều khiển thiết bị', '✨ Tap each room to view dimensions & control devices')}
+                <span className="text-[11px] text-[#E2C9A5]">
+                  {t('Chọn "Tách phòng & Đo đạc" trên thanh công cụ khi bạn muốn xem số đo từng phòng', 'Select "Room Sizes" in the toolbar whenever you want room measurements')}
                 </span>
               </div>
 
-              {/* Viewer Mô Hình Không Gian 3D Thông Minh */}
+              {/* Mô Hình Không Gian Căn Hộ (chỉ hiển thị số đo khi chọn Tách phòng & Đo đạc) */}
               <ApartmentModel3DViewer
                 apartmentCode={apartmentCode}
-                apartmentType={aptData?.typeLabel || '1PN - 1WC'}
-                clearArea={aptData?.area || 42}
+                apartmentType={resolvedTypeLabel}
+                clearArea={resolvedArea}
+                layoutArchetype={archetype}
                 lights={smartState.lights}
                 acPower={smartState.acPower}
                 acTemp={smartState.acTemp}
@@ -307,26 +374,6 @@ export default function ResidentApartmentModal({
                 onChangeTemp={handleChangeTemp}
                 interactive={true}
               />
-
-              {/* Bảng tổng hợp diện tích chuẩn kiến trúc */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
-                {[
-                  { name: t('Phòng Khách & Ăn', 'Living & Dining Room'), area: '24.5 m²', dim: '5.60m x 4.40m' },
-                  { name: t('Phòng Ngủ Master', 'Master Bedroom'), area: '16.5 m²', dim: '4.60m x 3.60m' },
-                  { name: t('Phòng Ngủ 2', 'Bedroom 2'), area: '11.8 m²', dim: '3.50m x 3.40m' },
-                  { name: t('Khu Bếp Nấu', 'Kitchen Area'), area: '7.5 m²', dim: '3.00m x 2.50m' },
-                  { name: t('Ban Công Sinh Thái', 'Eco Balcony'), area: '6.7 m²', dim: '4.50m x 1.50m' },
-                  { name: t('WC Master', 'Master Bath'), area: '4.2 m²', dim: '2.20m x 1.90m' },
-                  { name: t('WC Chung', 'Common Bath'), area: '3.8 m²', dim: '2.00m x 1.90m' },
-                  { name: t('Sảnh Đón Cửa Vào', 'Entry Foyer'), area: '3.5 m²', dim: '1.90m x 1.80m' },
-                ].map((item, idx) => (
-                  <div key={idx} className="p-2.5 bg-[#121820] border border-[#222B35] rounded-none space-y-0.5">
-                    <div className="text-[11px] text-gray-400 font-medium truncate">{item.name}</div>
-                    <div className="text-sm font-bold text-white font-mono">{item.area}</div>
-                    <div className="text-[10px] text-[#C5A880] font-mono">{item.dim}</div>
-                  </div>
-                ))}
-              </div>
             </div>
           )}
 
@@ -432,8 +479,8 @@ export default function ResidentApartmentModal({
                   </h4>
                   <ul className="text-xs text-gray-300 space-y-1.5 list-disc pl-4 font-light leading-relaxed">
                     <li><strong>{t('Tủ Aptomat Điện Tổng:', 'Main Circuit Breaker:')}</strong> {t('Nằm ở sảnh đón cửa vào, phía sau tủ giày âm tường. Aptomat chống giật tự ngắt RCBO an toàn.', 'Located in the entry foyer behind the shoe cabinet. Features safe RCBO automatic shock protection.')}</li>
-                    <li><strong>{t('Van Cấp Nước Sạch Tổng:', 'Main Clean Water Valve:')}</strong> {t('Đặt trong hộp kỹ thuật cạnh cửa chính bên ngoài hành lang tầng 12. Khi có sự cố rò rỉ, hệ thống AI sẽ tự động đóng van điện từ trong 3 giây.', 'Located in the service shaft next to entrance on 12th floor corridor. In case of leaks, AI auto-shuts the solenoid valve in 3s.')}</li>
-                    <li><strong>{t('Đầu Báo Cháy & Khói Thông Minh:', 'Smart Fire & Smoke Sensors:')}</strong> {t('Bố trí tại phòng khách và 2 phòng ngủ, kết nối trực tiếp với trung tâm PCCC chung cư.', 'Installed in living room and both bedrooms, connected directly to central fire command.')}</li>
+                    <li><strong>{t('Van Cấp Nước Sạch Tổng:', 'Main Clean Water Valve:')}</strong> {isEn ? `Located in the service shaft next to the entrance on floor ${resolvedFloor}. In case of leaks, AI auto-shuts the solenoid valve in 3s.` : `Đặt trong hộp kỹ thuật cạnh cửa chính bên ngoài hành lang tầng ${resolvedFloor}. Khi có sự cố rò rỉ, hệ thống AI sẽ tự động đóng van điện từ trong 3 giây.`}</li>
+                    <li><strong>{t('Đầu Báo Cháy & Khói Thông Minh:', 'Smart Fire & Smoke Sensors:')}</strong> {t('Bố trí tại phòng khách và khu vực phòng ngủ, kết nối trực tiếp với trung tâm PCCC chung cư.', 'Installed in the living room and bedroom zones, connected directly to central fire command.')}</li>
                   </ul>
                 </div>
 
@@ -459,7 +506,7 @@ export default function ResidentApartmentModal({
         {/* ============================================================= */}
         <div className="p-3 sm:p-4 bg-[#0A0E17] border-t border-[#222B35] flex items-center justify-between text-xs text-gray-400">
           <span className="font-mono text-[11px] text-gray-400">
-            {t('Mã định danh sổ số:', 'Digital Title ID:')} <strong className="text-white">SKYLINE-CH06-TITLED</strong>
+            {t('Mã định danh sổ số:', 'Digital Title ID:')} <strong className="text-white">SKYLINE-{apartmentCode.trim().toUpperCase()}-TITLED</strong>
           </span>
           <span className="text-[10px] text-[#C5A880] font-mono font-bold tracking-wider">
             {t('BẢN QUYỀN SỐ SKYLINE RESIDENCE', 'SKYLINE RESIDENCE DIGITAL ASSET')}

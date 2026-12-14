@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
 
 export type Language = 'vi' | 'en';
 
@@ -646,6 +646,13 @@ function setCookieLanguage(lang: Language) {
   }
 }
 
+function applyDocumentLang(lang: Language) {
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = lang;
+    document.documentElement.setAttribute('data-lang', lang);
+  }
+}
+
 export function LanguageProvider({ 
   children,
   initialLanguage = 'vi',
@@ -678,31 +685,25 @@ export function LanguageProvider({
     };
   }, [language]);
 
-  const applyDocumentLang = (lang: Language) => {
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = lang;
-      document.documentElement.setAttribute('data-lang', lang);
-    }
-  };
-
-  const setLanguage = (lang: Language) => {
+  const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
     setCookieLanguage(lang);
     applyDocumentLang(lang);
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('skyline_language_changed', { detail: { language: lang } }));
     }
-  };
+  }, []);
 
-  const toggleLanguage = () => {
+  const toggleLanguage = useCallback(() => {
     const next = language === 'vi' ? 'en' : 'vi';
     setLanguage(next);
-  };
+  }, [language, setLanguage]);
 
   /**
    * Direct translation helper in React components (Clean, safe i18n architecture)
    */
-  const t = (keyOrText: string, fallback?: string): string => {
+  const t = useCallback((keyOrText: string, fallback?: string): string => {
+    void localeVersion;
     if (!keyOrText) return fallback || '';
     const trimmed = keyOrText.trim();
 
@@ -752,7 +753,7 @@ export function LanguageProvider({
 
     const viTrans = translateString(trimmed, 'vi');
     return viTrans || fallback || keyOrText;
-  };
+  }, [language, localeVersion]);
 
   const value = useMemo(
     () => ({ 
@@ -764,7 +765,7 @@ export function LanguageProvider({
       isEn: language === 'en',
       isVi: language === 'vi'
     }),
-    [language, isMounted, localeVersion]
+    [language, setLanguage, toggleLanguage, t, isMounted]
   );
 
   return (

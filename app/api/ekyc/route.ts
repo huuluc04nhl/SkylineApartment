@@ -26,7 +26,10 @@ export async function GET(req: Request) {
   const userId = searchParams.get('userId');
 
   if (guard.session.role !== 'ADMIN') {
-    const ownEkyc = await getEkycForUserDb(guard.session.profile.id);
+    const ownEkyc =
+      (await getEkycForUserDb(guard.session.profile.id)) ||
+      (guard.session.profile.phone ? await getEkycForUserDb(guard.session.profile.phone) : null) ||
+      (guard.session.email ? await getEkycForUserDb(guard.session.email) : null);
     return NextResponse.json({
       success: true,
       ekyc: ownEkyc || null,

@@ -186,7 +186,7 @@ export default function FamilyMemberList({ ctx }: { ctx: FamilyModalContext }) {
                   <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                     {/* Member Avatar */}
                     <div className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-none overflow-hidden border border-[#C5A880]/70 shadow bg-[#161D26] flex-shrink-0">
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={avatarSrc}
                         alt={m.fullName}
                         onError={(e) => {

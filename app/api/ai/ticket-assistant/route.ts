@@ -1,160 +1,48 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/guard';
 import { checkRateLimit } from '@/lib/server/rateLimit';
-import { GEMINI_API_KEY } from '@/lib/geminiClient';
-import { classifyTicket, findInquiryAnswer, generateSuggestedAdminReply } from '@/lib/ticketClassification';
+import { classifyTicket, generateSuggestedAdminReply } from '@/lib/ticketClassification';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { maskPii } from '@/lib/server/ai/mask';
+import { generateText, GEMINI_MODELS, stripJsonFence } from '@/lib/server/ai/gemini';
 
 // Mở rộng timeout route
 export const maxDuration = 60;
-
-// Model cascading: Gemini Flash-Lite Latest (siêu tốc, ổn định, tiết kiệm quota) -> Gemini 2.5 Flash-Lite -> Gemini Flash Latest
-const GEMINI_MODELS = [
-  'gemini-flash-lite-latest',
-  'gemini-2.5-flash-lite',
-  'gemini-flash-latest',
-];
-
-// Timeout cấu hình nhanh 7s mỗi model để AI phản hồi tức thì, không bao giờ để người dùng chờ lâu
-const GEMINI_TIMEOUT_MS = 7000;
 
 async function callGemini(
   prompt: string,
   systemInstruction: string,
   options?: { timeoutMs?: number; temperature?: number; maxOutputTokens?: number }
 ): Promise<string> {
-  if (!GEMINI_API_KEY) {
-    throw new Error('GEMINI_API_KEY not configured');
-  }
-
-  const timeoutMs = options?.timeoutMs ?? GEMINI_TIMEOUT_MS;
-  let lastError: unknown = null;
-
-  for (const model of GEMINI_MODELS) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-      const payload = {
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: `${systemInstruction}\n\n${prompt}` }],
-          },
-        ],
-        generationConfig: {
-          temperature: options?.temperature ?? 0.2,
-          maxOutputTokens: options?.maxOutputTokens ?? 1024,
-        },
-      };
-
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': GEMINI_API_KEY,
-        },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timer);
-
-      if (!res.ok) {
-        const err = await res.text();
-        throw new Error(`Gemini ${model} error: ${err}`);
-      }
-
-      const data = await res.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!text) throw new Error(`No text returned from ${model}`);
-      return text.trim();
-    } catch (err: unknown) {
-      clearTimeout(timer);
-      lastError = err;
-      console.warn(`Call to Gemini ${model} failed (${(err instanceof Error ? err.message : String(err))}), trying next model...`);
-    }
-  }
-
-  throw lastError || new Error('All Gemini models failed');
+  const res = await generateText({
+    system: systemInstruction,
+    user: prompt,
+    models: GEMINI_MODELS,
+    temperature: options?.temperature ?? 0.2,
+    maxOutputTokens: options?.maxOutputTokens ?? 1024,
+    timeoutMs: options?.timeoutMs ?? 7000,
+  });
+  if (!res.ok) throw new Error(res.reason);
+  return res.text;
 }
 
-/**
- * Gọi Gemini với Vision (1 hoặc nhiều ảnh base64 + text prompt) có cascading đa mô hình
- */
 async function callGeminiVision(
   images: Array<{ base64: string; mimeType?: string }>,
   textPrompt: string,
   systemInstruction: string,
-  timeoutMs = GEMINI_TIMEOUT_MS
+  timeoutMs = 7000
 ): Promise<string> {
-  if (!GEMINI_API_KEY) {
-    throw new Error('GEMINI_API_KEY not configured');
-  }
-
-  const imageParts = images.map((img) => ({
-    inline_data: {
-      mime_type: img.mimeType || 'image/jpeg',
-      data: img.base64.replace(/^data:image\/\w+;base64,/, ''),
-    },
-  }));
-
-  let lastError: unknown = null;
-
-  for (const model of GEMINI_MODELS) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-      const payload = {
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              { text: systemInstruction },
-              ...imageParts,
-              { text: textPrompt },
-            ],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: 1024,
-        },
-      };
-
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': GEMINI_API_KEY,
-        },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timer);
-
-      if (!res.ok) {
-        const err = await res.text();
-        throw new Error(`Gemini Vision ${model} error: ${err}`);
-      }
-
-      const data = await res.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!text) throw new Error(`No vision text returned from ${model}`);
-      return text.trim();
-    } catch (err: unknown) {
-      clearTimeout(timer);
-      lastError = err;
-      console.warn(`Call to Gemini Vision ${model} failed (${(err instanceof Error ? err.message : String(err))}), trying next model...`);
-    }
-  }
-
-  throw lastError || new Error('All Gemini Vision models failed');
+  const res = await generateText({
+    system: systemInstruction,
+    user: textPrompt,
+    images,
+    models: GEMINI_MODELS,
+    temperature: 0.1,
+    maxOutputTokens: 1024,
+    timeoutMs,
+  });
+  if (!res.ok) throw new Error(res.reason);
+  return stripJsonFence(res.text);
 }
 
 /**
@@ -291,7 +179,7 @@ function getLocalPolishedDescription(content: string, area?: string): string {
 
   const lower = trimmed.toLowerCase();
   if (lower.includes('vòi') && (lower.includes('rỉ') || lower.includes('nước'))) {
-    return `Hiện tượng: Vòi nước bị rò rỉ rỉ nước liên tục ${areaText}, nước chảy nhỏ giọt xuống sàn/gầm tủ. Đã thử siết van nhưng không khắc phục được, nhờ KTV hỗ trợ kiểm tra gioăng cao su và van khóa.`;
+    return `Hiện tượng: Vòi nước bị rò rỉ nước liên tục ${areaText}, nước chảy nhỏ giọt xuống sàn/gầm tủ. Đã thử siết van nhưng không khắc phục được, nhờ KTV hỗ trợ kiểm tra gioăng cao su và van khóa.`;
   }
   if (lower.includes('điện') || lower.includes('aptomat') || lower.includes('đèn')) {
     return `Hiện tượng: Sự cố điện chập chờn / nhảy aptomat ${areaText}. Thiết bị chiếu sáng và ổ cắm mất điện cục bộ. Nhờ Đội Kỹ Thuật mang đồng hồ vạn năng kiểm tra rò điện và đo tải an toàn.`;

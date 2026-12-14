@@ -80,7 +80,7 @@ export default function FloorUnitCadPlanView({
                       <button
                         type="button"
                         onClick={() => onOpenFloorPlanExpanded()}
-                        className="px-2.5 py-1 bg-[#141E2D] hover:bg-[#C5A880] text-[#C5A880] hover:text-black text-xs border border-[#23354C] flex items-center gap-1.5 transition-all shadow"
+                        className="px-2.5 py-1 bg-[#141E2D] hover:bg-[#C5A880] text-[#C5A880] hover:text-[#0A0E14] text-xs border border-[#23354C] flex items-center gap-1.5 transition-all shadow"
                         title={t('Mở rộng mặt bằng toàn màn hình', 'Expand floor plan full screen')}
                       >
                         <Maximize2 className="w-3.5 h-3.5" />
@@ -154,7 +154,7 @@ export default function FloorUnitCadPlanView({
                           onClick={() => handleSelectApartment(unit)}
                           className={`py-1 text-[10px] font-mono font-bold transition-all border text-center ${
                             isSelected
-                              ? 'bg-[#C5A880] text-black border-white shadow-md ring-1 ring-[#C5A880]'
+                              ? 'bg-[#C5A880] text-[#0A0E14] border-white shadow-md ring-1 ring-[#C5A880]'
                               : !isMatched
                               ? 'opacity-25 bg-[#0C1118] text-gray-500 border-gray-800'
                               : isOccupied
@@ -222,7 +222,7 @@ export default function FloorUnitCadPlanView({
                       <button
                         type="button"
                         onClick={() => setIsAssignModalOpen(true)}
-                        className="flex-1 py-1.5 bg-[#C5A880] hover:bg-[#d8bc94] text-black text-xs font-bold font-mono transition-all flex items-center justify-center gap-1.5 shadow"
+                        className="flex-1 py-1.5 bg-[#C5A880] hover:bg-[#d8bc94] text-[#0A0E14] text-xs font-bold font-mono transition-all flex items-center justify-center gap-1.5 shadow"
                         title={activeUnit.status === 'OCCUPIED' ? t('Xem và cập nhật thông tin cư dân', 'View and update resident details') : t('Bàn giao căn hộ và cấp quyền cho cư dân', 'Handover unit and grant access')}
                       >
                         {activeUnit.status === 'OCCUPIED' ? (

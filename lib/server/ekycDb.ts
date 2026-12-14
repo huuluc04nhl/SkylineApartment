@@ -95,21 +95,55 @@ export async function submitEkycRequestDb(data: {
 
   // Resolve valid users.id if userId is an auth UUID or member ID so FK on ekyc_submissions(user_id) never fails
   let resolvedUserId = data.userId;
+  let resolvedAptCode = data.apartmentCode.trim().toUpperCase();
   try {
+    const aptQuery = supabaseAdmin.from('apartments').select('apt_code').ilike('apt_code', data.apartmentCode.trim());
+    const aptRes = typeof (aptQuery as { maybeSingle?: unknown }).maybeSingle === 'function'
+      ? await aptQuery.maybeSingle()
+      : undefined;
+    if (aptRes?.data?.apt_code) {
+      resolvedAptCode = aptRes.data.apt_code;
+    }
+
     const safeUid = sanitizePostgrestValue(data.userId || '');
     const safePhone = sanitizePostgrestValue(data.phone || '');
-    if (safeUid || safePhone) {
+    const safeMail = sanitizePostgrestValue(data.email || '');
+    if (safeUid || safePhone || safeMail) {
       const conds: string[] = [];
       if (safeUid) conds.push(`id.eq.${safeUid}`);
       if (safePhone) conds.push(`phone.eq.${safePhone}`);
-      const { data: uRow } = await supabaseAdmin
+      if (safeMail) conds.push(`email.ilike.${safeMail}`);
+      const uQuery = supabaseAdmin
         .from('users')
         .select('id')
         .or(conds.join(','))
-        .limit(1)
-        .maybeSingle();
-      if (uRow?.id) {
-        resolvedUserId = uRow.id;
+        .limit(1);
+      const uRes = typeof (uQuery as { maybeSingle?: unknown }).maybeSingle === 'function'
+        ? await uQuery.maybeSingle()
+        : undefined;
+      if (uRes && 'data' in uRes) {
+        if (uRes.data?.id) {
+          resolvedUserId = uRes.data.id;
+        } else {
+          const stubId = safeUid || `user-${Date.now()}`;
+          const stubUsername = data.phone || data.email || stubId;
+          const { error: stubErr } = await supabaseAdmin.from('users').upsert({
+            id: stubId,
+            username: stubUsername,
+            role: data.roleLabel?.includes('Chủ Hộ') ? 'OWNER' : 'TENANT',
+            full_name: data.fullName || 'Cư Dân Skyline',
+            phone: data.phone || stubId,
+            email: data.email || `${stubId}@skyline.local`,
+            password_hash: '',
+            id_card_no: data.idCardNo || null,
+            apartment_code: resolvedAptCode,
+            relationship: data.roleLabel?.includes('Chủ Hộ') ? 'Owner' : 'Tenant',
+            avatar_url: data.avatarUrl || null,
+          });
+          if (!stubErr) {
+            resolvedUserId = stubId;
+          }
+        }
       }
     }
   } catch {
@@ -123,7 +157,7 @@ export async function submitEkycRequestDb(data: {
       user_id: resolvedUserId,
       full_name: data.fullName,
       role_label: data.roleLabel,
-      apartment_code: data.apartmentCode,
+      apartment_code: resolvedAptCode,
       phone: data.phone,
       email: data.email ?? null,
       id_card_no: data.idCardNo,

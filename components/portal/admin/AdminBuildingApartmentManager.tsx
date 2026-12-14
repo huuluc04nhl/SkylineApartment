@@ -293,10 +293,10 @@ export default function AdminBuildingApartmentManager() {
 
 
   // Hàm tải danh sách căn hộ từ kho theo block
-  const reloadApartments = (bCode: string = selectedBlock) => {
+  const reloadApartments = useCallback((bCode: string = selectedBlock) => {
     const list = getApartmentUnits(bCode);
     setApartments(list);
-  };
+  }, [selectedBlock]);
 
   // 3. Trạng thái và hàm đồng bộ dữ liệu Realtime 100% từ Skyline API
   const [isSyncingApi, setIsSyncingApi] = useState(false);
@@ -317,7 +317,7 @@ export default function AdminBuildingApartmentManager() {
     } finally {
       setIsSyncingApi(false);
     }
-  }, [selectedBlock]);
+  }, [selectedBlock, isEn]);
 
   // Tự động kích hoạt đồng bộ API khi khởi chạy hoặc chuyển chung cư
   useEffect(() => {
@@ -369,7 +369,7 @@ export default function AdminBuildingApartmentManager() {
     return () => {
       window.removeEventListener('skyline_apartments_updated', handleUpdate);
     };
-  }, [selectedBlock]);
+  }, [selectedBlock, reloadApartments]);
 
 
   const currentBlockConfig = useMemo(() => {
@@ -381,9 +381,9 @@ export default function AdminBuildingApartmentManager() {
       case 'BS-10':
         return { name: 'Chung Cư BS-10', floors: 34, badge: t('Chung Cư Hướng Quảng Trường (34 Tầng)', 'Plaza-view Tower (34 Floors)') };
       default:
-        return { name: 'Chung Cư BS-07', floors: 34, badge: t('Chung Cư Cư Dân (34 Tầng)', 'Residential Tower (34 Floors)') };
+        return { name: 'Chung Cư BS-07', floors: 34, badge: t('Tòa Cư Dân (34 Tầng)', 'Residential Tower (34 Floors)') };
     }
-  }, [selectedBlock]);
+  }, [selectedBlock, t]);
 
   const currentBlockName = currentBlockConfig.name;
   const currentTotalFloors = currentBlockConfig.floors;
@@ -395,7 +395,7 @@ export default function AdminBuildingApartmentManager() {
       towerName: currentBlockName,
       statusLabel: u.status === 'OCCUPIED' ? t('Đã Bàn Giao (Có Cư Dân)', 'Occupied') : u.status === 'MAINTENANCE' ? t('Nghiệm Thu Kỹ Thuật', 'Technical Inspection') : t('Căn Hộ Trống', 'Vacant Unit')
     }));
-  }, [apartments, currentBlockName]);
+  }, [apartments, currentBlockName, t]);
 
   // Danh sách căn hộ hiển thị đồng bộ theo bộ lọc trạng thái và tìm kiếm
   const filteredUnits = useMemo(() => {
@@ -481,7 +481,7 @@ export default function AdminBuildingApartmentManager() {
       titleColor: '#E6CA9E',
       laserBeamColor: '#C5A880',
       podiumGrad: ['#1A253A', '#0F1726', '#070C15'],
-      accentTag: 'bg-[#C5A880] text-black',
+      accentTag: 'bg-[#C5A880] text-[#0A0E14]',
       mullionColor: '#C5A880',
     },
   }), [buildingTheme]);
@@ -661,12 +661,12 @@ export default function AdminBuildingApartmentManager() {
                   onClick={() => handleSwitchBlock(b.code as any)}
                   className={`px-2.5 py-1 text-xs font-mono transition-all flex items-center gap-1 border shrink-0 active:scale-95 ${
                     isCurrent
-                      ? 'bg-[#C5A880] text-black border-[#C5A880] font-bold shadow'
+                      ? 'bg-[#C5A880] text-[#0A0E14] border-[#C5A880] font-bold shadow'
                       : 'bg-[#0E1521] text-gray-300 border-[#1B293C] hover:border-[#385175] hover:text-white'
                   }`}
                 >
                   <span>{b.name}</span>
-                  <span className={`text-[9.5px] px-1 ${isCurrent ? 'bg-black/20 text-black font-bold' : 'bg-[#152132] text-cyan-300'}`}>
+                  <span className={`text-[9.5px] px-1 ${isCurrent ? 'bg-[#0A0E14]/20 text-[#0A0E14] font-bold' : 'bg-[#152132] text-cyan-300'}`}>
                     {b.floors}T
                   </span>
                 </button>
@@ -747,13 +747,13 @@ export default function AdminBuildingApartmentManager() {
                   onClick={() => setFloorFilterStatus(item.key as any)}
                   className={`px-2.5 py-1 text-xs transition-all flex items-center gap-1.5 border shrink-0 active:scale-95 ${
                     isActive
-                      ? 'bg-[#C5A880] text-black border-[#C5A880] font-bold shadow'
+                      ? 'bg-[#C5A880] text-[#0A0E14] border-[#C5A880] font-bold shadow'
                       : 'bg-[#0E1521] text-gray-300 border-[#1B293C] hover:border-[#385175] hover:text-white'
                   }`}
                 >
                   <span>{item.label}</span>
                   <span className={`text-[10px] font-mono px-1 py-0.2 ${
-                    isActive ? 'bg-black/20 text-black font-bold' : `${item.countColor} bg-[#152132]`
+                    isActive ? 'bg-[#0A0E14]/20 text-[#0A0E14] font-bold' : `${item.countColor} bg-[#152132]`
                   }`}>
                     {item.count}
                   </span>
@@ -845,7 +845,7 @@ export default function AdminBuildingApartmentManager() {
                 <span>{t('Số Tầng & Mặt Bằng 3D', '3D Tower & Floors')}</span>
                 <span className={`text-[9.5px] px-1.5 py-0.2 font-mono font-bold ${
                   (buildingPerspective === 'BUILDING_3D_FLOOR' || buildingPerspective === '3D' || buildingPerspective === 'BUILDING_ELEVATION' || buildingPerspective === 'FLOOR_PLAN')
-                    ? 'bg-black/20 text-black' 
+                    ? 'bg-[#0A0E14]/20 text-[#0A0E14]' 
                     : 'text-amber-300'
                 }`}>
                   {selectedBlock} • {selectedFloor === 0 ? 'Sảnh (G)' : `T${selectedFloor}`}
@@ -874,7 +874,7 @@ export default function AdminBuildingApartmentManager() {
                 <button
                   type="button"
                   onClick={() => setIsMasterPlanZoomed(true)}
-                  className="px-2.5 py-1 bg-[#141E2B] hover:bg-[#C5A880] text-[#C5A880] hover:text-black border border-[#223348] text-xs font-mono font-bold transition-all flex items-center gap-1 shrink-0"
+                  className="px-2.5 py-1 bg-[#141E2B] hover:bg-[#C5A880] text-[#C5A880] hover:text-[#0A0E14] border border-[#223348] text-xs font-mono font-bold transition-all flex items-center gap-1 shrink-0"
                   title={t('Phóng to toàn cảnh', 'Full screen view')}
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
@@ -905,7 +905,7 @@ export default function AdminBuildingApartmentManager() {
                         onClick={() => setSelectedFloorRange(item.key as FloorRangeFilter)}
                         className={`px-2 py-0.5 border transition-all ${
                           selectedFloorRange === item.key
-                            ? 'bg-[#C5A880] text-black font-bold border-[#C5A880]'
+                            ? 'bg-[#C5A880] text-[#0A0E14] font-bold border-[#C5A880]'
                             : 'bg-[#141E2B] text-gray-300 border-[#233345] hover:text-white'
                         }`}
                         title={`Lọc tầng: ${item.label}`}
@@ -944,7 +944,7 @@ export default function AdminBuildingApartmentManager() {
                   onClick={() => setMasterPlanTab('TROPICAL')}
                   className={`px-2.5 py-1 text-xs transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                     masterPlanTab === 'TROPICAL'
-                      ? 'bg-[#C5A880] text-black font-bold shadow'
+                      ? 'bg-[#C5A880] text-[#0A0E14] font-bold shadow'
                       : 'text-gray-400 hover:text-white'
                   }`}
                   title={isEn ? 'The Tropical subdivision & 23 internal amenities' : 'Phân khu The Tropical và 23 tiện ích nội khu'}
@@ -958,7 +958,7 @@ export default function AdminBuildingApartmentManager() {
                   onClick={() => setMasterPlanTab('SURROUNDINGS')}
                   className={`px-2.5 py-1 text-xs transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                     masterPlanTab === 'SURROUNDINGS'
-                      ? 'bg-[#C5A880] text-black font-bold shadow'
+                      ? 'bg-[#C5A880] text-[#0A0E14] font-bold shadow'
                       : 'text-gray-400 hover:text-white'
                   }`}
                   title={isEn ? 'Lagoon city & surrounding amenities system' : 'Hệ thống tiện ích thành phố biển hồ & xung quanh'}
@@ -972,7 +972,7 @@ export default function AdminBuildingApartmentManager() {
                   onClick={() => setMasterPlanTab('MACRO')}
                   className={`px-2.5 py-1 text-xs transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                     masterPlanTab === 'MACRO'
-                      ? 'bg-[#C5A880] text-black font-bold shadow'
+                      ? 'bg-[#C5A880] text-[#0A0E14] font-bold shadow'
                       : 'text-gray-400 hover:text-white'
                   }`}
                   title={isEn ? 'Vinhomes Grand Park 271ha mega master plan' : 'Quy hoạch tổng thể đại đô thị Vinhomes Grand Park 271 ha'}
@@ -1154,7 +1154,7 @@ export default function AdminBuildingApartmentManager() {
                             <div className="flex items-start gap-2">
                               <span className={`w-6 h-6 rounded-none flex items-center justify-center font-mono font-bold text-[10px] shrink-0 ${
                                 isHighlighted
-                                  ? 'bg-[#C5A880] text-black border border-white'
+                                  ? 'bg-[#C5A880] text-[#0A0E14] border border-white'
                                   : 'bg-[#182333] text-[#C5A880] border border-[#283C57]'
                               }`}>
                                 {sur.id.replace('SUR-', '')}

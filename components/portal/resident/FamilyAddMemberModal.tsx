@@ -85,7 +85,7 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowAddModal(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0A0E14]/85 backdrop-blur-sm animate-fadeIn"
         >
           <div className="bg-[#0D1117] border border-[#C5A880]/70 max-w-2xl w-full p-4 sm:p-5 text-white space-y-3.5 shadow-2xl rounded-none max-h-[90vh] overflow-y-auto">
             
@@ -97,10 +97,10 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                 </div>
                 <div>
                   <h3 className="text-sm sm:text-base font-serif font-bold text-white">
-                    Thêm Cư Dân • Căn {aptCode}
+                    {t('Thêm Thành Viên')} • {t('Căn')} {aptCode}
                   </h3>
                   <p className="text-[11px] text-gray-400">
-                    Thêm thành viên vào danh sách căn hộ
+                    {t('Thêm thành viên vào danh sách căn hộ', 'Add member to apartment unit')}
                   </p>
                 </div>
               </div>
@@ -121,8 +121,8 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
               </div>
             )}
 
-            {/* Tab Selector Mode (3 Tabs) */}
-            <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#161B22] border border-[#222B35] rounded-none text-xs">
+            {/* Tab Selector Mode (2 Tabs Tinh Gọn) */}
+            <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#161B22] border border-[#222B35] rounded-none text-xs">
               <button
                 type="button"
                 onClick={() => {
@@ -130,31 +130,14 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                   setSelectedAccount(null);
                   setActionError(null);
                 }}
-                className={`py-1.5 px-2 rounded-none font-semibold transition-all flex items-center justify-center gap-1 text-[11px] sm:text-xs cursor-pointer ${
-                  modalMode === 'PRE_APPROVED'
-                    ? 'bg-[#C5A880] text-[#0D1117] shadow'
+                className={`py-2 px-2 rounded-none font-semibold transition-all flex items-center justify-center gap-1.5 text-[11px] sm:text-xs cursor-pointer ${
+                  modalMode !== 'DIRECT_INPUT'
+                    ? 'bg-[#C5A880] text-[#0A0E14] shadow'
                     : 'text-gray-400 hover:text-white'
                 }`}
               >
-                <ShieldCheck className="w-3 h-3 flex-shrink-0" />
-                <span className="truncate">{t('Có Sẵn', 'Pre-registered')} ({bqlAccounts.length})</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setModalMode('SEARCH_API');
-                  setSelectedAccount(null);
-                  setActionError(null);
-                }}
-                className={`py-1.5 px-2 rounded-none font-semibold transition-all flex items-center justify-center gap-1 text-[11px] sm:text-xs cursor-pointer ${
-                  modalMode === 'SEARCH_API'
-                    ? 'bg-[#C5A880] text-[#0D1117] shadow'
-                    : 'text-gray-400 hover:text-white'
-                }`}
-              >
-                <Search className="w-3 h-3 flex-shrink-0" />
-                <span className="truncate">{t('Tra Cứu', 'Search')}</span>
+                <ShieldCheck className="w-3.5 h-3.5 flex-shrink-0" />
+                <span className="truncate">{t('Chọn Tài Khoản Có Sẵn', 'Existing Account')} ({bqlAccounts.length})</span>
               </button>
 
               <button
@@ -164,14 +147,14 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                   setSelectedAccount(null);
                   setActionError(null);
                 }}
-                className={`py-1.5 px-2 rounded-none font-semibold transition-all flex items-center justify-center gap-1 text-[11px] sm:text-xs cursor-pointer ${
+                className={`py-2 px-2 rounded-none font-semibold transition-all flex items-center justify-center gap-1.5 text-[11px] sm:text-xs cursor-pointer ${
                   modalMode === 'DIRECT_INPUT'
-                    ? 'bg-[#C5A880] text-[#0D1117] shadow'
+                    ? 'bg-[#C5A880] text-[#0A0E14] shadow'
                     : 'text-gray-400 hover:text-white'
                 }`}
               >
-                <UserPlus className="w-3 h-3 flex-shrink-0" />
-                <span className="truncate">{t('Nhập Mới', 'Add New')}</span>
+                <UserPlus className="w-3.5 h-3.5 flex-shrink-0" />
+                <span className="truncate">{t('Khai Báo Mới', 'Add New')}</span>
               </button>
             </div>
 
@@ -179,7 +162,7 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
             {/* ------------------------------------------------------------- */}
             {/* MODE 1: CHỌN TỪ DANH SÁCH TÀI KHOẢN KHẢ DỤNG                   */}
             {/* ------------------------------------------------------------- */}
-            {modalMode === 'PRE_APPROVED' && (() => {
+            {modalMode !== 'DIRECT_INPUT' && (() => {
               const filteredBqlAccounts = bqlAccounts.filter((acc) => {
                 if (!preApprovedFilter.trim()) return true;
                 const q = preApprovedFilter.toLowerCase().trim();
@@ -197,7 +180,7 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                   <div className="flex items-center justify-between text-[11px] text-gray-400">
                     <span>{t('Tài khoản người nhà đã đăng ký trong hệ thống:', 'Registered family accounts in system:')}</span>
                     <span className="text-[#C5A880] font-mono font-bold">
-                      {filteredBqlAccounts.length} / {bqlAccounts.length} tài khoản
+                      {filteredBqlAccounts.length} / {bqlAccounts.length} {t('tài khoản', 'accounts')}
                     </span>
                   </div>
 
@@ -230,7 +213,7 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                         onClick={() => setPreApprovedFilter('')}
                         className="text-[#C5A880] hover:underline text-xs"
                       >
-                        Hiển thị lại tất cả tài khoản
+                        {t('Hiển thị lại tất cả tài khoản', 'Show all accounts')}
                       </button>
                     </div>
                   ) : (
@@ -255,7 +238,7 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <div className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-none overflow-hidden border border-[#C5A880]/60 flex-shrink-0 bg-[#0D1117]">
-                                <img
+                                <img loading="lazy" decoding="async"
                                   src={acc.avatarUrl || getInitialsAvatar('Skyline Resident')}
                                   alt={acc.fullName}
                                   onError={(e) => {
@@ -269,11 +252,11 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                                   <span className="truncate">{acc.fullName}</span>
                                   {isAlreadyInUnit ? (
                                     <span className="text-[9px] px-1 py-0.5 bg-gray-800 text-gray-400 rounded-none flex-shrink-0">
-                                      Đang ở căn này
+                                      {t('Đang ở căn này', 'In this unit')}
                                     </span>
                                   ) : (
                                     <span className="text-[9px] px-1 py-0.5 bg-[#C5A880]/15 border border-[#C5A880]/30 text-[#C5A880] rounded-none flex-shrink-0 font-mono">
-                                      Người Nhà
+                                      {t('Người Nhà', 'Family')}
                                     </span>
                                   )}
                                 </div>
@@ -289,14 +272,14 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                                 <span className="text-[10px] text-gray-500 italic">{t('Đã có', 'Added')}</span>
                               ) : isSelected ? (
                                 <span className="px-2.5 py-1 bg-[#C5A880] text-[#0D1117] text-[10px] font-bold rounded-none flex items-center gap-1">
-                                  <Check className="w-3 h-3 stroke-[3]" /> Đã chọn
+                                  <Check className="w-3 h-3 stroke-[3]" /> {t('Đã chọn', 'Selected')}
                                 </span>
                               ) : (
                                 <button
                                   type="button"
                                   className="px-2.5 py-1 bg-[#141B24] hover:bg-[#C5A880] text-gray-300 hover:text-[#0D1117] border border-[#2D3748] hover:border-[#C5A880] text-[10px] font-semibold rounded-none transition-colors"
                                 >
-                                  Chọn
+                                  {t('Chọn', 'Select')}
                                 </button>
                               )}
                             </div>
@@ -310,149 +293,14 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
             })()}
 
             {/* ------------------------------------------------------------- */}
-            {/* MODE 2: TRA CỨU TÀI KHOẢN QUA API BẰNG SĐT / CCCD             */}
-            {/* ------------------------------------------------------------- */}
-            {modalMode === 'SEARCH_API' && (
-              <div className="space-y-3">
-                <form onSubmit={handleSearchApi} className="flex gap-2">
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={isEn ? 'Enter phone, ID or member name...' : 'Nhập SĐT, CCCD hoặc họ tên người nhà...'}
-                    className="flex-1 bg-[#161B22] border border-[#2D3748] p-2 text-white text-xs font-mono rounded-none focus:border-[#C5A880] outline-none"
-                  />
-                  <button
-                    type="submit"
-                    disabled={isSearchingApi || !searchQuery.trim()}
-                    className="px-3.5 py-2 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold rounded-none flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    {isSearchingApi ? (
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Search className="w-3.5 h-3.5" />
-                    )}
-                    Tra Cứu
-                  </button>
-                </form>
-
-                {/* Quick Suggestion Pills */}
-                <div className="space-y-1">
-                  <div className="text-[10px] text-gray-400 font-mono">{t('Tài khoản mẫu có sẵn trong hệ thống:', 'Available sample accounts in system:')}</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {[
-                      { name: 'Nguyễn Hữu Nhựt', q: '0917795211' },
-                      { name: 'Nguyễn Văn Cường', q: '0325524482' },
-                      { name: 'Lê Đức Hải', q: '0977758215' },
-                      { name: 'Vũ Cát Thịnh', q: '0909262626' },
-                    ].map((hint) => (
-                      <button
-                        key={hint.q}
-                        type="button"
-                        onClick={() => {
-                          setSearchQuery(hint.q);
-                          handleSearchApi(undefined, hint.q);
-                        }}
-                        className="px-2 py-0.5 bg-[#161D26] hover:bg-[#C5A880] text-gray-300 hover:text-[#0D1117] border border-[#2D3748] hover:border-[#C5A880] text-[10.5px] transition-colors rounded-none font-mono cursor-pointer"
-                      >
-                        {hint.name} ({hint.q})
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {searchNotFound && (
-                  <div className="p-2.5 bg-[#161D26] border border-rose-500/40 text-rose-300 text-xs rounded-none">
-                    {searchNotFound}
-                  </div>
-                )}
-
-                {searchResults.length > 0 && (
-                  <div className="space-y-2 animate-fadeIn">
-                    <div className="text-xs text-emerald-400 font-bold flex items-center gap-1 border-b border-[#222B35] pb-1">
-                      <CheckCircle className="w-3.5 h-3.5" /> Kết Quả Tìm Thấy ({searchResults.length}):
-                    </div>
-
-                    <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                      {searchResults.map((acc) => {
-                        const isAlreadyInUnit = members.some(
-                          (m) => m.id === acc.id || m.phone === acc.phone || m.username === acc.username
-                        );
-                        const isSelected = selectedAccount?.id === acc.id;
-
-                        return (
-                          <div
-                            key={acc.id}
-                            onClick={() => !isAlreadyInUnit && handleSelectPreApproved(acc)}
-                            className={`p-2.5 rounded-none border transition-all flex items-center justify-between gap-3 ${
-                              isAlreadyInUnit
-                                ? 'bg-[#161D26]/40 border-gray-800 opacity-60 cursor-not-allowed'
-                                : isSelected
-                                ? 'bg-[#1C2533] border-[#C5A880] shadow cursor-pointer'
-                                : 'bg-[#161D26] border-[#222B35] hover:border-[#C5A880]/60 cursor-pointer'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-none overflow-hidden border border-[#C5A880]/60 flex-shrink-0 bg-[#0D1117]">
-                                <img
-                                  src={acc.avatarUrl || getInitialsAvatar('Skyline Resident')}
-                                  alt={acc.fullName}
-                                  onError={(e) => {
-                                    e.currentTarget.src = getInitialsAvatar('Skyline Resident');
-                                  }}
-                                  className="w-full h-full object-cover"
-                                />
-                              </div>
-                              <div className="space-y-0.5 min-w-0">
-                                <div className="font-bold text-white text-xs flex items-center gap-1.5 flex-wrap">
-                                  <span className="truncate">{acc.fullName}</span>
-                                  {isAlreadyInUnit && (
-                                    <span className="text-[9px] px-1 py-0.5 bg-gray-800 text-gray-400 rounded-none flex-shrink-0">
-                                      Đang ở căn này
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="text-[11px] text-gray-400 flex items-center gap-2 font-mono flex-wrap">
-                                  <span>{t('SĐT:', 'Phone:')} {acc.phone}</span>
-                                  {acc.idCard && <span>• CCCD: {acc.idCard}</span>}
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="flex-shrink-0">
-                              {isAlreadyInUnit ? (
-                                <span className="text-[10px] text-gray-500 italic">{t('Đã có', 'Added')}</span>
-                              ) : isSelected ? (
-                                <span className="px-2.5 py-1 bg-[#C5A880] text-[#0D1117] text-[10px] font-bold rounded-none flex items-center gap-1">
-                                  <Check className="w-3 h-3 stroke-[3]" /> Đã chọn
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="px-2.5 py-1 bg-[#C5A880] text-[#0D1117] font-bold text-[10px] rounded-none hover:bg-white transition-colors"
-                                >
-                                  + Chọn
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* ------------------------------------------------------------- */}
-            {/* MODE 3: NHẬP TRỰC TIẾP THÔNG TIN NGƯỜI THÂN                     */}
+            {/* MODE 2: NHẬP TRỰC TIẾP THÔNG TIN NGƯỜI THÂN (5 TRƯỜNG CỐT LÕI)  */}
             {/* ------------------------------------------------------------- */}
             {modalMode === 'DIRECT_INPUT' && (
               <form onSubmit={handleDirectAddMember} className="space-y-3 text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="text-gray-300 font-medium block mb-1">
-                      Họ và Tên <span className="text-rose-400">*</span>
+                      {t('Họ và Tên', 'Full Name')} <span className="text-rose-400">*</span>
                     </label>
                     <input
                       type="text"
@@ -466,7 +314,7 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
 
                   <div>
                     <label className="text-gray-300 font-medium block mb-1">
-                      Số Điện Thoại (10 số) <span className="text-rose-400">*</span>
+                      {t('Số Điện Thoại (10 số)', 'Phone Number (10 digits)')} <span className="text-rose-400">*</span>
                     </label>
                     <input
                       type="tel"
@@ -474,7 +322,7 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                       maxLength={10}
                       value={directPhone}
                       onChange={(e) => setDirectPhone(cleanPhoneNumber(e.target.value))}
-                      placeholder={isEn ? 'Enter 10-digit phone number...' : 'Nhập 10 số điện thoại...'}
+                      placeholder={isEn ? 'Enter 10-digit phone...' : 'Nhập 10 số điện thoại...'}
                       className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white font-mono rounded-none focus:border-[#C5A880] outline-none"
                     />
                     {directPhone && !isValidPhoneNumber(directPhone) && (
@@ -486,7 +334,7 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
 
                   <div>
                     <label className="text-gray-300 font-medium block mb-1">
-                      Mối Quan Hệ Với Chủ Hộ <span className="text-rose-400">*</span>
+                      {t('Mối Quan Hệ', 'Relationship')} <span className="text-rose-400">*</span>
                     </label>
                     <select
                       value={directRelationship}
@@ -494,28 +342,24 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                       className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white rounded-none focus:border-[#C5A880] outline-none"
                     >
                       <option value="Vợ / Chồng">{t('Vợ / Chồng', 'Spouse')}</option>
-                      <option value="Con ruột">{t('Con ruột', 'Biological child')}</option>
-                      <option value="Con nuôi">{t('Con nuôi', 'Adopted child')}</option>
-                      <option value="Bố / Mẹ ruột">{t('Bố / Mẹ', 'Parents')} ruột</option>
-                      <option value="Bố / Mẹ vợ / chồng">{t('Bố / Mẹ', 'Parents')} vợ / chồng</option>
-                      <option value="Anh / Chị / Em ruột">{t('Anh / Chị / Em', 'Siblings')} ruột</option>
-                      <option value="Cháu ruột">{t('Cháu ruột', 'Niece / Nephew')}</option>
+                      <option value="Con">{t('Con', 'Child')}</option>
+                      <option value="Bố / Mẹ">{t('Bố / Mẹ', 'Parents')}</option>
+                      <option value="Anh / Chị / Em">{t('Anh / Chị / Em', 'Siblings')}</option>
                       <option value="Người thân khác">{t('Người thân khác', 'Other relative')}</option>
                       <option value="Người giúp việc / Bảo mẫu">{t('Người giúp việc / Bảo mẫu', 'Housekeeper / Nanny')}</option>
-                      <option value="Lái xe riêng">{t('Lái xe riêng', 'Private driver')}</option>
                     </select>
                   </div>
 
                   <div>
                     <label className="text-gray-300 font-medium block mb-1">
-                      Số CCCD / Định Danh (12 số)
+                      {t('Số CCCD (tùy chọn)', 'ID Card (optional)')}
                     </label>
                     <input
                       type="text"
                       maxLength={12}
                       value={directIdCard}
                       onChange={(e) => setDirectIdCard(cleanCccdNumber(e.target.value))}
-                      placeholder={isEn ? 'Enter 12-digit ID card number...' : 'Nhập 12 số CCCD...'}
+                      placeholder={isEn ? '12-digit ID...' : 'Nhập 12 số CCCD...'}
                       className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white font-mono rounded-none focus:border-[#C5A880] outline-none"
                     />
                     {directIdCard && !isValidCccdNumber(directIdCard) && (
@@ -525,90 +369,15 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                     )}
                   </div>
 
-                  <div>
-                    <label className="text-gray-300 font-medium block mb-1">{t('Hình Thức Cư Trú:', 'Residency Status:')}</label>
-                    <select
-                      value={directResidenceType}
-                      onChange={(e) => setDirectResidenceType(e.target.value)}
-                      className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white rounded-none focus:border-[#C5A880] outline-none"
-                    >
-                      <option value="Thường trú cùng chủ hộ">{t('Thường trú cùng chủ hộ', 'Permanent resident with owner')}</option>
-                      <option value="Tạm trú dài hạn">{t('Tạm trú dài hạn', 'Long-term temporary resident')}</option>
-                      <option value="Lưu trú có thời hạn">{t('Lưu trú có thời hạn', 'Fixed-term stay')}</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-gray-300 font-medium block mb-1">{t('Căn Cứ Bảo Lãnh / Chứng Minh:', 'Proof of Relationship:')}</label>
-                    <select
-                      value={directRelationshipProof}
-                      onChange={(e) => setDirectRelationshipProof(e.target.value)}
-                      className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white rounded-none focus:border-[#C5A880] outline-none"
-                    >
-                      <option value="Sổ Hộ Khẩu / Xác nhận CT07">{t('Sổ Hộ Khẩu / Xác nhận CT07', 'Household Registry / CT07')}</option>
-                      <option value="Giấy chứng nhận kết hôn">{t('Giấy chứng nhận kết hôn', 'Marriage Certificate')}</option>
-                      <option value="Giấy khai sinh">{t('Giấy khai sinh', 'Birth Certificate')}</option>
-                      <option value="Hợp đồng lao động bảo mẫu / lái xe">{t('Hợp đồng lao động bảo mẫu / lái xe', 'Labor Contract for Nanny / Driver')}</option>
-                      <option value="Văn bản bảo lãnh của chủ hộ">{t('Văn bản bảo lãnh của chủ hộ', 'Owner Sponsorship Letter')}</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-gray-300 font-medium block mb-1">{t('Ngày Sinh (DOB):', 'Date of Birth (DOB):')}</label>
-                    <input
-                      type="date"
-                      value={directDob}
-                      onChange={(e) => setDirectDob(e.target.value)}
-                      className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white font-mono rounded-none focus:border-[#C5A880] outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-gray-300 font-medium block mb-1">{t('Giới Tính:', 'Gender:')}</label>
-                    <select
-                      value={directGender}
-                      onChange={(e) => setDirectGender(e.target.value)}
-                      className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white rounded-none focus:border-[#C5A880] outline-none"
-                    >
-                      <option value="Nam">{t('Nam', 'Male')}</option>
-                      <option value="Nữ">{t('Nữ', 'Female')}</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-gray-300 font-medium block mb-1">{t('Nơi Sinh / Quê Quán:', 'Place of Birth / Origin:')}</label>
+                  <div className="sm:col-span-2">
+                    <label className="text-gray-300 font-medium block mb-1">{t('Biển Số Xe (tùy chọn):', 'License Plate (optional):')}</label>
                     <input
                       type="text"
-                      value={directPob}
-                      onChange={(e) => setDirectPob(e.target.value)}
-                      placeholder={isEn ? 'Enter place of birth / hometown...' : 'Nhập nơi sinh / quê quán...'}
-                      className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white rounded-none focus:border-[#C5A880] outline-none"
+                      value={directLicensePlate}
+                      onChange={(e) => setDirectLicensePlate(e.target.value)}
+                      placeholder="VD: 59P1-123.45"
+                      className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white font-mono rounded-none focus:border-[#C5A880] outline-none uppercase"
                     />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="text-gray-300 font-medium block mb-1">{t('Biển Số Xe:', 'License Plate:')}</label>
-                      <input
-                        type="text"
-                        value={directLicensePlate}
-                        onChange={(e) => setDirectLicensePlate(e.target.value)}
-                        placeholder="VD: 59P1-123.45"
-                        className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white font-mono rounded-none focus:border-[#C5A880] outline-none uppercase"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-gray-300 font-medium block mb-1">{t('Loại Phương Tiện:', 'Vehicle Type:')}</label>
-                      <select
-                        value={directVehicleType}
-                        onChange={(e) => setDirectVehicleType(e.target.value)}
-                        className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white rounded-none focus:border-[#C5A880] outline-none"
-                      >
-                        <option value="Xe máy">{t('Xe máy', 'Motorcycle')}</option>
-                        <option value="Ô tô">{t('Ô tô', 'Car')}</option>
-                        <option value="Xe đạp điện">{t('Xe đạp điện', 'Electric bike')}</option>
-                      </select>
-                    </div>
                   </div>
                 </div>
 
@@ -623,7 +392,7 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                     onClick={() => setShowAddModal(false)}
                     className="w-full sm:w-auto px-4 py-2.5 bg-transparent hover:bg-gray-800 text-gray-300 text-xs font-semibold rounded-none cursor-pointer text-center"
                   >
-                    Hủy
+                    {t('Hủy', 'Cancel')}
                   </button>
                   <button
                     type="submit"
@@ -632,11 +401,11 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                   >
                     {isSubmitting ? (
                       <>
-                        <RefreshCw className="w-4 h-4 animate-spin" /> Đang Thêm...
+                        <RefreshCw className="w-4 h-4 animate-spin" /> {t('Đang Thêm...', 'Adding...')}
                       </>
                     ) : (
                       <>
-                        <Check className="w-4 h-4" /> Thêm Thành Viên
+                        <Check className="w-4 h-4" /> {t('Thêm Thành Viên', 'Add Member')}
                       </>
                     )}
                   </button>
@@ -662,50 +431,18 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-gray-300 font-medium block mb-1">{t('Mối Quan Hệ Với Chủ Hộ:', 'Relationship to Owner:')}</label>
+                    <label className="text-gray-300 font-medium block mb-1">{t('Mối Quan Hệ:', 'Relationship:')}</label>
                     <select
                       value={newRelationship}
                       onChange={(e) => setNewRelationship(e.target.value)}
                       className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white rounded-none focus:border-[#C5A880] outline-none"
                     >
                       <option value="Vợ / Chồng">{t('Vợ / Chồng', 'Spouse')}</option>
-                      <option value="Con ruột">{t('Con ruột', 'Biological child')}</option>
-                      <option value="Con nuôi">{t('Con nuôi', 'Adopted child')}</option>
-                      <option value="Bố / Mẹ ruột">{t('Bố / Mẹ', 'Parents')} ruột</option>
-                      <option value="Bố / Mẹ vợ / chồng">{t('Bố / Mẹ', 'Parents')} vợ / chồng</option>
-                      <option value="Anh / Chị / Em ruột">{t('Anh / Chị / Em', 'Siblings')} ruột</option>
-                      <option value="Cháu ruột">{t('Cháu ruột', 'Niece / Nephew')}</option>
+                      <option value="Con">{t('Con', 'Child')}</option>
+                      <option value="Bố / Mẹ">{t('Bố / Mẹ', 'Parents')}</option>
+                      <option value="Anh / Chị / Em">{t('Anh / Chị / Em', 'Siblings')}</option>
                       <option value="Người thân khác">{t('Người thân khác', 'Other relative')}</option>
                       <option value="Người giúp việc / Bảo mẫu">{t('Người giúp việc / Bảo mẫu', 'Housekeeper / Nanny')}</option>
-                      <option value="Lái xe riêng">{t('Lái xe riêng', 'Private driver')}</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-gray-300 font-medium block mb-1">{t('Hình Thức Cư Trú:', 'Residency Status:')}</label>
-                    <select
-                      value={newResidenceType}
-                      onChange={(e) => setNewResidenceType(e.target.value)}
-                      className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white rounded-none focus:border-[#C5A880] outline-none"
-                    >
-                      <option value="Thường trú cùng chủ hộ">{t('Thường trú cùng chủ hộ', 'Permanent resident with owner')}</option>
-                      <option value="Tạm trú dài hạn">{t('Tạm trú dài hạn', 'Long-term temporary resident')}</option>
-                      <option value="Lưu trú có thời hạn">{t('Lưu trú có thời hạn', 'Fixed-term stay')}</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-gray-300 font-medium block mb-1">{t('Căn Cứ Bảo Lãnh:', 'Proof of Relationship:')}</label>
-                    <select
-                      value={newRelationshipProof}
-                      onChange={(e) => setNewRelationshipProof(e.target.value)}
-                      className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white rounded-none focus:border-[#C5A880] outline-none"
-                    >
-                      <option value="Sổ Hộ Khẩu / Xác nhận CT07">{t('Sổ Hộ Khẩu / Xác nhận CT07', 'Household Registry / CT07')}</option>
-                      <option value="Giấy chứng nhận kết hôn">{t('Giấy chứng nhận kết hôn', 'Marriage Certificate')}</option>
-                      <option value="Giấy khai sinh">{t('Giấy khai sinh', 'Birth Certificate')}</option>
-                      <option value="Hợp đồng lao động bảo mẫu / lái xe">{t('Hợp đồng lao động bảo mẫu / lái xe', 'Labor Contract for Nanny / Driver')}</option>
-                      <option value="Văn bản bảo lãnh của chủ hộ">{t('Văn bản bảo lãnh của chủ hộ', 'Owner Sponsorship Letter')}</option>
                     </select>
                   </div>
 
@@ -727,7 +464,7 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                     onClick={() => setShowAddModal(false)}
                     className="w-full sm:w-auto px-4 py-2.5 bg-transparent hover:bg-[#161D26] text-gray-400 hover:text-white rounded-none transition-colors cursor-pointer text-center text-xs"
                   >
-                    Hủy
+                    {t('Hủy', 'Cancel')}
                   </button>
                   <button
                     type="submit"
@@ -736,11 +473,11 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                   >
                     {isSubmitting ? (
                       <>
-                        <RefreshCw className="w-4 h-4 animate-spin" /> Đang Xử Lý...
+                        <RefreshCw className="w-4 h-4 animate-spin" /> {t('Đang Xử Lý...', 'Processing...')}
                       </>
                     ) : (
                       <>
-                        <Check className="w-4 h-4" /> Thêm Thành Viên
+                        <Check className="w-4 h-4" /> {t('Thêm Thành Viên', 'Add Member')}
                       </>
                     )}
                   </button>

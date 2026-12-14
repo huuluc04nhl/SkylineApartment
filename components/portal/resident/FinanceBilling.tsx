@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useResidentApartment } from '@/lib/hooks/useResidentApartment';
 import MissingApartmentNotice from '@/components/portal/resident/MissingApartmentNotice';
 import { Bill, BillDetail, User } from '@/lib/dataStore';
@@ -122,7 +122,7 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
 
   const [isExportingInvoicePdf, setIsExportingInvoicePdf] = useState(false);
 
-  const triggerPaymentSuccessToast = (transId: string, amount: number, gateway = 'VNPAY', message?: string) => {
+  const triggerPaymentSuccessToast = useCallback((transId: string, amount: number, gateway = 'VNPAY', message?: string) => {
     setPaymentSuccessToast({
       show: true,
       transId,
@@ -134,7 +134,7 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
     setTimeout(() => {
       setPaymentSuccessToast(null);
     }, 7000);
-  };
+  }, []);
 
   const handleExportInvoicePdf = async (billToExport?: ExtendedBill) => {
     const target = billToExport || currentBill;
@@ -179,7 +179,7 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
     }
   };
 
-  const fetchServerBills = async (): Promise<ExtendedBill[]> => {
+  const fetchServerBills = useCallback(async (): Promise<ExtendedBill[]> => {
     setIsLoadingBills(true);
     setBillsLoadError(null);
     try {
@@ -202,11 +202,11 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
     setBills(localList);
     setIsLoadingBills(false);
     return localList;
-  };
+  }, [aptCode, residentName]);
 
-  const refreshBills = () => {
+  const refreshBills = useCallback(() => {
     void fetchServerBills();
-  };
+  }, [fetchServerBills]);
 
   useEffect(() => {
     let cancelled = false;
@@ -333,7 +333,7 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
       if (pollTimer) clearInterval(pollTimer);
       window.removeEventListener('skyline_billing_updated', handleUpdate);
     };
-  }, [aptCode]);
+  }, [aptCode, fetchServerBills, refreshBills, triggerPaymentSuccessToast]);
 
   // Hóa đơn hiện tại đang xem (ưu tiên hóa đơn chưa thanh toán)
   const currentBill = bills.find(b => b.id === selectedBillId) 
@@ -936,7 +936,7 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
             <span>{t('Hóa Đơn')}</span>
             {bills.some(b => b.status === 'Unpaid') && (
               <span className={`px-1.5 py-0.2 text-[9px] font-mono font-bold rounded-none ${
-                activeTab === 'BILLING' ? 'bg-[#0D1117] text-[#C5A880]' : 'bg-amber-500 text-black'
+                activeTab === 'BILLING' ? 'bg-[#0D1117] text-[#C5A880]' : 'bg-amber-500 text-[#0A0E14]'
               }`}>
                 {bills.filter(b => b.status === 'Unpaid').length} {t('chưa nộp')}
               </span>

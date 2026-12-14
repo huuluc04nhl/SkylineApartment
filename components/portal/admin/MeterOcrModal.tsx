@@ -140,7 +140,7 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A0E14]/80 backdrop-blur-md">
       <div className="bg-[#0E131B] border border-[#C5A880]/50 max-w-2xl w-full max-h-[92vh] overflow-y-auto shadow-2xl p-6 text-gray-200">
         
         {/* Header */}
@@ -233,7 +233,7 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
             {imagePreview ? (
               <div className="space-y-3">
                 <div className="relative max-h-52 overflow-hidden mx-auto border border-[#2A3441] inline-block">
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={imagePreview}
                     alt="Meter preview"
                     className="max-h-52 object-contain"
