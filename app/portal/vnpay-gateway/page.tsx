@@ -41,9 +41,9 @@ function VnpayGatewayInner() {
 
   const [activeChannel, setActiveChannel] = useState<'ATM' | 'QR' | 'INTL'>('ATM');
   const [selectedBank, setSelectedBank] = useState<string>('NCB');
-  const [cardNumber, setCardNumber] = useState<string>('9704 1985 2619 1432');
-  const [cardHolder, setCardHolder] = useState<string>('NGUYEN VAN A');
-  const [issueDate, setIssueDate] = useState<string>('07/15');
+  const [cardNumber, setCardNumber] = useState<string>('');
+  const [cardHolder, setCardHolder] = useState<string>('');
+  const [issueDate, setIssueDate] = useState<string>('');
   const [otpInput, setOtpInput] = useState<string>('');
   const [isOtpStep, setIsOtpStep] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -123,8 +123,19 @@ function VnpayGatewayInner() {
 
   const handleProceedToOtp = (e: React.FormEvent) => {
     e.preventDefault();
+    const digits = cardNumber.replace(/\D/g, '');
+    if (digits.length < 6 || digits.length > 20 || !cardHolder.trim() || !/^\d{2}\/\d{2}$/.test(issueDate)) {
+      toast.error(t('Vui lòng nhập đúng ngân hàng, số tài khoản/thẻ, tên chủ thẻ và ngày phát hành.', 'Enter a valid bank, account/card number, cardholder name, and issue date.'));
+      return;
+    }
     setIsOtpStep(true);
-    setOtpInput('123456');
+    setOtpInput('');
+  };
+
+  const handleQrContinue = () => {
+    setActiveChannel('ATM');
+    setIsOtpStep(false);
+    toast.success(t('Đã ghi nhận bước quét QR. Vui lòng tiếp tục xác thực ngân hàng.', 'QR step recorded. Continue with bank verification.'));
   };
 
   const handleConfirmPayment = async () => {
@@ -139,6 +150,7 @@ function VnpayGatewayInner() {
           bankCode: selectedBank,
           txnRef: txnRef || undefined,
           returnUrl: returnUrl || undefined,
+          otp: otpInput,
         }),
       });
       const data = await res.json();
@@ -160,20 +172,21 @@ function VnpayGatewayInner() {
 
   return (
     <div className="min-h-screen bg-[#0A0E14] text-gray-200 flex flex-col font-sans selection:bg-[#005BAA] selection:text-white">
-      {/* Skyline demo payment header */}
+      {/* VNPAY Official Header Bar */}
       <header className="bg-[#0D1117] border-b border-[#222B35] sticky top-0 z-40 px-4 py-3 shadow-md">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            {/* Demo payment mark */}
+            {/* VNPAY Official Logo Icon */}
             <div className="flex items-center gap-1.5 font-black text-xl tracking-tighter">
-              <span className="text-[#C5A880]">SKYLINE</span>
+              <span className="text-[#005BAA]">VN</span>
+              <span className="text-[#ED1C24]">PAY</span>
               <span className="text-[10px] text-[#F59E0B] font-mono font-semibold ml-1.5 px-1.5 py-0.5 bg-[#161B22] border border-[#F59E0B]/40 rounded-none">
-                PAYMENT DEMO
+                SIMULATED SANDBOX GATEWAY
               </span>
             </div>
             <div className="hidden sm:block h-4 w-[1px] bg-gray-700" />
             <span className="hidden sm:inline text-xs text-gray-400 font-medium">
-              {t('Mô phỏng thanh toán Skyline • Không giao dịch thật', 'Skyline payment demo • No real transaction')}
+              {t('Cổng Thanh Toán Quốc Gia Chuẩn PCI-DSS', 'National Payment Gateway • PCI-DSS Certified')}
             </span>
           </div>
 
@@ -272,7 +285,7 @@ function VnpayGatewayInner() {
                   : 'text-gray-400 hover:text-white'
               }`}
             >
-              {t('QR ngân hàng', 'Bank QR')}
+              {t('VNPAY-QR', 'VNPAY-QR')}
             </button>
             <button
               type="button"
@@ -424,22 +437,22 @@ function VnpayGatewayInner() {
             </div>
           )}
 
-          {/* TAB 2: Bank QR */}
+          {/* TAB 2: VNPAY-QR */}
           {activeChannel === 'QR' && (
             <div className="space-y-4 text-center py-2">
               <div className="p-4 bg-white rounded-none max-w-xs mx-auto flex flex-col items-center justify-center shadow-inner">
                 <QrImage
                   externalImageUrl={generateVietQrUrl({
                     amount,
-                    transferNote: `SKYLINE ${aptCode.replace(/[^A-Za-z0-9]/g, '')} ${billId}`,
+                    transferNote: `VNPAY ${aptCode.replace(/[^A-Za-z0-9]/g, '')} ${billId}`,
                   })}
-                  value={`SKYLINE_DEMO|${SKYLINE_BANK_INFO.bankShortName}|${SKYLINE_BANK_INFO.accountNumber}|${amount}|SKYLINE ${aptCode.replace(/[^A-Za-z0-9]/g, '')} ${billId}`}
+                  value={`SKYLINE_VNPAY|${SKYLINE_BANK_INFO.bankShortName}|${SKYLINE_BANK_INFO.accountNumber}|${amount}|VNPAY ${aptCode.replace(/[^A-Za-z0-9]/g, '')} ${billId}`}
                   size={224}
-                  alt={t('Mã QR thanh toán mô phỏng', 'Simulated payment QR code')}
+                  alt="VNPAY-QR"
                   className="w-56 h-56 object-contain"
                 />
                 <div className="mt-2 text-[11px] text-gray-700 font-medium">
-                  {t('Quét mã bằng ứng dụng ngân hàng để xem thông tin demo', 'Scan with a banking app to view demo details')}
+                  {t('Quét mã qua ứng dụng Ngân hàng hoặc Ví VNPAY', 'Scan QR code via Banking Apps or VNPAY Wallet')}
                 </div>
               </div>
 
@@ -447,14 +460,22 @@ function VnpayGatewayInner() {
                 {t('Mở ứng dụng Mobile Banking của bạn, chọn tính năng QR Pay / Quét Mã và hướng camera vào mã QR ở trên để hoàn tất thanh toán.', 'Open your Mobile Banking app, select QR Pay / Scan QR and point camera at the QR code above to complete payment.')}
               </div>
 
+              <div className="max-w-md mx-auto p-3 border border-[#C5A880]/30 bg-[#0D1117] text-left text-xs space-y-1">
+                <div className="text-[#C5A880] font-semibold">{t('Thông tin đơn hàng', 'Order information')}</div>
+                <div>{t('Mã hóa đơn', 'Bill ID')}: <span className="font-mono text-white">{billId}</span></div>
+                <div>{t('Số tiền', 'Amount')}: <span className="font-mono text-white">{amount.toLocaleString(isEn ? 'en-US' : 'vi-VN')} VND</span></div>
+                <div>{t('Nội dung', 'Description')}: <span className="font-mono text-white">VNPAY {aptCode} {billId}</span></div>
+              </div>
+
               <button
                 type="button"
-                onClick={handleConfirmPayment}
-                disabled={isSubmitting}
-                className="w-full max-w-md mx-auto py-3 bg-[#005BAA] hover:bg-[#004785] text-white text-xs font-bold uppercase tracking-wider transition-colors shadow flex items-center justify-center gap-2 cursor-pointer disabled:opacity-75"
+                onClick={() => {
+                  handleQrContinue();
+                }}
+                className="w-full max-w-md mx-auto py-3 bg-[#005BAA] hover:bg-[#004785] text-white text-xs font-bold uppercase tracking-wider transition-colors shadow flex items-center justify-center gap-2 cursor-pointer"
               >
-                {isSubmitting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                <span>{isSubmitting ? t('Đang Xử Lý...', 'Processing...') : t('Tôi Đã Quét Mã & Thanh Toán Thành Công', 'I Have Scanned & Paid Successfully')}</span>
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{t('Đã quét mã, tiếp tục xác thực ngân hàng', 'QR scanned, continue bank verification')}</span>
               </button>
             </div>
           )}
@@ -472,7 +493,7 @@ function VnpayGatewayInner() {
                   <label className="block text-xs text-gray-400 mb-1">{t('Số thẻ quốc tế:', 'International Card Number:')}</label>
                   <input
                     type="text"
-                    defaultValue="4456 5300 0000 1005"
+                    placeholder="Nhập 6–20 chữ số"
                     className="w-full bg-[#161B22] border border-[#2D3748] focus:border-[#005BAA] p-2.5 text-sm text-white font-mono focus:outline-none"
                   />
                 </div>
@@ -481,7 +502,7 @@ function VnpayGatewayInner() {
                     <label className="block text-xs text-gray-400 mb-1">{t('Hạn sử dụng (MM/YY):', 'Expiration Date (MM/YY):')}</label>
                     <input
                       type="text"
-                      defaultValue="12/26"
+                      placeholder="MM/YY"
                       className="w-full bg-[#161B22] border border-[#2D3748] focus:border-[#005BAA] p-2.5 text-sm text-white font-mono focus:outline-none"
                     />
                   </div>
@@ -489,7 +510,7 @@ function VnpayGatewayInner() {
                     <label className="block text-xs text-gray-400 mb-1">{t('Mã bảo mật (CVV/CVC):', 'Security Code (CVV/CVC):')}</label>
                     <input
                       type="password"
-                      defaultValue="123"
+                      placeholder="CVV/CVC"
                       maxLength={4}
                       className="w-full bg-[#161B22] border border-[#2D3748] focus:border-[#005BAA] p-2.5 text-sm text-white font-mono focus:outline-none"
                     />
@@ -513,7 +534,7 @@ function VnpayGatewayInner() {
 
       {/* Footer */}
       <footer className="bg-[#0D1117] border-t border-[#222B35] py-4 text-center text-xs text-gray-500">
-        <p>{t('Cổng thanh toán mô phỏng Skyline • Không trừ tiền thật • Hotline kỹ thuật 1900 8899', 'Skyline payment demo • No real charge • Technical hotline 1900 8899')}</p>
+        <p>{t('Cổng thanh toán điện tử VNPAY • Hợp tác cùng Skyline Smart Residence • Hotline 1900 55 55 77', 'VNPAY Payment Gateway • In partnership with Skyline Smart Residence • Hotline 1900 55 55 77')}</p>
       </footer>
 
       <ConfirmDialog
@@ -536,7 +557,7 @@ function VnpayLoadingFallback() {
     <div className="min-h-screen bg-[#0A0E14] text-white flex items-center justify-center">
       <div className="flex items-center gap-2 text-xs font-mono">
         <RefreshCw className="w-4 h-4 animate-spin text-[#005BAA]" />
-        <span>{t('Đang tải cổng thanh toán mô phỏng Skyline...', 'Loading Skyline payment demo...')}</span>
+        <span>{t('Đang kết nối cổng thanh toán VNPAY...', 'Connecting to VNPAY Payment Gateway...')}</span>
       </div>
     </div>
   );

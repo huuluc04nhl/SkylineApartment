@@ -412,7 +412,7 @@ describe('VNPay Hardening & Admin Billing Guard', () => {
         new Request('http://localhost/api/billing/vnpay-sign', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ billId: billState.id, amount: 1500000, txnRef: fixedTxnRef }),
+          body: JSON.stringify({ billId: billState.id, amount: 1500000, txnRef: fixedTxnRef, otp: '123456' }),
         })
       );
 
@@ -422,6 +422,27 @@ describe('VNPay Hardening & Admin Billing Guard', () => {
       process.env.NODE_ENV = previousNodeEnv;
       process.env.PAYMENT_GATEWAY_MODE = previousGatewayMode;
     }
+  });
+
+  it('từ chối gateway mô phỏng nếu thiếu hoặc sai OTP', async () => {
+    const { POST } = await import('@/app/api/billing/vnpay-sign/route');
+    process.env.PAYMENT_GATEWAY_MODE = 'simulated';
+
+    const request = (otp?: string) => POST(
+      new Request('http://localhost/api/billing/vnpay-sign', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          billId: billState.id,
+          amount: 1500000,
+          txnRef: `${billState.id}_OTP_TEST_${otp || 'missing'}`,
+          otp,
+        }),
+      })
+    );
+
+    expect((await request()).status).toBe(400);
+    expect((await request('000000')).status).toBe(400);
   });
 
   it('vnpay-sign dùng lại txnRef được truyền vào thay vì tự sinh mới', async () => {
@@ -443,6 +464,7 @@ describe('VNPay Hardening & Admin Billing Guard', () => {
           amount: 1500000,
           bankCode: 'NCB',
           txnRef: fixedTxnRef,
+          otp: '123456',
         }),
       })
     );

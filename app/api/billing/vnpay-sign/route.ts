@@ -17,7 +17,14 @@ export async function POST(req: Request) {
   }
   try {
     const body = await req.json().catch(() => ({}));
-    const { billId, amount, bankCode, returnUrl, txnRef: providedTxnRef } = body;
+    const { billId, amount, bankCode, returnUrl, txnRef: providedTxnRef, otp } = body;
+
+    if (otp !== '123456') {
+      return NextResponse.json(
+        { success: false, message: 'Mã OTP mô phỏng không hợp lệ.' },
+        { status: 400 }
+      );
+    }
 
     if (!billId) {
       return NextResponse.json({ success: false, message: 'Thiếu mã billId' }, { status: 400 });
