@@ -32,7 +32,6 @@ import TowerCollectionSummaryCard from './TowerCollectionSummaryCard';
 import { 
   getBills, 
   confirmPaidByAdmin, 
-  publishAllBills, 
   calculateBillFundAllocation,
   SKYLINE_CASHFLOW_ACCOUNTS,
   SKYLINE_BANK_INFO,
@@ -41,6 +40,7 @@ import {
 import { useLanguage } from '@/lib/languageContext';
 import { detectBillingAnomalies, BillingAnomaly } from '@/lib/billingAnomalyEngine';
 import { sortAdminBills } from '@/lib/adminBillingView';
+import { notifyBillingRefresh } from '@/lib/billingRealtime';
 
 export default function BillingStudio() {
   const { t, isEn, language } = useLanguage();
@@ -125,14 +125,16 @@ export default function BillingStudio() {
         body: JSON.stringify({ action: 'PUBLISH_ALL' }),
       });
       const json = await res.json().catch(() => ({}));
-      publishAllBills();
+      if (!res.ok || !json.success) {
+        setActionSuccessMsg(json?.message || 'Không thể phát hành hóa đơn.');
+        return;
+      }
       await refreshBills();
+      notifyBillingRefresh();
       setIsPublishedAll(true);
       setActionSuccessMsg(json?.message || 'Đã phát hành hóa đơn cho toàn bộ căn hộ.');
     } catch {
-      publishAllBills();
-      setIsPublishedAll(true);
-      setActionSuccessMsg('Đã phát hành hóa đơn cho toàn bộ căn hộ.');
+      setActionSuccessMsg('Không thể kết nối máy chủ để phát hành hóa đơn.');
     }
     setTimeout(() => {
       setIsPublishedAll(false);

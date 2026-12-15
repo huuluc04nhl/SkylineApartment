@@ -59,6 +59,7 @@ import {
   SKYLINE_BANK_INFO,
   SKYLINE_MOMO_INFO
 } from '@/lib/billingStore';
+import { BILLING_REFRESH_INTERVAL_MS, BILLING_UPDATE_EVENT } from '@/lib/billingRealtime';
 import { exportInvoicePdf } from '@/lib/pdfExport';
 import { useLanguage } from '@/lib/languageContext';
 import { toast } from '@/components/ui/Toast';
@@ -220,7 +221,14 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
 
     void fetchServerBills();
     const handleUpdate = () => refreshBills();
-    window.addEventListener('skyline_billing_updated', handleUpdate);
+    const handleStorageUpdate = (event: StorageEvent) => {
+      if (event.key === 'skyline_billing_updated_at') handleUpdate();
+    };
+    const channel = 'BroadcastChannel' in window ? new BroadcastChannel(BILLING_UPDATE_EVENT) : null;
+    window.addEventListener(BILLING_UPDATE_EVENT, handleUpdate);
+    window.addEventListener('storage', handleStorageUpdate);
+    channel?.addEventListener('message', handleUpdate);
+    const refreshTimer = window.setInterval(handleUpdate, BILLING_REFRESH_INTERVAL_MS);
 
     // Kiểm tra kết quả phản hồi khi được VNPAY redirect về
     if (typeof window !== 'undefined') {
@@ -337,7 +345,11 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
     return () => {
       cancelled = true;
       if (pollTimer) clearInterval(pollTimer);
-      window.removeEventListener('skyline_billing_updated', handleUpdate);
+      window.clearInterval(refreshTimer);
+      window.removeEventListener(BILLING_UPDATE_EVENT, handleUpdate);
+      window.removeEventListener('storage', handleStorageUpdate);
+      channel?.removeEventListener('message', handleUpdate);
+      channel?.close();
     };
   }, [aptCode, fetchServerBills, refreshBills, triggerPaymentSuccessToast]);
 
