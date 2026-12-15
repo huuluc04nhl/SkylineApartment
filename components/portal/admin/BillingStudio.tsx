@@ -40,6 +40,7 @@ import {
 } from '@/lib/billingStore';
 import { useLanguage } from '@/lib/languageContext';
 import { detectBillingAnomalies, BillingAnomaly } from '@/lib/billingAnomalyEngine';
+import { sortAdminBills } from '@/lib/adminBillingView';
 
 export default function BillingStudio() {
   const { t, isEn, language } = useLanguage();
@@ -63,6 +64,7 @@ export default function BillingStudio() {
   const [reviewNotes, setReviewNotes] = useState('');
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [billingLoadError, setBillingLoadError] = useState<string | null>(null);
 
   const refreshBills = async () => {
     try {
@@ -70,14 +72,18 @@ export default function BillingStudio() {
       if (res.ok) {
         const json = await res.json();
         if (Array.isArray(json?.bills)) {
-          setBills(json.bills);
+          setBills(sortAdminBills(json.bills));
+          setBillingLoadError(null);
           return;
         }
+        setBillingLoadError('Dữ liệu hóa đơn từ máy chủ không hợp lệ.');
+      } else {
+        setBillingLoadError(`Không thể tải dữ liệu hóa đơn (HTTP ${res.status}).`);
       }
     } catch {
-      // fallback
+      setBillingLoadError('Không thể kết nối máy chủ để tải dữ liệu hóa đơn.');
     }
-    setBills(getBills());
+    setBills(sortAdminBills(getBills()));
   };
 
   useEffect(() => {
@@ -208,7 +214,7 @@ export default function BillingStudio() {
   const totalMaintenanceCollected = paidAllocations.reduce((sum, a) => sum + a.maintenanceAmount, 0);
   const totalVnpayCollected = paidBills.filter(b => b.payment_method === 'VNPAY').reduce((s, b) => s + b.total_amount, 0);
   const totalTransferCashCollected = Math.max(0, totalRevenue - totalVnpayCollected);
-  const latestPeriodLabel = bills[0]?.billing_month || '2026';
+  const latestPeriodLabel = bills[0]?.billing_month || 'Chưa có kỳ';
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -218,6 +224,11 @@ export default function BillingStudio() {
           <div className="text-[10px] uppercase tracking-[0.25em] text-[#C5A880] font-semibold flex items-center gap-1.5">
             <Building className="w-3.5 h-3.5" /> {t('Tài Chính • Kế Toán', 'Finance • Accounting')}
           </div>
+          {billingLoadError && (
+            <div className="border border-amber-500/60 bg-amber-950/30 px-3 py-2 text-xs text-amber-200" role="alert">
+              {billingLoadError} Dữ liệu dự phòng đang được hiển thị; hãy thử tải lại trang.
+            </div>
+          )}
           <h2 className="font-serif text-2xl text-white font-bold mt-1">
             {t('Sổ Cái Thu Phí Dịch Vụ', 'Service Fee Ledger')}
           </h2>
@@ -721,8 +732,8 @@ export default function BillingStudio() {
       {/* MODAL XEM CHI TIẾT HÓA ĐƠN VÀ BIỂU PHÍ                                   */}
       {/* ========================================================================= */}
       {selectedDetailBill && (
-        <div className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[#121820] border border-[#C5A880] max-w-lg w-full p-6 space-y-4 shadow-2xl animate-fadeIn text-white">
+        <div className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#121820] border border-[#C5A880] max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 space-y-4 shadow-2xl animate-fadeIn text-white">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
               <div>
                 <span className="text-[10px] text-[#C5A880] font-mono uppercase font-bold tracking-wider">{isEn ? 'PROPERTY MANAGEMENT BOARD' : 'BAN QUẢN LÝ CHUNG CƯ'}</span>
@@ -921,10 +932,10 @@ export default function BillingStudio() {
       />
 
       {pendingReviewModal && (
-        <div className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleSubmitReview}
-            className="bg-[#0E131B] border border-[#C5A880]/60 max-w-md w-full p-5 space-y-4 shadow-2xl rounded-none text-white"
+            className="bg-[#0E131B] border border-[#C5A880]/60 max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 space-y-4 shadow-2xl rounded-none text-white"
           >
             <div className="flex items-center justify-between border-b border-[#222B35] pb-2.5">
               <h3 className="font-serif text-sm font-bold text-[#C5A880] uppercase tracking-wider">

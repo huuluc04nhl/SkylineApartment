@@ -83,6 +83,7 @@ export interface FinanceContext {
   setCycleMode: React.Dispatch<React.SetStateAction<'MONTH' | 'QUARTER'>>;
   selectedQuarterId: string;
   setSelectedQuarterId: React.Dispatch<React.SetStateAction<string>>;
+  currentTime: Date;
   showVietQrModal: boolean;
   setShowVietQrModal: React.Dispatch<React.SetStateAction<boolean>>;
   showAiAssistant: boolean;

@@ -96,6 +96,7 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
   const [selectedBillId, setSelectedBillId] = useState<string>('');
   const [cycleMode, setCycleMode] = useState<'MONTH' | 'QUARTER'>('MONTH');
   const [selectedQuarterId, setSelectedQuarterId] = useState<string>('Q4_2026');
+  const [currentTime, setCurrentTime] = useState(() => new Date());
   const [showVietQrModal, setShowVietQrModal] = useState(false);
   const [showAiAssistant, setShowAiAssistant] = useState(false);
   const [showExplainModal, setShowExplainModal] = useState(false);
@@ -121,6 +122,11 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
   } | null>(null);
 
   const [isExportingInvoicePdf, setIsExportingInvoicePdf] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const triggerPaymentSuccessToast = useCallback((transId: string, amount: number, gateway = 'VNPAY', message?: string) => {
     setPaymentSuccessToast({
@@ -733,7 +739,7 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
     retry: refreshBills,
   };
 
-  const financeCtx: FinanceContext = { t, isEn, currentUser, aptCode, SKYLINE_BANK_INFO, generateVietQrUrl, bills, setBills, selectedBillId, setSelectedBillId, cycleMode, setCycleMode, selectedQuarterId, setSelectedQuarterId, showVietQrModal, setShowVietQrModal, showAiAssistant, setShowAiAssistant, showExplainModal, setShowExplainModal, explainData, setExplainData, isExplaining, setIsExplaining, isRedirectingVnpay, setIsRedirectingVnpay, copiedField, setCopiedField, redirectBanner, setRedirectBanner, paymentSuccessToast, setPaymentSuccessToast, isExportingInvoicePdf, setIsExportingInvoicePdf, activeTab, setActiveTab, analyticsCategory, setAnalyticsCategory, residentName, residentPhone, triggerPaymentSuccessToast, handleExportInvoicePdf, handleExplainBill, copyToClipboard, refreshBills, currentBill, billAmountFormatted, handleConfirmVietQrPaid, handleOpenVnpaySandbox, getItemIcon, getItemName, sortedBills, newestBillsFirst, quarters: quarters as FinanceQuarterSummary[], currentQuarter, totalSpendAll, avgMonthlySpend, paidCount, onTimeRate, allDetails, electricityDetails, waterDetails, mgmtDetails, parkingDetails, internetDetails, serviceDetails, facilityDetails, sumCategory, totalElec, totalWater, totalMgmt, totalParking, totalInternet, totalLivingServices, totalFacility, totalKwh, totalM3, categoryStats, highestCategory, maxBillAmount, handleExportExpenseCsv, billingResource };
+  const financeCtx: FinanceContext = { t, isEn, currentUser, aptCode, SKYLINE_BANK_INFO, generateVietQrUrl, bills, setBills, selectedBillId, setSelectedBillId, cycleMode, setCycleMode, selectedQuarterId, setSelectedQuarterId, currentTime, showVietQrModal, setShowVietQrModal, showAiAssistant, setShowAiAssistant, showExplainModal, setShowExplainModal, explainData, setExplainData, isExplaining, setIsExplaining, isRedirectingVnpay, setIsRedirectingVnpay, copiedField, setCopiedField, redirectBanner, setRedirectBanner, paymentSuccessToast, setPaymentSuccessToast, isExportingInvoicePdf, setIsExportingInvoicePdf, activeTab, setActiveTab, analyticsCategory, setAnalyticsCategory, residentName, residentPhone, triggerPaymentSuccessToast, handleExportInvoicePdf, handleExplainBill, copyToClipboard, refreshBills, currentBill, billAmountFormatted, handleConfirmVietQrPaid, handleOpenVnpaySandbox, getItemIcon, getItemName, sortedBills, newestBillsFirst, quarters: quarters as FinanceQuarterSummary[], currentQuarter, totalSpendAll, avgMonthlySpend, paidCount, onTimeRate, allDetails, electricityDetails, waterDetails, mgmtDetails, parkingDetails, internetDetails, serviceDetails, facilityDetails, sumCategory, totalElec, totalWater, totalMgmt, totalParking, totalInternet, totalLivingServices, totalFacility, totalKwh, totalM3, categoryStats, highestCategory, maxBillAmount, handleExportExpenseCsv, billingResource };
   if (missingApartment) return <MissingApartmentNotice />;
   if (isLoadingBills && bills.length === 0) {
     return <ResourceSkeleton label="Đang tải dữ liệu hóa đơn..." />;

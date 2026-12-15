@@ -79,7 +79,7 @@ export const VNPAY_NCB_TEST_CARD = {
 
 
 export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) {
-  const { t, isEn, currentUser, aptCode, SKYLINE_BANK_INFO, generateVietQrUrl, bills, setBills, selectedBillId, setSelectedBillId, cycleMode, setCycleMode, selectedQuarterId, setSelectedQuarterId, showVietQrModal, setShowVietQrModal, showAiAssistant, setShowAiAssistant, showExplainModal, setShowExplainModal, explainData, setExplainData, isExplaining, setIsExplaining, isRedirectingVnpay, setIsRedirectingVnpay, copiedField, setCopiedField, redirectBanner, setRedirectBanner, paymentSuccessToast, setPaymentSuccessToast, isExportingInvoicePdf, setIsExportingInvoicePdf, activeTab, setActiveTab, analyticsCategory, setAnalyticsCategory, residentName, residentPhone, triggerPaymentSuccessToast, handleExportInvoicePdf, handleExplainBill, copyToClipboard, refreshBills, currentBill, billAmountFormatted, handleConfirmVietQrPaid, handleOpenVnpaySandbox, getItemIcon, getItemName, sortedBills, newestBillsFirst, quarters, currentQuarter, totalSpendAll, avgMonthlySpend, paidCount, onTimeRate, allDetails, electricityDetails, waterDetails, mgmtDetails, parkingDetails, internetDetails, serviceDetails, facilityDetails, sumCategory, totalElec, totalWater, totalMgmt, totalParking, totalInternet, totalLivingServices, totalFacility, totalKwh, totalM3, categoryStats, highestCategory, maxBillAmount, handleExportExpenseCsv, billingResource } = ctx;
+  const { t, isEn, currentUser, aptCode, SKYLINE_BANK_INFO, generateVietQrUrl, bills, setBills, selectedBillId, setSelectedBillId, cycleMode, setCycleMode, selectedQuarterId, setSelectedQuarterId, currentTime, showVietQrModal, setShowVietQrModal, showAiAssistant, setShowAiAssistant, showExplainModal, setShowExplainModal, explainData, setExplainData, isExplaining, setIsExplaining, isRedirectingVnpay, setIsRedirectingVnpay, copiedField, setCopiedField, redirectBanner, setRedirectBanner, paymentSuccessToast, setPaymentSuccessToast, isExportingInvoicePdf, setIsExportingInvoicePdf, activeTab, setActiveTab, analyticsCategory, setAnalyticsCategory, residentName, residentPhone, triggerPaymentSuccessToast, handleExportInvoicePdf, handleExplainBill, copyToClipboard, refreshBills, currentBill, billAmountFormatted, handleConfirmVietQrPaid, handleOpenVnpaySandbox, getItemIcon, getItemName, sortedBills, newestBillsFirst, quarters, currentQuarter, totalSpendAll, avgMonthlySpend, paidCount, onTimeRate, allDetails, electricityDetails, waterDetails, mgmtDetails, parkingDetails, internetDetails, serviceDetails, facilityDetails, sumCategory, totalElec, totalWater, totalMgmt, totalParking, totalInternet, totalLivingServices, totalFacility, totalKwh, totalM3, categoryStats, highestCategory, maxBillAmount, handleExportExpenseCsv, billingResource } = ctx;
   return (
     <>
       {activeTab === 'BILLING' && (
@@ -131,27 +131,12 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
               <Calendar className="w-3.5 h-3.5" />
               <span>{t('Đóng Phí Theo Tháng')}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setCycleMode('QUARTER')}
-              className={`px-3 py-1.5 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all ${
-                cycleMode === 'QUARTER'
-                  ? 'bg-[#C5A880] text-[#0D1117] shadow-sm'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>{t('Đóng Phí Theo Quý')}</span>
-              <span className="px-1.5 py-0.2 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[9px] font-mono font-bold">
-                -5%
-              </span>
-            </button>
           </div>
         </div>
 
         {/* Dynamic Pills based on cycleMode */}
         {cycleMode === 'MONTH' ? (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
             {newestBillsFirst.map((b) => (
               <button
                 key={b.id}
@@ -185,30 +170,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
               </button>
             ))}
           </div>
-        ) : (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-            {quarters.map((q) => (
-              <button
-                key={q.id}
-                onClick={() => setSelectedQuarterId(q.id)}
-                className={`px-3 py-1.5 text-xs font-mono transition-all flex items-center gap-1.5 shrink-0 ${
-                  selectedQuarterId === q.id
-                    ? 'bg-[#C5A880] text-[#0D1117] font-bold shadow'
-                    : 'bg-[#161B22] border border-[#2D3748] text-gray-300 hover:text-white'
-                }`}
-              >
-                <span>{q.name}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 border ${
-                  q.status === 'Active'
-                    ? (selectedQuarterId === q.id ? 'border-[#0D1117] bg-[#0D1117] text-amber-300 font-bold' : 'border-amber-500/50 text-amber-300 bg-amber-950/40')
-                    : (selectedQuarterId === q.id ? 'border-[#0D1117] text-[#0D1117]' : 'border-emerald-500/50 text-emerald-400 bg-emerald-950/40')
-                }`}>
-                  {q.status === 'Active' ? t('Kỳ Hiện Tại') : t('Đã Quyết Toán ✓')}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
+        ) : null}
       </div>
 
       {cycleMode === 'QUARTER' ? (
@@ -451,6 +413,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                   {new Date(currentBill.due_date).toLocaleDateString(isEn ? 'en-US' : 'vi-VN')}
                 </strong>
               </div>
+              <div className="text-[11px] text-gray-500 mt-0.5">Cập nhật lúc: {currentTime.toLocaleString('vi-VN')}</div>
               <div className="text-[11px] text-gray-400 mt-0.5">
                 {t('Đơn vị quản lý thu:')} <strong className="text-gray-200">{t('Ban Quản Lý Chung Cư Skyline Smart Residence')}</strong>
               </div>
