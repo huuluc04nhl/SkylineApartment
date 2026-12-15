@@ -68,15 +68,15 @@ export default function VisitorListTabView({ ctx }: { ctx: any }) {
           
           {/* Thanh công cụ lọc & tìm kiếm */}
           <div className="p-3.5 bg-[#121820] border border-[#222B35] rounded-none flex flex-wrap items-center justify-between gap-3">
-            {/* Bộ lọc tình trạng */}
+            {/* Bộ lọc tình trạng (Ưu tiên khách chờ vào & đang ở trong tòa nhà) */}
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="text-gray-400 font-mono text-[11px] mr-1">{isEn ? 'Filter:' : 'Lọc:'}</span>
+              <span className="text-gray-400 font-mono text-[11px] mr-1">{isEn ? 'Filter:' : 'Lọc nhanh:'}</span>
               {[
-                { id: 'ALL', label: `Tất Cả (${totalPasses})` },
-                { id: 'CHECKED_IN', label: `🟢 Đang Ở Trong (${inBuildingCount})` },
-                { id: 'ACTIVE', label: `🟡 Chờ Khách Đến (${pendingCount})` },
-                { id: 'COMPLETED', label: `⚪ Đã Rời Đi (${completedCount})` },
-                { id: 'EXPIRED', label: `🔴 Quá Hạn (${expiredCount})` }
+                { id: 'ALL', label: `${t('Tất Cả', 'All')} (${totalPasses})` },
+                { id: 'ACTIVE', label: `🟡 ${t('Chờ Khách Đến', 'Expected')} (${pendingCount})` },
+                { id: 'CHECKED_IN', label: `🟢 ${t('Đang Ở Trong', 'Inside Building')} (${inBuildingCount})` },
+                { id: 'COMPLETED', label: `⚪ ${t('Đã Rời Đi', 'Departed')} (${completedCount})` },
+                { id: 'EXPIRED', label: `🔴 ${t('Quá Hạn', 'Expired')} (${expiredCount})` }
               ].map(f => (
                 <button
                   key={f.id}
@@ -148,12 +148,13 @@ export default function VisitorListTabView({ ctx }: { ctx: any }) {
                   ) : (
                     filteredPasses.map((pass: any) => (
                       <tr key={pass.id} className="hover:bg-[#161B22]/80 transition-colors">
-                        {/* Mã vé & PIN */}
+                        {/* Mã vé & PIN dễ nhìn */}
                         <td className="py-3 px-3">
-                          <div className="font-mono font-bold text-white">{pass.id}</div>
-                          <div className="text-[10.5px] text-gray-400 font-mono">
-                            PIN: <strong className="text-[#C5A880] tracking-wider">{pass.pinCode}</strong>
+                          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-[#161D26] border border-[#C5A880]/50 font-mono">
+                            <span className="text-[10px] text-gray-400">PIN</span>
+                            <strong className="text-[#C5A880] text-xs tracking-widest">{pass.pinCode}</strong>
                           </div>
+                          <div className="text-[10px] text-gray-500 font-mono mt-0.5">{pass.id}</div>
                         </td>
 
                         {/* Khách thăm */}
@@ -186,14 +187,36 @@ export default function VisitorListTabView({ ctx }: { ctx: any }) {
                           </span>
                         </td>
 
-                        {/* Thời hạn hiệu lực */}
+                        {/* Thời hạn & Giờ vào/ra thực tế */}
                         <td className="py-3 px-3 text-[11px]">
-                          <div className="text-gray-200">
-                            Đến {new Date(pass.validUntil).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
-                          </div>
-                          <div className="text-[10px] text-gray-400">
-                            {new Date(pass.validUntil).toLocaleDateString('vi-VN')} ({pass.validHours}h)
-                          </div>
+                          {pass.status === 'CHECKED_IN' && pass.checkedInAt ? (
+                            <>
+                              <div className="text-emerald-300 font-medium">
+                                {t('Vào lúc:', 'In:')} {new Date(pass.checkedInAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                              </div>
+                              <div className="text-[10px] text-gray-400">
+                                {t('Hạn đến', 'Valid to')} {new Date(pass.validUntil).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                              </div>
+                            </>
+                          ) : pass.status === 'COMPLETED' && pass.checkedOutAt ? (
+                            <>
+                              <div className="text-gray-300">
+                                {t('Ra lúc:', 'Out:')} {new Date(pass.checkedOutAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                              </div>
+                              <div className="text-[10px] text-gray-500">
+                                {new Date(pass.checkedOutAt).toLocaleDateString('vi-VN')}
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div className="text-gray-200">
+                                {t('Đến', 'Until')} {new Date(pass.validUntil).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                              </div>
+                              <div className="text-[10px] text-gray-400">
+                                {new Date(pass.validUntil).toLocaleDateString('vi-VN')} ({pass.validHours}h)
+                              </div>
+                            </>
+                          )}
                         </td>
 
                         {/* Trạng thái */}
@@ -224,10 +247,10 @@ export default function VisitorListTabView({ ctx }: { ctx: any }) {
                               <button
                                 type="button"
                                 onClick={() => handleCheckIn(pass.id)}
-                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-none text-[11px] shadow transition-colors cursor-pointer flex items-center gap-1"
+                                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-none text-xs shadow transition-colors cursor-pointer flex items-center gap-1.5"
                                 title={isEn ? 'Check-in visitor' : 'Đón tiếp và mời khách vào'}
                               >
-                                <LogIn className="w-3 h-3" /> Mời Vào
+                                <LogIn className="w-3.5 h-3.5" /> {t('Mời Vào', 'Check In')}
                               </button>
                             )}
 
@@ -235,10 +258,10 @@ export default function VisitorListTabView({ ctx }: { ctx: any }) {
                               <button
                                 type="button"
                                 onClick={() => handleCheckOut(pass.id)}
-                                className="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-none text-[11px] shadow transition-colors cursor-pointer flex items-center gap-1"
+                                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-none text-xs shadow transition-colors cursor-pointer flex items-center gap-1.5"
                                 title={isEn ? 'Record visitor departure' : 'Ghi nhận khách rời tòa nhà'}
                               >
-                                <LogOut className="w-3 h-3" /> Rời Đi
+                                <LogOut className="w-3.5 h-3.5" /> {t('Khách Ra Về', 'Check Out')}
                               </button>
                             )}
 

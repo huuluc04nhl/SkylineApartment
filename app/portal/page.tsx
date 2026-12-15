@@ -274,7 +274,7 @@ function PortalContent() {
             {/* 1. ADMIN, TECHNICIAN & RECEPTIONIST ROLE MODULES */}
             {currentUser.role === 'ADMIN' && (
               <>
-                {activeModule === 'admin-dashboard' && <AdminDashboard />}
+                {activeModule === 'admin-dashboard' && <AdminDashboard onNavigate={handleSelectModule} />}
                 {activeModule === 'admin-apartments' && <AdminBuildingApartmentManager />}
                 {activeModule === 'admin-ekyc' && <EkycApproval />}
                 {activeModule === 'admin-visitors' && <AdminVisitorControl />}

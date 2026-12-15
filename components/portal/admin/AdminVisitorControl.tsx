@@ -688,15 +688,7 @@ export default function AdminVisitorControl() {
 
   const visitorCtx: any = { t, isEn, isValidPhoneNumber, getPhoneValidationError, activeTab, setActiveTabState, selectedCheckpoint, setSelectedCheckpoint, viewLayout, setViewLayout, scanMode, setScanMode, isCameraActive, setIsCameraActive, cameraError, setCameraError, isScanning, setIsScanning, pinSearchInput, setPinSearchInput, scanResult, setScanResult, actionFeedback, setActionFeedback, passesList, setPassesList, filterStatus, setFilterStatus, tableSearch, setTableSearch, auditLogs, setAuditLogs, deleteModalConfig, setDeleteModalConfig, logSearch, setLogSearch, isQuickPassModalOpen, setIsQuickPassModalOpen, selectedPassForDetail, setSelectedPassForDetail, detailQrDataUrl, setDetailQrDataUrl, newPassApt, setNewPassApt, newPassVisitorName, setNewPassVisitorName, newPassVisitorPhone, setNewPassVisitorPhone, newPassPlate, setNewPassPlate, newPassHours, setNewPassHours, newPassNote, setNewPassNote, createdQuickPass, setCreatedQuickPass, createdQrUrl, setCreatedQrUrl, setActiveTab, apartments, videoRef, canvasRef, fileInputRef, animationFrameId, refreshData, showFeedback, handleVerify, handleCheckIn, handleCheckOut, handleDeletePass, handleClearAllData, scanVideoFrame, startCamera, stopCamera, handleImageUpload, openPassDetail, handleCreateQuickPass, resetQuickPassForm, totalPasses, inBuildingCount, pendingCount, completedCount, expiredCount, filteredPasses, filteredLogs, visitorResource };
   return (
-    <div className="space-y-6 animate-fadeIn select-none">
-      {visitorResource.loading && <ResourceSkeleton label="Đang tải dữ liệu khách ra vào..." />}
-      {!visitorResource.loading && visitorResource.error && (
-        <ResourceError message={visitorResource.error} onRetry={visitorResource.retry} />
-      )}
-      {!visitorResource.loading && !visitorResource.error && (visitorResource.data?.passes?.length ?? 0) === 0 && (
-        <ResourceEmpty message="Chưa có thẻ khách thăm nào trong hệ thống." />
-      )}
-      
+    <div className="space-y-5 animate-fadeIn select-none">
       {/* Toast Feedback Notification */}
       {actionFeedback && (
         <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-none shadow-2xl flex items-center gap-2.5 text-xs font-bold animate-fadeIn border ${
@@ -781,6 +773,65 @@ export default function AdminVisitorControl() {
           </button>
         </div>
       </div>
+
+      {/* ============================================================= */}
+      {/* 1B. THANH TRA CỨU & ĐÓN TIẾP NHANH TẠI QUẦY LỄ TÂN            */}
+      {/* ============================================================= */}
+      <div className="p-3.5 bg-[#0E131B] border border-[#C5A880]/40 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-lg">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (pinSearchInput.trim()) {
+              handleVerify(pinSearchInput.trim());
+            }
+          }}
+          className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+        >
+          <div className="relative flex-1">
+            <KeyRound className="w-4 h-4 text-[#C5A880] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={pinSearchInput}
+              onChange={(e) => setPinSearchInput(e.target.value)}
+              placeholder={
+                isEn
+                  ? 'Quick verify at desk: Enter 6-digit PIN, Pass ID, or Resident Card token...'
+                  : 'Đón tiếp nhanh tại quầy: Nhập mã PIN 6 số (VD: 849201) hoặc mã thẻ khách để kiểm tra ngay...'
+              }
+              className="w-full bg-[#141B24] border border-[#2D3748] focus:border-[#C5A880] pl-9 pr-3 py-2 text-xs text-white placeholder-gray-400 font-mono outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={!pinSearchInput.trim() || isScanning}
+            className="px-4 py-2 bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0A0E14] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+          >
+            <Search className="w-3.5 h-3.5" />
+            <span>{t('Kiểm Tra Thẻ / PIN', 'Verify PIN / Pass')}</span>
+          </button>
+        </form>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('SCANNER');
+              setScanMode('CAMERA');
+            }}
+            className="px-3.5 py-2 bg-[#141B24] hover:bg-[#1C2533] border border-[#2D3748] hover:border-[#C5A880] text-gray-200 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <Camera className="w-3.5 h-3.5 text-[#C5A880]" />
+            <span>{t('Mở Camera Quét QR', 'Open QR Camera')}</span>
+          </button>
+        </div>
+      </div>
+
+      {visitorResource.loading && passesList.length === 0 && (
+        <ResourceSkeleton label={t('Đang tải dữ liệu khách ra vào...', 'Loading visitor passes...')} />
+      )}
+      {!visitorResource.loading && visitorResource.error && (
+        <ResourceError message={visitorResource.error} onRetry={visitorResource.retry} />
+      )}
 
       {/* ============================================================= */}
       {/* 2. 4 THẺ THỐNG KÊ NHANH (KPI STATS) - CLICK VÀO ĐỂ LỌC NHANH   */}

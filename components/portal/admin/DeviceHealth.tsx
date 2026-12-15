@@ -52,6 +52,141 @@ function saveStoredDevices(devices: Device[]) {
   inMemoryDevices = [...devices];
 }
 
+function getDeviceOperationalSpecs(
+  device: Device,
+  isEn: boolean
+): Array<{ label: string; value: string; sub: string; tone: 'emerald' | 'amber' | 'white' }> {
+  const isWarn = device.health_score < 80;
+  switch (device.category) {
+    case 'Thang máy':
+      return [
+        {
+          label: isEn ? 'CABIN SPEED' : 'TỐC ĐỘ CABIN',
+          value: '2.5 m/s',
+          sub: isEn ? 'Rated 1000kg' : 'Tải 1.000 kg',
+          tone: 'white',
+        },
+        {
+          label: isEn ? 'CABLE VIBRATION' : 'ĐỘ RUNG CÁP',
+          value: isWarn ? '2.4 mm/s' : '1.1 mm/s',
+          sub: isEn ? 'Limit < 2.8' : 'Chuẩn < 2.8',
+          tone: isWarn ? 'amber' : 'emerald',
+        },
+        {
+          label: isEn ? 'ARD RESCUE UPS' : 'ẮC QUY CỨU HỘ',
+          value: isWarn ? '84%' : '100%',
+          sub: isEn ? 'Auto-landing' : 'Hạ tầng an toàn',
+          tone: isWarn ? 'amber' : 'emerald',
+        },
+      ];
+    case 'Máy bơm':
+      return [
+        {
+          label: isEn ? 'PIPE PRESSURE' : 'ÁP SUẤT NƯỚC',
+          value: isWarn ? '4.8 bar' : '6.2 bar',
+          sub: isEn ? 'Target 5.5-6.5' : 'Chuẩn 5.5-6.5',
+          tone: isWarn ? 'amber' : 'emerald',
+        },
+        {
+          label: isEn ? 'FLOW RATE' : 'LƯU LƯỢNG BƠM',
+          value: '45 m³/h',
+          sub: isEn ? 'Riser BS-07..10' : 'Trục đứng 4 tòa',
+          tone: 'white',
+        },
+        {
+          label: isEn ? 'MOTOR TEMP' : 'NHIỆT ĐỘ BƠM',
+          value: isWarn ? '56 °C' : '41 °C',
+          sub: isEn ? 'Limit < 65°C' : 'Ngưỡng < 65°C',
+          tone: isWarn ? 'amber' : 'emerald',
+        },
+      ];
+    case 'Hệ thống PCCC':
+      return [
+        {
+          label: isEn ? 'FIRE LINE' : 'ÁP LỰC PCCC',
+          value: isWarn ? '6.1 bar' : '7.4 bar',
+          sub: isEn ? 'Sprinkler ready' : 'Đầu phun sẵn sàng',
+          tone: isWarn ? 'amber' : 'emerald',
+        },
+        {
+          label: isEn ? 'SMOKE NODES' : 'ĐẦU BÁO KHÓI',
+          value: isWarn ? '97% Online' : '100% Online',
+          sub: isEn ? '24/7 loop check' : 'Mạch vòng 24/7',
+          tone: isWarn ? 'amber' : 'emerald',
+        },
+        {
+          label: isEn ? 'BACKUP BATTERY' : 'NGUỒN DỰ PHÒNG',
+          value: '24 Giờ',
+          sub: isEn ? 'QCVN 06:2022' : 'Đạt QCVN 06',
+          tone: 'white',
+        },
+      ];
+    case 'Trạm biến áp':
+      return [
+        {
+          label: isEn ? 'PHASE LOAD' : 'TẢI VẬN HÀNH',
+          value: isWarn ? '82%' : '66%',
+          sub: isEn ? '22kV / 380V' : '22kV / 380V',
+          tone: isWarn ? 'amber' : 'emerald',
+        },
+        {
+          label: isEn ? 'COIL / OIL TEMP' : 'NHIỆT ĐỘ TỦ/DẦU',
+          value: isWarn ? '58 °C' : '43 °C',
+          sub: isEn ? 'Limit < 65°C' : 'Ngưỡng < 65°C',
+          tone: isWarn ? 'amber' : 'emerald',
+        },
+        {
+          label: isEn ? 'ATS BACKUP' : 'MÁY PHÁT ATS',
+          value: isEn ? 'Auto Ready' : 'Tự Động Bật',
+          sub: isEn ? 'Switch < 10s' : 'Đóng điện < 10s',
+          tone: 'white',
+        },
+      ];
+    case 'Barrier':
+      return [
+        {
+          label: isEn ? 'ARM SPEED' : 'TỐC ĐỘ MỞ CẦN',
+          value: isWarn ? '1.4 s' : '0.6 s',
+          sub: isEn ? 'Anti-collision' : 'Cảm biến chống kẹt',
+          tone: isWarn ? 'amber' : 'emerald',
+        },
+        {
+          label: isEn ? 'RFID & CAMERA' : 'ĐẦU ĐỌC & CAM',
+          value: 'Online',
+          sub: isEn ? 'Plate match 99%' : 'Đọc biển số 99%',
+          tone: 'emerald',
+        },
+        {
+          label: isEn ? 'DAILY CYCLES' : 'LƯỢT ĐÓNG MỞ',
+          value: '1.240 /ngày',
+          sub: isEn ? 'Lobby & B1/B2' : 'Cổng hầm B1/B2',
+          tone: 'white',
+        },
+      ];
+    default:
+      return [
+        {
+          label: isEn ? 'AIRFLOW' : 'LƯU LƯỢNG GIÓ',
+          value: '18.500 m³/h',
+          sub: isEn ? 'CO exhaust' : 'Cấp tươi / Hút khói',
+          tone: 'white',
+        },
+        {
+          label: isEn ? 'FAN VIBRATION' : 'ĐỘ RUNG QUẠT',
+          value: isWarn ? '2.5 mm/s' : '1.2 mm/s',
+          sub: isEn ? 'Limit < 2.8' : 'Chuẩn < 2.8',
+          tone: isWarn ? 'amber' : 'emerald',
+        },
+        {
+          label: isEn ? 'BEARING TEMP' : 'NHIỆT BẠC ĐẠN',
+          value: isWarn ? '52 °C' : '38 °C',
+          sub: isEn ? 'Lubricated' : 'Bôi trơn tốt',
+          tone: isWarn ? 'amber' : 'emerald',
+        },
+      ];
+  }
+}
+
 export default function DeviceHealth() {
   const { t, isEn } = useLanguage();
   const [deleteModalConfig, setDeleteModalConfig] = useState<{
@@ -403,13 +538,13 @@ export default function DeviceHealth() {
   const avgHealth = totalCount > 0 ? (devices.reduce((acc, d) => acc + d.health_score, 0) / totalCount).toFixed(1) : '100';
 
   const categories = [
-    { key: 'ALL', label: t('Tất Cả Danh Mục', 'All Categories') },
-    { key: 'Thang máy', label: t('Thang máy', 'Elevator') },
-    { key: 'Máy bơm', label: t('Máy bơm', 'Water Pump') },
-    { key: 'Hệ thống PCCC', label: t('Hệ thống PCCC', 'Fire Safety') },
-    { key: 'Trạm biến áp', label: t('Trạm biến áp', 'Transformer & Gen') },
-    { key: 'Barrier', label: t('Barrier & An ninh', 'Barrier & Security') },
-    { key: 'Thông gió & Hút khói', label: t('Thông gió & Hút khói', 'Ventilation & Smoke') }
+    { key: 'ALL', label: `${t('Tất Cả', 'All')} (${devices.length})` },
+    { key: 'Thang máy', label: `${t('Thang máy', 'Elevator')} (${devices.filter(d => d.category === 'Thang máy').length})` },
+    { key: 'Máy bơm', label: `${t('Máy bơm', 'Water Pump')} (${devices.filter(d => d.category === 'Máy bơm').length})` },
+    { key: 'Hệ thống PCCC', label: `${t('Hệ thống PCCC', 'Fire Safety')} (${devices.filter(d => d.category === 'Hệ thống PCCC').length})` },
+    { key: 'Trạm biến áp', label: `${t('Trạm biến áp', 'Transformer')} (${devices.filter(d => d.category === 'Trạm biến áp').length})` },
+    { key: 'Barrier', label: `${t('Barrier & Cổng', 'Barrier & Gates')} (${devices.filter(d => d.category === 'Barrier').length})` },
+    { key: 'Thông gió & Hút khói', label: `${t('Thông gió & Hút khói', 'Ventilation')} (${devices.filter(d => d.category === 'Thông gió & Hút khói').length})` }
   ];
 
   const getStatusBadge = (status: Device['status'], isDanger: boolean, isWarning: boolean) => {
@@ -478,15 +613,15 @@ export default function DeviceHealth() {
           <button
             onClick={handleScanAll}
             disabled={isScanning}
-            className="px-3.5 py-2 bg-[#161B22] border border-[#2D3748] hover:border-[#C5A880] text-gray-200 text-xs font-semibold uppercase tracking-wider transition-all flex items-center gap-1.5 rounded-none"
-            title={t('Quét dữ liệu cảm biến IoT thời gian thực', 'Scan real-time IoT sensor telemetry')}
+            className="px-3.5 py-2 bg-[#161B22] border border-[#2D3748] hover:border-[#C5A880] text-gray-200 text-xs font-semibold uppercase tracking-wider transition-all flex items-center gap-1.5 rounded-none cursor-pointer"
+            title={t('Kiểm tra và làm mới tình trạng toàn bộ thiết bị kỹ thuật', 'Check and refresh all technical equipment statuses')}
           >
             {isScanning ? (
               <RefreshCw className="w-3.5 h-3.5 text-[#C5A880] animate-spin" />
             ) : (
               <Cpu className="w-3.5 h-3.5 text-[#C5A880]" />
             )}
-            <span>{isScanning ? t('Đang Chẩn Đoán...', 'Diagnosing...') : t('Chẩn Đoán Radar IoT', 'IoT Radar Diagnosis')}</span>
+            <span>{isScanning ? t('Đang Kiểm Tra...', 'Checking...') : t('Kiểm Tra Toàn Bộ', 'Check All Equipment')}</span>
           </button>
 
           <button
@@ -499,50 +634,68 @@ export default function DeviceHealth() {
         </div>
       </div>
 
-      {/* 4 KPI Summary Cards */}
+      {/* 4 KPI Summary Cards (Click để lọc nhanh tình trạng thiết bị) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="p-4 bg-[#121820] border border-[#222B35] space-y-1 rounded-none">
+        <button
+          type="button"
+          onClick={() => setHealthFilter('ALL')}
+          className={`p-4 text-left bg-[#121820] border space-y-1 rounded-none transition-all cursor-pointer ${
+            healthFilter === 'ALL' ? 'border-[#C5A880] bg-[#161E29]' : 'border-[#222B35] hover:border-gray-500'
+          }`}
+        >
           <div className="flex items-center justify-between text-xs text-gray-400">
-            <span>{t('Tổng Trạm Thiết Bị', 'Total Equipment')}</span>
+            <span>{t('Tổng Thiết Bị Quản Lý', 'Total Equipment')}</span>
             <Server className="w-4 h-4 text-[#C5A880]" />
           </div>
           <div className="font-serif text-2xl font-bold text-white mt-1">
-            {totalCount} <span className="text-xs font-sans text-gray-500 font-normal">{t('cụm', 'units')}</span>
+            {totalCount} <span className="text-xs font-sans text-gray-400 font-normal">{t('thiết bị', 'units')}</span>
           </div>
-          <div className="text-[10px] text-gray-400 font-mono">{t('Bao gồm 4 tòa BS-07 - BS-10', 'Covering 4 towers BS-07 - BS-10')}</div>
-        </div>
+          <div className="text-[10.5px] text-gray-400 font-mono">{t('Bấm để xem toàn bộ 4 tòa', 'Click to view all 4 towers')}</div>
+        </button>
 
-        <div className="p-4 bg-[#121820] border border-emerald-500/30 space-y-1 rounded-none">
+        <button
+          type="button"
+          onClick={() => setHealthFilter('HEALTHY')}
+          className={`p-4 text-left bg-[#121820] border space-y-1 rounded-none transition-all cursor-pointer ${
+            healthFilter === 'HEALTHY' ? 'border-emerald-400 bg-emerald-950/30' : 'border-emerald-500/30 hover:border-emerald-400'
+          }`}
+        >
           <div className="flex items-center justify-between text-xs text-emerald-400">
-            <span>{t('Vận Hành Ổn Định', 'Operating Normally')}</span>
+            <span>{t('Đang Vận Hành Tốt', 'Operating Normally')}</span>
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="font-serif text-2xl font-bold text-emerald-400 mt-1">
-            {healthyCount} <span className="text-xs font-sans text-emerald-500/80 font-normal">{t('trạm', 'units')}</span>
+            {healthyCount} <span className="text-xs font-sans text-emerald-400/80 font-normal">{t('thiết bị', 'units')}</span>
           </div>
-          <div className="text-[10px] text-emerald-500 font-mono">{t('Điểm sức khỏe AI ≥ 80%', 'AI Health Score ≥ 80%')}</div>
-        </div>
+          <div className="text-[10.5px] text-emerald-400/90 font-mono">{t('Độ ổn định ≥ 80% • Lọc xem', 'Stability ≥ 80% • Click to filter')}</div>
+        </button>
 
-        <div className="p-4 bg-[#121820] border border-amber-500/30 space-y-1 rounded-none">
+        <button
+          type="button"
+          onClick={() => setHealthFilter('WARNING')}
+          className={`p-4 text-left bg-[#121820] border space-y-1 rounded-none transition-all cursor-pointer ${
+            healthFilter === 'WARNING' ? 'border-amber-400 bg-amber-950/30' : 'border-amber-500/30 hover:border-amber-400'
+          }`}
+        >
           <div className="flex items-center justify-between text-xs text-amber-400">
-            <span>{t('Cần Bảo Dưỡng / Cảnh Báo', 'Maintenance / Warning')}</span>
+            <span>{t('Cần Kiểm Tra / Bảo Trì', 'Needs Maintenance')}</span>
             <AlertTriangle className="w-4 h-4 text-amber-400" />
           </div>
           <div className="font-serif text-2xl font-bold text-amber-400 mt-1">
-            {warningCount} <span className="text-xs font-sans text-amber-500/80 font-normal">{t('trạm', 'units')}</span>
+            {warningCount} <span className="text-xs font-sans text-amber-400/80 font-normal">{t('thiết bị', 'units')}</span>
           </div>
-          <div className="text-[10px] text-amber-500 font-mono">{t('Khuyến nghị lập lịch bảo trì', 'Maintenance recommended')}</div>
-        </div>
+          <div className="text-[10.5px] text-amber-400/90 font-mono">{t('Bấm lọc thiết bị cần lập phiếu', 'Click to filter items needing maintenance')}</div>
+        </button>
 
         <div className="p-4 bg-[#121820] border border-[#222B35] space-y-1 rounded-none">
           <div className="flex items-center justify-between text-xs text-gray-400">
-            <span>{t('Chỉ Số Sức Khỏe AI Toàn Khu', 'System-wide AI Health Score')}</span>
+            <span>{t('Độ Ổn Định Trung Bình', 'Average System Stability')}</span>
             <Activity className="w-4 h-4 text-[#C5A880]" />
           </div>
           <div className="font-serif text-2xl font-bold text-[#C5A880] mt-1 font-mono">
             {avgHealth} <span className="text-xs font-sans text-gray-400 font-normal">/ 100</span>
           </div>
-          <div className="text-[10px] text-gray-400 font-mono">{t('Đánh giá theo chuẩn BMS Otis & Schneider', 'Rated by Otis & Schneider standards')}</div>
+          <div className="text-[10.5px] text-gray-400 font-mono">{t('Tiêu chuẩn vận hành kỹ thuật tòa nhà', 'Standard building engineering index')}</div>
         </div>
       </div>
 
@@ -651,16 +804,16 @@ export default function DeviceHealth() {
                   {getStatusBadge(device.status, isDanger, isWarning)}
                 </div>
 
-                {/* AI Health Score Bar */}
+                {/* Stability Score Bar */}
                 <div className="space-y-1">
                   <div className="flex justify-between text-xs">
                     <span className="text-gray-400 flex items-center gap-1">
-                      <Activity className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Sức khỏe AI:', 'AI Health:')}
+                      <Activity className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Độ ổn định kỹ thuật:', 'Operational Stability:')}
                     </span>
                     <strong className={`font-mono text-sm ${
                       isDanger ? 'text-red-400' : isWarning ? 'text-amber-400' : 'text-emerald-400'
                     }`}>
-                      {device.health_score.toFixed(1)} / 100
+                      {device.health_score.toFixed(1)}%
                     </strong>
                   </div>
 
@@ -674,32 +827,35 @@ export default function DeviceHealth() {
                   </div>
                 </div>
 
-                {/* Live Telemetrics mini strip */}
-                <div className="grid grid-cols-3 gap-1.5 p-2 bg-[#0E131B] border border-[#222B35] font-mono text-center text-[10px]">
-                  <div>
-                    <span className="text-gray-500 block text-[9px]">{t('RUNG ĐỘNG', 'VIBRATION')}</span>
-                    <span className="text-emerald-400 font-bold">1.2 mm/s</span>
-                  </div>
-                  <div className="border-x border-[#222B35]">
-                    <span className="text-gray-500 block text-[9px]">{t('NHIỆT ĐỘ', 'TEMP')}</span>
-                    <span className="text-amber-400 font-bold">42.5 °C</span>
-                  </div>
-                  <div>
-                    <span className="text-gray-500 block text-[9px]">{t('DÒNG TẢI', 'CURRENT')}</span>
-                    <span className="text-white font-bold">18.6 A</span>
-                  </div>
-                </div>
+                {/* Category-Specific Real Operational Specs */}
+                {(() => {
+                  const specs = getDeviceOperationalSpecs(device, isEn);
+                  return (
+                    <div className="grid grid-cols-3 gap-1.5 p-2 bg-[#0E131B] border border-[#222B35] font-mono text-center text-[10px]">
+                      {specs.map((sp, sIdx) => (
+                        <div key={sIdx} className={sIdx === 1 ? 'border-x border-[#222B35] px-1' : ''}>
+                          <span className="text-gray-400 block text-[9px] truncate">{sp.label}</span>
+                          <span className={`font-bold block mt-0.5 ${
+                            sp.tone === 'emerald' ? 'text-emerald-400' : sp.tone === 'amber' ? 'text-amber-400' : 'text-white'
+                          }`}>
+                            {sp.value}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
 
                 {/* Maintenance details */}
                 <div className="p-2.5 bg-[#161B22] border border-[#222B35] space-y-1 text-xs">
                   <div className="flex justify-between">
                     <span className="text-gray-400 flex items-center gap-1">
-                      <Sparkles className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Dự báo bảo dưỡng:', 'Forecasted Maint:')}
+                      <Calendar className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Lịch bảo trì kế tiếp:', 'Next Maintenance:')}
                     </span>
                     <strong className="text-[#C5A880] font-mono">{device.predict_date}</strong>
                   </div>
                   <div className="flex justify-between text-gray-400 text-[11px]">
-                    <span>{t('Bảo trì gần nhất:', 'Last Maint:')}</span>
+                    <span>{t('Bảo trì gần nhất:', 'Last Serviced:')}</span>
                     <span className="font-mono text-gray-300">{device.last_maintenance}</span>
                   </div>
                 </div>
@@ -877,32 +1033,28 @@ export default function DeviceHealth() {
                 </div>
               </div>
 
-              {/* Thông số cảm biến IoT thời gian thực */}
+              {/* Thông số vận hành thực tế theo đúng loại thiết bị */}
               <div className="space-y-2">
                 <div className="font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
                   <Gauge className="w-4 h-4 text-cyan-400" />
-                  <span>{t('Dữ Liệu Cảm Biến IoT Trực Tuyến (Telemetrics)', 'Real-time IoT Telemetrics')}</span>
+                  <span>{t('Thông Số Vận Hành Hiện Tại', 'Current Operational Parameters')}</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">
+                  {getDeviceOperationalSpecs(selectedDeviceForHistory, isEn).map((sp, idx) => (
+                    <div key={idx} className="p-2.5 bg-[#0D1520] border border-[#222B35] text-center rounded-none">
+                      <div className="text-[10px] text-gray-400 font-sans">{sp.label}</div>
+                      <div className={`font-bold text-sm mt-0.5 ${
+                        sp.tone === 'emerald' ? 'text-emerald-400' : sp.tone === 'amber' ? 'text-amber-400' : 'text-white'
+                      }`}>
+                        {sp.value}
+                      </div>
+                      <div className="text-[9px] text-gray-500 font-sans">{sp.sub}</div>
+                    </div>
+                  ))}
                   <div className="p-2.5 bg-[#0D1520] border border-[#222B35] text-center rounded-none">
-                    <div className="text-[10px] text-gray-400 font-sans">{t('Độ Rung Động', 'Vibration')}</div>
-                    <div className="font-bold text-emerald-400 text-sm mt-0.5">1.3 mm/s</div>
-                    <div className="text-[9px] text-gray-500 font-sans">{t('Tiêu chuẩn < 2.8', 'Standard < 2.8')}</div>
-                  </div>
-                  <div className="p-2.5 bg-[#0D1520] border border-[#222B35] text-center rounded-none">
-                    <div className="text-[10px] text-gray-400 font-sans">{t('Nhiệt Độ Cuộn Dây', 'Coil Temp')}</div>
-                    <div className="font-bold text-amber-400 text-sm mt-0.5">43.8 °C</div>
-                    <div className="text-[9px] text-gray-500 font-sans">{t('Ngưỡng < 65°C', 'Threshold < 65°C')}</div>
-                  </div>
-                  <div className="p-2.5 bg-[#0D1520] border border-[#222B35] text-center rounded-none">
-                    <div className="text-[10px] text-gray-400 font-sans">{t('Dòng Tải 3 Pha', '3-Phase Current')}</div>
-                    <div className="font-bold text-white text-sm mt-0.5">18.2 A</div>
-                    <div className="text-[9px] text-gray-500 font-sans">{t('Định mức 25A', 'Rated 25A')}</div>
-                  </div>
-                  <div className="p-2.5 bg-[#0D1520] border border-[#222B35] text-center rounded-none">
-                    <div className="text-[10px] text-gray-400 font-sans">{t('Điểm Sức Khỏe AI', 'AI Health Score')}</div>
-                    <div className="font-bold text-[#C5A880] text-sm mt-0.5">{selectedDeviceForHistory.health_score.toFixed(1)}/100</div>
-                    <div className="text-[9px] text-emerald-400 font-sans">{t('Vận hành tốt', 'Normal')}</div>
+                    <div className="text-[10px] text-gray-400 font-sans">{t('Độ Ổn Định', 'Stability Score')}</div>
+                    <div className="font-bold text-[#C5A880] text-sm mt-0.5">{selectedDeviceForHistory.health_score.toFixed(1)}%</div>
+                    <div className="text-[9px] text-emerald-400 font-sans">{selectedDeviceForHistory.status}</div>
                   </div>
                 </div>
               </div>

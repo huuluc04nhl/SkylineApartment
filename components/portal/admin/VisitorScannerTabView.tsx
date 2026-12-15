@@ -245,32 +245,34 @@ export default function VisitorScannerTabView({ ctx }: { ctx: any }) {
                 </form>
               </div>
 
-              {/* Phím bấm tra cứu nhanh cho khách mẫu */}
-              <div className="pt-2 border-t border-[#222B35]/60 text-[11px] space-y-1.5">
-                <span className="text-gray-400 block font-mono text-[10.5px]">{t('Thử nhanh với khách thực tế:', 'Quick test with real visitor:')}</span>
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPinSearchInput('849201');
-                      handleVerify('849201');
-                    }}
-                    className="px-2 py-1 bg-[#161D26] hover:bg-[#1E2530] text-[#C5A880] border border-[#2D3748] rounded-none text-[10.5px] cursor-pointer"
-                  >
-                    PIN 849201 (Căn CH-06 - Tòa BS-07)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPinSearchInput('652190');
-                      handleVerify('652190');
-                    }}
-                    className="px-2 py-1 bg-[#161D26] hover:bg-[#1E2530] text-amber-300 border border-[#2D3748] rounded-none text-[10.5px] cursor-pointer"
-                  >
-                    PIN 652190 (Chờ vào)
-                  </button>
+              {/* Danh sách thẻ khách đang chờ / đang ở trong tòa nhà để chọn nhanh 1-chạm */}
+              {passesList.some((p: any) => p.status === 'ACTIVE' || p.status === 'CHECKED_IN') && (
+                <div className="pt-2 border-t border-[#222B35]/60 text-[11px] space-y-1.5">
+                  <span className="text-gray-400 block font-mono text-[10.5px]">
+                    {t('Chọn nhanh thẻ khách đang hiệu lực hôm nay:', 'Quick select active visitor pass:')}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {passesList
+                      .filter((p: any) => p.status === 'ACTIVE' || p.status === 'CHECKED_IN')
+                      .slice(0, 4)
+                      .map((p: any) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            setPinSearchInput(p.pinCode);
+                            handleVerify(p.pinCode);
+                          }}
+                          className={`px-2 py-1 bg-[#161D26] hover:bg-[#1E2530] border border-[#2D3748] rounded-none text-[10.5px] cursor-pointer font-mono ${
+                            p.status === 'CHECKED_IN' ? 'text-emerald-300' : 'text-[#C5A880]'
+                          }`}
+                        >
+                          PIN {p.pinCode} • {p.visitorName} ({t('Căn', 'Unit')} {p.apartmentCode})
+                        </button>
+                      ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
             </div>
 

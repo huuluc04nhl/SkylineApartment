@@ -228,15 +228,18 @@ export default function SmartParkingRegistryTabView({ ctx }: { ctx: SmartParking
                           <button
                             type="button"
                             onClick={() => {
-                              if (veh.slot) {
-                                setActiveMainTab('MATRIX');
-                                setSelectedSlotCode(veh.slot);
-                              }
+                              const slot = veh.slot || (veh.type === 'CAR' ? 'B2-A01' : 'B1-M01');
+                              if (slot.startsWith('B1-')) setSelectedFloorMap('B1_MOTO');
+                              else if (slot.startsWith('B2-B')) setSelectedFloorMap('B2_FLOATING');
+                              else if (slot.startsWith('HUB-')) setSelectedFloorMap('SOLARI_HUB');
+                              else setSelectedFloorMap('B2_FIXED');
+                              setActiveMainTab('MATRIX');
+                              setSelectedSlotCode(slot);
                             }}
-                            className="px-2.5 py-1 bg-[#1C2533] hover:bg-[#C5A880] hover:text-[#0A0E14] text-gray-300 border border-gray-700 text-[11px] font-semibold transition-all rounded-none"
-                            title={t('Xem Ô Đỗ', 'View Slot')}
+                            className="px-2.5 py-1 bg-[#1C2533] hover:bg-[#C5A880] hover:text-[#0A0E14] text-gray-300 border border-gray-700 text-[11px] font-semibold transition-all rounded-none cursor-pointer"
+                            title={t('Mở vị trí xe trên sơ đồ hầm', 'Locate vehicle on parking map')}
                           >
-                            {t('Vị Trí', 'View Slot')}
+                            {t('Xem Trên Sơ Đồ', 'Locate on Map')}
                           </button>
                           <button
                             type="button"

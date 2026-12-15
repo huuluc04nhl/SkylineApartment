@@ -1,205 +1,285 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
-import Image from 'next/image';
-import { 
-  Activity, 
-  Receipt, 
-  Car, 
-  Flame, 
-  Eye, 
-  Radio, 
-  CheckCircle2, 
-  TrendingUp,
+import {
+  Activity,
+  Receipt,
+  Car,
+  Flame,
+  Radio,
+  CheckCircle2,
   Building,
   ShieldCheck,
   Clock,
-  Sliders
+  Wrench,
+  UserCheck,
+  QrCode,
+  Cpu,
+  ArrowRight,
+  AlertTriangle,
+  MapPin,
+  Gauge,
 } from 'lucide-react';
 import { getApartmentUnits } from '@/lib/apartmentStore';
 import type { GeneratedVisitorPass, GateAuditLog } from '@/lib/visitorStore';
 import { getBills } from '@/lib/billingStore';
 import { useLanguage } from '@/lib/languageContext';
 
-// Cấu trúc dữ liệu phân tầng an ninh và cảnh báo BMS
-interface FloorThreatData {
-  floor: 'B2' | 'B1' | 'L1' | '20' | '30' | '34';
-  floorName: string;
-  threatLevel: 'NORMAL' | 'WARNING' | 'CRITICAL';
-  activeNodes: number;
-  threats: {
-    id: string;
-    type: 'FIRE' | 'WATER' | 'INTRUSION' | 'PARKING';
-    title: string;
-    location: string;
-    severity: 'LOW' | 'MEDIUM' | 'HIGH';
-    confidence: number;
-    snapshot: string;
-    time: string;
-    coords: { x: number; y: number };
-    actionHint: string;
-  }[];
+type FloorKey = 'B2' | 'B1' | 'L1' | '20' | '30' | '34';
+
+interface FloorZoneItem {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  areaVi: string;
+  areaEn: string;
+  metricVi: string;
+  metricEn: string;
+  status: 'NORMAL' | 'WARNING';
+  detailVi: string;
+  detailEn: string;
+  actionHintVi: string;
+  actionHintEn: string;
+  relatedModule: string;
 }
 
-const FLOOR_THREAT_DATABASE: Record<string, FloorThreatData> = {
+interface FloorBlueprintData {
+  floor: FloorKey;
+  shortVi: string;
+  shortEn: string;
+  titleVi: string;
+  titleEn: string;
+  activeSensors: number;
+  zones: FloorZoneItem[];
+}
+
+const FLOOR_BLUEPRINTS: Record<FloorKey, FloorBlueprintData> = {
   B2: {
     floor: 'B2',
-    floorName: 'Hầm B2 • Trạm Bơm & Bể PCCC',
-    threatLevel: 'NORMAL',
-    activeNodes: 22,
-    threats: [
+    shortVi: 'Hầm B2',
+    shortEn: 'B2',
+    titleVi: 'Hầm B2 • Bãi Đỗ Ô Tô & Trạm Bơm Nước / PCCC',
+    titleEn: 'Basement B2 • Car Parking & Water / Fire Pump Station',
+    activeSensors: 24,
+    zones: [
       {
-        id: 'T-B2-01',
-        type: 'WATER',
-        title: 'Áp lực nước PCCC ổn định (6.2 bar)',
-        location: 'Trạm bơm Grundfos Hầm B2',
-        severity: 'LOW',
-        confidence: 0.99,
-        snapshot: '/masterplan/the-tropical-masterplan.png',
-        time: '00:55',
-        coords: { x: 28, y: 32 },
-        actionHint: 'Áp lực 6.2 bar, bể nước đạt 94% dung tích.'
-      }
-    ]
+        id: 'B2-Z1',
+        nameVi: 'Khu Đỗ Ô Tô Nội Khu (Zone A & B)',
+        nameEn: 'Internal Car Parking (Zone A & B)',
+        areaVi: '150 vị trí đỗ ô tô • Quạt hút CO tự động',
+        areaEn: '150 car bays • Auto CO exhaust fans',
+        metricVi: 'Nồng độ CO: 12 ppm (An toàn)',
+        metricEn: 'CO Level: 12 ppm (Safe)',
+        status: 'NORMAL',
+        detailVi: 'Hệ thống thông gió tầng hầm và đèn dẫn hướng vị trí trống hoạt động bình thường.',
+        detailEn: 'Basement ventilation and bay guidance indicators operating normally.',
+        actionHintVi: 'Duy trì chế độ thông gió tự động theo cảm biến CO.',
+        actionHintEn: 'Maintain auto ventilation mode via CO sensors.',
+        relatedModule: 'admin-parking',
+      },
+      {
+        id: 'B2-Z2',
+        nameVi: 'Trạm Bơm Cấp Nước & Bể Ngầm PCCC',
+        nameEn: 'Water Supply Pumps & Fire Reserve Tank',
+        areaVi: 'Cụm bơm Grundfos • Bể chứa 1.200 m³',
+        areaEn: 'Grundfos pump cluster • 1,200 m³ tank',
+        metricVi: 'Áp lực: 6.2 bar • Bể đầy 94%',
+        metricEn: 'Pressure: 6.2 bar • Tank 94%',
+        status: 'NORMAL',
+        detailVi: 'Áp lực đường ống trục đứng ổn định cho cả 4 tòa BS-07 đến BS-10.',
+        detailEn: 'Vertical riser pressure stable across all 4 towers BS-07 to BS-10.',
+        actionHintVi: 'Không có cảnh báo. Lịch kiểm tra định kỳ cuối tuần.',
+        actionHintEn: 'No alerts. Routine inspection scheduled this weekend.',
+        relatedModule: 'admin-devices',
+      },
+    ],
   },
   B1: {
     floor: 'B1',
-    floorName: 'Hầm B1 • Bãi Đỗ Xe & Trạm Biến Áp',
-    threatLevel: 'WARNING',
-    activeNodes: 32,
-    threats: [
+    shortVi: 'Hầm B1',
+    shortEn: 'B1',
+    titleVi: 'Hầm B1 • Bãi Xe Máy, Ram Dốc & Trạm Biến Áp',
+    titleEn: 'Basement B1 • Motorbike Parking, Ramp & Transformer',
+    activeSensors: 32,
+    zones: [
       {
-        id: 'T-B1-01',
-        type: 'FIRE',
-        title: 'Nhiệt độ tủ điện trung thế: 42°C',
-        location: 'Trạm biến áp Hầm B1',
-        severity: 'MEDIUM',
-        confidence: 0.94,
-        snapshot: '/masterplan/the-tropical-masterplan.png',
-        time: '00:52',
-        coords: { x: 26, y: 72 },
-        actionHint: 'Tự động kích hoạt quạt tản nhiệt.'
+        id: 'B1-Z1',
+        nameVi: 'Phòng Trạm Biến Áp Trung Thế 22kV',
+        nameEn: '22kV Medium-Voltage Transformer Room',
+        areaVi: 'Tủ điện tổng Schneider & Máy phát dự phòng',
+        areaEn: 'Main Schneider switchgear & Backup generator',
+        metricVi: 'Nhiệt độ phòng máy: 42°C (Tải 68%)',
+        metricEn: 'Room temp: 42°C (Load 68%)',
+        status: 'WARNING',
+        detailVi: 'Nhiệt độ tủ biến áp tăng nhẹ vào khung giờ cao điểm buổi tối, quạt làm mát phụ đã bật.',
+        detailEn: 'Transformer cabinet temperature slightly elevated during peak hours; auxiliary cooling active.',
+        actionHintVi: 'Kỹ thuật viên ca trực kiểm tra khe tản nhiệt & nhật ký dòng tải.',
+        actionHintEn: 'On-duty technician to verify cooling vents and load logs.',
+        relatedModule: 'admin-devices',
       },
       {
-        id: 'T-B1-02',
-        type: 'PARKING',
-        title: 'Xe đỗ chắn họng nước cứu hỏa',
-        location: 'Hành lang lối thoát hiểm (Cột B1-08)',
-        severity: 'MEDIUM',
-        confidence: 0.91,
-        snapshot: '/masterplan/the-tropical-masterplan.png',
-        time: '00:45',
-        coords: { x: 74, y: 30 },
-        actionHint: 'Bảo vệ ca trực đã tiếp cận xử lý.'
-      }
-    ]
+        id: 'B1-Z2',
+        nameVi: 'Cổng Barrier & Làn Kiểm Soát Biển Số',
+        nameEn: 'Barrier Gates & ANPR License Lanes',
+        areaVi: '4 làn ra vào • Đầu đọc thẻ RFID & Camera AI',
+        areaEn: '4 entry/exit lanes • RFID & ANPR cameras',
+        metricVi: 'Tốc độ mở cổng: 0.6 giây/lượt',
+        metricEn: 'Gate response: 0.6s / vehicle',
+        status: 'NORMAL',
+        detailVi: 'Luồng xe cư dân lưu thông thông thoáng, không ùn ứ tại ram dốc B1.',
+        detailEn: 'Resident traffic flowing smoothly with zero ramp congestion.',
+        actionHintVi: 'Giám sát bình thường qua chốt bảo vệ hầm B1.',
+        actionHintEn: 'Standard monitoring via B1 security booth.',
+        relatedModule: 'admin-parking',
+      },
+    ],
   },
   L1: {
     floor: 'L1',
-    floorName: 'Tầng 1 • Sảnh Grand Lobby & Lễ Tân',
-    threatLevel: 'NORMAL',
-    activeNodes: 26,
-    threats: [
+    shortVi: 'Sảnh T1',
+    shortEn: 'Lobby L1',
+    titleVi: 'Tầng 1 • Sảnh Đón Cư Dân, Quầy Lễ Tân & Tiện Ích Nội Khu',
+    titleEn: 'Floor 1 • Grand Lobby, Reception Desk & Amenities',
+    activeSensors: 26,
+    zones: [
       {
-        id: 'T-L1-01',
-        type: 'INTRUSION',
-        title: 'Cổng FaceID lễ tân vận hành tốt',
-        location: 'Sảnh chính Tầng 1',
-        severity: 'LOW',
-        confidence: 0.98,
-        snapshot: '/masterplan/the-tropical-masterplan.png',
-        time: '00:58',
-        coords: { x: 74, y: 72 },
-        actionHint: 'Nhận diện mở cửa tức thì < 0.2s.'
-      }
-    ]
+        id: 'L1-Z1',
+        nameVi: 'Sảnh Lễ Tân & Cửa Kiểm Soát FaceID / QR',
+        nameEn: 'Reception Desk & FaceID / QR Turnstiles',
+        areaVi: 'Sảnh chính BS-07..BS-10 • Quầy đón khách',
+        areaEn: 'Main lobby BS-07..BS-10 • Visitor desk',
+        metricVi: 'Nhận diện khuôn mặt < 0.3s • Online 100%',
+        metricEn: 'Face match < 0.3s • 100% Online',
+        status: 'NORMAL',
+        detailVi: 'Cổng kiểm soát cư dân và máy quét mã QR khách thăm tại quầy lễ tân hoạt động ổn định.',
+        detailEn: 'Resident turnstiles and visitor QR scanners operating smoothly.',
+        actionHintVi: 'Hỗ trợ cấp thẻ nhanh tại quầy cho khách vãng lai đã được chủ hộ xác nhận.',
+        actionHintEn: 'Issue quick passes at desk for host-confirmed walk-in guests.',
+        relatedModule: 'admin-visitors',
+      },
+      {
+        id: 'L1-Z2',
+        nameVi: 'Hồ Bơi Nội Khu, Phòng Gym & Khu BBQ',
+        nameEn: 'Swimming Pool, Gym & BBQ Garden',
+        areaVi: 'Cụm tiện ích tầng trệt The Tropical',
+        areaEn: 'Ground-level Tropical amenity deck',
+        metricVi: 'Chất lượng nước pH 7.4 • Nhiệt độ 28°C',
+        metricEn: 'Water pH 7.4 • Temp 28°C',
+        status: 'NORMAL',
+        detailVi: 'Hệ thống lọc tuần hoàn hồ bơi và kiểm soát vé đặt tiện ích cư dân vận hành bình thường.',
+        detailEn: 'Pool filtration and resident booking access running normally.',
+        actionHintVi: 'Duy trì trực cứu hộ tại khu vực hồ bơi từ 06:00 - 22:00.',
+        actionHintEn: 'Lifeguard on duty at pool deck 06:00 - 22:00.',
+        relatedModule: 'admin-apartments',
+      },
+    ],
   },
   '20': {
     floor: '20',
-    floorName: 'Tầng 20 • Gian Lánh Nạn PCCC',
-    threatLevel: 'NORMAL',
-    activeNodes: 18,
-    threats: [
+    shortVi: 'Tầng 20',
+    shortEn: 'Fl 20',
+    titleVi: 'Tầng 20 • Gian Lánh Nạn PCCC & Trạm Kỹ Thuật Giữa Tòa',
+    titleEn: 'Floor 20 • Fire Refuge Floor & Mid-Tower MEP',
+    activeSensors: 18,
+    zones: [
       {
-        id: 'T-20-01',
-        type: 'FIRE',
-        title: 'Áp suất dương buồng đệm an toàn',
-        location: 'Gian lánh nạn Tầng 20',
-        severity: 'LOW',
-        confidence: 0.97,
-        snapshot: '/masterplan/the-tropical-masterplan.png',
-        time: '00:42',
-        coords: { x: 50, y: 50 },
-        actionHint: 'Hệ thống liên lạc khẩn cấp sẵn sàng 100%.'
-      }
-    ]
+        id: 'F20-Z1',
+        nameVi: 'Gian Lánh Nạn & Buồng Thang Tăng Áp',
+        nameEn: 'Fire Refuge Area & Pressurized Stairwell',
+        areaVi: 'Sức chứa 250 người • Cửa chống cháy EI90',
+        areaEn: 'Capacity 250 people • EI90 fire doors',
+        metricVi: 'Áp suất dương: 50 Pa • Không vật cản',
+        metricEn: 'Positive pressure: 50 Pa • Clear',
+        status: 'NORMAL',
+        detailVi: 'Lối thoát hiểm thông thoáng, đèn chiếu sáng sự cố và bộ đàm khẩn cấp đầy pin 100%.',
+        detailEn: 'Escape routes clear; emergency lighting and intercoms at 100% battery.',
+        actionHintVi: 'Đảm bảo cửa thoát hiểm luôn đóng tự động đúng quy chuẩn PCCC.',
+        actionHintEn: 'Ensure fire doors remain self-closing per fire safety code.',
+        relatedModule: 'admin-devices',
+      },
+    ],
   },
   '30': {
     floor: '30',
-    floorName: 'Tầng 30 • Hành Lang Căn Hộ',
-    threatLevel: 'NORMAL',
-    activeNodes: 20,
-    threats: [
+    shortVi: 'Tầng 30',
+    shortEn: 'Fl 30',
+    titleVi: 'Tầng 30 • Hành Lang Căn Hộ Cư Dân & Trục Cấp Điện Nước',
+    titleEn: 'Floor 30 • Residential Corridor & Utility Risers',
+    activeSensors: 20,
+    zones: [
       {
-        id: 'T-30-01',
-        type: 'WATER',
-        title: 'Cảm biến rò rỉ nước bình thường',
-        location: 'Hộp kỹ thuật tầng 30 (Khu căn CH-06)',
-        severity: 'LOW',
-        confidence: 0.96,
-        snapshot: '/masterplan/the-tropical-masterplan.png',
-        time: '00:50',
-        coords: { x: 74, y: 30 },
-        actionHint: 'Áp lực 2.8 bar, không ghi nhận rò rỉ.'
-      }
-    ]
+        id: 'F30-Z1',
+        nameVi: 'Hành Lang Căn Hộ & Hộp Kỹ Thuật Đồng Hồ',
+        nameEn: 'Apartment Corridor & Utility Meter Shaft',
+        areaVi: '21 căn hộ/tầng • Công tơ điện/nước thông minh',
+        areaEn: '21 units/floor • Smart electric/water meters',
+        metricVi: 'Áp lực nước: 2.8 bar • Không rò rỉ',
+        metricEn: 'Water pressure: 2.8 bar • Zero leaks',
+        status: 'NORMAL',
+        detailVi: 'Điều hòa cấp khí tươi hành lang và hệ thống thu thập chỉ số điện nước hoạt động tốt.',
+        detailEn: 'Corridor fresh-air supply and smart meter telemetry operating normally.',
+        actionHintVi: 'Tra cứu sơ đồ căn hộ để xem chi tiết từng chủ hộ trên tầng.',
+        actionHintEn: 'Open floor plans to inspect individual apartment records.',
+        relatedModule: 'admin-apartments',
+      },
+    ],
   },
   '34': {
     floor: '34',
-    floorName: 'Tầng 34 • Phòng Máy Kéo & Mái',
-    threatLevel: 'NORMAL',
-    activeNodes: 16,
-    threats: [
+    shortVi: 'Tầng 34',
+    shortEn: 'Roof 34',
+    titleVi: 'Tầng 34 / Tầng Mái • Phòng Máy Thang Máy & Quạt Hút Khói',
+    titleEn: 'Floor 34 / Rooftop • Elevator Machine Room & Smoke Exhaust',
+    activeSensors: 16,
+    zones: [
       {
-        id: 'T-34-01',
-        type: 'FIRE',
-        title: 'Quạt tăng áp hút khói sẵn sàng',
-        location: 'Trục kỹ thuật tầng mái BS-07',
-        severity: 'LOW',
-        confidence: 0.99,
-        snapshot: '/masterplan/the-tropical-masterplan.png',
-        time: '00:40',
-        coords: { x: 28, y: 32 },
-        actionHint: 'Áp suất 50 Pa, van chặn lửa mở sẵn sàng.'
-      }
-    ]
-  }
+        id: 'F34-Z1',
+        nameVi: 'Phòng Máy Thang Máy Tốc Độ Cao Otis',
+        nameEn: 'Otis High-Speed Elevator Machine Room',
+        areaVi: 'Cụm 6 thang khách + 1 thang hàng mỗi tòa',
+        areaEn: '6 passenger lifts + 1 freight lift per tower',
+        metricVi: 'Độ rung cáp: 1.1 mm/s • Nhiệt độ 31°C',
+        metricEn: 'Vibration: 1.1 mm/s • Temp 31°C',
+        status: 'NORMAL',
+        detailVi: 'Toàn bộ thang máy vận hành êm, hệ thống cứu hộ tự động ARD khi mất điện đạt 100%.',
+        detailEn: 'All elevators running smoothly; ARD backup rescue battery at 100%.',
+        actionHintVi: 'Theo dõi lịch bảo dưỡng định kỳ hàng quý trong mục Thiết Bị.',
+        actionHintEn: 'Track quarterly preventive maintenance in Equipment Management.',
+        relatedModule: 'admin-devices',
+      },
+    ],
+  },
 };
 
-export default function AdminDashboard() {
+interface AdminDashboardProps {
+  onNavigate?: (moduleId: string) => void;
+}
+
+export default function AdminDashboard({ onNavigate }: AdminDashboardProps) {
   const { t, isEn } = useLanguage();
-  const [selectedFloor, setSelectedFloor] = useState<'B2' | 'B1' | 'L1' | '20' | '30' | '34'>('B1');
-  const [selectedThreatId, setSelectedThreatId] = useState<string>('T-B1-01');
+  const [selectedFloor, setSelectedFloor] = useState<FloorKey>('B1');
+  const [selectedZoneId, setSelectedZoneId] = useState<string>('B1-Z1');
   const [isEmergencyActive, setIsEmergencyActive] = useState(false);
   const [dispatchStatus, setDispatchStatus] = useState<string | null>(null);
-  
-  // Realtime clock display
   const [currentTimeStr, setCurrentTimeStr] = useState<string>('');
 
   useEffect(() => {
     const updateTime = () => {
       const now = new Date();
-      setCurrentTimeStr(now.toLocaleTimeString(isEn ? 'en-US' : 'vi-VN', { hour12: false }) + ' • ' + now.toLocaleDateString(isEn ? 'en-US' : 'vi-VN'));
+      setCurrentTimeStr(
+        now.toLocaleTimeString(isEn ? 'en-US' : 'vi-VN', { hour12: false }) +
+          ' • ' +
+          now.toLocaleDateString(isEn ? 'en-US' : 'vi-VN')
+      );
     };
     updateTime();
     const interval = setInterval(updateTime, 1000);
     return () => clearInterval(interval);
   }, [isEn]);
 
-  // Lấy dữ liệu thật từ /api/apartments, /api/billing & /api/visitor (có fallback từ store)
   const [apartments, setApartments] = useState<any[]>(() => {
     try {
-      return getApartmentUnits();
+      return getApartmentUnits('');
     } catch {
       return [];
     }
@@ -215,22 +295,25 @@ export default function AdminDashboard() {
   const [auditLogs, setAuditLogs] = useState<GateAuditLog[]>([]);
   const [parkingSlots, setParkingSlots] = useState<any[]>([]);
   const [ticketsList, setTicketsList] = useState<any[]>([]);
+  const [ekycList, setEkycList] = useState<any[]>([]);
+  const [devicesList, setDevicesList] = useState<any[]>([]);
 
   useEffect(() => {
     let active = true;
+
     fetch('/api/apartments', { credentials: 'include' })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
-        if (!active || !Array.isArray(json?.apartments) || json.apartments.length === 0) return;
-        setApartments(json.apartments);
+        if (active && Array.isArray(json?.apartments) && json.apartments.length > 0) {
+          setApartments(json.apartments);
+        }
       })
       .catch(() => {});
 
     fetch('/api/billing', { credentials: 'include' })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
-        if (!active || !Array.isArray(json?.bills)) return;
-        setBills(json.bills);
+        if (active && Array.isArray(json?.bills)) setBills(json.bills);
       })
       .catch(() => {});
 
@@ -241,23 +324,33 @@ export default function AdminDashboard() {
         if (Array.isArray(json.passes)) setVisitorPasses(json.passes);
         if (Array.isArray(json.gateLogs)) setAuditLogs(json.gateLogs);
       })
-      .catch((err) => {
-        console.warn('Lỗi tải dữ liệu khách thăm cho Dashboard:', err);
-      });
+      .catch(() => {});
 
     fetch('/api/parking', { credentials: 'include' })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
-        if (!active || !Array.isArray(json?.slots)) return;
-        setParkingSlots(json.slots);
+        if (active && Array.isArray(json?.slots)) setParkingSlots(json.slots);
       })
       .catch(() => {});
 
     fetch('/api/tickets', { credentials: 'include' })
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
-        if (!active || !Array.isArray(json?.tickets)) return;
-        setTicketsList(json.tickets);
+        if (active && Array.isArray(json?.tickets)) setTicketsList(json.tickets);
+      })
+      .catch(() => {});
+
+    fetch('/api/ekyc', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (active && Array.isArray(json?.requests)) setEkycList(json.requests);
+      })
+      .catch(() => {});
+
+    fetch('/api/devices', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (active && Array.isArray(json?.devices)) setDevicesList(json.devices);
       })
       .catch(() => {});
 
@@ -266,44 +359,76 @@ export default function AdminDashboard() {
     };
   }, []);
 
-  const occupiedUnits = useMemo(() => {
-    return apartments.filter(u => u.status === 'OCCUPIED').length;
-  }, [apartments]);
-
-  const maintenanceUnits = useMemo(() => {
-    return apartments.filter(u => u.status === 'MAINTENANCE' || u.status === 'HANDOVER_PENDING').length;
-  }, [apartments]);
-
-  const vacantUnits = useMemo(() => {
-    return apartments.filter(u => u.status === 'VACANT').length;
-  }, [apartments]);
-
+  // Apartment metrics
+  const occupiedUnits = useMemo(() => apartments.filter((u) => u.status === 'OCCUPIED').length, [apartments]);
+  const maintenanceUnits = useMemo(
+    () => apartments.filter((u) => u.status === 'MAINTENANCE' || u.status === 'HANDOVER_PENDING').length,
+    [apartments]
+  );
+  const vacantUnits = useMemo(() => apartments.filter((u) => u.status === 'VACANT').length, [apartments]);
   const totalUnits = apartments.length;
   const occupiedPct = totalUnits > 0 ? ((occupiedUnits / totalUnits) * 100).toFixed(1) : '0';
   const maintPct = totalUnits > 0 ? ((maintenanceUnits / totalUnits) * 100).toFixed(1) : '0';
   const vacantPct = totalUnits > 0 ? ((vacantUnits / totalUnits) * 100).toFixed(1) : '0';
 
+  // Billing metrics
   const activeBills = useMemo(() => bills.filter((b) => b.status !== 'Draft'), [bills]);
+  const paidActiveCount = useMemo(() => activeBills.filter((b) => b.status === 'Paid').length, [activeBills]);
+  const unpaidActiveCount = useMemo(
+    () => activeBills.filter((b) => b.status === 'Unpaid' || b.status === 'Overdue' || b.status === 'Partial').length,
+    [activeBills]
+  );
+  const pendingVerifyBillsCount = useMemo(
+    () => activeBills.filter((b) => b.payment_status === 'PENDING_VERIFICATION' && b.status !== 'Paid').length,
+    [activeBills]
+  );
+  const totalPaidRevenue = useMemo(
+    () => activeBills.filter((b) => b.status === 'Paid').reduce((sum, b) => sum + (b.total_amount || 0), 0),
+    [activeBills]
+  );
+  const totalExpectedRevenue = useMemo(
+    () => activeBills.reduce((sum, b) => sum + (b.total_amount || 0), 0),
+    [activeBills]
+  );
+  const collectionRate = useMemo(
+    () => (totalExpectedRevenue > 0 ? ((totalPaidRevenue / totalExpectedRevenue) * 100).toFixed(1) : '100'),
+    [totalPaidRevenue, totalExpectedRevenue]
+  );
 
-  const totalPaidRevenue = useMemo(() => {
-    return activeBills.filter(b => b.status === 'Paid').reduce((sum, b) => sum + (b.total_amount || 0), 0);
-  }, [activeBills]);
+  // Pending Operational Tasks
+  const pendingEkycCount = useMemo(
+    () => ekycList.filter((r) => r.status === 'PENDING' || r.status === 'PENDING_OWNER').length,
+    [ekycList]
+  );
+  const openTicketsCount = useMemo(() => ticketsList.filter((tk) => tk.status === 'Open').length, [ticketsList]);
+  const inProgressTicketsCount = useMemo(
+    () => ticketsList.filter((tk) => tk.status === 'Assigned' || tk.status === 'In_Progress').length,
+    [ticketsList]
+  );
+  const warningDevicesCount = useMemo(
+    () => devicesList.filter((d) => Number(d.health_score ?? 100) < 80).length,
+    [devicesList]
+  );
 
-  const totalExpectedRevenue = useMemo(() => {
-    return activeBills.reduce((sum, b) => sum + (b.total_amount || 0), 0);
-  }, [activeBills]);
+  // Visitor & Parking metrics
+  const inBuildingVisitors = useMemo(
+    () => visitorPasses.filter((p) => p.status === 'CHECKED_IN').length,
+    [visitorPasses]
+  );
+  const expectedVisitors = useMemo(
+    () => visitorPasses.filter((p) => p.status === 'ACTIVE').length,
+    [visitorPasses]
+  );
 
-  const collectionRate = useMemo(() => {
-    return totalExpectedRevenue > 0 ? ((totalPaidRevenue / totalExpectedRevenue) * 100).toFixed(1) : '100';
-  }, [totalPaidRevenue, totalExpectedRevenue]);
-
-  // Lấy dữ liệu phương tiện xe thực tế đồng bộ 100% với SmartParking (/api/parking + apartments.vehicles)
   const { registeredCars, registeredMotos } = useMemo(() => {
     const carPlates = new Set<string>();
     const motoPlates = new Set<string>();
 
     parkingSlots.forEach((slot: any) => {
-      const plate = String(slot.assigned_license_plate || slot.licensePlate || '').trim().toUpperCase().replace(/[-.\s]/g, '');
+      const plate = String(slot.assigned_license_plate || slot.licensePlate || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[-.\s]/g, '');
       const apt = slot.apartment_code || slot.apartmentCode;
       if (!apt || !plate) return;
       const vType = String(slot.vehicle_type || slot.vehicleType || 'CAR').toUpperCase();
@@ -322,20 +447,20 @@ export default function AdminDashboard() {
       }
     });
 
-    return {
-      registeredCars: carPlates.size,
-      registeredMotos: motoPlates.size,
-    };
+    return { registeredCars: carPlates.size, registeredMotos: motoPlates.size };
   }, [parkingSlots, apartments]);
 
-  const activeVisitorCount = useMemo(() => {
-    return visitorPasses.filter((p) => p.status === 'ACTIVE' || p.status === 'CHECKED_IN').length;
-  }, [visitorPasses]);
-
-  const paidActiveCount = useMemo(() => activeBills.filter((b) => b.status === 'Paid').length, [activeBills]);
-
+  // Live Operational Event Feed
   const liveEventLogs = useMemo(() => {
-    const events: Array<{ time: string; type: string; text: string; badge: string; badgeColor: string; ts: number }> = [];
+    const events: Array<{
+      time: string;
+      type: string;
+      text: string;
+      badge: string;
+      badgeColor: string;
+      ts: number;
+      targetModule?: string;
+    }> = [];
 
     auditLogs.slice(0, 3).forEach((log: any) => {
       const d = log.scannedAt ? new Date(log.scannedAt) : new Date();
@@ -349,6 +474,7 @@ export default function AdminDashboard() {
           log.result === 'VALID'
             ? 'text-cyan-400 border-cyan-800/80 bg-cyan-950/40'
             : 'text-amber-400 border-amber-800/80 bg-amber-950/40',
+        targetModule: 'admin-visitors',
       });
     });
 
@@ -362,14 +488,21 @@ export default function AdminDashboard() {
         text: `${apt ? `${isEn ? 'Unit' : 'Căn'} ${apt}: ` : ''}${tk.content || ''}`,
         badge:
           tk.status === 'Resolved'
-            ? isEn ? 'RESOLVED' : 'HOÀN TẤT'
+            ? isEn
+              ? 'RESOLVED'
+              : 'HOÀN TẤT'
             : tk.status === 'Open'
-            ? isEn ? 'NEW' : 'MỚI'
-            : isEn ? 'ACTIVE' : 'ĐANG XỬ LÝ',
+            ? isEn
+              ? 'WAITING'
+              : 'CHỜ XỬ LÝ'
+            : isEn
+            ? 'IN PROGRESS'
+            : 'ĐANG XỬ LÝ',
         badgeColor:
           tk.status === 'Resolved'
             ? 'text-emerald-400 border-emerald-800/80 bg-emerald-950/40'
             : 'text-amber-400 border-amber-800/80 bg-amber-950/40',
+        targetModule: 'admin-kanban',
       });
     });
 
@@ -382,205 +515,428 @@ export default function AdminDashboard() {
         events.push({
           ts: d.getTime() || 0,
           time: d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-          type: b.payment_method || 'Billing',
+          type: b.payment_method || 'Thu Phí',
           text: `${isEn ? 'Settled invoice Unit' : 'Đã thu phí dịch vụ Căn'} ${apt} (${Number(b.total_amount || 0).toLocaleString('vi-VN')} đ)`,
-          badge: isEn ? 'SETTLED' : 'ĐÃ THU',
+          badge: isEn ? 'PAID' : 'ĐÃ THU',
           badgeColor: 'text-emerald-400 border-emerald-800/80 bg-emerald-950/40',
+          targetModule: 'admin-billing',
         });
       });
 
     events.sort((a, b) => b.ts - a.ts);
-    if (events.length >= 3) return events.slice(0, 3);
+    if (events.length >= 4) return events.slice(0, 4);
 
     const fallbacks = [
       {
         ts: 0,
         time: '--:--',
-        type: 'BMS Core',
-        text: t('Hệ thống điện, trạm bơm áp lực và thang máy 4 tòa BS-07..BS-10 vận hành ổn định', 'Power, water pumps and elevators across BS-07..BS-10 operating normally'),
-        badge: t('ỔN ĐỊNH', 'OPTIMAL'),
+        type: 'Hạ Tầng BMS',
+        text: t(
+          'Hệ thống điện, trạm bơm áp lực và thang máy 4 tòa BS-07..BS-10 vận hành ổn định',
+          'Power, water pumps and elevators across BS-07..BS-10 operating normally'
+        ),
+        badge: t('ỔN ĐỊNH', 'NORMAL'),
         badgeColor: 'text-emerald-400 border-emerald-800/80 bg-emerald-950/40',
+        targetModule: 'admin-devices',
       },
       {
         ts: 0,
         time: '--:--',
-        type: 'PCCC IoT',
-        text: t('Cảm biến khói & đầu phun Sprinkler hầm B1/B2 trực tuyến 100%', 'Smoke & sprinkler sensors in B1/B2 online 100%'),
+        type: 'An Toàn PCCC',
+        text: t(
+          'Cảm biến khói & đầu phun chữa cháy hầm B1/B2 trực tuyến 100%',
+          'Smoke & sprinkler sensors in B1/B2 online 100%'
+        ),
         badge: t('AN TOÀN', 'SAFE'),
         badgeColor: 'text-cyan-400 border-cyan-800/80 bg-cyan-950/40',
+        targetModule: 'admin-devices',
       },
       {
         ts: 0,
         time: '--:--',
-        type: 'Access L1',
-        text: t('Cổng kiểm soát FaceID & QR sảnh đón cư dân sẵn sàng', 'Lobby FaceID & QR access gates active'),
+        type: 'Sảnh Lễ Tân',
+        text: t(
+          'Cổng kiểm soát FaceID & quét QR khách thăm tại sảnh Tầng 1 sẵn sàng',
+          'Lobby FaceID & visitor QR gates active at Floor 1'
+        ),
         badge: t('TRỰC TUYẾN', 'ONLINE'),
-        badgeColor: 'text-blue-400 border-blue-800/80 bg-blue-950/40',
+        badgeColor: 'text-emerald-400 border-emerald-800/80 bg-emerald-950/40',
+        targetModule: 'admin-visitors',
       },
     ];
-    return [...events, ...fallbacks].slice(0, 3);
+    return [...events, ...fallbacks].slice(0, 4);
   }, [auditLogs, ticketsList, activeBills, isEn, t]);
 
-  const currentFloorData = FLOOR_THREAT_DATABASE[selectedFloor] || FLOOR_THREAT_DATABASE['B1'];
-  const activeThreat = currentFloorData.threats.find(t => t.id === selectedThreatId) || currentFloorData.threats[0];
+  const currentFloor = FLOOR_BLUEPRINTS[selectedFloor] || FLOOR_BLUEPRINTS.B1;
+  const activeZone = currentFloor.zones.find((z) => z.id === selectedZoneId) || currentFloor.zones[0];
 
-  const handleDispatchSecurity = () => {
-    setDispatchStatus(isEn ? `Security team dispatched to ${currentFloorData.floorName}.` : `Đã điều động bảo vệ tới ${currentFloorData.floorName}.`);
-    setTimeout(() => setDispatchStatus(null), 3500);
+  const goTo = (moduleId: string) => {
+    if (onNavigate) {
+      onNavigate(moduleId);
+      return;
+    }
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', moduleId);
+      window.location.href = url.pathname + url.search;
+    }
+  };
+
+  const handleDispatchStaff = () => {
+    setDispatchStatus(
+      isEn
+        ? `Sent inspection request to on-duty team at: ${activeZone.nameEn}`
+        : `Đã gửi lệnh kiểm tra hiện trường tới tổ trực tại: ${activeZone.nameVi}`
+    );
+    setTimeout(() => setDispatchStatus(null), 4000);
   };
 
   return (
     <div className="space-y-5 animate-fadeIn select-none text-white">
-      
-      {/* 1. HEADER CHỈ HUY TRUNG TÂM VẬN HÀNH */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-gradient-to-r from-[#0C121B] via-[#121A26] to-[#0C121B] border border-[#222B35] shadow-lg">
+      {/* 1. HEADER TỔNG QUAN BAN QUẢN LÝ */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-[#0E131B] border border-[#222B35] shadow-lg">
         <div>
           <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-[#C5A880] font-mono font-bold">
-            <Radio className="w-3.5 h-3.5 text-red-500 animate-pulse" />
-            <span>{t('TRUNG TÂM VẬN HÀNH BMS', 'BMS OPERATIONS COMMAND')}</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span>{t('BAN QUẢN LÝ CHUNG CƯ THE TROPICAL • BS-07..BS-10', 'THE TROPICAL MANAGEMENT • BS-07..BS-10')}</span>
           </div>
-          <h1 className="font-serif text-xl sm:text-2xl font-bold text-white mt-0.5 tracking-wide flex items-center gap-2.5">
-            <span>{t('Giám Sát Vận Hành', 'Operations Monitoring')}</span>
-            <span className="text-[10px] px-2 py-0.5 bg-emerald-950/80 text-emerald-300 border border-emerald-500/80 font-mono font-normal">
-              {t('TRỰC TUYẾN', 'ONLINE')}
-            </span>
+          <h1 className="font-serif text-xl sm:text-2xl font-bold text-white mt-0.5">
+            {t('Tổng Quan Vận Hành & Công Việc Trong Ngày', 'Daily Operations & Management Overview')}
           </h1>
         </div>
 
-        <div className="flex items-center gap-2 font-mono text-xs">
-          <div className="px-3 py-1.5 bg-[#16202D] border border-[#2B394E] text-gray-300 flex items-center gap-2">
+        <div className="flex items-center gap-2 font-mono text-xs flex-wrap">
+          <div className="px-3 py-2 bg-[#141B24] border border-[#222B35] text-gray-300 flex items-center gap-2">
             <Clock className="w-3.5 h-3.5 text-[#C5A880]" />
-            <span>{currentTimeStr || t('Đang cập nhật...', 'Updating...')}</span>
+            <span>{currentTimeStr || '--:--:--'}</span>
           </div>
-          <button 
+          <button
             type="button"
             onClick={() => setIsEmergencyActive(!isEmergencyActive)}
-            className={`px-3 py-1.5 font-bold flex items-center gap-1.5 border transition-all ${
-              isEmergencyActive 
-                ? 'bg-red-600 text-white border-red-400 animate-pulse shadow-[0_0_12px_rgba(239,68,68,0.5)]' 
-                : 'bg-[#1C161D] text-red-400 border-red-900/60 hover:border-red-600'
+            className={`px-3 py-2 font-bold flex items-center gap-1.5 border transition-colors cursor-pointer ${
+              isEmergencyActive
+                ? 'bg-rose-600 text-white border-rose-400 animate-pulse'
+                : 'bg-[#141B24] text-rose-300 border-rose-900/70 hover:border-rose-500'
             }`}
+            title={t('Bật/tắt chế độ kiểm tra còi báo cháy diễn tập nội bộ', 'Toggle internal fire drill alarm check')}
           >
             <Flame className="w-3.5 h-3.5" />
-            <span>{isEmergencyActive ? t('BÁO ĐỘNG BẬT', 'ALARM ACTIVE') : t('DIỄN TẬP PCCC', 'FIRE DRILL')}</span>
+            <span>{isEmergencyActive ? t('ĐANG BẬT DIỄN TẬP PCCC', 'DRILL ACTIVE') : t('Diễn Tập PCCC', 'Fire Drill')}</span>
           </button>
         </div>
       </div>
 
-      {/* 2. 4 THẺ KPI CHỈ SỐ CỐT LÕI */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {/* KPI 1: Doanh thu thực thu */}
-        <div className="p-3.5 bg-[#121820] border border-[#222B35] space-y-1.5 hover:border-[#C5A880]/60 transition-all shadow">
-          <div className="flex items-center justify-between text-xs text-gray-400">
-            <span className="font-semibold">{t('Doanh Thu Đã Thu', 'Collected Revenue')}</span>
-            <Receipt className="w-4 h-4 text-[#C5A880]" />
+      {isEmergencyActive && (
+        <div className="p-3.5 bg-rose-950/80 border border-rose-500 text-rose-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+            <span>
+              <strong>{t('Chế độ diễn tập PCCC đang bật:', 'Fire Drill Mode Active:')}</strong>{' '}
+              {t(
+                'Thang máy mô phỏng hạ về Tầng 1, quạt tăng áp buồng thang kích hoạt. Nhấn tắt sau khi hoàn tất kiểm tra.',
+                'Elevators set to Floor 1 recall simulation, stairwell pressurization active. Dismiss when check completes.'
+              )}
+            </span>
           </div>
-          <div className="font-serif text-2xl text-white font-bold tracking-wide">
-            {totalPaidRevenue.toLocaleString(isEn ? 'en-US' : 'vi-VN')} <span className="text-xs font-sans text-gray-400 font-normal">{isEn ? 'VND' : 'đ'}</span>
+          <button
+            type="button"
+            onClick={() => setIsEmergencyActive(false)}
+            className="px-3 py-1 bg-rose-700 hover:bg-rose-600 text-white font-bold text-[11px] shrink-0 cursor-pointer"
+          >
+            {t('Kết Thúc Diễn Tập', 'End Drill')}
+          </button>
+        </div>
+      )}
+
+      {/* 2. VIỆC CẦN XỬ LÝ NGAY (1-CLICK ACTION QUEUE CHO BQL) */}
+      <div className="bg-[#0E131B] border border-[#222B35] p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="text-xs font-bold uppercase tracking-wider text-[#C5A880] flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-[#C5A880]" />
+            <span>{t('Công Việc Cần Ban Quản Lý Xử Lý', 'Pending Management Actions')}</span>
           </div>
-          <div className="text-[11px] text-emerald-400 flex items-center justify-between font-mono pt-1 border-t border-[#1C2533]">
-            <span>{t('Đã thu', 'Collected')} {paidActiveCount}/{activeBills.length} {t('hóa đơn', 'bills')}</span>
-            <span className="text-gray-400">{t('Đạt', 'Rate')} {collectionRate}%</span>
-          </div>
+          <span className="text-[11px] text-gray-400">
+            {t('Bấm vào từng mục để mở thẳng màn hình nghiệp vụ', 'Click any item to jump directly to its workspace')}
+          </span>
         </div>
 
-        {/* KPI 2: Tỷ lệ lấp đầy */}
-        <div className="p-3.5 bg-[#121820] border border-[#222B35] space-y-1.5 hover:border-[#C5A880]/60 transition-all shadow">
-          <div className="flex items-center justify-between text-xs text-gray-400">
-            <span className="font-semibold">{t('Tỷ Lệ Lấp Đầy', 'Occupancy Rate')}</span>
-            <Building className="w-4 h-4 text-emerald-400" />
-          </div>
-          <div className="font-serif text-2xl text-white font-bold tracking-wide flex items-baseline gap-2">
-            <span>{occupiedPct}%</span>
-            <span className="text-xs font-sans text-gray-400 font-normal">/ {totalUnits} {t('Căn', 'Units')}</span>
-          </div>
-          <div className="w-full bg-[#1C2533] h-1.5 flex overflow-hidden">
-            <div className="bg-emerald-500 h-full transition-all duration-500" style={{ width: `${occupiedPct}%` }} title={`${t('Đã ở', 'Occupied')}: ${occupiedUnits}`} />
-            <div className="bg-amber-400 h-full transition-all duration-500" style={{ width: `${maintPct}%` }} title={`${t('Nghiệm thu', 'Handover')}: ${maintenanceUnits}`} />
-            <div className="bg-gray-600 h-full transition-all duration-500" style={{ width: `${vacantPct}%` }} title={`${t('Trống', 'Vacant')}: ${vacantUnits}`} />
-          </div>
-          <div className="text-[10.5px] text-gray-400 flex items-center justify-between font-mono pt-0.5 border-t border-[#1C2533]">
-            <span className="text-emerald-400">● {occupiedUnits} {t('Ở', 'Occ')}</span>
-            <span className="text-amber-400">● {maintenanceUnits} {t('Bàn Giao', 'Handover')}</span>
-            <span className="text-gray-400">● {vacantUnits} {t('Trống', 'Vacant')}</span>
-          </div>
-        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {/* Task 1: e-KYC & FaceID */}
+          <button
+            type="button"
+            onClick={() => goTo('admin-ekyc')}
+            className={`p-3.5 text-left border transition-all flex flex-col justify-between gap-2 cursor-pointer group ${
+              pendingEkycCount > 0
+                ? 'bg-[#141B24] border-amber-500/60 hover:border-amber-400'
+                : 'bg-[#121820] border-[#222B35] hover:border-[#C5A880]/60'
+            }`}
+          >
+            <div className="flex items-center justify-between w-full">
+              <span className="text-xs font-semibold text-gray-200 flex items-center gap-1.5">
+                <UserCheck className="w-4 h-4 text-[#C5A880]" />
+                {t('Duyệt Hồ Sơ FaceID', 'FaceID & e-KYC')}
+              </span>
+              <span
+                className={`px-2 py-0.5 text-[11px] font-mono font-bold border ${
+                  pendingEkycCount > 0
+                    ? 'bg-amber-950 text-amber-300 border-amber-500/60'
+                    : 'bg-emerald-950/60 text-emerald-400 border-emerald-700/50'
+                }`}
+              >
+                {pendingEkycCount > 0 ? `${pendingEkycCount} ${t('chờ duyệt', 'pending')}` : t('Đã xử lý hết', 'All clear')}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-gray-400 pt-1 border-t border-[#1E2633]">
+              <span>{t('Đối chiếu CCCD & cấp quyền cửa', 'Verify ID & elevator access')}</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#C5A880] group-hover:translate-x-0.5 transition-transform shrink-0" />
+            </div>
+          </button>
 
-        {/* KPI 3: Khách thăm */}
-        <div className="p-3.5 bg-[#121820] border border-[#222B35] space-y-1.5 hover:border-[#C5A880]/60 transition-all shadow">
-          <div className="flex items-center justify-between text-xs text-gray-400">
-            <span className="font-semibold">{t('Khách Thăm Chung Cư', 'Building Visitors')}</span>
-            <ShieldCheck className="w-4 h-4 text-cyan-400" />
-          </div>
-          <div className="font-serif text-2xl text-white font-bold tracking-wide flex items-baseline gap-2">
-            <span>{activeVisitorCount} {t('Đang hiệu lực', 'Active')}</span>
-            <span className="text-xs font-sans text-gray-400 font-normal">• {auditLogs.length} {t('Lượt Quét', 'Scans')}</span>
-          </div>
-          <div className="text-[11px] text-cyan-400 flex items-center justify-between font-mono pt-1 border-t border-[#1C2533]">
-            <span>{t('Tổng cấp:', 'Total issued:')} {visitorPasses.length}</span>
-            <span className="text-gray-400">{t('Cổng L1 & B1', 'Gate L1 & B1')}</span>
-          </div>
-        </div>
+          {/* Task 2: Yêu cầu sửa chữa & phản ánh */}
+          <button
+            type="button"
+            onClick={() => goTo('admin-kanban')}
+            className={`p-3.5 text-left border transition-all flex flex-col justify-between gap-2 cursor-pointer group ${
+              openTicketsCount > 0
+                ? 'bg-[#141B24] border-rose-500/60 hover:border-rose-400'
+                : 'bg-[#121820] border-[#222B35] hover:border-[#C5A880]/60'
+            }`}
+          >
+            <div className="flex items-center justify-between w-full">
+              <span className="text-xs font-semibold text-gray-200 flex items-center gap-1.5">
+                <Wrench className="w-4 h-4 text-[#C5A880]" />
+                {t('Yêu Cầu Cư Dân', 'Service Tickets')}
+              </span>
+              <span
+                className={`px-2 py-0.5 text-[11px] font-mono font-bold border ${
+                  openTicketsCount > 0
+                    ? 'bg-rose-950 text-rose-300 border-rose-500/60'
+                    : 'bg-emerald-950/60 text-emerald-400 border-emerald-700/50'
+                }`}
+              >
+                {openTicketsCount > 0 ? `${openTicketsCount} ${t('phiếu mới', 'open')}` : `${inProgressTicketsCount} ${t('đang sửa', 'active')}`}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-gray-400 pt-1 border-t border-[#1E2633]">
+              <span>
+                {inProgressTicketsCount > 0
+                  ? `${inProgressTicketsCount} ${t('ca đang xử lý hiện trường', 'on-site jobs active')}`
+                  : t('Phân công thợ & phản hồi cư dân', 'Assign technicians & reply')}
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#C5A880] group-hover:translate-x-0.5 transition-transform shrink-0" />
+            </div>
+          </button>
 
-        {/* KPI 4: Phương tiện */}
-        <div className="p-3.5 bg-[#121820] border border-[#222B35] space-y-1.5 hover:border-[#C5A880]/60 transition-all shadow">
-          <div className="flex items-center justify-between text-xs text-gray-400">
-            <span className="font-semibold">{t('Phương Tiện Cư Dân', 'Resident Vehicles')}</span>
-            <Car className="w-4 h-4 text-[#C5A880]" />
-          </div>
-          <div className="font-serif text-2xl text-white font-bold tracking-wide">
-            {registeredCars + registeredMotos} <span className="text-xs font-sans text-gray-400 font-normal">{t('Xe Đăng Ký', 'Vehicles')}</span>
-          </div>
-          <div className="text-[11px] text-emerald-400 flex items-center justify-between font-mono pt-1 border-t border-[#1C2533]">
-            <span>● {registeredCars} {t('Ô tô', 'Cars')}</span>
-            <span>● {registeredMotos} {t('Xe máy', 'Bikes')}</span>
-          </div>
+          {/* Task 3: Đối soát thu phí */}
+          <button
+            type="button"
+            onClick={() => goTo('admin-billing')}
+            className={`p-3.5 text-left border transition-all flex flex-col justify-between gap-2 cursor-pointer group ${
+              pendingVerifyBillsCount > 0
+                ? 'bg-[#141B24] border-[#C5A880] hover:border-white'
+                : 'bg-[#121820] border-[#222B35] hover:border-[#C5A880]/60'
+            }`}
+          >
+            <div className="flex items-center justify-between w-full">
+              <span className="text-xs font-semibold text-gray-200 flex items-center gap-1.5">
+                <Receipt className="w-4 h-4 text-[#C5A880]" />
+                {t('Gạch Nợ Hóa Đơn', 'Billing Review')}
+              </span>
+              <span
+                className={`px-2 py-0.5 text-[11px] font-mono font-bold border ${
+                  pendingVerifyBillsCount > 0
+                    ? 'bg-[#C5A880]/20 text-[#C5A880] border-[#C5A880]'
+                    : 'bg-[#161D27] text-gray-300 border-[#2A3544]'
+                }`}
+              >
+                {pendingVerifyBillsCount > 0
+                  ? `${pendingVerifyBillsCount} ${t('chờ duyệt CK', 'to verify')}`
+                  : `${unpaidActiveCount} ${t('chưa thu', 'unpaid')}`}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-gray-400 pt-1 border-t border-[#1E2633]">
+              <span>{t('Sổ cái thu phí, VNPAY & nhắc nợ', 'Fee ledger, VNPAY & reminders')}</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#C5A880] group-hover:translate-x-0.5 transition-transform shrink-0" />
+            </div>
+          </button>
+
+          {/* Task 4: Bảo trì thiết bị tòa nhà */}
+          <button
+            type="button"
+            onClick={() => goTo('admin-devices')}
+            className={`p-3.5 text-left border transition-all flex flex-col justify-between gap-2 cursor-pointer group ${
+              warningDevicesCount > 0
+                ? 'bg-[#141B24] border-amber-500/60 hover:border-amber-400'
+                : 'bg-[#121820] border-[#222B35] hover:border-[#C5A880]/60'
+            }`}
+          >
+            <div className="flex items-center justify-between w-full">
+              <span className="text-xs font-semibold text-gray-200 flex items-center gap-1.5">
+                <Cpu className="w-4 h-4 text-[#C5A880]" />
+                {t('Thiết Bị Tòa Nhà', 'Building Equipment')}
+              </span>
+              <span
+                className={`px-2 py-0.5 text-[11px] font-mono font-bold border ${
+                  warningDevicesCount > 0
+                    ? 'bg-amber-950 text-amber-300 border-amber-500/60'
+                    : 'bg-emerald-950/60 text-emerald-400 border-emerald-700/50'
+                }`}
+              >
+                {warningDevicesCount > 0
+                  ? `${warningDevicesCount} ${t('cần bảo trì', 'attention')}`
+                  : t('Ổn định 100%', 'All healthy')}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-gray-400 pt-1 border-t border-[#1E2633]">
+              <span>{t('Thang máy, máy bơm, điện & PCCC', 'Lifts, pumps, power & fire')}</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#C5A880] group-hover:translate-x-0.5 transition-transform shrink-0" />
+            </div>
+          </button>
         </div>
       </div>
 
-      {/* 3. KHU VỰC CHÍNH: BẢN ĐỒ & CAMERA AI */}
+      {/* 3. 4 THẺ SỐ LIỆU VẬN HÀNH CHÍNH (CLICK ĐỂ MỞ CHI TIẾT) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {/* KPI 1: Doanh thu đã thu */}
+        <button
+          type="button"
+          onClick={() => goTo('admin-billing')}
+          className="p-4 bg-[#121820] border border-[#222B35] hover:border-[#C5A880]/70 transition-all text-left space-y-2 cursor-pointer group"
+        >
+          <div className="flex items-center justify-between text-xs text-gray-400">
+            <span className="font-semibold">{t('Phí Dịch Vụ Đã Thu', 'Collected Service Fees')}</span>
+            <Receipt className="w-4 h-4 text-[#C5A880]" />
+          </div>
+          <div className="font-serif text-2xl text-white font-bold">
+            {totalPaidRevenue.toLocaleString(isEn ? 'en-US' : 'vi-VN')}{' '}
+            <span className="text-xs font-sans text-gray-400 font-normal">{isEn ? 'VND' : 'đ'}</span>
+          </div>
+          <div className="text-[11px] text-emerald-400 flex items-center justify-between font-mono pt-1.5 border-t border-[#1C2533]">
+            <span>
+              {paidActiveCount}/{activeBills.length} {t('hóa đơn đã đóng', 'bills paid')}
+            </span>
+            <span className="text-gray-300">{collectionRate}%</span>
+          </div>
+        </button>
+
+        {/* KPI 2: Căn hộ & Cư dân */}
+        <button
+          type="button"
+          onClick={() => goTo('admin-apartments')}
+          className="p-4 bg-[#121820] border border-[#222B35] hover:border-[#C5A880]/70 transition-all text-left space-y-2 cursor-pointer group"
+        >
+          <div className="flex items-center justify-between text-xs text-gray-400">
+            <span className="font-semibold">{t('Hiện Trạng Căn Hộ', 'Apartment Occupancy')}</span>
+            <Building className="w-4 h-4 text-emerald-400" />
+          </div>
+          <div className="font-serif text-2xl text-white font-bold flex items-baseline gap-2">
+            <span>{occupiedPct}%</span>
+            <span className="text-xs font-sans text-gray-400 font-normal">
+              ({occupiedUnits}/{totalUnits} {t('căn có cư dân', 'occupied')})
+            </span>
+          </div>
+          <div className="w-full bg-[#1C2533] h-1.5 flex overflow-hidden">
+            <div className="bg-emerald-500 h-full" style={{ width: `${occupiedPct}%` }} />
+            <div className="bg-amber-400 h-full" style={{ width: `${maintPct}%` }} />
+            <div className="bg-gray-600 h-full" style={{ width: `${vacantPct}%` }} />
+          </div>
+          <div className="text-[10.5px] text-gray-400 flex items-center justify-between font-mono pt-0.5">
+            <span className="text-emerald-400">● {occupiedUnits} {t('Đang ở', 'Occupied')}</span>
+            <span className="text-amber-400">● {maintenanceUnits} {t('Bàn giao', 'Handover')}</span>
+            <span>● {vacantUnits} {t('Trống', 'Vacant')}</span>
+          </div>
+        </button>
+
+        {/* KPI 3: Khách mời tại sảnh */}
+        <button
+          type="button"
+          onClick={() => goTo('admin-visitors')}
+          className="p-4 bg-[#121820] border border-[#222B35] hover:border-[#C5A880]/70 transition-all text-left space-y-2 cursor-pointer group"
+        >
+          <div className="flex items-center justify-between text-xs text-gray-400">
+            <span className="font-semibold">{t('Khách Mời Ra Vào', 'Lobby Visitor Control')}</span>
+            <QrCode className="w-4 h-4 text-cyan-400" />
+          </div>
+          <div className="font-serif text-2xl text-white font-bold flex items-baseline gap-2">
+            <span>
+              {inBuildingVisitors} {t('đang ở trong', 'inside')}
+            </span>
+            <span className="text-xs font-sans text-amber-300 font-normal">
+              • {expectedVisitors} {t('chờ đến', 'expected')}
+            </span>
+          </div>
+          <div className="text-[11px] text-cyan-400 flex items-center justify-between font-mono pt-1.5 border-t border-[#1C2533]">
+            <span>
+              {t('Tổng thẻ đã cấp:', 'Total passes:')} {visitorPasses.length}
+            </span>
+            <span className="text-gray-400">
+              {auditLogs.length} {t('lượt quét', 'scans')}
+            </span>
+          </div>
+        </button>
+
+        {/* KPI 4: Bãi đỗ xe */}
+        <button
+          type="button"
+          onClick={() => goTo('admin-parking')}
+          className="p-4 bg-[#121820] border border-[#222B35] hover:border-[#C5A880]/70 transition-all text-left space-y-2 cursor-pointer group"
+        >
+          <div className="flex items-center justify-between text-xs text-gray-400">
+            <span className="font-semibold">{t('Bãi Đỗ Xe Hầm B1 & B2', 'Basement B1 & B2 Parking')}</span>
+            <Car className="w-4 h-4 text-[#C5A880]" />
+          </div>
+          <div className="font-serif text-2xl text-white font-bold">
+            {registeredCars + registeredMotos}{' '}
+            <span className="text-xs font-sans text-gray-400 font-normal">{t('xe đã cấp thẻ', 'registered vehicles')}</span>
+          </div>
+          <div className="text-[11px] text-emerald-400 flex items-center justify-between font-mono pt-1.5 border-t border-[#1C2533]">
+            <span>
+              ● {registeredCars}/150 {t('Ô tô (B2)', 'Cars (B2)')}
+            </span>
+            <span className="text-cyan-300">
+              ● {registeredMotos}/850 {t('Xe máy (B1)', 'Bikes (B1)')}
+            </span>
+          </div>
+        </button>
+      </div>
+
+      {/* 4. GIÁM SÁT KHU VỰC TÒA NHÀ TRỰC QUAN THEO TẦNG */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        
-        {/* CỘT TRÁI (7 COLS): SƠ ĐỒ MẶT BẰNG TẦNG */}
-        <div className="lg:col-span-7 bg-[#0E141E] border border-[#222B35] p-4 space-y-3 shadow-xl">
-          
-          {/* Thanh chuyển tầng nhanh */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-[#222B35] pb-2.5">
-            <div className="flex items-center gap-2 text-xs font-mono font-bold text-white">
-              <Radio className="w-3.5 h-3.5 text-red-500 animate-pulse" />
-              <span>{t('SƠ ĐỒ PHÂN TẦNG BMS', 'BMS FLOOR MAP')}</span>
+        {/* Cột Trái (7/12): Chọn tầng & Bản đồ phân khu trực quan */}
+        <div className="lg:col-span-7 bg-[#0E131B] border border-[#222B35] p-4 space-y-3.5 shadow-xl">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-[#222B35] pb-3">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-2">
+                <Radio className="w-3.5 h-3.5 text-emerald-400" />
+                <span>{t('Kiểm Tra Nhanh Từng Tầng & Khu Kỹ Thuật', 'Floor-by-Floor Zone Inspection')}</span>
+              </div>
+              <p className="text-[11px] text-gray-400 mt-0.5">
+                {t('Chọn tầng bên phải để xem tình trạng thực tế từng khu vực vận hành', 'Select a floor tab to view live status of each building zone')}
+              </p>
             </div>
 
-            {/* Switch tầng: B2, B1, L1, 20, 30, 34 */}
-            <div className="flex items-center gap-1 bg-[#16202D] border border-[#2B394E] p-1 text-xs font-mono overflow-x-auto no-scrollbar whitespace-nowrap">
-              {(['B2', 'B1', 'L1', '20', '30', '34'] as const).map((fl) => {
-                const fData = FLOOR_THREAT_DATABASE[fl];
-                const isCrit = fData.threatLevel === 'CRITICAL';
-                const isWarn = fData.threatLevel === 'WARNING';
+            <div className="flex items-center gap-1 bg-[#141B24] border border-[#253142] p-1 text-xs font-mono overflow-x-auto">
+              {(['B2', 'B1', 'L1', '20', '30', '34'] as FloorKey[]).map((fl) => {
+                const bp = FLOOR_BLUEPRINTS[fl];
+                const hasWarn = bp.zones.some((z) => z.status === 'WARNING');
                 const isSel = selectedFloor === fl;
-
                 return (
                   <button
                     key={fl}
                     type="button"
                     onClick={() => {
                       setSelectedFloor(fl);
-                      if (fData.threats.length > 0) {
-                        setSelectedThreatId(fData.threats[0].id);
-                      }
+                      setSelectedZoneId(bp.zones[0].id);
                     }}
-                    className={`px-2 py-0.5 transition-all border relative ${
+                    className={`px-2.5 py-1 transition-all relative whitespace-nowrap cursor-pointer ${
                       isSel
-                        ? 'bg-[#C5A880] text-[#0D1117] font-bold border-[#C5A880] shadow'
-                        : 'bg-transparent text-gray-300 border-transparent hover:bg-[#1E2C3D] hover:text-white'
+                        ? 'bg-[#C5A880] text-[#0A0E14] font-bold'
+                        : 'text-gray-300 hover:text-white hover:bg-[#1C2533]'
                     }`}
                   >
-                    <span>{fl === 'L1' ? t('Tầng 1', 'Floor 1') : fl === 'B1' ? t('Hầm B1', 'Basement B1') : fl === 'B2' ? t('Hầm B2', 'Basement B2') : fl === '34' ? t('Tầng 34', 'Floor 34') : `${t('Tầng', 'Floor')} ${fl}`}</span>
-                    {isCrit && (
-                      <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full animate-ping"></span>
-                    )}
-                    {isWarn && !isCrit && (
-                      <span className="absolute -top-1 -right-1 w-1.5 h-1.5 bg-amber-400 rounded-full"></span>
+                    <span>{isEn ? bp.shortEn : bp.shortVi}</span>
+                    {hasWarn && (
+                      <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-400" />
                     )}
                   </button>
                 );
@@ -588,240 +944,198 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-          {/* Banner tầng đang chọn */}
-          <div className="flex items-center justify-between px-3 py-1.5 bg-[#141C28] border border-[#243244] text-xs font-mono">
-            <div className="flex items-center gap-2 truncate">
-              <Building className="w-3.5 h-3.5 text-[#C5A880] shrink-0" />
-              <span className="text-white font-bold truncate">
-                {selectedFloor === 'B2' ? (isEn ? 'Basement B2 • Pump Station & Fire Tank' : currentFloorData.floorName)
-                  : selectedFloor === 'B1' ? (isEn ? 'Basement B1 • Parking & Transformer' : currentFloorData.floorName)
-                  : selectedFloor === 'L1' ? (isEn ? 'Floor 1 • Grand Lobby & Reception' : currentFloorData.floorName)
-                  : selectedFloor === '20' ? (isEn ? 'Floor 20 • Fire Refuge Area' : currentFloorData.floorName)
-                  : selectedFloor === '30' ? (isEn ? 'Floor 30 • Residential Corridor' : currentFloorData.floorName)
-                  : (isEn ? 'Floor 34 • Elevator Motor & Rooftop' : currentFloorData.floorName)}
-              </span>
+          {/* Tên tầng đang xem */}
+          <div className="flex items-center justify-between px-3 py-2 bg-[#141B24] border border-[#222B35] text-xs">
+            <div className="flex items-center gap-2 font-semibold text-white truncate">
+              <MapPin className="w-3.5 h-3.5 text-[#C5A880] shrink-0" />
+              <span className="truncate">{isEn ? currentFloor.titleEn : currentFloor.titleVi}</span>
             </div>
-            <span className={`px-2 py-0.5 text-[9px] font-bold shrink-0 border ${
-              currentFloorData.threatLevel === 'CRITICAL'
-                ? 'bg-red-950 text-red-300 border-red-500'
-                : currentFloorData.threatLevel === 'WARNING'
-                ? 'bg-amber-950 text-amber-300 border-amber-500'
-                : 'bg-emerald-950 text-emerald-300 border-emerald-500'
-            }`}>
-              {currentFloorData.threatLevel === 'CRITICAL' ? t('NGUY HIỂM', 'CRITICAL') : currentFloorData.threatLevel === 'WARNING' ? t('CẢNH BÁO', 'WARNING') : t('BÌNH THƯỜNG', 'NORMAL')}
+            <span className="text-[11px] font-mono text-gray-400 shrink-0">
+              {currentFloor.activeSensors} {t('điểm đo online', 'sensors online')}
             </span>
           </div>
 
-          {/* SƠ ĐỒ BẢN ĐỒ MẶT BẰNG */}
-          <div className="relative h-[250px] bg-[#070A0F] border border-[#222B35] flex items-center justify-center overflow-hidden">
-            <div 
-              className="absolute inset-0 opacity-15 pointer-events-none"
-              style={{
-                backgroundImage: 'linear-gradient(to right, #1E293B 1px, transparent 1px), linear-gradient(to bottom, #1E293B 1px, transparent 1px)',
-                backgroundSize: '24px 24px'
-              }}
-            />
-
-            <div className="relative z-10 w-[96%] h-[92%] border border-gray-800/80 bg-[#0A0F17]/95 p-2 flex flex-col justify-between shadow-xl">
-              {/* Header sơ đồ sàn */}
-              <div className="flex justify-between items-center text-[9px] font-mono text-gray-400 border-b border-gray-800/60 pb-1">
-                <span className="text-[#C5A880] font-bold">{t('MẶT BẰNG SÀN', 'FLOOR BLUEPRINT')} • {selectedFloor}</span>
-                <span className="text-gray-400">{currentFloorData.activeNodes} {t('Cảm Biến Hoạt Động', 'Active Sensors')}</span>
+          {/* Sơ đồ khối phân khu thực tế của tầng */}
+          <div className="p-3.5 bg-[#0A0E14] border border-[#222B35] space-y-3">
+            {/* Thanh trục lõi tòa nhà (Thang máy & Thoát hiểm) */}
+            <div className="grid grid-cols-3 gap-2 text-[10px] font-mono text-center">
+              <div className="py-1.5 px-2 bg-[#121820] border border-dashed border-emerald-700/50 text-emerald-400">
+                {t('THANG THOÁT HIỂM A (AN TOÀN)', 'EXIT STAIR A (CLEAR)')}
               </div>
+              <div className="py-1.5 px-2 bg-[#141B24] border border-[#2A3748] text-[#C5A880] font-bold">
+                {t('LÕI THANG MÁY TRUNG TÂM', 'CENTRAL ELEVATOR CORE')}
+              </div>
+              <div className="py-1.5 px-2 bg-[#121820] border border-dashed border-emerald-700/50 text-emerald-400">
+                {t('THANG THOÁT HIỂM B (AN TOÀN)', 'EXIT STAIR B (CLEAR)')}
+              </div>
+            </div>
 
-              {/* Các phân khu kiến trúc */}
-              <div className="relative flex-1 my-1">
-                <div className="absolute top-1 left-2 px-1.5 py-0.5 border border-dashed border-emerald-700/50 bg-[#0E1722]/40 text-[8px] font-mono text-emerald-400/80 pointer-events-none">
-                  {t('THANG BỘ 01', 'STAIRWELL 01')}
-                </div>
-
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 py-1.5 border border-[#2B3B4F] bg-[#111924]/80 text-center shadow pointer-events-none">
-                  <div className="font-bold text-gray-200 text-[8.5px] tracking-wide flex items-center justify-center gap-1">
-                    <Sliders className="w-2.5 h-2.5 text-[#C5A880]" /> {t('LÕI THANG MÁY', 'ELEVATOR CORE')}
-                  </div>
-                </div>
-
-                <div className="absolute bottom-1 right-2 px-1.5 py-0.5 border border-dashed border-emerald-700/50 bg-[#0E1722]/40 text-[8px] font-mono text-emerald-400/80 pointer-events-none">
-                  {t('THANG BỘ 02', 'STAIRWELL 02')}
-                </div>
-
-                <div className="absolute top-1 right-2 px-1.5 py-0.5 border border-dashed border-gray-700/50 bg-[#0E1722]/40 text-[8px] font-mono text-gray-400/80 pointer-events-none">
-                  {t('HỌNG PCCC', 'FIRE HYDRANT')}
-                </div>
-
-                <div className="absolute bottom-1 left-2 px-1.5 py-0.5 border border-dashed border-gray-700/50 bg-[#0E1722]/40 text-[8px] font-mono text-gray-400/80 pointer-events-none">
-                  {t('TRỤC M&E', 'MEP SHAFT')}
-                </div>
-
-                {/* Các điểm radar cảnh báo */}
-                {currentFloorData.threats.map((threat, idx) => {
-                  const isSelected = activeThreat?.id === threat.id;
-                  const isHigh = threat.severity === 'HIGH';
-                  const isMed = threat.severity === 'MEDIUM';
-
-                  return (
-                    <button
-                      key={threat.id}
-                      type="button"
-                      onClick={() => setSelectedThreatId(threat.id)}
-                      style={{ left: `${threat.coords.x}%`, top: `${threat.coords.y}%` }}
-                      className="absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer z-20 group focus:outline-none flex items-center gap-1"
-                    >
-                      <span className="relative flex items-center justify-center">
-                        <span className={`w-3.5 h-3.5 rounded-full absolute ${
-                          isHigh 
-                            ? 'bg-red-500/25 animate-ping' 
-                            : isMed 
-                            ? 'bg-amber-500/25 animate-pulse' 
-                            : 'bg-emerald-500/20'
-                        }`} />
-                        <span className={`w-3 h-3 rounded-full flex items-center justify-center text-[7px] font-mono font-bold transition-all border ${
-                          isHigh 
-                            ? 'bg-red-600/60 border-red-400 text-white' 
-                            : isMed 
-                            ? 'bg-amber-600/60 border-amber-400 text-white' 
-                            : 'bg-emerald-600/60 border-emerald-400 text-white'
-                        } ${isSelected ? 'scale-125 ring-2 ring-[#C5A880] ring-offset-1 ring-offset-[#0A0E14] !bg-opacity-100' : 'opacity-80 group-hover:opacity-100'}`}>
-                          !
-                        </span>
+            {/* Danh sách các khu vực trọng điểm trên tầng (Click để xem chi tiết bên phải) */}
+            <div className={`grid grid-cols-1 ${currentFloor.zones.length > 1 ? 'sm:grid-cols-2' : ''} gap-3`}>
+              {currentFloor.zones.map((zone) => {
+                const isSelected = activeZone.id === zone.id;
+                const isWarn = zone.status === 'WARNING';
+                return (
+                  <button
+                    key={zone.id}
+                    type="button"
+                    onClick={() => setSelectedZoneId(zone.id)}
+                    className={`p-3.5 text-left border transition-all space-y-2 cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#141B24] border-[#C5A880] shadow-[0_0_15px_rgba(197,168,128,0.15)]'
+                        : 'bg-[#121820] border-[#222B35] hover:border-gray-500'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="font-bold text-xs text-white leading-snug">
+                        {isEn ? zone.nameEn : zone.nameVi}
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 text-[10px] font-mono font-bold shrink-0 border ${
+                          isWarn
+                            ? 'bg-amber-950 text-amber-300 border-amber-500/70'
+                            : 'bg-emerald-950/80 text-emerald-300 border-emerald-500/60'
+                        }`}
+                      >
+                        {isWarn ? t('CẦN CHÚ Ý', 'CHECK') : t('ỔN ĐỊNH', 'NORMAL')}
                       </span>
+                    </div>
 
-                      <span className={`text-[8px] font-mono px-1 py-0.2 border transition-all ${
-                        isSelected 
-                          ? 'bg-[#0E1520] border-[#C5A880] text-[#C5A880] font-bold' 
-                          : 'bg-[#0A0F17]/80 border-gray-800 text-gray-400 group-hover:text-white'
-                      }`}>
-                        T{idx + 1}
+                    <div className="text-[11px] text-gray-400">{isEn ? zone.areaEn : zone.areaVi}</div>
+
+                    <div className="pt-1.5 border-t border-[#1E2734] flex items-center justify-between text-[11px] font-mono">
+                      <span className={isWarn ? 'text-amber-300 font-semibold' : 'text-[#C5A880]'}>
+                        <Gauge className="w-3 h-3 inline mr-1" />
+                        {isEn ? zone.metricEn : zone.metricVi}
                       </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Status Footer Legend Bar */}
-              <div className="flex justify-between items-center text-[8px] text-gray-400 font-mono pt-1 border-t border-gray-800/60">
-                <span className="text-emerald-400">● {t('Hệ thống an toàn', 'Safe System')}</span>
-                <span className="text-amber-400">● {t('Điểm cảnh báo T1/T2', 'Warning Point T1/T2')}</span>
-                <span className="text-cyan-400">● {t('BMS kết nối trực tiếp', 'Direct BMS connection')}</span>
-              </div>
+                      {isSelected && (
+                        <span className="text-[10px] text-white underline">{t('Đang xem', 'Selected')}</span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
 
-        {/* CỘT PHẢI (5 COLS): CAMERA & THÔNG BÁO XỬ LÝ */}
-        <div className="lg:col-span-5 bg-[#0E141E] border border-[#222B35] p-4 space-y-3 flex flex-col justify-between shadow-xl">
-          <div className="space-y-2.5">
-            {/* Header Camera */}
-            <div className="flex items-center justify-between border-b border-[#222B35] pb-2">
-              <span className="text-xs uppercase tracking-wider text-[#C5A880] font-mono font-bold flex items-center gap-1.5">
-                <Eye className="w-3.5 h-3.5" /> {t('CAMERA AN NINH LIVE', 'LIVE SECURITY CAM')}
+        {/* Cột Phải (5/12): Chi tiết khu vực đang chọn & Nút điều phối thực tế */}
+        <div className="lg:col-span-5 bg-[#0E131B] border border-[#222B35] p-4 flex flex-col justify-between space-y-4 shadow-xl">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between border-b border-[#222B35] pb-2.5">
+              <span className="text-xs uppercase tracking-wider text-[#C5A880] font-bold flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[#C5A880]" />
+                {t('Chi Tiết Khu Vực Đang Kiểm Tra', 'Selected Zone Details')}
               </span>
-              <span className="px-1.5 py-0.5 bg-red-950/80 border border-red-500 text-red-300 text-[9px] font-mono font-bold">
-                AI: {(activeThreat.confidence * 100).toFixed(0)}%
+              <span
+                className={`px-2 py-0.5 text-[10px] font-mono font-bold border ${
+                  activeZone.status === 'WARNING'
+                    ? 'bg-amber-950 text-amber-300 border-amber-500'
+                    : 'bg-emerald-950 text-emerald-300 border-emerald-500'
+                }`}
+              >
+                {activeZone.id}
               </span>
             </div>
 
-            {/* Live Camera Frame */}
-            <div className="relative border border-red-500/40 h-36 overflow-hidden shadow-lg bg-[#0A0E14]">
-              <Image
-                src={activeThreat.snapshot}
-                alt={activeThreat.title}
-                width={400}
-                height={240}
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute top-1.5 left-1.5 bg-[#0A0E14]/80 px-1.5 py-0.5 text-[8.5px] font-mono text-red-400 border border-red-800">
-                CAM-{selectedFloor} • {activeThreat.id}
+            <div className="p-3.5 bg-[#141B24] border border-[#222B35] space-y-2.5 text-xs">
+              <div>
+                <div className="text-[11px] text-gray-400">{t('Khu vực:', 'Zone:')}</div>
+                <div className="text-sm font-bold text-white mt-0.5">
+                  {isEn ? activeZone.nameEn : activeZone.nameVi}
+                </div>
               </div>
-              <div className="absolute bottom-1.5 right-1.5 bg-[#0A0E14]/80 px-1.5 py-0.5 text-[8.5px] font-mono text-gray-300">
-                {activeThreat.time}
+
+              <div className="grid grid-cols-1 gap-2 pt-2 border-t border-[#222B35]">
+                <div>
+                  <span className="text-gray-400 block text-[11px]">{t('Thông số đo hiện tại:', 'Current Reading:')}</span>
+                  <strong className={activeZone.status === 'WARNING' ? 'text-amber-300 font-mono' : 'text-emerald-300 font-mono'}>
+                    {isEn ? activeZone.metricEn : activeZone.metricVi}
+                  </strong>
+                </div>
+
+                <div>
+                  <span className="text-gray-400 block text-[11px]">{t('Ghi nhận vận hành:', 'Operational Status:')}</span>
+                  <p className="text-gray-200 leading-relaxed mt-0.5">
+                    {isEn ? activeZone.detailEn : activeZone.detailVi}
+                  </p>
+                </div>
+
+                <div className="p-2.5 bg-[#0E131B] border border-[#222B35]">
+                  <span className="text-[#C5A880] font-semibold block text-[11px]">
+                    {t('Hướng dẫn ca trực:', 'Shift Guideline:')}
+                  </span>
+                  <span className="text-gray-300 text-[11px]">
+                    {isEn ? activeZone.actionHintEn : activeZone.actionHintVi}
+                  </span>
+                </div>
               </div>
             </div>
 
-            {/* Thông số chi tiết cảnh báo - Tinh gọn, rõ ràng */}
-            <div className="space-y-1.5 text-xs text-gray-300 bg-[#131A26] p-2.5 border border-[#222B35] font-mono">
-              <div className="flex justify-between items-start gap-2">
-                <span className="text-gray-400 shrink-0">{t('Sự việc:', 'Event:')}</span>
-                <strong className="text-red-400 font-semibold text-right truncate">{t(activeThreat.title)}</strong>
-              </div>
-              <div className="flex justify-between items-start gap-2">
-                <span className="text-gray-400 shrink-0">{t('Vị trí:', 'Location:')}</span>
-                <span className="text-white text-right truncate">{t(activeThreat.location)}</span>
-              </div>
-              <div className="flex justify-between items-start gap-2">
-                <span className="text-gray-400 shrink-0">{t('Xử lý:', 'Response:')}</span>
-                <span className="text-emerald-300 text-right truncate">{t(activeThreat.actionHint)}</span>
-              </div>
-            </div>
-
-            {/* Feedback Dispatch Toast */}
             {dispatchStatus && (
-              <div className="p-2 bg-blue-950/90 border border-blue-500 text-blue-300 text-xs font-mono animate-fadeIn shadow">
-                {dispatchStatus}
+              <div className="p-2.5 bg-emerald-950/90 border border-emerald-500 text-emerald-200 text-xs flex items-center gap-2 animate-fadeIn">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>{dispatchStatus}</span>
               </div>
             )}
           </div>
 
-          {/* Action Control Buttons */}
-          <div className="pt-2 border-t border-[#222B35] space-y-1.5 font-mono">
+          <div className="pt-3 border-t border-[#222B35] grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => setIsEmergencyActive(!isEmergencyActive)}
-              className={`w-full py-2 text-xs uppercase tracking-wider font-bold transition-all flex items-center justify-center gap-2 shadow ${
-                isEmergencyActive
-                  ? 'bg-red-600 text-white animate-pulse shadow-red-500/50'
-                  : 'bg-red-950/80 border border-red-500/80 text-red-300 hover:bg-red-900'
-              }`}
+              onClick={handleDispatchStaff}
+              className="py-2.5 px-3 bg-[#141B24] hover:bg-[#1C2533] text-gray-200 hover:text-white border border-[#2D3748] hover:border-[#C5A880] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Flame className="w-3.5 h-3.5" />
-              <span>{isEmergencyActive ? t('Tắt Báo Động', 'Dismiss Alarm') : t('Báo Động Khẩn Cấp', 'Emergency Alarm')}</span>
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span>{t('Cử Ca Trực Kiểm Tra', 'Send Shift Team')}</span>
             </button>
 
-            <button 
+            <button
               type="button"
-              onClick={handleDispatchSecurity}
-              className="w-full py-2 bg-[#1C2533] hover:bg-[#C5A880] text-gray-200 hover:text-[#0D1117] border border-gray-700 hover:border-[#C5A880] text-xs uppercase tracking-wider font-bold transition-colors flex items-center justify-center gap-2"
+              onClick={() => goTo(activeZone.relatedModule)}
+              className="py-2.5 px-3 bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0A0E14] text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>{t('Điều Động Bảo Vệ', 'Dispatch Security')}</span>
+              <span>{t('Mở Phân Hệ Quản Lý', 'Open Module')}</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </button>
           </div>
         </div>
-
       </div>
 
-      {/* 4. NHẬT KÝ SỰ KIỆN VẬN HÀNH THỜI GIAN THỰC */}
-      <div className="p-3 bg-[#0E141E] border border-[#222B35] space-y-2 shadow font-mono">
-        <div className="flex items-center justify-between text-xs text-gray-400 border-b border-[#1E293B] pb-1.5">
-          <div className="flex items-center gap-2 font-bold text-white text-xs">
-            <Activity className="w-3.5 h-3.5 text-[#C5A880]" />
-            <span>{t('NHẬT KÝ SỰ KIỆN VẬN HÀNH', 'OPERATIONS EVENT LOG')}</span>
+      {/* 5. NHẬT KÝ HOẠT ĐỘNG THỰC TẾ GẦN NHẤT */}
+      <div className="p-4 bg-[#0E131B] border border-[#222B35] space-y-2.5 shadow">
+        <div className="flex items-center justify-between text-xs border-b border-[#1E293B] pb-2">
+          <div className="flex items-center gap-2 font-bold text-white">
+            <Activity className="w-4 h-4 text-[#C5A880]" />
+            <span>{t('Hoạt Động Gần Nhất Toàn Tòa Nhà', 'Recent Building Activity Feed')}</span>
           </div>
-          <span className="text-[10px] text-emerald-400 flex items-center gap-1">
+          <span className="text-[11px] text-emerald-400 font-mono flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            {t('Trực tiếp', 'Live')}
+            {t('Cập nhật tự động', 'Live synced')}
           </span>
         </div>
 
-        <div className="space-y-1">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
           {liveEventLogs.map((item, idx) => (
-            <div 
+            <div
               key={idx}
-              className="px-2.5 py-1.5 bg-[#121822] border border-[#1A2536] flex items-center justify-between gap-2.5 text-xs"
+              onClick={() => item.targetModule && goTo(item.targetModule)}
+              className={`px-3 py-2 bg-[#141B24] border border-[#222B35] flex items-center justify-between gap-2.5 text-xs ${
+                item.targetModule ? 'cursor-pointer hover:border-[#C5A880]/60 transition-colors' : ''
+              }`}
             >
               <div className="flex items-center gap-2 min-w-0">
-                <span className="text-gray-500 text-[10px] shrink-0">{item.time}</span>
+                <span className="text-gray-400 font-mono text-[11px] shrink-0">{item.time}</span>
                 <span className="text-[#C5A880] shrink-0 font-semibold text-[11px]">[{item.type}]</span>
-                <span className="text-gray-300 truncate text-[11px]">{item.text}</span>
+                <span className="text-gray-200 truncate">{item.text}</span>
               </div>
-              <span className={`px-1.5 py-0.2 text-[8.5px] border shrink-0 font-bold ${item.badgeColor}`}>
+              <span className={`px-2 py-0.5 text-[9.5px] font-mono border shrink-0 font-bold ${item.badgeColor}`}>
                 {item.badge}
               </span>
             </div>
           ))}
         </div>
       </div>
-
     </div>
   );
 }

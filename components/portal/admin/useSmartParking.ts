@@ -356,13 +356,13 @@ export function useSmartParking() {
       setRegType(v.type);
 
       const wing = targetUnit.wing || (targetCode.includes('06') || targetCode.includes('08') || targetCode.includes('09') ? 'SOUTH' : 'NORTH');
-      const slot = computeOptimalSlot(v.type, regTargetZone, wing);
-      setRegCustomSlot(slot);
+      setRegCustomSlot((prev) => prev || computeOptimalSlot(v.type, regTargetZone, wing));
     } else {
-      // Resident exists but has no vehicles declared in profile
+      // Resident exists but has no vehicles declared in profile -> keep manually chosen slot or suggest optimal vacant bay
       setRegPlate('');
       setRegBrand('');
-      setRegCustomSlot('');
+      const wing = targetUnit.wing || (targetCode.includes('06') || targetCode.includes('08') || targetCode.includes('09') ? 'SOUTH' : 'NORTH');
+      setRegCustomSlot((prev) => prev || computeOptimalSlot(regType, regTargetZone, wing));
     }
   };
 
@@ -372,23 +372,21 @@ export function useSmartParking() {
     if (!activeApartmentUnit || !hasResident) {
       setRegPlate('');
       setRegBrand('');
-      setRegCustomSlot('');
       return;
     }
+
+    const wing = activeApartmentUnit.wing || (regAptCode.includes('06') || regAptCode.includes('08') || regAptCode.includes('09') ? 'SOUTH' : 'NORTH');
 
     if (detectedResidentVehicles.length > 0) {
       const target = detectedResidentVehicles[selectedVehicleIdx] || detectedResidentVehicles[0];
       setRegPlate(target.plate);
       setRegBrand(target.brand);
       setRegType(target.type);
-      const wing = activeApartmentUnit.wing || (regAptCode.includes('06') || regAptCode.includes('08') || regAptCode.includes('09') ? 'SOUTH' : 'NORTH');
-      setRegCustomSlot(computeOptimalSlot(target.type, regTargetZone, wing));
+      setRegCustomSlot((prev) => prev || computeOptimalSlot(target.type, regTargetZone, wing));
     } else {
-      setRegPlate('');
-      setRegBrand('');
-      setRegCustomSlot('');
+      setRegCustomSlot((prev) => prev || computeOptimalSlot(regType, regTargetZone, wing));
     }
-  }, [regAptCode, activeApartmentUnit, hasResident, detectedResidentVehicles, selectedVehicleIdx, regTargetZone, computeOptimalSlot]);
+  }, [regAptCode, activeApartmentUnit, hasResident, detectedResidentVehicles, selectedVehicleIdx, regType, regTargetZone, computeOptimalSlot]);
 
   // Handler: Register New Vehicle or Enqueue to Waitlist
   const handleRegisterVehicle = async (e: React.FormEvent) => {

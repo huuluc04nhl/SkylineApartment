@@ -178,24 +178,40 @@ export default function VisitorAuditAndModals({ ctx }: { ctx: any }) {
 
             {!createdQuickPass ? (
               <form onSubmit={handleCreateQuickPass} className="space-y-4 text-xs">
-                <div>
-                  <label className="text-gray-300 font-medium block mb-1">
-                    Căn Hộ Điểm Đến:
+                <div className="space-y-1.5">
+                  <label className="text-gray-300 font-medium block">
+                    {t('Căn Hộ Điểm Đến:', 'Destination Apartment:')}
                   </label>
                   <select
                     value={newPassApt}
                     onChange={(e) => setNewPassApt(e.target.value)}
-                    className="w-full bg-[#161B22] border border-[#2D3748] text-[#C5A880] font-bold p-2.5 outline-none"
+                    className="w-full bg-[#161B22] border border-[#2D3748] focus:border-[#C5A880] text-[#C5A880] font-bold p-2.5 outline-none font-mono"
                   >
-                    <option value="CH-06">{isEn ? 'Apt CH-06 - Tower BS-07 (Host: Tran Huu Luc - Floor 30)' : 'Căn CH-06 - Tòa BS-07 (Chủ hộ: Trần Hữu Lực - Tầng 30)'}</option>
-                    <option value="CH-01">{isEn ? 'Apt CH-01 - Tower BS-07 (Corner 2BR - Floor 30)' : 'Căn CH-01 - Tòa BS-07 (Căn hộ góc 2PN - Tầng 30)'}</option>
-                    <option value="CH-08">{isEn ? 'Apt CH-08 - Tower BS-07 (1BR+ Multi-use - Floor 30)' : 'Căn CH-08 - Tòa BS-07 (Căn hộ 1PN+ Đa Năng - Tầng 30)'}</option>
-                    {apartments.filter((u: any) => u.code !== 'CH-06' && u.code !== 'CH-01' && u.code !== 'CH-08').slice(0, 15).map((u: any) => (
-                      <option key={u.code} value={u.code}>
-                        Căn {u.code} (Tầng {u.floor})
-                      </option>
-                    ))}
+                    {apartments.length > 0 ? (
+                      apartments.map((u: any) => (
+                        <option key={u.code} value={u.code}>
+                          {t('Căn', 'Unit')} {u.code} — {u.towerName} ({t('Tầng', 'Floor')} {u.floor}){u.owner?.name ? ` • ${u.owner.name}` : ''}
+                        </option>
+                      ))
+                    ) : (
+                      <option value="CH-06">{t('Căn CH-06 — The Tropical BS-07 (Tầng 30)', 'Unit CH-06 — The Tropical BS-07 (Floor 30)')}</option>
+                    )}
                   </select>
+                  {(() => {
+                    const selectedUnit = apartments.find((u: any) => u.code === newPassApt);
+                    if (!selectedUnit) return null;
+                    return (
+                      <div className="text-[11px] text-gray-400 flex items-center justify-between px-2 py-1 bg-[#141B24] border border-[#222B35]">
+                        <span>
+                          {t('Chủ hộ:', 'Host:')}{' '}
+                          <strong className="text-white">{selectedUnit.owner?.name || t('Căn đã bàn giao', 'Occupied Unit')}</strong>
+                        </span>
+                        {selectedUnit.owner?.phone && (
+                          <span className="font-mono text-[#C5A880]">{selectedUnit.owner.phone}</span>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
