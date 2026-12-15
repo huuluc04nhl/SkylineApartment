@@ -383,6 +383,8 @@ export async function POST(req: Request) {
       resident_phone: isAdmin ? (resident_phone || '') : (createGuard.session.profile.phone || ''),
       content: textContent.trim(),
       ai_category: service || 'Khác',
+      ticket_type: body.ticket_type || undefined,
+      ticket_type_label: body.ticket_type_label || undefined,
       before_image: before_image || undefined,
     });
     await insertTicketEventDb({

@@ -57,7 +57,7 @@ import {
   TechnicianProfile,
   TechnicianPayrollSummary 
 } from '@/lib/ticketStore';
-import { getApartmentUnits, ApartmentUnit } from '@/lib/apartmentStore';
+import { getApartmentUnits, syncApartmentsFromApi, ApartmentUnit } from '@/lib/apartmentStore';
 import { 
   isAutoDispatchEnabled, 
   autoDispatchSingleTicket, 
@@ -317,22 +317,28 @@ export default function KanbanBoard() {
     refreshAllData();
 
     // Nạp danh sách căn hộ thực tế của tòa nhà để phục vụ BQL tiếp nhận sự cố
-    try {
-      const units = getApartmentUnits();
-      if (units && units.length > 0) {
-        setApartmentUnits(units);
-        setNewAptCode(units[0].code);
-        setNewResidentName(units[0].owner?.name || '');
-        setNewResidentPhone(units[0].owner?.phone || '');
-      }
-    } catch (e) {
-      console.warn('Lỗi load danh sách căn hộ:', e);
-    }
+    syncApartmentsFromApi('')
+      .then((synced) => {
+        const units = synced.length > 0 ? synced : getApartmentUnits('');
+        if (units && units.length > 0) {
+          setApartmentUnits(units);
+          setNewAptCode((prev) => prev || units[0].code);
+          if (units[0].owner) {
+            setNewResidentName((prev) => prev || units[0].owner?.name || '');
+            setNewResidentPhone((prev) => prev || units[0].owner?.phone || '');
+          }
+        }
+      })
+      .catch((e) => console.warn('Lỗi load danh sách căn hộ:', e));
 
     // Tự động đồng bộ live dữ liệu từ máy chủ & Skyline API (Tuyệt đối không tự ý chuyển trạng thái vé)
-    syncTicketsWithServer().then(() => {
-      refreshAllData();
-    });
+    setIsSyncing(true);
+    syncTicketsWithServer()
+      .then(() => {
+        refreshAllData();
+      })
+      .catch((err) => console.warn('Lỗi đồng bộ danh sách phiếu:', err))
+      .finally(() => setIsSyncing(false));
 
     const handleUpdate = () => {
       refreshAllData();
@@ -587,13 +593,6 @@ export default function KanbanBoard() {
   const boardCtx: any = { t, isEn, isValidPhoneNumber, getPhoneValidationError, activeTab, setActiveTabState, tickets, setTickets, technicians, setTechnicians, payrollList, setPayrollList, categoryFilter, setCategoryFilter, searchQuery, setSearchQuery, viewMode, setViewMode, isCreateModalOpen, setIsCreateModalOpen, apartmentUnits, setApartmentUnits, newAptCode, setNewAptCode, newResidentName, setNewResidentName, newResidentPhone, setNewResidentPhone, newCategory, setNewCategory, newTicketType, setNewTicketType, newContent, setNewContent, isSubmittingNewTicket, setIsSubmittingNewTicket, isAutoDispatching, setIsAutoDispatching, assigningTicket, setAssigningTicket, selectedTechId, setSelectedTechId, scheduledTimeInput, setScheduledTimeInput, feedbackReplyTicket, setFeedbackReplyTicket, feedbackReplyContent, setFeedbackReplyContent, replyEngineerName, setReplyEngineerName, isGeneratingAiReply, setIsGeneratingAiReply, resolvingTicket, setResolvingTicket, afterImageBase64, setAfterImageBase64, resolutionNotes, setResolutionNotes, isReadingAfterImage, setIsReadingAfterImage, isVerifyingAfterImage, setIsVerifyingAfterImage, allowOverrideVerification, setAllowOverrideVerification, aiVerificationResult, setAiVerificationResult, inspectingTicket, setInspectingTicket, viewingPayrollTech, setViewingPayrollTech, actionSuccessMsg, setActionSuccessMsg, ticketToDelete, setTicketToDelete, isSyncing, setIsSyncing, setActiveTab, feedbackReplyAdminName, handleGenerateAiAdminReply, afterFileInputRef, refreshAllData, handleSyncTickets, handleDeleteTicket, confirmDeleteTicket, handleOneClickAutoDispatch, handleAutoDispatchOne, handleVerifyResolutionImage, handleOpenResolveModal, handleAiCheckAfterImage, handleAptCodeChange, handleCreateTicketSubmit, repairCount, feedbackCount, filteredTickets, openTickets, inProgressTickets, resolvedTickets, handleConfirmAdminReply, handleAiAutoAnswerInquiry, handleConfirmAssign, handleApproveAiRecommendation, handleAfterFileChange, handleConfirmResolve, handleRejectResolution, totalFund, totalCompletedMonth, ticketsResource };
   return (
     <div className="space-y-6 animate-fadeIn">
-      {ticketsResource.loading && <ResourceSkeleton label="Đang tải bảng điều phối kỹ thuật..." />}
-      {!ticketsResource.loading && ticketsResource.error && (
-        <ResourceError message={ticketsResource.error} onRetry={ticketsResource.retry} />
-      )}
-      {!ticketsResource.loading && !ticketsResource.error && tickets.length === 0 && (
-        <ResourceEmpty message="Chưa có phiếu yêu cầu kỹ thuật nào." />
-      )}
       {/* Header & Sub-Navigation Tabs */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#222B35] pb-4">
         <div>
@@ -672,6 +671,11 @@ export default function KanbanBoard() {
           <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
           <span>{actionSuccessMsg}</span>
         </div>
+      )}
+
+      {ticketsResource.loading && <ResourceSkeleton label={t('Đang tải bảng điều phối kỹ thuật...', 'Loading service dispatch board...')} />}
+      {!ticketsResource.loading && ticketsResource.error && (
+        <ResourceError message={ticketsResource.error} onRetry={ticketsResource.retry} />
       )}
 
       {/* TAB 1: KANBAN BOARD */}

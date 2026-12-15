@@ -44,6 +44,7 @@ export async function listBillsWithDetailsDb(aptCode?: string): Promise<BillReco
 
   return (bills || []).map((b) => ({
     id: b.id,
+    apt_code: b.apartment_code,
     apartment_code: b.apartment_code,
     owner_name: b.owner_name,
     billing_month: b.billing_month,
@@ -53,6 +54,9 @@ export async function listBillsWithDetailsDb(aptCode?: string): Promise<BillReco
     payment_method: (b.payment_method as BillRecord['payment_method']) ?? null,
     payment_status: b.payment_status ?? null,
     transaction_ref: b.transaction_ref ?? null,
+    confirmed_by: b.confirmed_by ?? null,
+    confirmed_at: b.confirmed_at ?? null,
+    last_payment_error: b.last_payment_error ?? null,
     payment_qr_url: b.payment_qr_url ?? undefined,
     invoice_pdf_url: b.invoice_pdf_url ?? undefined,
     has_ai_anomaly: Boolean(b.has_ai_anomaly),
@@ -81,6 +85,7 @@ export async function getBillWithDetailsByIdDb(billId: string): Promise<BillReco
 
   return {
     id: b.id,
+    apt_code: b.apartment_code,
     apartment_code: b.apartment_code,
     owner_name: b.owner_name,
     billing_month: b.billing_month,
@@ -90,6 +95,9 @@ export async function getBillWithDetailsByIdDb(billId: string): Promise<BillReco
     payment_method: (b.payment_method as BillRecord['payment_method']) ?? null,
     payment_status: b.payment_status ?? null,
     transaction_ref: b.transaction_ref ?? null,
+    confirmed_by: b.confirmed_by ?? null,
+    confirmed_at: b.confirmed_at ?? null,
+    last_payment_error: b.last_payment_error ?? null,
     payment_qr_url: b.payment_qr_url ?? undefined,
     invoice_pdf_url: b.invoice_pdf_url ?? undefined,
     has_ai_anomaly: Boolean(b.has_ai_anomaly),
@@ -182,8 +190,11 @@ export async function confirmBillPaidByAdminDb(
 
   const resolvedMethod =
     existing.payment_status === 'PENDING_VERIFICATION'
-      ? existing.payment_method || 'BANK_TRANSFER'
+      ? existing.payment_method || 'VIETQR'
       : 'CASH_OFFICE';
+  const generatedReceiptRef =
+    existing.transaction_ref ||
+    `${resolvedMethod === 'CASH_OFFICE' ? 'PT-QUAY' : 'PT-CK'}-${Date.now().toString().slice(-8)}`;
 
   const now = new Date().toISOString();
   const { data, error } = await supabaseAdmin
@@ -192,6 +203,7 @@ export async function confirmBillPaidByAdminDb(
       status: 'Paid',
       payment_method: resolvedMethod,
       payment_status: 'CONFIRMED_BY_ADMIN',
+      transaction_ref: generatedReceiptRef,
       confirmed_by: confirmedBy,
       confirmed_at: now,
       paid_at: now,
@@ -211,6 +223,27 @@ export async function confirmBillPaidByAdminDb(
       `Hóa đơn đang ở trạng thái ${latest.status}, không thể xác nhận thanh toán.`
     );
   }
+
+  // Ghi nhận vào sổ giao dịch payment_transactions để đồng bộ lịch sử thu tiền toàn tòa nhà
+  await supabaseAdmin.from('payment_transactions').upsert(
+    {
+      bill_id: billId,
+      txn_ref: `${billId}_ADMIN_${Date.now()}`,
+      amount: existing.total_amount,
+      status: 'SUCCESS',
+      vnp_transaction_no: generatedReceiptRef,
+      vnp_response_code: '00',
+      bank_code: resolvedMethod === 'CASH_OFFICE' ? 'CASH_DESK' : 'BIDV_VIETQR',
+      raw_payload: {
+        channel: resolvedMethod,
+        confirmed_by: confirmedBy,
+        notes: trimmedNotes,
+      },
+      updated_at: now,
+    },
+    { onConflict: 'txn_ref' }
+  );
+
   return getBillWithDetailsByIdDb(billId);
 }
 

@@ -248,7 +248,10 @@ export default function EkycApproval() {
 
   // Lọc danh sách theo trạng thái & từ khóa tìm kiếm
   const filteredRequests = requests.filter(r => {
-    const matchesStatus = filterStatus === 'ALL' || r.status === filterStatus;
+    const matchesStatus =
+      filterStatus === 'ALL' ||
+      r.status === filterStatus ||
+      (filterStatus === 'PENDING' && r.status === 'PENDING_OWNER');
     if (!matchesStatus) return false;
 
     if (!searchQuery.trim()) return true;
@@ -261,7 +264,7 @@ export default function EkycApproval() {
     );
   });
 
-  const pendingCount = requests.filter(r => r.status === 'PENDING').length;
+  const pendingCount = requests.filter(r => r.status === 'PENDING' || r.status === 'PENDING_OWNER').length;
   const approvedCount = requests.filter(r => r.status === 'APPROVED').length;
   const rejectedCount = requests.filter(r => r.status === 'REJECTED').length;
 
@@ -404,7 +407,7 @@ export default function EkycApproval() {
           </div>
         ) : (
           filteredRequests.map((req) => {
-            const isPending = req.status === 'PENDING';
+            const isPending = req.status === 'PENDING' || req.status === 'PENDING_OWNER';
             const isApproved = req.status === 'APPROVED';
             const isRejected = req.status === 'REJECTED';
 
@@ -648,9 +651,11 @@ export default function EkycApproval() {
                         {t('⚠ YÊU CẦU CẬP NHẬT', '⚠ UPDATE REQUIRED')}
                       </span>
                     )}
-                    {inspectingRequest.status === 'PENDING' && (
+                    {(inspectingRequest.status === 'PENDING' || inspectingRequest.status === 'PENDING_OWNER') && (
                       <span className="px-2 py-0.5 bg-amber-950 border border-amber-500 text-amber-300 font-mono text-[9px] font-bold uppercase rounded-none animate-pulse">
-                        {t('⏳ CHỜ THẨM ĐỊNH', '⏳ PENDING APPRAISAL')}
+                        {inspectingRequest.status === 'PENDING_OWNER'
+                          ? t('⏳ CHỜ CHỦ HỘ XÁC NHẬN', '⏳ AWAITING OWNER')
+                          : t('⏳ CHỜ THẨM ĐỊNH', '⏳ PENDING APPRAISAL')}
                       </span>
                     )}
                     {inspectingRequest.roleLabel.includes('Bảo lãnh') && (

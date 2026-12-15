@@ -153,9 +153,10 @@ export function serviceTicketRecordToRequest(rec: ServiceTicketRecord): Extended
 }
 
 export function extendedServiceRequestToRecord(req: ExtendedServiceRequest): ServiceTicketRecord {
+  const raw = req as unknown as Partial<ServiceTicketRecord> & ExtendedServiceRequest;
   return {
     id: req.id,
-    apartment_code: req.apt_code || req.apartment_id || '',
+    apartment_code: req.apt_code || raw.apartment_code || req.apartment_id || '',
     resident_name: req.resident_name || 'Cư Dân Skyline',
     resident_phone: req.resident_phone || '',
     content: req.content,
@@ -173,7 +174,7 @@ export function extendedServiceRequestToRecord(req: ExtendedServiceRequest): Ser
     admin_replied_at: req.admin_replied_at,
     admin_replied_by: req.admin_replied_by,
     assigned_technician_id: req.assigned_technician_id,
-    assigned_technician_name: req.assigned_technician,
+    assigned_technician_name: req.assigned_technician || raw.assigned_technician_name,
     assigned_technician_phone: req.assigned_technician_phone,
     scheduled_time: req.scheduled_time,
     auto_dispatched: req.auto_dispatched,
@@ -202,18 +203,29 @@ export function getTechnicians(): TechnicianProfile[] {
   return techniciansCache.map(technicianRecordToProfile);
 }
 
-export function saveTechnicians(techs: TechnicianProfile[]): void {
+export function saveTechnicians(techs: Array<TechnicianProfile | TechnicianRecord>, replaceAll = false): void {
+  if (replaceAll) {
+    techniciansCache.length = 0;
+  }
   techs.forEach(t => {
-    const existing = techniciansCache.find(item => item.id === t.id);
+    const raw = t as Partial<TechnicianProfile> & Partial<TechnicianRecord> & { id: string; name: string };
+    const mapped: TechnicianRecord = {
+      id: raw.id,
+      user_id: raw.user_id || raw.id,
+      name: raw.name,
+      phone: raw.phone || '',
+      email: raw.email || '',
+      specialty: raw.specialty || 'Cơ Điện & Nước',
+      base_salary: Number(raw.baseSalary ?? raw.base_salary ?? 12000000),
+      pay_per_ticket: Number(raw.payPerTicket ?? raw.pay_per_ticket ?? 150000),
+      bonus_per_fivestar: Number(raw.bonusPerFiveStar ?? raw.bonus_per_fivestar ?? 50000),
+      status: (raw.status || 'AVAILABLE') as TechnicianRecord['status'],
+    };
+    const existing = techniciansCache.find(item => item.id === mapped.id);
     if (existing) {
-      existing.name = t.name;
-      existing.phone = t.phone;
-      existing.email = t.email;
-      existing.specialty = t.specialty;
-      existing.base_salary = t.baseSalary;
-      existing.pay_per_ticket = t.payPerTicket;
-      existing.bonus_per_fivestar = t.bonusPerFiveStar;
-      existing.status = t.status;
+      Object.assign(existing, mapped);
+    } else {
+      techniciansCache.push(mapped);
     }
   });
   notifyTicketsUpdated();
@@ -245,7 +257,10 @@ export function getTicketById(id: string): ExtendedServiceRequest | undefined {
   return rec ? serviceTicketRecordToRequest(rec) : undefined;
 }
 
-export function saveTickets(tickets: ExtendedServiceRequest[]): void {
+export function saveTickets(tickets: ExtendedServiceRequest[], replaceAll = false): void {
+  if (replaceAll) {
+    ticketsCache.length = 0;
+  }
   tickets.forEach(t => {
     const idx = ticketsCache.findIndex(item => item.id === t.id);
     const record = extendedServiceRequestToRecord(t);
@@ -263,17 +278,19 @@ export async function syncTicketsWithServer(aptCode?: string, phone?: string): P
   const params = new URLSearchParams();
   if (aptCode) params.set('aptCode', aptCode);
   if (phone) params.set('phone', phone);
-  const res = await fetch(`/api/tickets${params.toString() ? `?${params.toString()}` : ''}`);
+  const res = await fetch(`/api/tickets${params.toString() ? `?${params.toString()}` : ''}`, {
+    credentials: 'include',
+  });
   if (!res.ok) {
     throw new Error(`Không thể tải danh sách phiếu từ server (${res.status})`);
   }
   const data = await res.json();
   const serverList: ExtendedServiceRequest[] = Array.isArray(data?.tickets) ? data.tickets : [];
-  if (Array.isArray(data?.technicians) && data.technicians.length > 0) {
-    saveTechnicians(data.technicians);
+  if (Array.isArray(data?.technicians)) {
+    saveTechnicians(data.technicians, true);
   }
-  saveTickets(serverList);
-  return serverList;
+  saveTickets(serverList, !aptCode && !phone);
+  return getTickets(aptCode, phone);
 }
 
 /**
@@ -294,12 +311,15 @@ export async function createTicketAsync(payload: {
   const res = await fetch('/api/tickets', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
     body: JSON.stringify({
       apt_code: payload.apt_code,
       resident_name: payload.resident_name,
       resident_phone: payload.resident_phone,
       content: payload.content,
       service: payload.ai_category,
+      ticket_type: payload.ticket_type,
+      ticket_type_label: payload.ticket_type_label,
       before_image: payload.before_image,
     }),
   });
@@ -307,7 +327,7 @@ export async function createTicketAsync(payload: {
   if (!res.ok || !data?.success || !data?.ticket) {
     throw new Error(data?.message || `Lỗi tạo phiếu (${res.status})`);
   }
-  notifyTicketsUpdated();
+  saveTickets([data.ticket]);
   return data.ticket;
 }
 
@@ -499,7 +519,6 @@ export function resolveTicket(
   const existing = ticketsCache.find(item => item.id === ticketId);
   if (!existing) return null;
 
-  const prevStatus = existing.status;
   const assignedTechId = existing.assigned_technician_id;
   existing.status = 'Resolved';
   existing.after_image = afterImage;
@@ -509,15 +528,7 @@ export function resolveTicket(
   if (typeof window !== 'undefined') {
     (async () => {
       try {
-        if (prevStatus === 'Assigned') {
-          await fetch('/api/tickets', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ action: 'START_WORK', ticketId }),
-          });
-        }
-        await fetch('/api/tickets', {
+        const res = await fetch('/api/tickets', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
@@ -528,6 +539,9 @@ export function resolveTicket(
             resolutionNotes,
           }),
         });
+        if (!res.ok) {
+          await syncTicketsWithServer().catch(() => {});
+        }
       } catch (err) {
         console.warn('Sync RESOLVE ticket error:', err);
       }
@@ -668,12 +682,13 @@ export async function deleteTicketAsync(ticketId: string | number): Promise<bool
   if (typeof window !== 'undefined') {
     const res = await fetch(`/api/tickets?id=${encodeURIComponent(String(ticketId))}`, {
       method: 'DELETE',
+      credentials: 'include',
     });
     const data = await res.json();
     if (!res.ok || !data?.success) {
       throw new Error(data?.message || `Lỗi xóa phiếu (${res.status})`);
     }
-    notifyTicketsUpdated();
+    deleteTicket(ticketId);
     return true;
   }
   deleteTicket(ticketId);

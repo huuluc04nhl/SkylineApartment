@@ -162,8 +162,12 @@ export function autoDispatchSingleTicket(ticketId: string): ExtendedServiceReque
   }
 
   // 3. Nếu là Sự cố hỏng hóc (REPAIR): Phân công KTV kỹ thuật
+  if (technicians.length === 0) {
+    return null;
+  }
   const evaluation = evaluateBestTechnicianWithAI(targetTicket, technicians, allTickets);
   const tech = evaluation.technician;
+  if (!tech) return null;
 
   let dispatchedTicket: ExtendedServiceRequest | null = null;
   const updatedTickets = allTickets.map(t => {

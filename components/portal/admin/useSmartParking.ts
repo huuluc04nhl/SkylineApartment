@@ -559,10 +559,20 @@ export function useSmartParking() {
   const confirmRevokeVehicle = async () => {
     if (!revokeVehicleTarget) return;
     const { aptCode, vehicleId, plate } = revokeVehicleTarget;
-    await fetch(`/api/parking?apartmentCode=${encodeURIComponent(aptCode)}&licensePlate=${encodeURIComponent(plate)}`, {
-      method: 'DELETE',
-      credentials: 'include',
-    }).catch(() => { });
+    try {
+      const res = await fetch(`/api/parking?apartmentCode=${encodeURIComponent(aptCode)}&licensePlate=${encodeURIComponent(plate)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (!res.ok && res.status !== 404) {
+        const json = await res.json().catch(() => ({}));
+        setParkingError(json?.message || (isEn ? 'Failed to release parking slot.' : 'Không thể thu hồi vị trí đỗ xe trên máy chủ.'));
+        setRevokeVehicleTarget(null);
+        return;
+      }
+    } catch {
+      // Allow local cache cleanup if slot was only in apartment cache
+    }
     removeApartmentVehicle(aptCode, vehicleId);
     await loadParkingData();
     if (selectedSlotCode && currentSlotDetail?.assigned?.id === vehicleId) {

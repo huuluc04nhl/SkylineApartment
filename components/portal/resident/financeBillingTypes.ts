@@ -8,6 +8,7 @@ export interface FinanceQuarterMonth {
   name: string;
   bill?: ExtendedBill | null;
   status: string;
+  paymentStatus?: string | null;
   amount: number;
   paidDate?: string;
   method?: string | null;
@@ -116,7 +117,7 @@ export interface FinanceContext {
   currentBill: ExtendedBill | undefined;
   billAmountFormatted: string;
   handleConfirmVietQrPaid: () => void;
-  handleOpenVnpaySandbox: (bankCode?: string) => Promise<void>;
+  handleOpenVnpaySandbox: (bankCode?: string, overrideBillId?: string) => Promise<void>;
   getItemIcon: (type: string) => React.ReactNode;
   getItemName: (item: BillDetail) => string;
   sortedBills: ExtendedBill[];

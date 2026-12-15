@@ -55,7 +55,7 @@ import {
   type GateAuditLog,
   type VisitorPassStatus,
 } from '@/lib/visitorStore';
-import { getApartmentUnits } from '@/lib/apartmentStore';
+import { getApartmentUnits, syncApartmentsFromApi, type ApartmentUnit } from '@/lib/apartmentStore';
 import { cleanPhoneNumber, isValidPhoneNumber, getPhoneValidationError } from '@/lib/validationUtils';
 import { useLanguage } from '@/lib/languageContext';
 import ConfirmDeleteModal from '@/components/portal/shared/ConfirmDeleteModal';
@@ -145,12 +145,23 @@ export default function AdminVisitorControl() {
   const [createdQrUrl, setCreatedQrUrl] = useState<string>('');
 
   // Danh sách căn hộ từ apartmentStore để chọn khi cấp thẻ
-  const apartments = useMemo(() => {
+  const [apartments, setApartments] = useState<ApartmentUnit[]>(() => {
     try {
-      return getApartmentUnits();
+      return getApartmentUnits('');
     } catch {
       return [];
     }
+  });
+
+  useEffect(() => {
+    syncApartmentsFromApi('')
+      .then((units) => {
+        if (units.length > 0) {
+          setApartments(units);
+          setNewPassApt((prev) => (units.some((u) => u.code === prev) ? prev : units[0].code));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);

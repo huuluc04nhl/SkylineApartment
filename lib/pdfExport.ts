@@ -1,6 +1,6 @@
 'use client';
 
-import { ExtendedBill, calculateBillFundAllocation } from '@/lib/billingStore';
+import { ExtendedBill, calculateBillFundAllocation, SKYLINE_BANK_INFO, SKYLINE_CASHFLOW_ACCOUNTS } from '@/lib/billingStore';
 import { Device } from '@/lib/dataStore';
 
 /**
@@ -97,10 +97,22 @@ export async function exportInvoicePdf({ bill, residentName, aptCode }: InvoiceP
           <div>Tòa nhà: <strong>Tháp BS-07 Skyline Residence</strong></div>
         </div>
         <div>
-          <div style="color: #6B7280; font-size: 10px; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">Thông Tin Thanh Toán:</div>
-          <div>Phương thức: <strong>${bill.payment_method || 'VNPAY Sandbox Gateway'}</strong></div>
-          <div>Mã giao dịch / Chuẩn chi: <strong style="font-family: monospace; color: #005BAA;">#${bill.transaction_ref || 'CHƯA PHÁT HÀNH'}</strong></div>
-          <div>Thời gian ghi nhận: <strong>${bill.paid_at ? new Date(bill.paid_at).toLocaleString('vi-VN') : 'Chờ thanh toán'}</strong></div>
+          <div style="color: #6B7280; font-size: 10px; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">Thông Tin Thanh Toán & Thụ Hưởng:</div>
+          <div>Đơn vị nhận tiền: <strong>${SKYLINE_BANK_INFO.accountHolder}</strong></div>
+          <div>Tài khoản chuyên thu: <strong style="font-family: monospace;">${SKYLINE_BANK_INFO.bankShortName} - ${SKYLINE_BANK_INFO.accountNumber}</strong></div>
+          <div>Kênh thanh toán: <strong>${
+            bill.payment_method === 'VNPAY'
+              ? 'Cổng Thanh Toán Quốc Gia VNPAY'
+              : bill.payment_method === 'VIETQR' || bill.payment_method === 'BANK_TRANSFER'
+              ? 'Chuyển Khoản Ngân Hàng VietQR 24/7'
+              : bill.payment_method === 'CASH_OFFICE'
+              ? 'Nộp Trực Tiếp Tại Quầy Kế Toán BQL'
+              : isPaid
+              ? 'Đã Ghi Nhận Thanh Toán'
+              : 'Chưa Thanh Toán'
+          }</strong></div>
+          <div>Mã chứng từ / Giao dịch: <strong style="font-family: monospace; color: #005BAA;">#${bill.transaction_ref || (isPaid ? bill.id : 'CHỜ THANH TOÁN')}</strong></div>
+          <div>Thời gian gạch nợ: <strong>${bill.paid_at ? new Date(bill.paid_at).toLocaleString('vi-VN') : `Hạn nộp: ${new Date(bill.due_date).toLocaleDateString('vi-VN')}`}</strong></div>
         </div>
       </div>
 
@@ -140,19 +152,19 @@ export async function exportInvoicePdf({ bill, residentName, aptCode }: InvoiceP
         </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; color: #475569;">
           <div style="padding: 10px; background: white; border: 1px solid #E2E8F0;">
-            <div style="font-weight: 700; color: #0284C7; font-size: 11px;">1. Thu Hộ Điện & Nước (${alloc.stateUtilitiesPercent}%):</div>
-            <div style="font-size: 13px; font-weight: 700; color: #0F172A; margin: 4px 0; font-family: monospace;">${alloc.stateUtilitiesAmount.toLocaleString('vi-VN')} đ</div>
-            <div style="font-size: 10px; color: #64748B; line-height: 1.4;">Nộp 100% cho Điện lực EVN & Cấp nước. BQL không giữ lại.</div>
+            <div style="font-weight: 700; color: #0284C7; font-size: 11px;">1. Thu Hộ - Chi Hộ (${alloc.stateUtilitiesPercent + alloc.taxesAndTelecomPercent}%):</div>
+            <div style="font-size: 13px; font-weight: 700; color: #0F172A; margin: 4px 0; font-family: monospace;">${(alloc.stateUtilitiesAmount + alloc.taxesAndTelecomAmount).toLocaleString('vi-VN')} đ</div>
+            <div style="font-size: 10px; color: #64748B; line-height: 1.4;">Chuyển trả 100% cho Điện lực EVN HCMC, Cấp nước SAWACO & Cáp quang VNPT.</div>
           </div>
           <div style="padding: 10px; background: white; border: 1px solid #E2E8F0;">
-            <div style="font-weight: 700; color: #16A34A; font-size: 11px;">2. Duy Trì Tòa Nhà & Tiện Ích (${alloc.operationsPercent}%):</div>
+            <div style="font-weight: 700; color: #16A34A; font-size: 11px;">2. Quỹ Vận Hành Tòa Nhà (${alloc.operationsPercent}%):</div>
             <div style="font-size: 13px; font-weight: 700; color: #0F172A; margin: 4px 0; font-family: monospace;">${alloc.operationsAmount.toLocaleString('vi-VN')} đ</div>
-            <div style="font-size: 10px; color: #64748B; line-height: 1.4;">Chi trả an ninh, vệ sinh, chiếu sáng, thang máy, hồ bơi & gym.</div>
+            <div style="font-size: 10px; color: #64748B; line-height: 1.4;">Thụ hưởng tại ${SKYLINE_BANK_INFO.bankShortName} #${SKYLINE_BANK_INFO.accountNumber}: chi an ninh, vệ sinh, điện chung & lễ tân.</div>
           </div>
           <div style="padding: 10px; background: white; border: 1px solid #E2E8F0;">
-            <div style="font-weight: 700; color: #D97706; font-size: 11px;">3. Quỹ Bảo Dưỡng & Mạng (${alloc.maintenancePercent + alloc.taxesAndTelecomPercent}%):</div>
-            <div style="font-size: 13px; font-weight: 700; color: #0F172A; margin: 4px 0; font-family: monospace;">${(alloc.maintenanceAmount + alloc.taxesAndTelecomAmount).toLocaleString('vi-VN')} đ</div>
-            <div style="font-size: 10px; color: #64748B; line-height: 1.4;">Dành cho sửa chữa lớn tài sản chung và cáp quang VNPT.</div>
+            <div style="font-weight: 700; color: #D97706; font-size: 11px;">3. Quỹ Bảo Trì Kỹ Thuật (${alloc.maintenancePercent}%):</div>
+            <div style="font-size: 13px; font-weight: 700; color: #0F172A; margin: 4px 0; font-family: monospace;">${alloc.maintenanceAmount.toLocaleString('vi-VN')} đ</div>
+            <div style="font-size: 10px; color: #64748B; line-height: 1.4;">Kết chuyển TK dự phòng #${SKYLINE_CASHFLOW_ACCOUNTS.maintenanceReserveAccount.accountNumber}: bảo dưỡng thang máy, máy phát & PCCC.</div>
           </div>
         </div>
       </div>

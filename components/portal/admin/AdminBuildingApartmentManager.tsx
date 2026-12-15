@@ -442,7 +442,7 @@ export default function AdminBuildingApartmentManager() {
     setBuildingPerspective('BUILDING_3D_FLOOR');
   };
 
-  const isAnyFilterActive = false;
+  const isAnyFilterActive = floorFilterStatus !== 'ALL' || Boolean(unitSearchQuery.trim());
 
   // Bộ tra cứu O(1) phục vụ lọc thống nhất trên toàn bộ hệ thống (3D, Mặt Đứng, Mặt Bằng, Lưới)
   const matchingUnitCodesSet = useMemo(() => {
@@ -597,13 +597,6 @@ export default function AdminBuildingApartmentManager() {
 
   return (
     <div className="space-y-6 animate-fadeIn select-none">
-      {apartmentsResource.loading && <ResourceSkeleton label="Đang tải sơ đồ tòa nhà & căn hộ..." />}
-      {!apartmentsResource.loading && apartmentsResource.error && (
-        <ResourceError message={apartmentsResource.error} onRetry={apartmentsResource.retry} />
-      )}
-      {!apartmentsResource.loading && !apartmentsResource.error && displayUnits.length === 0 && (
-        <ResourceEmpty message="Chưa có dữ liệu căn hộ nào trong tòa nhà." />
-      )}
       {/* ============================================================= */}
       {/* 1. TIÊU ĐỀ HỆ THỐNG QUẢN LÝ CĂN HỘ BQL                        */}
       {/* ============================================================= */}
@@ -632,9 +625,13 @@ export default function AdminBuildingApartmentManager() {
         </div>
       </div>
 
-      {/* ============================================================= */}
-      {/* BỘ LỌC TINH GỌN BQL: CHUNG CƯ • TẦNG • TÌM KIẾM • TRẠNG THÁI   */}
-      {/* ============================================================= */}
+      {apartmentsResource.loading && displayUnits.length === 0 && (
+        <ResourceSkeleton label={t('Đang tải sơ đồ tòa nhà & căn hộ...', 'Loading building floor plans & residences...')} />
+      )}
+      {!apartmentsResource.loading && apartmentsResource.error && (
+        <ResourceError message={apartmentsResource.error} onRetry={apartmentsResource.retry} />
+      )}
+
       {/* ============================================================= */}
       {/* BỘ LỌC TINH GỌN BQL: CHUNG CƯ • TẦNG • TÌM KIẾM • TRẠNG THÁI   */}
       {/* ============================================================= */}

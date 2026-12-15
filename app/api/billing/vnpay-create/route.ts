@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { buildVnpayPaymentUrl } from '@/lib/vnpay';
+import { buildVnpayPaymentUrl, resolveAppBaseUrl } from '@/lib/vnpay';
 import { requireAuth } from '@/lib/auth/guard';
 import { getBillWithDetailsByIdDb } from '@/lib/server/billingDb';
 import { getClientIp } from '@/lib/server/rateLimit';
@@ -12,13 +12,7 @@ export async function POST(req: Request) {
     const guard = await requireAuth(['ADMIN', 'OWNER', 'TENANT']);
     if (!guard.ok) return guard.response;
 
-    const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
-    if (!baseUrl) {
-      return NextResponse.json(
-        { success: false, message: 'Thiếu cấu hình NEXT_PUBLIC_BASE_URL trên máy chủ.' },
-        { status: 500 }
-      );
-    }
+    const baseUrl = resolveAppBaseUrl(req);
 
     const body = await req.json().catch(() => ({}));
     const { billId, bankCode } = body;
@@ -87,10 +81,19 @@ export async function POST(req: Request) {
     const computedReturnUrl = `${baseUrl}/api/billing/vnpay-return`;
     const txnRef = `${bill.id}_${Date.now()}`;
 
+    const cleanApt = aptCode.replace(/[^A-Za-z0-9-]/g, '');
+    const cleanMonth = month
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .replace(/[^A-Za-z0-9/ -]/g, '')
+      .trim();
+
     const rawPaymentUrl = buildVnpayPaymentUrl({
       billId: bill.id,
       amount,
-      orderInfo: `Thanh toan phi toa nha Skyline can ${aptCode} ky ${month}`,
+      orderInfo: `SKYLINE ${cleanApt} Thanh toan hoa don ky ${cleanMonth || bill.id}`,
       ipAddr,
       bankCode: bankCode || undefined,
       returnUrl: computedReturnUrl,
@@ -132,6 +135,8 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       paymentUrl: finalPaymentUrl,
+      returnUrl: computedReturnUrl,
+      ipnUrl: `${baseUrl}/api/billing/vnpay-ipn`,
       billId: bill.id,
       txnRef,
       amount,

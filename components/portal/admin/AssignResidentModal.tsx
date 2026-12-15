@@ -247,7 +247,10 @@ export default function AssignResidentModal({
   };
 
   const handleCopyCredentials = () => {
-    const accText = `THÔNG TIN TÀI KHOẢN CƯ DÂN SKYLINE RESIDENCE\nCăn hộ: ${unit.code} (${unit.towerName})\nChủ hộ: ${name}\nSố điện thoại đăng nhập: ${phone}\nSố CCCD: ${cccd}\nMật khẩu: Do Supabase Auth cấp qua email kích hoạt / Quên mật khẩu\nCổng cư dân: https://skyline.residence.vn/portal`;
+    const portalOrigin = typeof window !== 'undefined' && window.location.origin
+      ? window.location.origin
+      : 'https://skyline-apartment-two.vercel.app';
+    const accText = `THÔNG TIN TÀI KHOẢN CƯ DÂN SKYLINE RESIDENCE\nCăn hộ: ${unit.code} (${unit.towerName})\nChủ hộ: ${name}\nSố điện thoại đăng nhập: ${phone}\nSố CCCD: ${cccd}\nMật khẩu: Do Supabase Auth cấp qua email kích hoạt / Quên mật khẩu\nCổng cư dân: ${portalOrigin}/portal`;
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(accText);
       setCopied(true);

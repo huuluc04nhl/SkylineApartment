@@ -335,9 +335,9 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
     };
   }, [aptCode, fetchServerBills, refreshBills, triggerPaymentSuccessToast]);
 
-  // Hóa đơn hiện tại đang xem (ưu tiên hóa đơn chưa thanh toán)
+  // Hóa đơn hiện tại đang xem (ưu tiên hóa đơn chưa hoàn tất thanh toán: Overdue -> Unpaid -> Partial)
   const currentBill = bills.find(b => b.id === selectedBillId) 
-    || bills.find(b => b.status === 'Unpaid') 
+    || bills.find(b => b.status === 'Overdue' || b.status === 'Unpaid' || b.status === 'Partial') 
     || bills[0];
 
   const billAmountFormatted = currentBill ? currentBill.total_amount.toLocaleString('vi-VN') : '0';
@@ -366,16 +366,17 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
     }
   };
 
-  // Mở Cổng thanh toán VNPAY Sandbox chính thức theo cấu hình Merchant
-  const handleOpenVnpaySandbox = async (bankCode?: string) => {
-    if (!currentBill) return;
+  // Mở Cổng thanh toán VNPAY Sandbox chính thức theo cấu hình Merchant (hỗ trợ truyền billId cụ thể)
+  const handleOpenVnpaySandbox = async (bankCode?: string, overrideBillId?: string) => {
+    const targetId = overrideBillId || currentBill?.id;
+    if (!targetId) return;
     try {
       setIsRedirectingVnpay(true);
       const res = await fetch('/api/billing/vnpay-create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          billId: currentBill.id,
+          billId: targetId,
           bankCode: bankCode || undefined,
         }),
       });
@@ -492,7 +493,8 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
         months: qBills.map((b) => ({
           name: b.billing_month,
           bill: b,
-          status: b.status,
+          status: b.status === 'Draft' ? 'Estimated' : b.status,
+          paymentStatus: b.payment_status || null,
           amount: b.total_amount,
           paidDate: b.status === 'Paid' && b.paid_at ? new Date(b.paid_at).toLocaleDateString('vi-VN') : undefined,
           method: b.status === 'Paid' ? (b.payment_method || null) : null,
@@ -934,11 +936,11 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
           >
             <Receipt className="w-3.5 h-3.5 shrink-0" />
             <span>{t('Hóa Đơn')}</span>
-            {bills.some(b => b.status === 'Unpaid') && (
+            {bills.some(b => b.status !== 'Paid' && b.status !== 'Draft') && (
               <span className={`px-1.5 py-0.2 text-[9px] font-mono font-bold rounded-none ${
                 activeTab === 'BILLING' ? 'bg-[#0D1117] text-[#C5A880]' : 'bg-amber-500 text-[#0A0E14]'
               }`}>
-                {bills.filter(b => b.status === 'Unpaid').length} {t('chưa nộp')}
+                {bills.filter(b => b.status !== 'Paid' && b.status !== 'Draft').length} {t('chưa nộp')}
               </span>
             )}
           </button>

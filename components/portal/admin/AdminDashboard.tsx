@@ -213,6 +213,8 @@ export default function AdminDashboard() {
   });
   const [visitorPasses, setVisitorPasses] = useState<GeneratedVisitorPass[]>([]);
   const [auditLogs, setAuditLogs] = useState<GateAuditLog[]>([]);
+  const [parkingSlots, setParkingSlots] = useState<any[]>([]);
+  const [ticketsList, setTicketsList] = useState<any[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -242,6 +244,23 @@ export default function AdminDashboard() {
       .catch((err) => {
         console.warn('Lỗi tải dữ liệu khách thăm cho Dashboard:', err);
       });
+
+    fetch('/api/parking', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !Array.isArray(json?.slots)) return;
+        setParkingSlots(json.slots);
+      })
+      .catch(() => {});
+
+    fetch('/api/tickets', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !Array.isArray(json?.tickets)) return;
+        setTicketsList(json.tickets);
+      })
+      .catch(() => {});
+
     return () => {
       active = false;
     };
@@ -278,24 +297,129 @@ export default function AdminDashboard() {
     return totalExpectedRevenue > 0 ? ((totalPaidRevenue / totalExpectedRevenue) * 100).toFixed(1) : '100';
   }, [totalPaidRevenue, totalExpectedRevenue]);
 
-  // Lấy dữ liệu phương tiện xe thực tế
-  const registeredCars = useMemo(() => {
-    return apartments.reduce((sum, apt) => {
-      if (Array.isArray(apt.vehicles)) {
-        return sum + apt.vehicles.filter((v: any) => v.type === 'CAR').length;
-      }
-      return sum + (apt.owner_id ? 1 : 0);
-    }, 0);
-  }, [apartments]);
+  // Lấy dữ liệu phương tiện xe thực tế đồng bộ 100% với SmartParking (/api/parking + apartments.vehicles)
+  const { registeredCars, registeredMotos } = useMemo(() => {
+    const carPlates = new Set<string>();
+    const motoPlates = new Set<string>();
 
-  const registeredMotos = useMemo(() => {
-    return apartments.reduce((sum, apt) => {
+    parkingSlots.forEach((slot: any) => {
+      const plate = String(slot.assigned_license_plate || slot.licensePlate || '').trim().toUpperCase().replace(/[-.\s]/g, '');
+      const apt = slot.apartment_code || slot.apartmentCode;
+      if (!apt || !plate) return;
+      const vType = String(slot.vehicle_type || slot.vehicleType || 'CAR').toUpperCase();
+      if (vType === 'CAR') carPlates.add(plate);
+      else motoPlates.add(plate);
+    });
+
+    apartments.forEach((apt: any) => {
       if (Array.isArray(apt.vehicles)) {
-        return sum + apt.vehicles.filter((v: any) => v.type === 'MOTORBIKE').length;
+        apt.vehicles.forEach((v: any) => {
+          const plate = String(v.plate || '').trim().toUpperCase().replace(/[-.\s]/g, '');
+          if (!plate) return;
+          if (String(v.type).toUpperCase() === 'CAR') carPlates.add(plate);
+          else motoPlates.add(plate);
+        });
       }
-      return sum + (apt.owner_id ? 1 : 0);
-    }, 0);
-  }, [apartments]);
+    });
+
+    return {
+      registeredCars: carPlates.size,
+      registeredMotos: motoPlates.size,
+    };
+  }, [parkingSlots, apartments]);
+
+  const activeVisitorCount = useMemo(() => {
+    return visitorPasses.filter((p) => p.status === 'ACTIVE' || p.status === 'CHECKED_IN').length;
+  }, [visitorPasses]);
+
+  const paidActiveCount = useMemo(() => activeBills.filter((b) => b.status === 'Paid').length, [activeBills]);
+
+  const liveEventLogs = useMemo(() => {
+    const events: Array<{ time: string; type: string; text: string; badge: string; badgeColor: string; ts: number }> = [];
+
+    auditLogs.slice(0, 3).forEach((log: any) => {
+      const d = log.scannedAt ? new Date(log.scannedAt) : new Date();
+      events.push({
+        ts: d.getTime() || 0,
+        time: d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+        type: isEn ? 'Lobby Gate' : 'Cổng Sảnh',
+        text: `${log.visitorName || 'Khách'} • ${isEn ? 'Unit' : 'Căn'} ${log.apartmentCode || ''} (${log.checkpoint || 'L1'})`,
+        badge: log.result === 'VALID' ? (isEn ? 'VALID' : 'HỢP LỆ') : (isEn ? 'ALERT' : 'CẢNH BÁO'),
+        badgeColor:
+          log.result === 'VALID'
+            ? 'text-cyan-400 border-cyan-800/80 bg-cyan-950/40'
+            : 'text-amber-400 border-amber-800/80 bg-amber-950/40',
+      });
+    });
+
+    ticketsList.slice(0, 3).forEach((tk: any) => {
+      const d = tk.updated_at || tk.created_at ? new Date(tk.updated_at || tk.created_at) : new Date();
+      const apt = tk.apt_code || tk.apartment_code || '';
+      events.push({
+        ts: d.getTime() || 0,
+        time: d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+        type: tk.ai_category || 'Kỹ Thuật',
+        text: `${apt ? `${isEn ? 'Unit' : 'Căn'} ${apt}: ` : ''}${tk.content || ''}`,
+        badge:
+          tk.status === 'Resolved'
+            ? isEn ? 'RESOLVED' : 'HOÀN TẤT'
+            : tk.status === 'Open'
+            ? isEn ? 'NEW' : 'MỚI'
+            : isEn ? 'ACTIVE' : 'ĐANG XỬ LÝ',
+        badgeColor:
+          tk.status === 'Resolved'
+            ? 'text-emerald-400 border-emerald-800/80 bg-emerald-950/40'
+            : 'text-amber-400 border-amber-800/80 bg-amber-950/40',
+      });
+    });
+
+    activeBills
+      .filter((b: any) => b.status === 'Paid' && b.paid_at)
+      .slice(0, 2)
+      .forEach((b: any) => {
+        const d = new Date(b.paid_at);
+        const apt = b.apt_code || b.apartment_code || '';
+        events.push({
+          ts: d.getTime() || 0,
+          time: d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+          type: b.payment_method || 'Billing',
+          text: `${isEn ? 'Settled invoice Unit' : 'Đã thu phí dịch vụ Căn'} ${apt} (${Number(b.total_amount || 0).toLocaleString('vi-VN')} đ)`,
+          badge: isEn ? 'SETTLED' : 'ĐÃ THU',
+          badgeColor: 'text-emerald-400 border-emerald-800/80 bg-emerald-950/40',
+        });
+      });
+
+    events.sort((a, b) => b.ts - a.ts);
+    if (events.length >= 3) return events.slice(0, 3);
+
+    const fallbacks = [
+      {
+        ts: 0,
+        time: '--:--',
+        type: 'BMS Core',
+        text: t('Hệ thống điện, trạm bơm áp lực và thang máy 4 tòa BS-07..BS-10 vận hành ổn định', 'Power, water pumps and elevators across BS-07..BS-10 operating normally'),
+        badge: t('ỔN ĐỊNH', 'OPTIMAL'),
+        badgeColor: 'text-emerald-400 border-emerald-800/80 bg-emerald-950/40',
+      },
+      {
+        ts: 0,
+        time: '--:--',
+        type: 'PCCC IoT',
+        text: t('Cảm biến khói & đầu phun Sprinkler hầm B1/B2 trực tuyến 100%', 'Smoke & sprinkler sensors in B1/B2 online 100%'),
+        badge: t('AN TOÀN', 'SAFE'),
+        badgeColor: 'text-cyan-400 border-cyan-800/80 bg-cyan-950/40',
+      },
+      {
+        ts: 0,
+        time: '--:--',
+        type: 'Access L1',
+        text: t('Cổng kiểm soát FaceID & QR sảnh đón cư dân sẵn sàng', 'Lobby FaceID & QR access gates active'),
+        badge: t('TRỰC TUYẾN', 'ONLINE'),
+        badgeColor: 'text-blue-400 border-blue-800/80 bg-blue-950/40',
+      },
+    ];
+    return [...events, ...fallbacks].slice(0, 3);
+  }, [auditLogs, ticketsList, activeBills, isEn, t]);
 
   const currentFloorData = FLOOR_THREAT_DATABASE[selectedFloor] || FLOOR_THREAT_DATABASE['B1'];
   const activeThreat = currentFloorData.threats.find(t => t.id === selectedThreatId) || currentFloorData.threats[0];
@@ -355,7 +479,7 @@ export default function AdminDashboard() {
             {totalPaidRevenue.toLocaleString(isEn ? 'en-US' : 'vi-VN')} <span className="text-xs font-sans text-gray-400 font-normal">{isEn ? 'VND' : 'đ'}</span>
           </div>
           <div className="text-[11px] text-emerald-400 flex items-center justify-between font-mono pt-1 border-t border-[#1C2533]">
-            <span>{t('Đã thu', 'Collected')} {bills.filter(b => b.status === 'Paid').length}/{bills.length} {t('căn', 'units')}</span>
+            <span>{t('Đã thu', 'Collected')} {paidActiveCount}/{activeBills.length} {t('hóa đơn', 'bills')}</span>
             <span className="text-gray-400">{t('Đạt', 'Rate')} {collectionRate}%</span>
           </div>
         </div>
@@ -389,11 +513,11 @@ export default function AdminDashboard() {
             <ShieldCheck className="w-4 h-4 text-cyan-400" />
           </div>
           <div className="font-serif text-2xl text-white font-bold tracking-wide flex items-baseline gap-2">
-            <span>{visitorPasses.length} {t('Thẻ', 'Passes')}</span>
+            <span>{activeVisitorCount} {t('Đang hiệu lực', 'Active')}</span>
             <span className="text-xs font-sans text-gray-400 font-normal">• {auditLogs.length} {t('Lượt Quét', 'Scans')}</span>
           </div>
           <div className="text-[11px] text-cyan-400 flex items-center justify-between font-mono pt-1 border-t border-[#1C2533]">
-            <span>{t('Đang hoạt động', 'Active now')}</span>
+            <span>{t('Tổng cấp:', 'Total issued:')} {visitorPasses.length}</span>
             <span className="text-gray-400">{t('Cổng L1 & B1', 'Gate L1 & B1')}</span>
           </div>
         </div>
@@ -557,7 +681,7 @@ export default function AdminDashboard() {
                             : isMed 
                             ? 'bg-amber-600/60 border-amber-400 text-white' 
                             : 'bg-emerald-600/60 border-emerald-400 text-white'
-                        } ${isSelected ? 'scale-125 ring-2 ring-[#C5A880] ring-offset-1 ring-offset-black !bg-opacity-100' : 'opacity-80 group-hover:opacity-100'}`}>
+                        } ${isSelected ? 'scale-125 ring-2 ring-[#C5A880] ring-offset-1 ring-offset-[#0A0E14] !bg-opacity-100' : 'opacity-80 group-hover:opacity-100'}`}>
                           !
                         </span>
                       </span>
@@ -679,31 +803,8 @@ export default function AdminDashboard() {
           </span>
         </div>
 
-        {/* 3 Dòng sự kiện ngắn gọn, đúng nghiệp vụ */}
         <div className="space-y-1">
-          {[
-            {
-              time: '01:00',
-              type: 'FaceID T1',
-              text: t('Xác thực thành công - Cư dân Căn CH-06 mở thang máy', 'Verification success - Resident Unit CH-06 calls elevator'),
-              badge: t('BÌNH THƯỜNG', 'NORMAL'),
-              badgeColor: 'text-emerald-400 border-emerald-800/80 bg-emerald-950/40'
-            },
-            {
-              time: '00:52',
-              type: 'Barrier B1',
-              text: t('Mở tự động - Xe ô tô 51K-889.99 vào hầm', 'Auto gate open - Car 51K-889.99 enters basement'),
-              badge: t('HỢP LỆ', 'VALID'),
-              badgeColor: 'text-cyan-400 border-cyan-800/80 bg-cyan-950/40'
-            },
-            {
-              time: '00:45',
-              type: 'Trạm Bơm B2',
-              text: t('Áp suất duy trì ổn định 6.2 bar (Bể 94%)', 'Pressure maintained stably at 6.2 bar (Tank 94%)'),
-              badge: t('CHUẨN', 'OPTIMAL'),
-              badgeColor: 'text-blue-400 border-blue-800/80 bg-blue-950/40'
-            }
-          ].map((item, idx) => (
+          {liveEventLogs.map((item, idx) => (
             <div 
               key={idx}
               className="px-2.5 py-1.5 bg-[#121822] border border-[#1A2536] flex items-center justify-between gap-2.5 text-xs"

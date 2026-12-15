@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Device } from '@/lib/dataStore';
-import { getTechnicians, createTicketAsync, TechnicianProfile } from '@/lib/ticketStore';
+import { getTechnicians, syncTicketsWithServer, createTicketAsync, TechnicianProfile } from '@/lib/ticketStore';
 import { 
   Activity, 
   AlertTriangle, 
@@ -113,12 +113,16 @@ export default function DeviceHealth() {
 
   useEffect(() => {
     setDevices(getStoredDevices());
-    const techs = getTechnicians();
-    setTechnicians(techs);
-    if (techs.length > 0) {
-      setSelectedTechId(techs[0].id);
-      setTechName(`${techs[0].name} (${techs[0].specialty})`);
-    }
+    const loadTechs = () => {
+      const techs = getTechnicians();
+      setTechnicians(techs);
+      if (techs.length > 0) {
+        setSelectedTechId((prev) => prev || techs[0].id);
+        setTechName((prev) => (prev && techs.some((t) => prev.includes(t.name)) ? prev : `${techs[0].name} (${techs[0].specialty})`));
+      }
+    };
+    loadTechs();
+    syncTicketsWithServer().then(loadTechs).catch(() => {});
   }, []);
 
   // Mở modal tạo phiếu bảo trì
@@ -257,12 +261,24 @@ export default function DeviceHealth() {
     saveStoredDevices(nextList);
     setIsAddModalOpen(false);
     try {
-      await fetch('/api/devices', {
+      const res = await fetch('/api/devices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify(newDev),
       });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        appToast.error(json?.message || t('Không thể lưu thiết bị mới lên cơ sở dữ liệu.', 'Failed to save new device to database.'));
+        setDevices(devices);
+        saveStoredDevices(devices);
+        return;
+      }
+      if (json?.device) {
+        const syncedList = [json.device, ...devices];
+        setDevices(syncedList);
+        saveStoredDevices(syncedList);
+      }
     } catch (err) {
       console.warn('POST /api/devices error:', err);
     }
@@ -285,18 +301,26 @@ export default function DeviceHealth() {
       status: formStatus,
     };
 
+    const prevDevices = devices;
     const updatedList = devices.map(d => (d.id === editingDevice.id ? { ...d, ...patch } : d));
 
     setDevices(updatedList);
     saveStoredDevices(updatedList);
     setEditingDevice(null);
     try {
-      await fetch('/api/devices', {
+      const res = await fetch('/api/devices', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify(patch),
       });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        appToast.error(json?.message || t('Không thể cập nhật thiết bị trên máy chủ.', 'Failed to update equipment on server.'));
+        setDevices(prevDevices);
+        saveStoredDevices(prevDevices);
+        return;
+      }
     } catch (err) {
       console.warn('PATCH /api/devices error:', err);
     }
@@ -314,14 +338,25 @@ export default function DeviceHealth() {
       ),
       itemCode: device.id.toUpperCase(),
       itemName: `${device.name} (${device.location})`,
-      onConfirm: () => {
+      onConfirm: async () => {
+        const prevDevices = devices;
         const filtered = devices.filter(d => d.id !== device.id);
         setDevices(filtered);
         saveStoredDevices(filtered);
-        fetch(`/api/devices?id=${encodeURIComponent(device.id)}`, {
-          method: 'DELETE',
-          credentials: 'include',
-        }).catch((err) => console.warn('DELETE /api/devices error:', err));
+        try {
+          const res = await fetch(`/api/devices?id=${encodeURIComponent(device.id)}`, {
+            method: 'DELETE',
+            credentials: 'include',
+          });
+          if (!res.ok) {
+            setDevices(prevDevices);
+            saveStoredDevices(prevDevices);
+            appToast.error(t('Không thể xóa thiết bị trên máy chủ.', 'Failed to delete equipment on server.'));
+            return;
+          }
+        } catch (err) {
+          console.warn('DELETE /api/devices error:', err);
+        }
         showToast(t('Đã Xóa Thiết Bị', 'Equipment Deleted'), t(`Thiết bị #${device.id.toUpperCase()} đã được gỡ khỏi danh sách quản lý.`, `Equipment #${device.id.toUpperCase()} removed from registry.`), 'info');
       }
     });
@@ -407,13 +442,6 @@ export default function DeviceHealth() {
 
   return (
     <div className="space-y-6 relative animate-fadeIn">
-      {deviceHealthResource.loading && <ResourceSkeleton label="Đang tải tình trạng thiết bị IoT..." />}
-      {!deviceHealthResource.loading && deviceHealthResource.error && (
-        <ResourceError message={deviceHealthResource.error} onRetry={deviceHealthResource.retry} />
-      )}
-      {!deviceHealthResource.loading && !deviceHealthResource.error && devices.length === 0 && (
-        <ResourceEmpty message="Chưa có thiết bị IoT nào được ghi nhận." />
-      )}
       {/* Toast Notification */}
       {toast && (
         <div className="fixed top-5 right-5 z-50 max-w-md bg-[#161B22] border border-[#C5A880] p-4 shadow-2xl animate-fadeIn flex items-start justify-between gap-3 text-white rounded-none">
@@ -580,6 +608,13 @@ export default function DeviceHealth() {
           </button>
         ))}
       </div>
+
+      {deviceHealthResource.loading && devices.length === 0 && (
+        <ResourceSkeleton label={t('Đang tải tình trạng thiết bị IoT...', 'Loading IoT equipment health...')} />
+      )}
+      {!deviceHealthResource.loading && deviceHealthResource.error && (
+        <ResourceError message={deviceHealthResource.error} onRetry={deviceHealthResource.retry} />
+      )}
 
       {/* Main Content: GRID VIEW */}
       {viewMode === 'GRID' && (
@@ -793,7 +828,7 @@ export default function DeviceHealth() {
       )}
 
       {/* Empty State */}
-      {filteredDevices.length === 0 && (
+      {!deviceHealthResource.loading && filteredDevices.length === 0 && (
         <div className="p-12 text-center bg-[#121820] border border-[#222B35] space-y-3 rounded-none">
           <Server className="w-10 h-10 text-gray-500 mx-auto" />
           <div className="text-white font-semibold">{t('Không tìm thấy thiết bị phù hợp', 'No matching equipment found')}</div>

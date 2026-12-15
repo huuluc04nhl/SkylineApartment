@@ -191,6 +191,7 @@ export interface ServiceTicketRecord {
 
 export interface BillRecord {
   id: string;
+  apt_code?: string;
   apartment_code: string;
   owner_name: string;
   billing_month: string;
@@ -200,6 +201,9 @@ export interface BillRecord {
   payment_method?: 'VNPAY' | 'MOMO' | 'VIETQR' | 'BANK_TRANSFER' | 'CASH_OFFICE' | null;
   payment_status?: string | null;
   transaction_ref?: string | null;
+  confirmed_by?: string | null;
+  confirmed_at?: string | null;
+  last_payment_error?: string | null;
   payment_qr_url?: string;
   invoice_pdf_url?: string;
   has_ai_anomaly: boolean;

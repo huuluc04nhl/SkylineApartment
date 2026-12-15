@@ -253,8 +253,8 @@ export default function Sidebar({
                   <div className="text-xs font-semibold text-white truncate max-w-[170px] leading-tight" title={currentUser.full_name || (currentUser as any)?.fullname || 'Cư Dân SKYLINE'}>
                     {currentUser.full_name || (currentUser as any)?.fullname || 'Cư Dân SKYLINE'}
                   </div>
-                  <div className="text-[10px] text-[#C5A880] font-mono uppercase font-bold tracking-wider mt-0.5 truncate" title={role === 'ADMIN' ? 'Ban Quản Lý Skyline' : `${t('Căn')} ${currentUser.apartment_code || t('Chưa gán căn hộ', 'Unassigned')} (${t(role)})`}>
-                    {role === 'ADMIN' ? 'Ban Quản Lý Skyline' : `${t('Căn')} ${currentUser.apartment_code || t('Chưa gán căn hộ', 'Unassigned')} (${t(role)})`}
+                  <div className="text-[10px] text-[#C5A880] font-mono uppercase font-bold tracking-wider mt-0.5 truncate" title={role === 'ADMIN' ? 'Ban Quản Lý Skyline' : role === 'TECHNICIAN' ? t('Kỹ Thuật Viên Tòa Nhà', 'Building Technician') : role === 'RECEPTIONIST' ? t('Lễ Tân & An Ninh Sảnh', 'Lobby Reception') : `${t('Căn')} ${currentUser.apartment_code || t('Chưa gán căn hộ', 'Unassigned')} (${t(role)})`}>
+                    {role === 'ADMIN' ? 'Ban Quản Lý Skyline' : role === 'TECHNICIAN' ? t('Kỹ Thuật Viên Tòa Nhà', 'Building Technician') : role === 'RECEPTIONIST' ? t('Lễ Tân & An Ninh Sảnh', 'Lobby Reception') : `${t('Căn')} ${currentUser.apartment_code || t('Chưa gán căn hộ', 'Unassigned')} (${t(role)})`}
                   </div>
                 </div>
               </div>
@@ -275,7 +275,7 @@ export default function Sidebar({
                 {/* Flyout Tooltip when collapsed on Avatar */}
                 <div className="fixed left-20 top-20 ml-2 px-3 py-2 bg-[#0D1117] text-white text-xs whitespace-nowrap border border-[#C5A880] shadow-2xl z-50 pointer-events-none hidden group-hover:block animate-fadeIn rounded-none">
                   <div className="font-bold text-white">{currentUser.full_name || t('Cư Dân', 'Resident')}</div>
-                  <div className="text-[10px] text-[#C5A880] font-mono">{role === 'ADMIN' ? 'Ban Quản Lý Skyline' : `${t('Căn')} ${currentUser.apartment_code || t('Chưa gán căn hộ', 'Unassigned')}`}</div>
+                  <div className="text-[10px] text-[#C5A880] font-mono">{role === 'ADMIN' ? 'Ban Quản Lý Skyline' : role === 'TECHNICIAN' ? t('Kỹ Thuật Viên Tòa Nhà', 'Building Technician') : role === 'RECEPTIONIST' ? t('Lễ Tân & An Ninh Sảnh', 'Lobby Reception') : `${t('Căn')} ${currentUser.apartment_code || t('Chưa gán căn hộ', 'Unassigned')}`}</div>
                 </div>
               </button>
             )}
@@ -299,7 +299,13 @@ export default function Sidebar({
           <nav className="flex-1 p-2 space-y-1.5 overflow-y-auto overflow-x-hidden">
             {!collapsed && (
               <div className="px-3 py-1.5 text-[10px] uppercase tracking-[0.2em] text-gray-400 font-semibold truncate">
-                {role === 'ADMIN' ? 'Ban Quản Lý Skyline' : t('Phân Hệ Cư Dân', 'Resident Portal')}
+                {role === 'ADMIN'
+                  ? 'Ban Quản Lý Skyline'
+                  : role === 'TECHNICIAN'
+                  ? t('Phân Hệ Kỹ Thuật', 'Technical Operations')
+                  : role === 'RECEPTIONIST'
+                  ? t('Phân Hệ Lễ Tân & An Ninh', 'Lobby & Visitor Control')
+                  : t('Phân Hệ Cư Dân', 'Resident Portal')}
               </div>
             )}
 

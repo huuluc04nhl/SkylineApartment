@@ -15,27 +15,65 @@ const billsCache: BillRecord[] = [];
 
 export interface ExtendedBill extends Bill {
   payment_method?: 'VNPAY' | 'MOMO' | 'VIETQR' | 'BANK_TRANSFER' | 'CASH_OFFICE';
-  payment_status?: string;
-  transaction_ref?: string;
-  paid_at?: string;
+  payment_status?: string | null;
+  transaction_ref?: string | null;
+  confirmed_by?: string | null;
+  confirmed_at?: string | null;
+  last_payment_error?: string | null;
+  paid_at?: string | null;
   bank_code?: string;
 }
 
 /**
- * Bóc tách nguồn tiền thanh toán minh bạch (Quỹ vận hành, Quỹ bảo dưỡng, Tiền điện nước thu hộ nhà nước, Thuế)
+ * Sổ tài khoản & điểm tiếp nhận dòng tiền (Where the money goes & Disbursement buckets)
+ */
+export const SKYLINE_CASHFLOW_ACCOUNTS = {
+  // 1. Tài khoản chuyên thu tập trung của Ban Quản Lý (nhận tiền từ đối soát VNPAY T+1 & chuyển khoản VietQR Napas 24/7)
+  operatingCollectionAccount: {
+    bankShortName: 'BIDV',
+    bankName: 'Ngân hàng TMCP Đầu tư và Phát triển Việt Nam (BIDV)',
+    bankBin: '970418',
+    accountNumber: '124000088899',
+    accountHolder: 'BAN QUAN LY CHUNG CU SKYLINE SMART RESIDENCE',
+    branch: 'Chi nhánh TP. Hồ Chí Minh',
+    purpose: 'Tài khoản chuyên thu phí quản lý vận hành, gửi xe & dịch vụ cư dân',
+  },
+  // 2. Tài khoản Quỹ Bảo Dưỡng / Đại Tu Kỹ Thuật tách biệt
+  maintenanceReserveAccount: {
+    bankShortName: 'BIDV',
+    accountNumber: '124000088905',
+    accountHolder: 'QUY BAO TRI & DAI TU CHUNG CU SKYLINE',
+    purpose: 'Trích lập 12% từ phí vận hành để bảo trì thang máy, máy phát điện, PCCC & kết cấu chung',
+  },
+  // 3. Đối tác Nhà nước & Viễn thông (Khoản thu hộ - chi trả 100% đúng kỳ, không hạch toán doanh thu BQL)
+  passThroughBeneficiaries: {
+    electricity: 'Tổng Công ty Điện lực TP.HCM (EVN HCMC)',
+    water: 'Tổng Công ty Cấp nước Sài Gòn (SAWACO)',
+    internet: 'Trung tâm Kinh doanh VNPT - Vinaphone TP.HCM',
+  },
+};
+
+/**
+ * Bóc tách nguồn tiền & khoản thu - chi minh bạch của từng hóa đơn:
+ * 1) Quỹ Vận Hành Thường Xuyên (88% phí quản lý + gửi xe + dịch vụ): Chi an ninh, vệ sinh, lễ tân, điện chiếu sáng công cộng, chăm sóc cảnh quan.
+ * 2) Quỹ Bảo Trì & Dự Phòng Kỹ Thuật (12% trích lập): Tích lũy riêng cho bảo dưỡng định kỳ thang máy, trạm bơm, PCCC.
+ * 3) Khoản Thu Hộ Điện & Nước (Pass-through 100%): Chuyển trả EVN HCMC & SAWACO theo chỉ số công tơ thực tế.
+ * 4) Khoản Thu Hộ Viễn Thông Internet (Pass-through 100%): Thanh toán đối tác hạ tầng cáp quang VNPT.
  */
 export interface BillFundAllocation {
   totalAmount: number;
   operationsAmount: number;
   operationsPercent: number;
   operationsItems: Array<{ name: string; amount: number }>;
+  operationsExpenses: Array<{ label: string; percentOfOps: number; amount: number }>;
   stateUtilitiesAmount: number;
   stateUtilitiesPercent: number;
-  stateUtilitiesItems: Array<{ name: string; amount: number }>;
+  stateUtilitiesItems: Array<{ name: string; beneficiary: string; amount: number }>;
   maintenanceAmount: number;
   maintenancePercent: number;
   taxesAndTelecomAmount: number;
   taxesAndTelecomPercent: number;
+  telecomItems: Array<{ name: string; beneficiary: string; amount: number }>;
 }
 
 export function calculateBillFundAllocation(bill: ExtendedBill | Bill): BillFundAllocation {
@@ -45,8 +83,9 @@ export function calculateBillFundAllocation(bill: ExtendedBill | Bill): BillFund
   let rawOperations = 0;
   const operationsItems: Array<{ name: string; amount: number }> = [];
   let stateUtilitiesAmount = 0;
-  const stateUtilitiesItems: Array<{ name: string; amount: number }> = [];
+  const stateUtilitiesItems: Array<{ name: string; beneficiary: string; amount: number }> = [];
   let taxesAndTelecomAmount = 0;
+  const telecomItems: Array<{ name: string; beneficiary: string; amount: number }> = [];
 
   details.forEach((d) => {
     const amt = d.total_line_amount || 0;
@@ -55,18 +94,27 @@ export function calculateBillFundAllocation(bill: ExtendedBill | Bill): BillFund
       type === 'Electricity' ? 'Tiền Điện Sinh Hoạt' :
         type === 'Water' ? 'Tiền Nước Sinh Hoạt' :
           type === 'Management_Fee' ? 'Phí Quản Lý Vận Hành' :
-            type === 'Parking' ? 'Phí Gửi Xe Căn Hộ' :
-              type === 'Internet' ? 'Cáp Quang Internet VNPT' : 'Dịch Vụ Tiện Ích'
+            type === 'Parking' ? 'Phí Gửi Xe Hầm B1/B2' :
+              type === 'Internet' ? 'Cáp Quang Internet VNPT' : 'Dịch Vụ Tiện Ích Cư Dân'
     );
 
     if (type === 'Electricity' || type === 'Water') {
       stateUtilitiesAmount += amt;
       stateUtilitiesItems.push({
-        name: type === 'Electricity' ? 'Tiền Điện Sinh Hoạt (Nộp Điện Lực EVN)' : 'Tiền Nước Sinh Hoạt (Nộp Cấp Nước)',
+        name: type === 'Electricity' ? 'Tiền Điện Sinh Hoạt' : 'Tiền Nước Sinh Hoạt',
+        beneficiary:
+          type === 'Electricity'
+            ? SKYLINE_CASHFLOW_ACCOUNTS.passThroughBeneficiaries.electricity
+            : SKYLINE_CASHFLOW_ACCOUNTS.passThroughBeneficiaries.water,
         amount: amt,
       });
     } else if (type === 'Internet') {
       taxesAndTelecomAmount += amt;
+      telecomItems.push({
+        name,
+        beneficiary: SKYLINE_CASHFLOW_ACCOUNTS.passThroughBeneficiaries.internet,
+        amount: amt,
+      });
     } else {
       rawOperations += amt;
       operationsItems.push({
@@ -85,11 +133,25 @@ export function calculateBillFundAllocation(bill: ExtendedBill | Bill): BillFund
   const maintPct = Math.round((maintenanceAmount / safeTotal) * 100);
   const taxPct = Math.max(0, 100 - opsPct - utilPct - maintPct);
 
+  // Cơ cấu chi tiêu thực tế của Quỹ Vận Hành Tòa Nhà
+  const securityAmt = Math.round(operationsAmount * 0.35);
+  const cleaningLandscapeAmt = Math.round(operationsAmount * 0.28);
+  const publicMepElevatorAmt = Math.round(operationsAmount * 0.22);
+  const conciergeAdminAmt = Math.max(0, operationsAmount - securityAmt - cleaningLandscapeAmt - publicMepElevatorAmt);
+
+  const operationsExpenses = [
+    { label: 'An ninh 24/7, kiểm soát hầm xe & FaceID', percentOfOps: 35, amount: securityAmt },
+    { label: 'Vệ sinh sảnh, thu gom rác & chăm sóc công viên', percentOfOps: 28, amount: cleaningLandscapeAmt },
+    { label: 'Điện chiếu sáng hành lang, thang máy, hồ bơi & trạm bơm', percentOfOps: 22, amount: publicMepElevatorAmt },
+    { label: 'Lễ tân trực sảnh, vận hành phần mềm & hành chính BQL', percentOfOps: 15, amount: conciergeAdminAmt },
+  ];
+
   return {
     totalAmount: total,
     operationsAmount,
     operationsPercent: opsPct,
     operationsItems,
+    operationsExpenses,
     stateUtilitiesAmount,
     stateUtilitiesPercent: utilPct,
     stateUtilitiesItems,
@@ -97,17 +159,18 @@ export function calculateBillFundAllocation(bill: ExtendedBill | Bill): BillFund
     maintenancePercent: maintPct,
     taxesAndTelecomAmount,
     taxesAndTelecomPercent: taxPct,
+    telecomItems,
   };
 }
 
-// Cấu hình tài khoản ngân hàng Ban Quản Lý Tòa Nhà Skyline (BIDV)
+// Cấu hình tài khoản chuyên thu tập trung Ban Quản Lý Chung Cư Skyline (BIDV)
 export const SKYLINE_BANK_INFO = {
-  bankName: 'Ngân hàng TMCP Đầu tư và Phát triển Việt Nam (BIDV)',
-  bankShortName: 'BIDV',
-  bankBin: '970418', // BIDV Napas 6-digit BIN
-  accountNumber: '124000088899',
-  accountHolder: 'BAN QUAN LY TOA NHA SKYLINE APARTMENT',
-  branch: 'Chi nhánh TP. Hồ Chí Minh',
+  bankName: SKYLINE_CASHFLOW_ACCOUNTS.operatingCollectionAccount.bankName,
+  bankShortName: SKYLINE_CASHFLOW_ACCOUNTS.operatingCollectionAccount.bankShortName,
+  bankBin: SKYLINE_CASHFLOW_ACCOUNTS.operatingCollectionAccount.bankBin,
+  accountNumber: SKYLINE_CASHFLOW_ACCOUNTS.operatingCollectionAccount.accountNumber,
+  accountHolder: SKYLINE_CASHFLOW_ACCOUNTS.operatingCollectionAccount.accountHolder,
+  branch: SKYLINE_CASHFLOW_ACCOUNTS.operatingCollectionAccount.branch,
 };
 
 // Cấu hình ví điện tử MoMo Ban Quản Lý
@@ -167,7 +230,11 @@ export function billRecordToExtendedBill(rec: BillRecord): ExtendedBill {
       anomaly_reason: d.anomaly_reason
     })),
     payment_method: rec.payment_method || undefined,
+    payment_status: rec.payment_status ?? null,
     transaction_ref: rec.transaction_ref || undefined,
+    confirmed_by: rec.confirmed_by ?? null,
+    confirmed_at: rec.confirmed_at ?? null,
+    last_payment_error: rec.last_payment_error ?? null,
     paid_at: rec.paid_at || undefined
   };
 }

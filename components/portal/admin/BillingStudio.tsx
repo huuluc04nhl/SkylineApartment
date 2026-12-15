@@ -34,6 +34,7 @@ import {
   confirmPaidByAdmin, 
   publishAllBills, 
   calculateBillFundAllocation,
+  SKYLINE_CASHFLOW_ACCOUNTS,
   SKYLINE_BANK_INFO,
   ExtendedBill 
 } from '@/lib/billingStore';
@@ -90,14 +91,17 @@ export default function BillingStudio() {
     return detectBillingAnomalies(bills as any, bills as any);
   }, [bills]);
 
+  const getAptCode = (b: ExtendedBill) => String(b.apt_code || (b as any).apartment_code || '').trim();
+  const isUnpaidOpen = (b: ExtendedBill) => b.status === 'Unpaid' || b.status === 'Overdue' || b.status === 'Partial';
+
   const displayedBills = bills.filter(b => {
-    const apt = String(b.apt_code || (b as any).apartment_code || '').toLowerCase();
+    const apt = getAptCode(b).toLowerCase();
     const owner = String(b.owner_name || '').toLowerCase();
     const search = searchApt.trim().toLowerCase();
     if (search && !apt.includes(search) && !owner.includes(search)) {
       return false;
     }
-    if (filterType === 'UNPAID') return b.status === 'Unpaid';
+    if (filterType === 'UNPAID') return isUnpaidOpen(b);
     if (filterType === 'PENDING_VERIFICATION') return b.payment_status === 'PENDING_VERIFICATION' && b.status !== 'Paid';
     if (filterType === 'PAID') return b.status === 'Paid';
     if (filterType === 'ANOMALY') {
@@ -192,14 +196,19 @@ export default function BillingStudio() {
     }
   };
 
-  const totalRevenue = bills.filter(b => b.status === 'Paid').reduce((sum, b) => sum + b.total_amount, 0);
-  const totalUnpaid = bills.filter(b => b.status === 'Unpaid').reduce((sum, b) => sum + b.total_amount, 0);
+  const publishedBills = bills.filter(b => b.status !== 'Draft');
+  const draftCount = bills.filter(b => b.status === 'Draft').length;
+  const totalRevenue = publishedBills.filter(b => b.status === 'Paid').reduce((sum, b) => sum + b.total_amount, 0);
+  const totalUnpaid = publishedBills.filter(isUnpaidOpen).reduce((sum, b) => sum + b.total_amount, 0);
 
-  const paidBills = bills.filter(b => b.status === 'Paid');
+  const paidBills = publishedBills.filter(b => b.status === 'Paid');
   const paidAllocations = paidBills.map(b => calculateBillFundAllocation(b));
   const totalOperationsCollected = paidAllocations.reduce((sum, a) => sum + a.operationsAmount, 0);
-  const totalUtilitiesCollected = paidAllocations.reduce((sum, a) => sum + a.stateUtilitiesAmount, 0);
-  const totalMaintenanceCollected = paidAllocations.reduce((sum, a) => sum + (a.maintenanceAmount + a.taxesAndTelecomAmount), 0);
+  const totalUtilitiesCollected = paidAllocations.reduce((sum, a) => sum + a.stateUtilitiesAmount + a.taxesAndTelecomAmount, 0);
+  const totalMaintenanceCollected = paidAllocations.reduce((sum, a) => sum + a.maintenanceAmount, 0);
+  const totalVnpayCollected = paidBills.filter(b => b.payment_method === 'VNPAY').reduce((s, b) => s + b.total_amount, 0);
+  const totalTransferCashCollected = Math.max(0, totalRevenue - totalVnpayCollected);
+  const latestPeriodLabel = bills[0]?.billing_month || '2026';
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -258,82 +267,85 @@ export default function BillingStudio() {
       {/* KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-4 bg-[#121820] border border-[#222B35] space-y-1">
-          <div className="text-xs text-gray-400">{t('Tổng Hóa Đơn', 'Total Invoices')}</div>
+          <div className="text-xs text-gray-400">{t('Tổng Hóa Đơn Phát Hành', 'Issued Invoices')}</div>
           <div className="text-2xl font-bold font-mono text-white mt-1">
-            {bills.length} <span className="text-xs text-gray-400 font-normal">{t('căn hộ', 'units')}</span>
+            {publishedBills.length} <span className="text-xs text-gray-400 font-normal">{t('hóa đơn', 'bills')}</span>
           </div>
-          <div className="text-[11px] text-gray-400">{t('Kỳ: Tháng 08/2026', 'Period: August 2026')}</div>
+          <div className="text-[11px] text-gray-400">
+            {t('Kỳ gần nhất:', 'Latest period:')} {latestPeriodLabel}
+            {draftCount > 0 ? ` • ${draftCount} ${t('dự thảo chờ phát hành', 'drafts')}` : ''}
+          </div>
         </div>
 
         <div className="p-4 bg-[#121820] border border-emerald-500/30 space-y-1">
-          <div className="text-xs text-gray-400">{t('Đã Thu', 'Collected')}</div>
+          <div className="text-xs text-gray-400">{t('Đã Thu Thực Tế (Về TK Chuyên Thu)', 'Actual Collected Revenue')}</div>
           <div className="text-2xl font-bold font-mono text-emerald-400 mt-1">
             {totalRevenue.toLocaleString(isEn ? 'en-US' : 'vi-VN')} <span className="text-xs text-gray-400 font-normal">{isEn ? 'VND' : 'đ'}</span>
           </div>
-          <div className="text-[11px] text-emerald-400 font-mono">
-            {bills.filter(b => b.status === 'Paid').length} / {bills.length} {t('căn hộ đã nộp', 'units paid')}
+          <div className="text-[11px] text-emerald-300 font-mono">
+            VNPAY: {totalVnpayCollected.toLocaleString('vi-VN')}đ • CK/Quầy: {totalTransferCashCollected.toLocaleString('vi-VN')}đ
           </div>
         </div>
 
         <div className="p-4 bg-[#121820] border border-amber-500/30 space-y-1">
-          <div className="text-xs text-gray-400">{t('Chưa Thu', 'Outstanding')}</div>
+          <div className="text-xs text-gray-400">{t('Công Nợ Phải Thu', 'Accounts Receivable')}</div>
           <div className="text-2xl font-bold font-mono text-amber-400 mt-1">
             {totalUnpaid.toLocaleString(isEn ? 'en-US' : 'vi-VN')} <span className="text-xs text-gray-400 font-normal">{isEn ? 'VND' : 'đ'}</span>
           </div>
           <div className="text-[11px] text-amber-400 font-mono">
-            {bills.filter(b => b.status === 'Unpaid').length} {t('căn hộ chưa nộp', 'units unpaid')}
+            {publishedBills.filter(isUnpaidOpen).length} {t('hóa đơn chưa nộp', 'unpaid bills')}
           </div>
         </div>
       </div>
 
-      {/* Phân Bổ Dòng Tiền Đã Thu Của Ban Quản Lý (Minh bạch quỹ vận hành vs. thu hộ nhà nước) */}
+      {/* Sổ Cái Dòng Tiền Về Đâu & Phân Bổ Khoản Thu - Chi Của Ban Quản Lý */}
       <div className="p-4 bg-[#121820] border border-[#C5A880]/50 space-y-3 shadow-lg">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#222B35] pb-2">
           <div className="flex items-center gap-2">
             <PieChart className="w-4 h-4 text-[#C5A880]" />
             <h3 className="text-xs uppercase font-bold tracking-wider text-white">
-              {t('Phân Bổ Dòng Tiền Đã Thu • Minh Bạch Nguồn Tiền', 'Collected Cash Flow & Transparent Fund Split')}
+              {t('Sổ Cái Dòng Tiền Đã Thu • Tiền Về Đâu & Khoản Chi Tương Ứng', 'Collected Cashflow Routing & Disbursement Ledger')}
             </h3>
           </div>
-          <span className="text-[11px] text-emerald-400 font-medium">
-            ✓ {t('Tách bạch tiền thực tế vận hành vs. tiền thu hộ nhà nước')}
+          <span className="text-[11px] text-emerald-400 font-mono">
+            TK chuyên thu: {SKYLINE_BANK_INFO.bankShortName} {SKYLINE_BANK_INFO.accountNumber} ({SKYLINE_BANK_INFO.accountHolder})
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div className="p-3 bg-[#161B22] border border-cyan-500/30 space-y-1">
             <div className="text-[10px] text-cyan-400 uppercase font-bold tracking-wider flex items-center gap-1.5">
-              <Droplets className="w-3.5 h-3.5" /> {t('Thu Hộ Điện & Nước (Nộp EVN/Cấp Nước)')}
+              <Droplets className="w-3.5 h-3.5" /> {t('1. Khoản Thu Hộ - Chi Trả Đối Tác')}
             </div>
             <div className="text-lg font-bold font-mono text-white">
               {totalUtilitiesCollected.toLocaleString('vi-VN')} đ
             </div>
             <p className="text-[10px] text-gray-400 leading-relaxed">
-              {t('Tiền thu hộ nộp 100% cho Điện lực & Cấp nước. Không tính vào doanh thu hoạt động của tòa nhà.')}
+              {t('Chi trả 100% cho Điện lực EVN HCMC, Cấp nước SAWACO & Viễn thông VNPT. Không hạch toán vào doanh thu BQL.')}
             </p>
           </div>
 
           <div className="p-3 bg-[#161B22] border border-emerald-500/30 space-y-1">
             <div className="text-[10px] text-emerald-400 uppercase font-bold tracking-wider flex items-center gap-1.5">
-              <Building className="w-3.5 h-3.5" /> {t('Quỹ Vận Hành & Tiện Ích Tòa Nhà')}
+              <Building className="w-3.5 h-3.5" /> {t('2. Quỹ Chi Vận Hành Tòa Nhà')}
             </div>
             <div className="text-lg font-bold font-mono text-emerald-400">
               {totalOperationsCollected.toLocaleString('vi-VN')} đ
             </div>
             <p className="text-[10px] text-gray-400 leading-relaxed">
-              {t('Nguồn tiền trực tiếp để chi trả an ninh 24/7, vệ sinh sảnh, chiếu sáng, bảo trì thang máy, hồ bơi & gym.')}
+              {`Giữ tại ${SKYLINE_BANK_INFO.bankShortName} #${SKYLINE_BANK_INFO.accountNumber}: chi An ninh & hầm xe (35%), Vệ sinh & cảnh quan (28%), Điện hành lang/thang máy/hồ bơi (22%), Lễ tân & BQL (15%).`}
             </p>
           </div>
 
           <div className="p-3 bg-[#161B22] border border-[#C5A880]/30 space-y-1">
             <div className="text-[10px] text-[#C5A880] uppercase font-bold tracking-wider flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5" /> {t('Quỹ Bảo Dưỡng Cơ Sở Vật Chất & Mạng')}
+              <ShieldCheck className="w-3.5 h-3.5" /> {t('3. Quỹ Bảo Trì & Đại Tu Kỹ Thuật')}
             </div>
             <div className="text-lg font-bold font-mono text-[#C5A880]">
               {totalMaintenanceCollected.toLocaleString('vi-VN')} đ
             </div>
             <p className="text-[10px] text-gray-400 leading-relaxed">
-              {t('Tích lũy tài khoản riêng dành cho đại tu thiết bị chung (máy phát, cáp thang máy) và cáp quang.')}
+              {`Kết chuyển sang TK dự phòng ${SKYLINE_CASHFLOW_ACCOUNTS.maintenanceReserveAccount.bankShortName} #${SKYLINE_CASHFLOW_ACCOUNTS.maintenanceReserveAccount.accountNumber}: dành riêng cho bảo dưỡng thang máy, máy phát, trạm bơm & PCCC.`}
             </p>
           </div>
         </div>
@@ -458,7 +470,7 @@ export default function BillingStudio() {
                 : 'bg-[#161B22] border-[#2D3748] text-amber-400 hover:border-amber-400'
             }`}
           >
-            {t('Chờ Thanh Toán', 'Unpaid')} ({bills.filter(b => b.status === 'Unpaid').length})
+            {t('Chờ Thanh Toán', 'Unpaid')} ({bills.filter(isUnpaidOpen).length})
           </button>
 
           <button
@@ -534,6 +546,7 @@ export default function BillingStudio() {
               </tr>
             ) : (
               displayedBills.map((bill) => {
+                const unitCode = getAptCode(bill);
                 const elecDetail = bill.details.find(d => d.service_type === 'Electricity');
                 const waterDetail = bill.details.find(d => d.service_type === 'Water');
                 const mgmtDetail = bill.details.find(d => d.service_type === 'Management_Fee');
@@ -542,6 +555,7 @@ export default function BillingStudio() {
                   .reduce((sum, d) => sum + (d.total_line_amount || 0), 0);
                 const hasAnomaly = bill.has_ai_anomaly;
                 const isPaid = bill.status === 'Paid';
+                const isDraft = bill.status === 'Draft';
 
                 return (
                   <tr
@@ -551,7 +565,7 @@ export default function BillingStudio() {
                     }`}
                   >
                     <td className="p-3.5 font-mono font-bold text-white">
-                      {bill.apt_code}
+                      {unitCode}
                     </td>
                     <td className="p-3.5 text-gray-200 font-medium">
                       {bill.owner_name}
@@ -585,15 +599,23 @@ export default function BillingStudio() {
                         <span className={`inline-flex items-center justify-center min-w-[125px] h-6 px-3 text-[10px] font-bold uppercase tracking-wider rounded-none whitespace-nowrap ${
                           isPaid
                             ? 'bg-emerald-950 text-emerald-300 border border-emerald-500'
-                            : bill.payment_status === 'PENDING_VERIFICATION'
-                              ? 'bg-[#C5A880]/20 text-[#C5A880] border border-[#C5A880]'
-                              : 'bg-amber-950 text-amber-300 border border-amber-500'
+                            : isDraft
+                              ? 'bg-gray-800 text-gray-300 border border-gray-600'
+                              : bill.payment_status === 'PENDING_VERIFICATION'
+                                ? 'bg-[#C5A880]/20 text-[#C5A880] border border-[#C5A880]'
+                                : bill.status === 'Overdue'
+                                  ? 'bg-rose-950 text-rose-300 border border-rose-500'
+                                  : 'bg-amber-950 text-amber-300 border border-amber-500'
                         }`}>
                           {isPaid
                             ? t('Đã Thanh Toán ✓', 'Paid ✓')
-                            : bill.payment_status === 'PENDING_VERIFICATION'
-                              ? t('Chờ Đối Soát', 'Pending Verification')
-                              : t('Chờ Thu', 'Pending')}
+                            : isDraft
+                              ? t('Dự Thảo', 'Draft')
+                              : bill.payment_status === 'PENDING_VERIFICATION'
+                                ? t('Chờ Đối Soát', 'Pending Verification')
+                                : bill.status === 'Overdue'
+                                  ? t('Quá Hạn', 'Overdue')
+                                  : t('Chờ Thu', 'Pending')}
                         </span>
                         {isPaid && bill.payment_method && (
                           <div className="flex items-center gap-1 mt-0.5">
@@ -602,14 +624,14 @@ export default function BillingStudio() {
                                 VNPAY
                               </span>
                             )}
-                            {bill.payment_method === 'MOMO' && (
-                              <span className="px-1.5 py-0.5 bg-[#4A002E] text-pink-300 border border-pink-500/60 rounded-none text-[9px] font-bold font-mono">
-                                MoMo
+                            {(bill.payment_method === 'VIETQR' || bill.payment_method === 'BANK_TRANSFER') && (
+                              <span className="px-1.5 py-0.5 bg-teal-950 text-teal-300 border border-teal-500/60 rounded-none text-[9px] font-bold font-mono">
+                                {bill.payment_method === 'VIETQR' ? 'VietQR BIDV' : t('CK Ngân Hàng', 'Bank Transfer')}
                               </span>
                             )}
-                            {bill.payment_method === 'BANK_TRANSFER' && (
-                              <span className="px-1.5 py-0.5 bg-teal-950 text-teal-300 border border-teal-500/60 rounded-none text-[9px] font-bold font-mono">
-                                {t('Kế Toán Duyệt', 'Admin Approved')}
+                            {bill.payment_method === 'CASH_OFFICE' && (
+                              <span className="px-1.5 py-0.5 bg-slate-800 text-gray-200 border border-gray-500/60 rounded-none text-[9px] font-bold font-mono">
+                                {t('Thu Tại Quầy', 'Cash Desk')}
                               </span>
                             )}
                             {bill.transaction_ref && (
@@ -641,7 +663,7 @@ export default function BillingStudio() {
                           {t('Chi Tiết', 'Details')}
                         </button>
 
-                        {!isPaid && (
+                        {!isPaid && !isDraft && (
                           <button
                             onClick={() => {
                               setSelectedReminderBillId(bill.id);
@@ -655,25 +677,31 @@ export default function BillingStudio() {
                           </button>
                         )}
 
-                        {!isPaid ? (
+                        {!isPaid && !isDraft ? (
                           <>
                             <button
                               type="button"
-                              onClick={() => openReviewModal('CONFIRM_PAID', bill.id, bill.apt_code)}
+                              onClick={() => openReviewModal('CONFIRM_PAID', bill.id, unitCode)}
                               className="h-7 px-2.5 bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold transition-colors shadow whitespace-nowrap flex items-center justify-center rounded-none"
                             >
-                              {t('Duyệt Gạch Nợ', 'Approve Payment')}
+                              {bill.payment_status === 'PENDING_VERIFICATION'
+                                ? t('Duyệt CK', 'Approve Transfer')
+                                : t('Thu Tại Quầy', 'Collect Cash')}
                             </button>
                             {bill.payment_status === 'PENDING_VERIFICATION' && (
                               <button
                                 type="button"
-                                onClick={() => openReviewModal('REJECT_CLAIM', bill.id, bill.apt_code)}
+                                onClick={() => openReviewModal('REJECT_CLAIM', bill.id, unitCode)}
                                 className="h-7 px-2.5 bg-rose-950 hover:bg-rose-900 border border-rose-500/60 text-rose-200 text-[11px] font-bold transition-colors shadow whitespace-nowrap flex items-center justify-center rounded-none"
                               >
                                 {t('Từ chối', 'Reject')}
                               </button>
                             )}
                           </>
+                        ) : isDraft ? (
+                          <span className="h-7 px-2 text-gray-400 text-[11px] font-mono inline-flex items-center justify-center bg-[#161B22] border border-[#2D3748] rounded-none whitespace-nowrap">
+                            {t('Chờ Phát Hành', 'Draft')}
+                          </span>
                         ) : (
                           <span className="h-7 px-2 text-emerald-400 text-[11px] font-mono font-medium inline-flex items-center justify-center bg-emerald-950/60 border border-emerald-500/40 rounded-none whitespace-nowrap">
                             {t('Đã Ghi Thu ✓', 'Recorded ✓')}
@@ -699,7 +727,7 @@ export default function BillingStudio() {
               <div>
                 <span className="text-[10px] text-[#C5A880] font-mono uppercase font-bold tracking-wider">{isEn ? 'PROPERTY MANAGEMENT BOARD' : 'BAN QUẢN LÝ CHUNG CƯ'}</span>
                 <h3 className="font-serif text-lg font-bold text-white">
-                  Chi Tiết Hóa Đơn - Căn {selectedDetailBill.apt_code}
+                  Chi Tiết Hóa Đơn - Căn {getAptCode(selectedDetailBill)}
                 </h3>
               </div>
               <button 
@@ -723,11 +751,17 @@ export default function BillingStudio() {
                     Thông Tin Đối Soát Giao Dịch
                   </div>
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-gray-400">{isEn ? 'Payment gateway:' : 'Cổng thanh toán:'}</span>
+                    <span className="text-gray-400">{isEn ? 'Payment channel:' : 'Kênh thanh toán:'}</span>
                     <span className="font-bold text-white">
-                      {selectedDetailBill.payment_method === 'VNPAY' ? 'Cổng VNPAY (Thẻ ATM / QR)' :
-                       selectedDetailBill.payment_method === 'MOMO' ? 'Ví Điện Tử MoMo (QR / Trừ ví)' :
-                       selectedDetailBill.payment_method === 'BANK_TRANSFER' ? 'Kế toán duyệt / Chuyển khoản' : 'Tại quầy BQL'}
+                      {selectedDetailBill.payment_method === 'VNPAY' ? 'Cổng VNPAY (Đối soát T+1 về BIDV BQL)' :
+                       selectedDetailBill.payment_method === 'VIETQR' || selectedDetailBill.payment_method === 'BANK_TRANSFER' ? `Chuyển khoản VietQR (${SKYLINE_BANK_INFO.bankShortName} ${SKYLINE_BANK_INFO.accountNumber})` :
+                       selectedDetailBill.payment_method === 'CASH_OFFICE' ? 'Thu tiền mặt tại quầy Kế toán BQL' : 'Kế toán ghi thu'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-gray-400">{isEn ? 'Beneficiary account:' : 'Tài khoản thụ hưởng:'}</span>
+                    <span className="font-mono text-[#C5A880]">
+                      {SKYLINE_BANK_INFO.bankShortName} • {SKYLINE_BANK_INFO.accountNumber}
                     </span>
                   </div>
                   {selectedDetailBill.transaction_ref && (
@@ -835,10 +869,10 @@ export default function BillingStudio() {
               </button>
 
               <div className="flex items-center gap-2">
-                {selectedDetailBill.status === 'Unpaid' && (
+                {isUnpaidOpen(selectedDetailBill) && (
                   <button
                     onClick={() => {
-                      openReviewModal('CONFIRM_PAID', selectedDetailBill.id, selectedDetailBill.apt_code);
+                      openReviewModal('CONFIRM_PAID', selectedDetailBill.id, getAptCode(selectedDetailBill));
                       setSelectedDetailBill(null);
                     }}
                     className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold uppercase tracking-wider transition-colors shadow"
@@ -878,7 +912,7 @@ export default function BillingStudio() {
       <DebtReminderModal
         isOpen={showDebtReminderModal}
         onClose={() => setShowDebtReminderModal(false)}
-        unpaidBills={bills.filter(b => b.status === 'Unpaid')}
+        unpaidBills={bills.filter(isUnpaidOpen)}
         selectedBillId={selectedReminderBillId}
         onSentSuccess={(bId) => {
           setActionSuccessMsg(`Đã duyệt & gửi thông báo nhắc nợ thành công.`);

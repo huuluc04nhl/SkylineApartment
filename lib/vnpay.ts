@@ -1,14 +1,61 @@
 import crypto from 'crypto';
 import { getServerEnv } from '@/lib/env';
 
-export function getVnpayConfig() {
+export const DEFAULT_PRODUCTION_HOST = 'https://skyline-apartment-two.vercel.app';
+
+/**
+ * Xác định domain gốc cho VNPAY ReturnURL & IPN trên Vercel / Production / Local.
+ * Ưu tiên:
+ * 1) NEXT_PUBLIC_BASE_URL (trừ khi đang trên Vercel mà biến này bị để nhầm localhost)
+ * 2) Origin thực tế từ request (khi thuộc domain chính thức hoặc localhost dev)
+ * 3) VERCEL_PROJECT_PRODUCTION_URL / VERCEL_URL
+ * 4) Mặc định host chính thức https://skyline-apartment-two.vercel.app
+ */
+export function resolveAppBaseUrl(req?: Request): string {
+  const configured = (process.env.NEXT_PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
+  const isVercel = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+  const configuredIsLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(configured);
+
+  if (configured && !(isVercel && configuredIsLocal)) {
+    return configured;
+  }
+
+  if (req) {
+    try {
+      const reqUrl = new URL(req.url);
+      const proto = (req.headers.get('x-forwarded-proto') || reqUrl.protocol.replace(':', '') || 'https').split(',')[0].trim();
+      const host = (req.headers.get('x-forwarded-host') || req.headers.get('host') || reqUrl.host || '').split(',')[0].trim();
+      if (
+        host &&
+        (host === 'skyline-apartment-two.vercel.app' ||
+          host.endsWith('.vercel.app') ||
+          (!isVercel && /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host)))
+      ) {
+        return `${proto}://${host}`;
+      }
+    } catch {
+      // ignore invalid request url
+    }
+  }
+
+  const vercelProdHost = (process.env.VERCEL_PROJECT_PRODUCTION_URL || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  if (vercelProdHost) {
+    return `https://${vercelProdHost}`;
+  }
+
+  return isVercel ? DEFAULT_PRODUCTION_HOST : configured || DEFAULT_PRODUCTION_HOST;
+}
+
+export function getVnpayConfig(req?: Request) {
   const env = getServerEnv();
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
+  const baseUrl = resolveAppBaseUrl(req);
   return {
     tmnCode: env.VNP_TMN_CODE,
     hashSecret: env.VNP_HASH_SECRET,
     vnpUrl: env.VNP_URL,
-    returnUrl: baseUrl ? `${baseUrl}/api/billing/vnpay-return` : '',
+    baseUrl,
+    returnUrl: `${baseUrl}/api/billing/vnpay-return`,
+    ipnUrl: `${baseUrl}/api/billing/vnpay-ipn`,
   };
 }
 

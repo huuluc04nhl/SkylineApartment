@@ -1,8 +1,9 @@
 'use client';
 import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Camera, Upload, CheckCircle2, AlertTriangle, ShieldCheck, X, RefreshCw, Zap, Droplets, Info } from 'lucide-react';
+import { getApartmentUnits, syncApartmentsFromApi, type ApartmentUnit } from '@/lib/apartmentStore';
 
 interface MeterOcrModalProps {
   isOpen: boolean;
@@ -13,6 +14,29 @@ interface MeterOcrModalProps {
 export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrModalProps) {
   useEscapeKey(isOpen, onClose);
   const [aptCode, setAptCode] = useState('CH-06');
+  const [apartments, setApartments] = useState<ApartmentUnit[]>(() => {
+    try {
+      return getApartmentUnits('');
+    } catch {
+      return [];
+    }
+  });
+  const currentPeriod = (() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  })();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    syncApartmentsFromApi('')
+      .then((units) => {
+        if (units.length > 0) {
+          setApartments(units);
+          setAptCode((prev) => (units.some((u) => u.code === prev) ? prev : units[0].code));
+        }
+      })
+      .catch(() => {});
+  }, [isOpen]);
   const [meterType, setMeterType] = useState<'ELECTRIC' | 'WATER'>('ELECTRIC');
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -75,7 +99,7 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
           image: imagePreview,
           apt_code: aptCode,
           meter_type_hint: meterType,
-          period: '2026-09'
+          period: currentPeriod
         })
       });
 
@@ -116,7 +140,7 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
           reading: Number(editReading),
           confidence: ocrResult.confidence,
           source: Number(editReading) === ocrResult.reading ? 'ocr' : 'manual',
-          period: '2026-09',
+          period: currentPeriod,
           is_confirmed: isHumanConfirmed,
           image_url: imagePreview && imagePreview.startsWith('http') ? imagePreview : undefined
         })
@@ -179,11 +203,15 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
                 onChange={(e) => setAptCode(e.target.value)}
                 className="w-full bg-[#161D26] border border-[#2A3441] px-3 py-2 text-xs text-white focus:outline-none focus:border-[#C5A880]"
               >
-                <option value="CH-06">CH-06 (BS-08 Tầng 12)</option>
-                <option value="BS08-1204">BS08-1204 (Tòa BS-08)</option>
-                <option value="BS07-0801">BS07-0801 (Tòa BS-07)</option>
-                <option value="BS09-1502">BS09-1502 (Tòa BS-09)</option>
-                <option value="BS10-2101">BS10-2101 (Tòa BS-10)</option>
+                {apartments.length > 0 ? (
+                  apartments.map((u) => (
+                    <option key={u.code} value={u.code}>
+                      {u.code} ({u.towerName} • Tầng {u.floor})
+                    </option>
+                  ))
+                ) : (
+                  <option value="CH-06">CH-06 (The Tropical BS-07 • Tầng 30)</option>
+                )}
               </select>
             </div>
 

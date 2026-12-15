@@ -420,4 +420,61 @@ describe('VNPay Hardening & Admin Billing Guard', () => {
     expect(json.ipnResult?.RspCode).toBe('00');
     expect(paymentTxs.get(fixedTxnRef)?.status).toBe('SUCCESS');
   });
+
+  it('tự động dùng host https://skyline-apartment-two.vercel.app trên Vercel và gạch nợ chuẩn khi vnpay-return nhận callback hợp lệ', async () => {
+    const prevBase = process.env.NEXT_PUBLIC_BASE_URL;
+    const prevVercel = process.env.VERCEL;
+    process.env.NEXT_PUBLIC_BASE_URL = 'http://localhost:3000';
+    process.env.VERCEL = '1';
+
+    try {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 200 }));
+      const { POST: createPost } = await import('@/app/api/billing/vnpay-create/route');
+      const resCreate = await createPost(
+        new Request('https://skyline-apartment-two.vercel.app/api/billing/vnpay-create', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ billId: billState.id }),
+        })
+      );
+      expect(resCreate.status).toBe(200);
+      const createJson = await resCreate.json();
+      expect(createJson.returnUrl).toBe('https://skyline-apartment-two.vercel.app/api/billing/vnpay-return');
+      expect(createJson.ipnUrl).toBe('https://skyline-apartment-two.vercel.app/api/billing/vnpay-ipn');
+
+      // Khi người dùng hoàn tất trên VNPAY và được redirect về /api/billing/vnpay-return (dù IPN chưa tới)
+      const { GET: returnGet } = await import('@/app/api/billing/vnpay-return/route');
+      const signedReturn = signParams({
+        vnp_TmnCode: process.env.VNP_TMN_CODE!,
+        vnp_TxnRef: createJson.txnRef,
+        vnp_Amount: '150000000',
+        vnp_ResponseCode: '00',
+        vnp_TransactionStatus: '00',
+        vnp_TransactionNo: 'VNP888999',
+        vnp_BankCode: 'NCB',
+      });
+
+      const resReturn = await returnGet(
+        new Request(`https://skyline-apartment-two.vercel.app/api/billing/vnpay-return?${signedReturn}`)
+      );
+      expect(resReturn.status).toBe(307);
+      const redirectLoc = resReturn.headers.get('location') || '';
+      expect(redirectLoc).toContain('https://skyline-apartment-two.vercel.app/portal?tab=resident-finance&vnp_status=success');
+      expect(billState.status).toBe('Paid');
+      expect(billState.payment_method).toBe('VNPAY');
+      expect(paymentTxs.get(createJson.txnRef)?.status).toBe('SUCCESS');
+
+      // Nếu sau đó IPN từ VNPAY gọi tiếp -> idempotent trả RspCode '02'
+      const { GET: ipnGet } = await import('@/app/api/billing/vnpay-ipn/route');
+      const ipnRes = await (
+        await ipnGet(new Request(`https://skyline-apartment-two.vercel.app/api/billing/vnpay-ipn?${signedReturn}`))
+      ).json();
+      expect(ipnRes.RspCode).toBe('02');
+    } finally {
+      if (prevBase !== undefined) process.env.NEXT_PUBLIC_BASE_URL = prevBase;
+      else delete process.env.NEXT_PUBLIC_BASE_URL;
+      if (prevVercel !== undefined) process.env.VERCEL = prevVercel;
+      else delete process.env.VERCEL;
+    }
+  });
 });

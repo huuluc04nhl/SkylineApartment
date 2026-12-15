@@ -216,12 +216,24 @@ function PortalContent() {
   };
 
   const handleSemanticSearchSelect = (targetModuleId: string) => {
-    // Check permission boundary before switching
-    if (currentUser.role === 'TENANT' && targetModuleId === 'resident-family') {
-      setActiveModule(targetModuleId); // Will render Access Denied Screen inside viewport
+    const role = currentUser.role;
+    if (role === 'ADMIN') {
+      if (targetModuleId.startsWith('admin-')) setActiveModule(targetModuleId);
       return;
     }
-    setActiveModule(targetModuleId);
+    if (role === 'TECHNICIAN') {
+      if (targetModuleId === 'admin-kanban' || targetModuleId === 'admin-devices') {
+        setActiveModule(targetModuleId);
+      }
+      return;
+    }
+    if (role === 'RECEPTIONIST') {
+      if (targetModuleId === 'admin-visitors') setActiveModule(targetModuleId);
+      return;
+    }
+    if (targetModuleId.startsWith('resident-')) {
+      setActiveModule(targetModuleId);
+    }
   };
 
   return (

@@ -353,7 +353,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                                 <button
                                   onClick={() => {
                                     setAssigningTicket(ticket);
-                                    setSelectedTechId(ticket.suggested_technician_id || 'KTV-01');
+                                    setSelectedTechId(ticket.suggested_technician_id || technicians[0]?.id || 'KTV-01');
                                   }}
                                   className="h-7 px-2 bg-transparent hover:bg-[#141B24] border border-[#222B35] hover:border-[#C5A880] text-gray-400 hover:text-white text-xs font-medium rounded-none transition-colors flex items-center gap-1"
                                   title={t('Chỉ định hoặc thay đổi thợ KTV phụ trách')}
@@ -508,25 +508,24 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                                     <span>{t('AI kiểm tra ảnh nghiệm thu', 'AI Verify Photo')}</span>
                                   </button>
                                 )}
-                                <button
-                                  onClick={() => handleOpenResolveModal(ticket)}
-                                  className="h-7 px-2.5 bg-[#10B981]/20 hover:bg-[#10B981]/30 border border-[#10B981]/50 text-[#10B981] text-xs font-medium rounded-none transition-colors flex items-center gap-1"
-                                  title={t('BQL nghiệm thu và ghi nhận hồ sơ kỹ thuật')}
-                                >
-                                  <Check className="w-3.5 h-3.5 shrink-0" />
-                                  <span>{t('Nghiệm Thu')}</span>
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    setAssigningTicket(ticket);
-                                    setSelectedTechId(ticket.assigned_technician_id || 'KTV-01');
-                                  }}
-                                  className="h-7 px-2 bg-transparent hover:bg-[#141B24] border border-[#222B35] hover:border-[#C5A880] text-gray-400 hover:text-white text-xs font-medium rounded-none transition-colors flex items-center gap-1"
-                                  title={t('Đổi KTV')}
-                                >
-                                  <Users className="w-3 h-3 text-gray-400 shrink-0" />
-                                  <span>{t('Đổi')}</span>
-                                </button>
+                                {ticket.status === 'In_Progress' ? (
+                                  <button
+                                    onClick={() => handleOpenResolveModal(ticket)}
+                                    className="h-7 px-2.5 bg-[#10B981]/20 hover:bg-[#10B981]/30 border border-[#10B981]/50 text-[#10B981] text-xs font-medium rounded-none transition-colors flex items-center gap-1"
+                                    title={t('BQL nghiệm thu và ghi nhận hồ sơ kỹ thuật')}
+                                  >
+                                    <Check className="w-3.5 h-3.5 shrink-0" />
+                                    <span>{t('Nghiệm Thu')}</span>
+                                  </button>
+                                ) : (
+                                  <span
+                                    className="h-7 px-2 bg-amber-950/50 border border-amber-500/40 text-amber-300 text-[10px] font-mono rounded-none flex items-center gap-1"
+                                    title={t('Đã phân công, chờ KTV nhận việc tại hiện trường', 'Assigned, awaiting technician on-site start')}
+                                  >
+                                    <Clock className="w-3 h-3 shrink-0" />
+                                    <span>{t('Chờ KTV Nhận Ca', 'Awaiting Tech')}</span>
+                                  </span>
+                                )}
                                 <button
                                   onClick={() => {
                                     setFeedbackReplyTicket(ticket);
@@ -847,7 +846,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                                         <button
                                           onClick={() => {
                                             setAssigningTicket(ticket);
-                                            setSelectedTechId(ticket.suggested_technician_id || 'KTV-01');
+                                            setSelectedTechId(ticket.suggested_technician_id || technicians[0]?.id || 'KTV-01');
                                           }}
                                           className="h-6 px-2 bg-transparent hover:bg-[#141B24] border border-[#222B35] hover:border-[#C5A880] text-gray-300 hover:text-white text-[11px] rounded-none transition-colors"
                                         >
@@ -870,23 +869,20 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                                         {t('AI kiểm tra ảnh nghiệm thu', 'AI Verify Photo')}
                                       </button>
                                     )}
-                                    <button
-                                      onClick={() => handleOpenResolveModal(ticket)}
-                                      className="h-6 px-2 bg-[#10B981]/20 hover:bg-[#10B981]/30 border border-[#10B981]/50 text-[#10B981] text-[11px] font-medium rounded-none transition-colors"
-                                      title={t('BQL nghiệm thu')}
-                                    >
-                                      <Check className="w-3 h-3 inline mr-1" />
-                                      {t('Nghiệm Thu')}
-                                    </button>
-                                    <button
-                                      onClick={() => {
-                                        setAssigningTicket(ticket);
-                                        setSelectedTechId(ticket.assigned_technician_id || 'KTV-01');
-                                      }}
-                                      className="h-6 px-2 bg-transparent hover:bg-[#141B24] border border-[#222B35] hover:border-[#C5A880] text-gray-300 hover:text-white text-[11px] rounded-none transition-colors"
-                                    >
-                                      {t('Đổi KTV')}
-                                    </button>
+                                    {ticket.status === 'In_Progress' ? (
+                                      <button
+                                        onClick={() => handleOpenResolveModal(ticket)}
+                                        className="h-6 px-2 bg-[#10B981]/20 hover:bg-[#10B981]/30 border border-[#10B981]/50 text-[#10B981] text-[11px] font-medium rounded-none transition-colors"
+                                        title={t('BQL nghiệm thu')}
+                                      >
+                                        <Check className="w-3 h-3 inline mr-1" />
+                                        {t('Nghiệm Thu')}
+                                      </button>
+                                    ) : (
+                                      <span className="h-6 px-2 bg-amber-950/50 border border-amber-500/40 text-amber-300 text-[10px] font-mono inline-flex items-center">
+                                        {t('Chờ KTV Nhận Ca', 'Awaiting Tech')}
+                                      </span>
+                                    )}
                                     <button
                                       onClick={() => {
                                         setFeedbackReplyTicket(ticket);
