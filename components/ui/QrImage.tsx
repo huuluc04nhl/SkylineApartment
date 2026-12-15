@@ -10,6 +10,7 @@ interface QrImageProps {
   size?: number;
   alt?: string;
   className?: string;
+  margin?: number;
 }
 
 export default function QrImage({
@@ -18,6 +19,7 @@ export default function QrImage({
   size = 140,
   alt = 'QR Code',
   className = 'w-28 h-28 object-contain',
+  margin = 2,
 }: QrImageProps) {
   const [dataUrl, setDataUrl] = useState<string>('');
   const [hasError, setHasError] = useState<boolean>(false);
@@ -40,7 +42,7 @@ export default function QrImage({
     const renderWidth = Math.max(280, size * 2);
     QRCode.toDataURL(trimmed, {
       width: renderWidth,
-      margin: 2,
+      margin,
       errorCorrectionLevel: 'M',
       color: {
         dark: '#0A0E14',
@@ -60,7 +62,7 @@ export default function QrImage({
     return () => {
       active = false;
     };
-  }, [value, size]);
+  }, [value, size, margin]);
 
   if (externalImageUrl && !extFailed) {
     return (

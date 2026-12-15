@@ -226,14 +226,11 @@ function VnpayGatewayInner() {
                 <div className="mb-3 text-left text-xs font-semibold text-[#C5A880]">Mã QR thanh toán</div>
                 <div className="mx-auto w-fit bg-white p-3">
                   <QrImage
-                    externalImageUrl={generateVietQrUrl({
-                      amount,
-                      transferNote: `VNPAY ${aptCode.replace(/[^A-Za-z0-9]/g, '')} ${billId}`,
-                    })}
                     value={`SKYLINE_VNPAY|${SKYLINE_BANK_INFO.bankShortName}|${SKYLINE_BANK_INFO.accountNumber}|${amount}|VNPAY ${aptCode.replace(/[^A-Za-z0-9]/g, '')} ${billId}`}
                     size={180}
                     alt="Mã QR thanh toán"
-                    className="h-44 w-44 object-contain"
+                    className="h-48 w-48 object-contain"
+                    margin={0}
                   />
                 </div>
                 <p className="mt-2 text-[11px] text-gray-400">Quét mã bằng ứng dụng ngân hàng hoặc ví VNPAY</p>
