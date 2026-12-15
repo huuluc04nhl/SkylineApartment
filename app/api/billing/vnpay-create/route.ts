@@ -111,9 +111,10 @@ export async function POST(req: Request) {
     }
 
     let finalPaymentUrl = rawPaymentUrl;
-    const isNonProd = process.env.NODE_ENV !== 'production';
+    const simulatedGatewayEnabled =
+      process.env.PAYMENT_GATEWAY_MODE === 'simulated' || process.env.NODE_ENV !== 'production';
 
-    if (isNonProd) {
+    if (simulatedGatewayEnabled) {
       // Kiểm tra tính khả dụng của Terminal Code trên máy chủ Sandbox VNPAY (chỉ fallback sang cổng mô phỏng ở non-prod)
       try {
         const vnpCheck = await fetch(rawPaymentUrl, {

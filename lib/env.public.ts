@@ -6,6 +6,7 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1).optional(),
   NEXT_PUBLIC_BASE_URL: z.string().url().optional(),
   NEXT_PUBLIC_DEMO_MODE: z.enum(['true', 'false']).optional(),
+  NEXT_PUBLIC_PAYMENT_GATEWAY_MODE: z.enum(['simulated', 'vnpay']).optional(),
 });
 
 export function getPublicEnv() {
@@ -17,6 +18,7 @@ export function getPublicEnv() {
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     NEXT_PUBLIC_BASE_URL: process.env.NEXT_PUBLIC_BASE_URL || undefined,
     NEXT_PUBLIC_DEMO_MODE: process.env.NEXT_PUBLIC_DEMO_MODE || undefined,
+    NEXT_PUBLIC_PAYMENT_GATEWAY_MODE: process.env.NEXT_PUBLIC_PAYMENT_GATEWAY_MODE || undefined,
   };
 
   const parsed = publicEnvSchema.safeParse(raw);

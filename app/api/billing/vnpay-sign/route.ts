@@ -6,7 +6,10 @@ import { handleVnpayIpn } from '@/lib/server/vnpayIpn';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
-  if (process.env.NODE_ENV === 'production') {
+  const simulatedGatewayEnabled =
+    process.env.PAYMENT_GATEWAY_MODE === 'simulated' || process.env.NODE_ENV !== 'production';
+
+  if (!simulatedGatewayEnabled) {
     return NextResponse.json(
       { success: false, message: 'Simulated VNPay signing is disabled in production.' },
       { status: 403 }

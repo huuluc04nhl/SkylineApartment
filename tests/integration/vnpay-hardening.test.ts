@@ -392,6 +392,38 @@ describe('VNPay Hardening & Admin Billing Guard', () => {
     expect(billState.status).toBe('Paid');
   });
 
+  it('cho phép gateway mô phỏng trên Vercel khi PAYMENT_GATEWAY_MODE=simulated', async () => {
+    const previousNodeEnv = process.env.NODE_ENV;
+    const previousGatewayMode = process.env.PAYMENT_GATEWAY_MODE;
+    process.env.NODE_ENV = 'production';
+    process.env.PAYMENT_GATEWAY_MODE = 'simulated';
+
+    try {
+      const { POST } = await import('@/app/api/billing/vnpay-sign/route');
+      const fixedTxnRef = `${billState.id}_SIMULATED_TXN`;
+      paymentTxs.set(fixedTxnRef, {
+        bill_id: billState.id,
+        txn_ref: fixedTxnRef,
+        amount: 1500000,
+        status: 'PENDING',
+      });
+
+      const res = await POST(
+        new Request('http://localhost/api/billing/vnpay-sign', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ billId: billState.id, amount: 1500000, txnRef: fixedTxnRef }),
+        })
+      );
+
+      expect(res.status).toBe(200);
+      expect((await res.json()).ipnResult?.RspCode).toBe('00');
+    } finally {
+      process.env.NODE_ENV = previousNodeEnv;
+      process.env.PAYMENT_GATEWAY_MODE = previousGatewayMode;
+    }
+  });
+
   it('vnpay-sign dùng lại txnRef được truyền vào thay vì tự sinh mới', async () => {
     const { POST } = await import('@/app/api/billing/vnpay-sign/route');
     const fixedTxnRef = `${billState.id}_FIXED_TXN_123`;

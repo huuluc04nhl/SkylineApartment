@@ -57,7 +57,10 @@ function VnpayGatewayInner() {
     return () => clearInterval(timer);
   }, []);
 
-  if (process.env.NODE_ENV === 'production') {
+  const simulatedGatewayEnabled =
+    process.env.NEXT_PUBLIC_PAYMENT_GATEWAY_MODE === 'simulated';
+
+  if (process.env.NODE_ENV === 'production' && !simulatedGatewayEnabled) {
     return (
       <div className="min-h-screen bg-[#0A0E14] text-gray-200 flex items-center justify-center p-6">
         <div className="max-w-md w-full bg-[#0E131B] border border-[#C5A880]/30 p-6 rounded-none space-y-4 text-center">
