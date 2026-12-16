@@ -15,6 +15,8 @@ export const serverEnvSchema = z.object({
   VNP_TMN_CODE: z.string().min(1, 'Thiếu VNP_TMN_CODE'),
   VNP_HASH_SECRET: z.string().min(1, 'Thiếu VNP_HASH_SECRET'),
   VNP_URL: z.string().url('VNP_URL phải là URL hợp lệ').default('https://sandbox.vnpayment.vn/paymentv2/vpcpay.html'),
+  SEPAY_API_KEY: z.string().min(1).optional(),
+  SEPAY_DEMO_AMOUNT: z.coerce.number().nonnegative().default(0),
 });
 
 export function getServerEnv() {
@@ -30,6 +32,8 @@ export function getServerEnv() {
     VNP_TMN_CODE: process.env.VNP_TMN_CODE,
     VNP_HASH_SECRET: process.env.VNP_HASH_SECRET,
     VNP_URL: process.env.VNP_URL || undefined,
+    SEPAY_API_KEY: process.env.SEPAY_API_KEY || undefined,
+    SEPAY_DEMO_AMOUNT: process.env.SEPAY_DEMO_AMOUNT || undefined,
   });
 
   if (!parsed.success) {
