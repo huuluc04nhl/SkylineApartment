@@ -1023,9 +1023,9 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
       {/* MODAL QUÉT MÃ VIETQR NAPAS 24/7 (CHUYỂN KHOẢN TẤT CẢ NGÂN HÀNG)          */}
       {/* ========================================================================= */}
       {showVietQrModal && currentBill && (
-        <div className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[#121820] border border-[#C5A880] max-w-md w-full p-6 space-y-4 shadow-2xl animate-fadeIn text-white rounded-none">
-            <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
+        <div className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-[#121820] border border-[#C5A880] max-w-lg w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl animate-fadeIn text-white rounded-none">
+            <div className="flex items-center justify-between border-b border-[#222B35] px-5 py-3.5 shrink-0">
               <div className="flex items-center gap-2">
                 <QrCode className="w-5 h-5 text-[#C5A880]" />
                 <h3 className="font-serif text-base font-bold text-white">
@@ -1041,19 +1041,20 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
               </button>
             </div>
 
+            <div className="p-4 sm:p-5 space-y-3 overflow-y-auto flex-1">
             {/* Khối hiển thị ảnh QR Napas 24/7 (tự động fallback sang QR cục bộ nếu mạng chậm) */}
-            <div className="p-4 bg-white rounded-none flex flex-col items-center justify-center text-center shadow-inner">
+            <div className="p-3 bg-white rounded-none flex flex-col items-center justify-center text-center shadow-inner">
               <QrImage
                 externalImageUrl={generateVietQrUrl({
                   amount: currentBill.total_amount,
                   transferNote: `SKYLINE ${aptCode.replace(/[^A-Za-z0-9]/g, '')} ${currentBill.billing_month.replace(/[^A-Za-z0-9]/g, '')}`,
                 })}
                 value={`VIETQR|${SKYLINE_BANK_INFO.bankShortName}|${SKYLINE_BANK_INFO.accountNumber}|${currentBill.total_amount}|SKYLINE ${aptCode.replace(/[^A-Za-z0-9]/g, '')} ${currentBill.billing_month.replace(/[^A-Za-z0-9]/g, '')}`}
-                size={224}
+                size={176}
                 alt="VietQR Napas 24/7"
-                className="w-56 h-56 object-contain"
+                className="w-40 h-40 sm:w-44 sm:h-44 object-contain"
               />
-              <div className="mt-2 text-[11px] text-gray-700 font-medium">
+              <div className="mt-1.5 text-[11px] text-gray-700 font-medium">
                 {t('Sử dụng ứng dụng bất kỳ ngân hàng nào để quét mã thanh toán')}
               </div>
             </div>
@@ -1174,9 +1175,10 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
                 )}
               </p>
             </div>
+            </div>
 
-            {/* Các nút hành động */}
-            <div className="flex gap-2 pt-1">
+            {/* Các nút hành động cố định dưới đáy modal */}
+            <div className="flex gap-2 px-5 py-3.5 border-t border-[#222B35] bg-[#0E131B] shrink-0">
               <button
                 type="button"
                 onClick={() => setShowVietQrModal(false)}
