@@ -263,11 +263,11 @@ export default function ResidentApartmentModal({
                 {t('Căn Hộ', 'Apartment')} {apartmentCode}
               </h2>
               
-              <span className="px-2.5 py-0.5 text-xs bg-[#1C2533] text-[#C5A880] border border-[#C5A880]/40 font-semibold">
+              <span className="px-2.5 py-0.5 text-xs bg-[#1C2533] text-[#C5A880] border border-[#C5A880]/40 font-semibold inline-flex items-center whitespace-nowrap">
                 {t('Loại Căn:', 'Unit Type:')} {t(resolvedTypeLabel)}
               </span>
 
-              <span className="px-2.5 py-0.5 text-xs bg-emerald-950/80 text-emerald-300 border border-emerald-500/50 font-semibold flex items-center gap-1">
+              <span className="px-2.5 py-0.5 text-xs bg-emerald-950/80 text-emerald-300 border border-emerald-500/50 font-semibold flex items-center gap-1 whitespace-nowrap">
                 <CheckCircle2 className="w-3 h-3 text-emerald-400" />
                 {t(`Diện tích sử dụng: ${resolvedArea} m²`, `Usable area: ${resolvedArea} m²`)}
               </span>
@@ -408,7 +408,7 @@ export default function ResidentApartmentModal({
                             <div className="text-[10px] text-gray-400 font-mono">{eq.brand}</div>
                           </div>
                         </div>
-                        <span className="text-[10px] font-mono px-2 py-0.5 bg-[#161B22] border border-[#2D3748] text-gray-300 whitespace-nowrap">
+                        <span className="text-[10px] font-mono px-2 py-0.5 bg-[#161B22] border border-[#2D3748] text-gray-300 whitespace-nowrap inline-flex items-center">
                           {eq.location}
                         </span>
                       </div>

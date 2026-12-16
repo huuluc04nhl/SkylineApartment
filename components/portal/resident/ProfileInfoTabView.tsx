@@ -165,7 +165,7 @@ export default function ProfileInfoTabView({ ctx }: ProfileInfoTabViewProps) {
               <h3 className="font-serif text-sm sm:text-base font-bold text-white flex items-center gap-2">
                 <Building className="w-4 h-4 text-[#C5A880]" /> 1. {t('Thông Tin Cư Trú')}
               </h3>
-              <span className="px-2.5 py-0.5 bg-[#121820] text-[#C5A880] border border-[#263140] text-[11px] font-mono rounded-none">
+              <span className="px-2.5 py-0.5 bg-[#121820] text-[#C5A880] border border-[#263140] text-[11px] font-mono rounded-none inline-flex items-center whitespace-nowrap">
                 {aptCode} • The Tropical
               </span>
             </div>

@@ -274,7 +274,7 @@ export default function EkycApproval() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#222B35] pb-4">
         <div>
           <div className="text-[10px] uppercase tracking-[0.25em] text-[#C5A880] font-semibold flex items-center gap-1.5">
-            <UserCheck className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Xác Thực Cư Dân • Ban Quản Lý Skyline', 'Resident Verification • Ban Quản Lý Skyline')}
+            <UserCheck className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Xác Thực Cư Dân • SKYLINE Manager', 'Resident Verification • SKYLINE Manager')}
           </div>
           <h2 className="font-serif text-2xl text-white font-bold mt-1">
             {t('Xác Thực Căn Cước Công Dân & Kích Hoạt Quyền Ra Vào', 'Citizen ID Verification & Access Activation')}
@@ -435,7 +435,7 @@ export default function EkycApproval() {
                         }}
                         className="w-16 h-16 rounded-none object-cover border-2 border-[#C5A880] shadow"
                       />
-                      <span className="absolute -bottom-1 -right-1 px-1.5 py-0.5 bg-emerald-950 border border-emerald-500 text-emerald-400 text-[9px] font-mono font-bold rounded-none">
+                      <span className="absolute -bottom-1 -right-1 px-1.5 py-0.5 bg-emerald-950 border border-emerald-500 text-emerald-400 text-[9px] font-mono font-bold rounded-none inline-flex items-center whitespace-nowrap">
                         {req.faceScore}%
                       </span>
                     </div>
@@ -449,7 +449,7 @@ export default function EkycApproval() {
                           req.roleLabel.includes('Chủ Hộ')
                             ? 'bg-[#C5A880]/20 text-[#C5A880] border-[#C5A880]/50'
                             : 'bg-purple-950/80 text-purple-300 border-purple-500/60'
-                        }`}>
+                        } inline-flex items-center whitespace-nowrap`}>
                           {req.roleLabel}
                         </span>
                       </div>
@@ -642,24 +642,24 @@ export default function EkycApproval() {
                   <div className="text-[10px] uppercase font-mono text-[#C5A880] font-bold flex items-center gap-1.5 flex-wrap">
                     <span>{t('Hệ Thống Thẩm Định BQL • Căn Hộ', 'Management System Appraisal • Apartment')} {inspectingRequest.apartmentCode}</span>
                     {inspectingRequest.status === 'APPROVED' && (
-                      <span className="px-2 py-0.5 bg-emerald-950 border border-emerald-500 text-emerald-300 font-mono text-[9px] font-bold uppercase rounded-none">
+                      <span className="px-2 py-0.5 bg-emerald-950 border border-emerald-500 text-emerald-300 font-mono text-[9px] font-bold uppercase rounded-none inline-flex items-center whitespace-nowrap">
                         {t('✓ ĐÃ KÍCH HOẠT HỆ THỐNG', '✓ SYSTEM ACTIVATED')}
                       </span>
                     )}
                     {inspectingRequest.status === 'REJECTED' && (
-                      <span className="px-2 py-0.5 bg-rose-950 border border-rose-500 text-rose-300 font-mono text-[9px] font-bold uppercase rounded-none">
+                      <span className="px-2 py-0.5 bg-rose-950 border border-rose-500 text-rose-300 font-mono text-[9px] font-bold uppercase rounded-none inline-flex items-center whitespace-nowrap">
                         {t('⚠ YÊU CẦU CẬP NHẬT', '⚠ UPDATE REQUIRED')}
                       </span>
                     )}
                     {(inspectingRequest.status === 'PENDING' || inspectingRequest.status === 'PENDING_OWNER') && (
-                      <span className="px-2 py-0.5 bg-amber-950 border border-amber-500 text-amber-300 font-mono text-[9px] font-bold uppercase rounded-none animate-pulse">
+                      <span className="px-2 py-0.5 bg-amber-950 border border-amber-500 text-amber-300 font-mono text-[9px] font-bold uppercase rounded-none animate-pulse inline-flex items-center whitespace-nowrap">
                         {inspectingRequest.status === 'PENDING_OWNER'
                           ? t('⏳ CHỜ CHỦ HỘ XÁC NHẬN', '⏳ AWAITING OWNER')
                           : t('⏳ CHỜ THẨM ĐỊNH', '⏳ PENDING APPRAISAL')}
                       </span>
                     )}
                     {inspectingRequest.roleLabel.includes('Bảo lãnh') && (
-                      <span className="px-2 py-0.5 bg-purple-950/90 border border-purple-500/80 text-purple-300 font-sans text-[10px] rounded-none normal-case font-semibold flex items-center gap-1">
+                      <span className="px-2 py-0.5 bg-purple-950/90 border border-purple-500/80 text-purple-300 font-sans text-[10px] rounded-none normal-case font-semibold flex items-center gap-1 whitespace-nowrap">
                         <Users className="w-3 h-3 text-purple-400" /> {t('Được Chủ Hộ Bảo Lãnh', 'Owner Sponsored')}
                       </span>
                     )}
@@ -722,7 +722,7 @@ export default function EkycApproval() {
                         <span className="flex items-center gap-1.5">
                           <Camera className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Ảnh Chân Dung Nhận Diện:', 'Facial Portrait Photo:')}
                         </span>
-                        <span className="px-2 py-0.5 bg-emerald-950 text-emerald-400 border border-emerald-500/50 rounded-none font-mono text-[10px]">
+                        <span className="px-2 py-0.5 bg-emerald-950 text-emerald-400 border border-emerald-500/50 rounded-none font-mono text-[10px] inline-flex items-center whitespace-nowrap">
                           {t('Độ Trùng Khớp:', 'Match Rate:')} {inspectingRequest.faceScore}%
                         </span>
                       </div>
@@ -912,7 +912,7 @@ export default function EkycApproval() {
                         isSimulated 
                           ? 'bg-amber-950/70 text-amber-300 border-amber-600/70' 
                           : 'bg-cyan-950/70 text-cyan-300 border-cyan-500/70'
-                      }`}>
+                      } inline-flex items-center whitespace-nowrap`}>
                         ⚙ {algorithmTag}
                       </span>
                     </div>

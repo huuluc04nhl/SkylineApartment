@@ -518,6 +518,7 @@ export type Database = {
           created_at: string
           health_score: number
           id: string
+          image_url: string | null
           last_maintenance: string | null
           location: string
           name: string
@@ -530,6 +531,7 @@ export type Database = {
           created_at?: string
           health_score?: number
           id: string
+          image_url?: string | null
           last_maintenance?: string | null
           location: string
           name: string
@@ -541,6 +543,7 @@ export type Database = {
           created_at?: string
           health_score?: number
           id?: string
+          image_url?: string | null
           last_maintenance?: string | null
           location?: string
           name?: string

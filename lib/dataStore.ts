@@ -146,12 +146,13 @@ export interface ServiceRequest {
 export interface Device {
   id: string;
   name: string;
-  category: 'Thang máy' | 'Máy bơm' | 'Hệ thống PCCC' | 'Trạm biến áp' | 'Barrier' | 'Thông gió & Hút khói';
+  category: 'Thang máy' | 'Máy bơm' | 'Hệ thống PCCC' | 'Trạm biến áp' | 'Barrier' | 'Thông gió & Hút khói' | string;
   location: string;
   health_score: number;
   predict_date: string;
   last_maintenance: string;
   status: 'Hoạt động tốt' | 'Cần kiểm tra' | 'Cảnh báo hỏng';
+  image_url?: string | null;
 }
 
 export interface Vehicle {

@@ -409,7 +409,7 @@ export default function ResidentHandbook({ currentUser, onNavigate }: ResidentHa
                   >
                     <IconComp className="w-5 h-5" />
                   </div>
-                  <span className="text-[10px] font-mono px-2 py-0.5 bg-[#0D1117] border border-[#222B35] text-gray-300">
+                  <span className="text-[10px] font-mono px-2 py-0.5 bg-[#0D1117] border border-[#222B35] text-gray-300 inline-flex items-center whitespace-nowrap">
                     {sec.badge}
                   </span>
                 </div>
@@ -461,7 +461,7 @@ export default function ResidentHandbook({ currentUser, onNavigate }: ResidentHa
             </div>
 
             <div className="flex items-center gap-2 self-start sm:self-auto">
-              <span className="text-[10.5px] text-emerald-400 font-mono flex items-center gap-1 bg-emerald-950/60 border border-emerald-500/40 px-2.5 py-1">
+              <span className="text-[10.5px] text-emerald-400 font-mono flex items-center gap-1 bg-emerald-950/60 border border-emerald-500/40 px-2.5 py-1 whitespace-nowrap">
                 <CheckCircle2 className="w-3.5 h-3.5" /> BQL Duyệt Ban Hành
               </span>
             </div>

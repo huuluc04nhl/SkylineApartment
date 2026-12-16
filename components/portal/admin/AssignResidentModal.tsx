@@ -433,7 +433,7 @@ export default function AssignResidentModal({
                       <span className="text-gray-400">{t('Mã biên bản:', 'Protocol code:')}</span>{' '}
                       <strong className="text-[#C5A880] font-mono">{generatedProtocolCode}</strong>
                     </div>
-                    <span className="px-2 py-0.5 bg-emerald-950 text-emerald-400 border border-emerald-500 font-mono text-[10px]">
+                    <span className="px-2 py-0.5 bg-emerald-950 text-emerald-400 border border-emerald-500 font-mono text-[10px] inline-flex items-center whitespace-nowrap">
                       {t('BAN QUẢN LÝ LƯU TRỮ', 'MANAGEMENT ARCHIVE')}
                     </span>
                   </div>
@@ -695,7 +695,7 @@ export default function AssignResidentModal({
                   <div className="text-emerald-400 font-bold flex items-center gap-1.5">
                     <Check className="w-4 h-4" /> {t('Tài Khoản Đăng Nhập Cổng Cư Dân Sẵn Sàng', 'Resident Portal Login Account Ready')}
                   </div>
-                  <span className="text-[10px] font-mono text-emerald-300 px-2 py-0.5 bg-emerald-900/60 border border-emerald-500/50">
+                  <span className="text-[10px] font-mono text-emerald-300 px-2 py-0.5 bg-emerald-900/60 border border-emerald-500/50 inline-flex items-center whitespace-nowrap">
                     {t('VAI TRÒ: CHỦ HỘ', 'ROLE: OWNER')}
                   </span>
                 </div>

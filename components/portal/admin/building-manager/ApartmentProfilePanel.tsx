@@ -75,7 +75,7 @@ export default function ApartmentProfilePanel({
                       : activeUnit.status === 'MAINTENANCE'
                       ? 'bg-blue-950 text-blue-300 border-blue-500'
                       : 'bg-amber-950 text-amber-300 border-amber-500'
-                  }`}>
+                  } inline-flex items-center whitespace-nowrap`}>
                     {activeUnit.status === 'OCCUPIED' ? t('ĐÃ CÓ NGƯỜI Ở', 'OCCUPIED') : activeUnit.status === 'MAINTENANCE' ? t('NGHIỆM THU', 'INSPECTION') : t('NHÀ TRỐNG', 'VACANT')}
                   </span>
                 </div>
@@ -89,7 +89,7 @@ export default function ApartmentProfilePanel({
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#0E131B] via-transparent to-transparent" />
-                    <span className="absolute bottom-1.5 left-2 px-1.5 py-0.5 bg-[#0A0E14]/85 border border-[#C5A880]/40 text-[9.5px] font-mono text-[#C5A880]">
+                    <span className="absolute bottom-1.5 left-2 px-1.5 py-0.5 bg-[#0A0E14]/85 border border-[#C5A880]/40 text-[9.5px] font-mono text-[#C5A880] inline-flex items-center whitespace-nowrap">
                       {activeUnit.typeLabel}
                     </span>
                   </div>
@@ -173,7 +173,7 @@ export default function ApartmentProfilePanel({
                               </div>
                             </div>
                           </div>
-                          <span className="text-[9.5px] px-1.5 py-0.5 bg-emerald-950 text-emerald-300 border border-emerald-600 font-mono">
+                          <span className="text-[9.5px] px-1.5 py-0.5 bg-emerald-950 text-emerald-300 border border-emerald-600 font-mono inline-flex items-center whitespace-nowrap">
                             {t('Đã Đối Chiếu', 'Verified')}
                           </span>
                         </div>
@@ -284,7 +284,7 @@ export default function ApartmentProfilePanel({
                             fin.isOccupied 
                               ? 'bg-emerald-950 text-emerald-300 border-emerald-500' 
                               : 'bg-amber-950 text-amber-300 border-amber-600'
-                          }`}>
+                          } inline-flex items-center whitespace-nowrap`}>
                             {fin.isOccupied ? t('ĐÃ ĐÓNG ĐỦ', 'FULLY PAID') : t('CĐT BẢO DƯỠNG', 'DEVELOPER MAINTENANCE')}
                           </span>
                         </div>

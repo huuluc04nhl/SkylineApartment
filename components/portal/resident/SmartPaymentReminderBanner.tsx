@@ -68,7 +68,7 @@ export default function SmartPaymentReminderBanner({
             isOverdue
               ? 'bg-rose-950 text-rose-300 border-rose-500/60'
               : 'bg-amber-950 text-amber-300 border-amber-500/60'
-          }`}
+          } inline-flex items-center whitespace-nowrap`}
         >
           {badgeText}
         </span>

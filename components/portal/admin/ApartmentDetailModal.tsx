@@ -276,12 +276,12 @@ export default function ApartmentDetailModal({
                   : unit.status === 'MAINTENANCE'
                   ? 'bg-purple-950 text-purple-300 border-purple-500'
                   : 'bg-amber-950 text-amber-300 border-amber-500'
-              }`}>
+              } whitespace-nowrap`}>
                 {unit.status === 'OCCUPIED' ? <CheckCircle2 className="w-3 h-3" /> : <Key className="w-3 h-3" />}
                 {t(unit.statusLabel)}
               </span>
 
-              <span className="px-2 py-0.5 text-xs bg-[#161B22] border border-[#2D3748] text-[#C5A880] font-semibold">
+              <span className="px-2 py-0.5 text-xs bg-[#161B22] border border-[#2D3748] text-[#C5A880] font-semibold inline-flex items-center whitespace-nowrap">
                 {t(unit.typeLabel)}
               </span>
 
@@ -445,7 +445,7 @@ export default function ApartmentDetailModal({
                       </span>
                       
                       <div className="flex items-center gap-2">
-                        <span className="px-2.5 py-0.5 text-[10px] font-bold uppercase bg-emerald-950 text-emerald-300 border border-emerald-500">
+                        <span className="px-2.5 py-0.5 text-[10px] font-bold uppercase bg-emerald-950 text-emerald-300 border border-emerald-500 inline-flex items-center whitespace-nowrap">
                           {t('e-KYC Đã Xác Thực ✓', 'e-KYC Verified ✓')}
                         </span>
                         {isAdmin && (
@@ -507,7 +507,7 @@ export default function ApartmentDetailModal({
                         <span className="flex items-center gap-1.5">
                           <FileCheck2 className="w-4 h-4 text-[#C5A880]" /> {t('Hồ Sơ Biên Bản Bàn Giao Căn Hộ', 'Apartment Handover Protocol Dossier')}
                         </span>
-                        <span className="px-2 py-0.5 bg-emerald-950 text-emerald-400 border border-emerald-500 text-[10px] font-mono">
+                        <span className="px-2 py-0.5 bg-emerald-950 text-emerald-400 border border-emerald-500 text-[10px] font-mono inline-flex items-center whitespace-nowrap">
                           {t('✓ ĐÃ NGHIỆM THU', '✓ ACCEPTED')}
                         </span>
                       </div>
@@ -629,7 +629,7 @@ export default function ApartmentDetailModal({
                                     <span className="font-bold text-white text-sm">
                                       {member.fullName}
                                     </span>
-                                    <span className="text-[10px] px-2 py-0.5 bg-purple-950/80 text-purple-300 border border-purple-600/60 font-semibold uppercase tracking-wider">
+                                    <span className="text-[10px] px-2 py-0.5 bg-purple-950/80 text-purple-300 border border-purple-600/60 font-semibold uppercase tracking-wider inline-flex items-center whitespace-nowrap">
                                       {t(member.relationship)}
                                     </span>
                                     
@@ -640,7 +640,7 @@ export default function ApartmentDetailModal({
                                         : isRejected
                                         ? 'bg-rose-950 text-rose-300 border-rose-500'
                                         : 'bg-amber-950 text-amber-300 border-amber-500 animate-pulse'
-                                    }`}>
+                                    } whitespace-nowrap`}>
                                       {isApproved ? <CheckCircle2 className="w-3 h-3 text-emerald-400" /> : <Clock className="w-3 h-3 text-amber-400" />}
                                       {t(member.faceStatus)}
                                     </span>
@@ -832,7 +832,7 @@ export default function ApartmentDetailModal({
                         unit.billing.status === 'PAID'
                           ? 'bg-emerald-950 text-emerald-300 border-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.3)]'
                           : 'bg-amber-950 text-amber-300 border-amber-500'
-                      }`}>
+                      } inline-flex items-center whitespace-nowrap`}>
                         {unit.billing.status === 'PAID' ? t('✓ Đã Thanh Toán', '✓ Paid') : t('Chưa Thanh Toán', 'Unpaid')}
                       </span>
 
@@ -910,7 +910,7 @@ export default function ApartmentDetailModal({
                           <span>{t(rec.title)}</span>
                           <span className={`text-[10px] px-2 py-0.5 uppercase font-mono border ${
                             rec.status === 'COMPLETED' ? 'bg-emerald-950 text-emerald-300 border-emerald-600' : 'bg-amber-950 text-amber-300 border-amber-600'
-                          }`}>
+                          } inline-flex items-center whitespace-nowrap`}>
                             {rec.status === 'COMPLETED' ? t('Đã Hoàn Thành', 'Completed') : t('Đang Xử Lý', 'In Progress')}
                           </span>
                         </div>

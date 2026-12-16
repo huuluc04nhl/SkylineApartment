@@ -760,7 +760,7 @@ export default function FaceEnrollModal({
                 <span>{t('Đăng Ký Khuôn Mặt (4 Bước):')}</span>
                 <span className="text-[#C5A880] underline underline-offset-2">{fullName}</span>
                 {isFamilyMemberSelfEnroll && (
-                  <span className="text-[10px] bg-[#1C2533] border border-[#2D3748] text-gray-300 px-1.5 py-0.5">
+                  <span className="text-[10px] bg-[#1C2533] border border-[#2D3748] text-gray-300 px-1.5 py-0.5 inline-flex items-center whitespace-nowrap">
                     {t('Người Nhà Tự Cập Nhật')}
                   </span>
                 )}
@@ -872,7 +872,7 @@ export default function FaceEnrollModal({
                       🔍 {t('Tiến gần camera hơn')}
                     </span>
                   ) : (
-                    <span className="px-2.5 py-0.5 bg-[#0A0E14]/85 border border-emerald-500/70 text-emerald-300 text-[10px] font-semibold flex items-center gap-1">
+                    <span className="px-2.5 py-0.5 bg-[#0A0E14]/85 border border-emerald-500/70 text-emerald-300 text-[10px] font-semibold flex items-center gap-1 whitespace-nowrap">
                       ✓ {t('Cự ly chuẩn')}
                     </span>
                   )}
@@ -974,7 +974,7 @@ export default function FaceEnrollModal({
                   {stepLocked && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0E14]/40">
                       <CheckCircle2 className="w-14 h-14 text-emerald-400" />
-                      <span className="mt-1.5 text-[10px] font-bold text-emerald-300 uppercase tracking-widest bg-[#0A0E14]/90 px-2.5 py-0.5 border border-emerald-500/60">
+                      <span className="mt-1.5 text-[10px] font-bold text-emerald-300 uppercase tracking-widest bg-[#0A0E14]/90 px-2.5 py-0.5 border border-emerald-500/60 inline-flex items-center whitespace-nowrap">
                         {currentStep.key === 'FRONT' ? t('ĐÃ LƯU: NHÌN THẲNG ✓') :
                          currentStep.key === 'LEFT' ? t('ĐÃ LƯU: NGHIÊNG TRÁI ✓') :
                          currentStep.key === 'RIGHT' ? t('ĐÃ LƯU: NGHIÊNG PHẢI ✓') : t('ĐÃ LƯU: TIẾN GẦN ✓')}
@@ -992,7 +992,7 @@ export default function FaceEnrollModal({
 
               {/* Bottom Target Label */}
               <div className="absolute bottom-2 inset-x-0 flex justify-center pointer-events-none">
-                <span className="px-2.5 py-0.5 bg-[#0A0E14]/80 text-[10px] text-gray-300 border border-[#222B35]">
+                <span className="px-2.5 py-0.5 bg-[#0A0E14]/80 text-[10px] text-gray-300 border border-[#222B35] inline-flex items-center whitespace-nowrap">
                   {fullName} • {apartmentCode}
                 </span>
               </div>
@@ -1099,7 +1099,7 @@ export default function FaceEnrollModal({
                 </div>
               </div>
 
-              <span className="px-3 py-1 bg-emerald-950/90 border border-emerald-500 text-emerald-300 text-xs font-bold flex items-center gap-1">
+              <span className="px-3 py-1 bg-emerald-950/90 border border-emerald-500 text-emerald-300 text-xs font-bold flex items-center gap-1 whitespace-nowrap">
                 <Check className="w-3.5 h-3.5 text-emerald-400" /> {t('Khuôn mặt: Hợp lệ')}
               </span>
             </div>

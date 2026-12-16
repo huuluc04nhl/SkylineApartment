@@ -156,7 +156,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                     : b.status === 'Overdue'
                     ? (currentBill?.id === b.id ? 'border-[#0D1117] bg-[#0D1117] text-rose-300 font-bold' : 'border-rose-500/60 text-rose-300 bg-rose-950/50')
                     : (currentBill?.id === b.id ? 'border-[#0D1117] bg-[#0D1117] text-amber-300 font-bold' : 'border-amber-500/50 text-amber-300 bg-amber-950/40')
-                }`}>
+                } inline-flex items-center whitespace-nowrap`}>
                   {b.status === 'Paid'
                     ? t('Đã nộp ✓')
                     : b.payment_status === 'PENDING_VERIFICATION'
@@ -202,7 +202,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                   currentQuarter.status === 'Active'
                     ? 'bg-amber-950 text-amber-300 border border-amber-600'
                     : 'bg-emerald-950 text-emerald-300 border border-emerald-500'
-                }`}>
+                } inline-flex items-center whitespace-nowrap`}>
                   {currentQuarter.status === 'Active' ? t('Đang Mở Thu Phí') : t('✓ Đã Quyết Toán')}
                 </span>
               </div>
@@ -289,7 +289,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                             : m.status === 'Unpaid' || m.status === 'Partial'
                             ? 'bg-amber-950/70 text-amber-300 border-amber-500/50'
                             : 'bg-gray-800 text-gray-400 border-gray-700'
-                        }`}>
+                        } inline-flex items-center whitespace-nowrap`}>
                           {m.status === 'Paid'
                             ? t('Đã Nộp ✓')
                             : m.paymentStatus === 'PENDING_VERIFICATION'
@@ -435,7 +435,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                     : currentBill.status === 'Draft'
                     ? 'bg-gray-800 text-gray-300 border border-gray-600'
                     : 'bg-amber-950 text-amber-300 border border-amber-600'
-                }`}>
+                } inline-flex items-center whitespace-nowrap`}>
                   {currentBill.status === 'Paid'
                     ? t('✓ Đã Thanh Toán Hoàn Tất')
                     : currentBill.payment_status === 'PENDING_VERIFICATION'
@@ -454,7 +454,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                       : currentBill.payment_method === 'VIETQR' || currentBill.payment_method === 'BANK_TRANSFER'
                         ? 'bg-teal-950/70 text-teal-300 border border-teal-500/50'
                         : 'bg-gray-800 text-gray-300 border border-gray-600'
-                  }`}>
+                  } inline-flex items-center whitespace-nowrap`}>
                     {currentBill.payment_method === 'CASH_OFFICE'
                       ? t('Thu Tại Quầy BQL', 'BQL Desk Cash')
                       : currentBill.payment_method === 'VIETQR'
@@ -505,7 +505,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                               <div className="font-bold text-white flex items-center gap-2">
                                 <span>{getItemName(item)}</span>
                                 {isService && (
-                                  <span className="px-1.5 py-0.5 text-[10px] bg-purple-950/70 border border-purple-500/50 text-purple-300 font-normal">
+                                  <span className="px-1.5 py-0.5 text-[10px] bg-purple-950/70 border border-purple-500/50 text-purple-300 font-normal inline-flex items-center whitespace-nowrap">
                                     {t('Dịch vụ yêu cầu', 'Requested')}
                                   </span>
                                 )}
@@ -570,7 +570,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                         : `Toàn bộ tiền thanh toán qua VNPAY & VietQR kết chuyển thẳng về Tài khoản chuyên thu ${opsAcc.bankShortName} ${opsAcc.accountNumber} (${opsAcc.accountHolder}) và hạch toán tách bạch 3 nguồn:`}
                     </p>
                   </div>
-                  <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-500/40 px-2.5 py-1 shrink-0 self-start sm:self-center">
+                  <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-500/40 px-2.5 py-1 shrink-0 self-start sm:self-center inline-flex items-center whitespace-nowrap">
                     {t('✓ Minh bạch tài chính chung cư', '✓ Regulated Condo Accounting')}
                   </span>
                 </div>
@@ -752,7 +752,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-emerald-400 bg-emerald-950/80 border border-emerald-500/40 px-2 py-0.5 font-mono">
+                    <span className="text-[10px] text-emerald-400 bg-emerald-950/80 border border-emerald-500/40 px-2 py-0.5 font-mono inline-flex items-center whitespace-nowrap">
                       ✓ {t('VNPAY Gạch Nợ Tự Động • VietQR Đối Soát Sao Kê', 'VNPAY Instant • VietQR Verified')}
                     </span>
                   </div>

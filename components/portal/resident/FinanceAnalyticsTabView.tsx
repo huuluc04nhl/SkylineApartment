@@ -304,7 +304,7 @@ export default function FinanceAnalyticsTabView({ ctx }: { ctx: FinanceContext }
                       {t('Phân Bổ Nguồn Tiền Kỳ', 'Fund Allocation for')} {t(currentBill.billing_month)}
                     </h3>
                   </div>
-                  <span className="text-[10px] text-emerald-400 bg-emerald-950/70 border border-emerald-500/40 px-2 py-0.5 font-mono uppercase">
+                  <span className="text-[10px] text-emerald-400 bg-emerald-950/70 border border-emerald-500/40 px-2 py-0.5 font-mono uppercase inline-flex items-center whitespace-nowrap">
                     ✓ {t('Đúng Quy Định Chung Cư', 'Verified Allocation')}
                   </span>
                 </div>
@@ -386,7 +386,7 @@ export default function FinanceAnalyticsTabView({ ctx }: { ctx: FinanceContext }
                           b.status === 'Paid'
                             ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/50'
                             : 'bg-amber-950 text-amber-300 border border-amber-500/50'
-                        }`}>
+                        } inline-flex items-center whitespace-nowrap`}>
                           {b.status === 'Paid' ? 'Đã Nộp ✓' : 'Chờ Nộp'}
                         </span>
                       </div>
@@ -507,8 +507,8 @@ export default function FinanceAnalyticsTabView({ ctx }: { ctx: FinanceContext }
                         </td>
                         <td className="p-3 text-gray-400 whitespace-nowrap">
                           {['Electricity', 'Water', 'Management_Fee', 'Parking', 'Internet'].includes(cat.id)
-                            ? <span className="px-1.5 py-0.5 bg-blue-950/70 border border-blue-500/40 text-blue-300 text-[10px] font-mono">{isEn ? 'Recurring' : 'Định Kỳ'}</span>
-                            : <span className="px-1.5 py-0.5 bg-purple-950/70 border border-purple-500/40 text-purple-300 text-[10px] font-mono">{isEn ? 'On-Demand' : 'Dịch Vụ'}</span>
+                            ? <span className="px-1.5 py-0.5 bg-blue-950/70 border border-blue-500/40 text-blue-300 text-[10px] font-mono inline-flex items-center whitespace-nowrap">{isEn ? 'Recurring' : 'Định Kỳ'}</span>
+                            : <span className="px-1.5 py-0.5 bg-purple-950/70 border border-purple-500/40 text-purple-300 text-[10px] font-mono inline-flex items-center whitespace-nowrap">{isEn ? 'On-Demand' : 'Dịch Vụ'}</span>
                           }
                         </td>
                         <td className="p-3 text-right font-mono text-gray-200 whitespace-nowrap">

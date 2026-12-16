@@ -2470,19 +2470,19 @@ export default function ApartmentModel3DViewer({
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
             <div className="space-y-1.5 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10.5px] font-semibold px-2 py-0.5 bg-[#141B24] border border-[#C5A880]/50 text-[#E2C9A5] rounded-none">
+                <span className="text-[10.5px] font-semibold px-2 py-0.5 bg-[#141B24] border border-[#C5A880]/50 text-[#E2C9A5] rounded-none inline-flex items-center whitespace-nowrap">
                   {activeRoom.code}
                 </span>
                 <h4 className="text-white font-serif font-bold text-sm sm:text-base truncate">
                   {activeRoom.name}
                 </h4>
                 {activeRoom.temperature != null && (
-                  <span className="inline-flex items-center gap-1 text-xs text-sky-300 bg-[#141B24] px-2 py-0.5 border border-[#1E293B]">
+                  <span className="inline-flex items-center gap-1 text-xs text-sky-300 bg-[#141B24] px-2 py-0.5 border border-[#1E293B] whitespace-nowrap">
                     <Thermometer className="w-3.5 h-3.5" /> {activeRoom.temperature}°C
                   </span>
                 )}
                 {activeRoom.humidity != null && (
-                  <span className="inline-flex items-center gap-1 text-xs text-emerald-300 bg-[#141B24] px-2 py-0.5 border border-[#1E293B]">
+                  <span className="inline-flex items-center gap-1 text-xs text-emerald-300 bg-[#141B24] px-2 py-0.5 border border-[#1E293B] whitespace-nowrap">
                     <Droplets className="w-3.5 h-3.5" /> {t('Độ ẩm', 'Humidity')} {activeRoom.humidity}%
                   </span>
                 )}

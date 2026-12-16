@@ -316,7 +316,7 @@ export default function Topbar({
           <SkylineLogo variant="full" size="sm" theme="dark" className="hidden sm:inline-flex" />
           <SkylineLogo variant="icon-only" size="sm" theme="dark" className="sm:hidden" />
           {currentUser?.apartment_code && (
-            <span className="sm:hidden text-[10px] font-mono px-1.5 py-0.5 bg-[#C5A880]/15 text-[#C5A880] border border-[#C5A880]/40 font-bold tracking-wider">
+            <span className="sm:hidden text-[10px] font-mono px-1.5 py-0.5 bg-[#C5A880]/15 text-[#C5A880] border border-[#C5A880]/40 font-bold tracking-wider inline-flex items-center whitespace-nowrap">
               {currentUser.apartment_code}
             </span>
           )}
@@ -344,7 +344,7 @@ export default function Topbar({
             onFocus={() => setShowSearchSuggestions(true)}
             className="w-full bg-[#161B22] border border-[#2D3748] text-xs text-white pl-10 pr-16 py-2 focus:outline-none focus:border-[#C5A880] transition-colors placeholder-gray-500"
           />
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] font-mono text-gray-400 bg-[#222B35] px-1.5 py-0.5 border border-gray-600">
+          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] font-mono text-gray-400 bg-[#222B35] px-1.5 py-0.5 border border-gray-600 inline-flex items-center whitespace-nowrap">
             {isEn ? 'SEARCH' : 'TÌM NHANH'}
           </span>
         </div>
@@ -518,7 +518,7 @@ export default function Topbar({
                         : isOwner 
                         ? 'bg-amber-950 text-amber-300 border-amber-600' 
                         : 'bg-blue-950 text-blue-300 border-blue-600'
-                    }`}>
+                    } inline-flex items-center whitespace-nowrap`}>
                       {isStaff ? `🛡️ ${staffTitle}` : isOwner ? `👑 ${t('role.owner', 'Chủ Hộ Căn Hộ')}` : `👤 ${t('role.family', 'Người Nhà Căn Hộ')}`}
                     </span>
                   </div>
@@ -547,7 +547,7 @@ export default function Topbar({
 
               {/* Quick Navigation to Profile & Password Change */}
               <div className="space-y-1.5">
-                {!isAdmin && onSemanticSearchSelect && (
+                {!isStaff && onSemanticSearchSelect && (
                   <button
                     type="button"
                     onClick={() => {
@@ -557,7 +557,7 @@ export default function Topbar({
                     className="w-full py-2 px-2.5 bg-[#1C2533] hover:bg-[#253245] text-white text-xs font-semibold rounded-none flex items-center justify-between border border-[#2D3748] transition-colors"
                   >
                     <span className="flex items-center gap-1.5">
-                      <User className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Hồ Sơ Cư Dân', 'Hồ Sơ Cá Nhân & e-KYC')}
+                      <User className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Hồ Sơ Cá Nhân & e-KYC', 'Resident Profile & e-KYC')}
                     </span>
                     <ArrowRight className="w-3.5 h-3.5 text-gray-400" />
                   </button>
@@ -573,7 +573,7 @@ export default function Topbar({
                   className="w-full py-2 px-2.5 bg-[#1C2533] hover:bg-[#253245] text-white text-xs font-semibold rounded-none flex items-center justify-between border border-[#2D3748] hover:border-[#C5A880] transition-colors"
                 >
                   <span className="flex items-center gap-1.5">
-                    <KeyRound className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Đổi Mật Khẩu', 'Đổi Mật Khẩu Cá Nhân')}
+                    <KeyRound className="w-3.5 h-3.5 text-[#C5A880]" /> {t('Đổi Mật Khẩu Cá Nhân', 'Change Password')}
                   </span>
                   <span className="text-[10px] text-[#C5A880] font-mono">24/7</span>
                 </button>

@@ -241,7 +241,7 @@ export default function SmartTechSection() {
                       : isDark
                         ? 'bg-[#0A0E14]/50 border-white/10 text-[#C5A880]'
                         : 'bg-amber-50 border-[#C5A880]/40 text-[#9A7B4F]'
-                  }`}>
+                  } inline-flex items-center whitespace-nowrap`}>
                     {m.timeSlot}
                   </span>
                   <Icon className={`w-4 h-4 transition-colors ${

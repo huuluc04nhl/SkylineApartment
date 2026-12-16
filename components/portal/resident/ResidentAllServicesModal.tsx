@@ -371,7 +371,7 @@ export default function ResidentAllServicesModal({
                               {item.label}
                             </span>
                             {item.badge && (
-                              <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 bg-[#C5A880]/20 text-[#C5A880] border border-[#C5A880]/40 shrink-0">
+                              <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 bg-[#C5A880]/20 text-[#C5A880] border border-[#C5A880]/40 shrink-0 inline-flex items-center whitespace-nowrap">
                                 {item.badge}
                               </span>
                             )}

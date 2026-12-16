@@ -53,7 +53,7 @@ export default function AiMessageFormatter({ content, isUser = false }: AiMessag
                   const itemText = match ? match[2] : line;
                   return (
                     <li key={lIdx} className="flex items-start gap-2 text-xs">
-                      <span className="px-1.5 py-0.2 bg-[#1C2533] border border-[#C5A880]/50 text-[#C5A880] text-[9px] font-mono font-bold rounded-none flex-shrink-0 mt-0.5">
+                      <span className="px-1.5 py-0.2 bg-[#1C2533] border border-[#C5A880]/50 text-[#C5A880] text-[9px] font-mono font-bold rounded-none flex-shrink-0 mt-0.5 whitespace-nowrap">
                         {num}
                       </span>
                       <span className="flex-1">{renderFormattedText(itemText)}</span>

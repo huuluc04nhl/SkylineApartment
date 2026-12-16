@@ -148,7 +148,7 @@ export default function MacroCitySvgModel({
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#F59E0B] animate-pulse" />
             <span className="text-gray-400 text-[11px]">{t('Đại Đô Thị:', 'Metropolis:')}</span>
-            <span className="px-2 py-0.5 bg-[#141E2D] border border-[#23354C] text-[#C5A880] font-bold text-[11px]">
+            <span className="px-2 py-0.5 bg-[#141E2D] border border-[#23354C] text-[#C5A880] font-bold text-[11px] inline-flex items-center whitespace-nowrap">
               {t('271 ha • 10 Phân Khu Trọng Điểm', '271 ha • 10 Key Subdivisions')}
             </span>
           </div>

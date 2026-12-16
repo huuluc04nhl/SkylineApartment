@@ -502,7 +502,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#222B35] pb-3">
                     <div className="flex items-center gap-3">
-                      <span className="px-2.5 py-1 bg-[#161B22] border border-[#C5A880]/60 text-[#C5A880] font-mono text-xs font-bold">
+                      <span className="px-2.5 py-1 bg-[#161B22] border border-[#C5A880]/60 text-[#C5A880] font-mono text-xs font-bold inline-flex items-center whitespace-nowrap">
                         #{b.bookingCode}
                       </span>
                       <div>
@@ -522,7 +522,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                         b.status === 'IN_PROGRESS' ? 'bg-cyan-950 text-cyan-300 border border-cyan-500' :
                         b.status === 'CONFIRMED' ? 'bg-amber-950 text-amber-300 border border-amber-500' :
                         'bg-red-950 text-red-300 border border-red-500'
-                      }`}>
+                      } inline-flex items-center whitespace-nowrap`}>
                         {b.status === 'COMPLETED' ? '✓ Đã Hoàn Thành' :
                          b.status === 'IN_PROGRESS' ? 'Đang Phục Vụ' :
                          b.status === 'CONFIRMED' ? 'Đã Tiếp Nhận & Xác Nhận' : 'Đã Hủy'}
@@ -532,7 +532,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                         b.paymentChoice === 'ADD_TO_BILL' 
                           ? 'bg-purple-950/80 border border-purple-500 text-purple-300' 
                           : 'bg-emerald-950/80 border border-emerald-500 text-emerald-300'
-                      }`}>
+                      } inline-flex items-center whitespace-nowrap`}>
                         {b.paymentChoice === 'ADD_TO_BILL' ? 'Gộp Vào Hóa Đơn' : 'Thanh Toán Ngay'}
                       </span>
                     </div>

@@ -161,7 +161,7 @@ export default function BillingAiAssistantDrawer({
           <div>
             <h3 className="font-serif text-sm font-bold text-white flex items-center gap-1.5">
               <span>{t('Trợ Lý Hóa Đơn AI', 'AI Billing Assistant')}</span>
-              <span className="px-1.5 py-0.2 bg-emerald-950 text-emerald-400 border border-emerald-500/50 text-[9px] font-mono">
+              <span className="px-1.5 py-0.2 bg-emerald-950 text-emerald-400 border border-emerald-500/50 text-[9px] font-mono inline-flex items-center whitespace-nowrap">
                 LIVE
               </span>
             </h3>

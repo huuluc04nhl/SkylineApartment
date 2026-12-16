@@ -216,7 +216,7 @@ export default function DebtReminderModal({
                 : detectedLevel === 'LEVEL_2_STANDARD'
                 ? 'bg-amber-950 text-amber-400 border border-amber-500'
                 : 'bg-emerald-950 text-emerald-400 border border-emerald-500'
-            }`}>
+            } inline-flex items-center whitespace-nowrap`}>
               {levelName || detectedLevel}
             </span>
           </div>

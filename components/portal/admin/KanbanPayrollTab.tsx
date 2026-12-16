@@ -166,7 +166,7 @@ export default function KanbanPayrollTab({ ctx }: { ctx: any }) {
                       </td>
 
                       <td className="p-3">
-                        <span className="px-2 py-0.5 bg-[#1C2533] border border-gray-700 text-gray-200 text-[10px] font-semibold">
+                        <span className="px-2 py-0.5 bg-[#1C2533] border border-gray-700 text-gray-200 text-[10px] font-semibold inline-flex items-center whitespace-nowrap">
                           {item.technician.specialty}
                         </span>
                       </td>
@@ -176,7 +176,7 @@ export default function KanbanPayrollTab({ ctx }: { ctx: any }) {
                           item.technician.status === 'AVAILABLE' 
                             ? 'bg-emerald-950 text-emerald-400 border border-emerald-600' 
                             : 'bg-amber-950 text-amber-400 border border-amber-600'
-                        }`}>
+                        } inline-flex items-center whitespace-nowrap`}>
                           {item.technician.status === 'AVAILABLE' ? 'Đang Rảnh' : 'Đang Xử Lý Ca'}
                         </span>
                       </td>

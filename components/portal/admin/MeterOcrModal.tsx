@@ -323,7 +323,7 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
                     ocrResult.confidence >= 0.85
                       ? 'bg-emerald-950 text-emerald-400 border border-emerald-500/50'
                       : 'bg-amber-950 text-amber-400 border border-amber-500/50'
-                  }`}>
+                  } inline-flex items-center whitespace-nowrap`}>
                     Độ Tin Cậy: {(ocrResult.confidence * 100).toFixed(0)}%
                     {ocrResult.confidence >= 0.85 ? ' (Tin Cậy Cao)' : ' (Cần Xác Nhận)'}
                   </span>

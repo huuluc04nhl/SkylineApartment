@@ -73,7 +73,7 @@ export default function InvoiceExplanationModal({
             <div>
               <h3 className="font-serif text-base sm:text-lg font-bold text-white flex items-center gap-2">
                 <span>{t('Giải Thích Hóa Đơn AI', 'AI Invoice Explanation')}</span>
-                <span className="px-2 py-0.5 bg-[#C5A880]/20 text-[#C5A880] border border-[#C5A880]/50 text-[10px] font-mono">
+                <span className="px-2 py-0.5 bg-[#C5A880]/20 text-[#C5A880] border border-[#C5A880]/50 text-[10px] font-mono inline-flex items-center whitespace-nowrap">
                   3 KỲ
                 </span>
               </h3>
@@ -160,7 +160,7 @@ export default function InvoiceExplanationModal({
                                 p.status === 'Paid'
                                   ? 'bg-emerald-950 text-emerald-400 border border-emerald-500/50'
                                   : 'bg-amber-950 text-amber-400 border border-amber-500/50'
-                              }`}
+                              } inline-flex items-center whitespace-nowrap`}
                             >
                               {p.status === 'Paid' ? t('Đã nộp ✓', 'Paid') : t('Chờ nộp', 'Unpaid')}
                             </span>

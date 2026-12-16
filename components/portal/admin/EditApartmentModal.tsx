@@ -130,7 +130,7 @@ export default function EditApartmentModal({
             </div>
             <h3 className="font-serif text-xl font-bold text-white mt-0.5 flex items-center gap-2">
               <span>{t('Chỉnh Sửa Căn Hộ', 'Edit Apartment')} {unit.code}</span>
-              <span className="text-xs px-2 py-0.5 bg-[#161B22] border border-[#2D3748] text-gray-300 font-sans">
+              <span className="text-xs px-2 py-0.5 bg-[#161B22] border border-[#2D3748] text-gray-300 font-sans inline-flex items-center whitespace-nowrap">
                 {unit.towerName}
               </span>
             </h3>

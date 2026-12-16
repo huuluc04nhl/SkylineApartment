@@ -42,7 +42,7 @@ export default function LobbyFloorPlanConsole({
                       </span>
                       <span className="text-gray-500">•</span>
                       <span className="text-[#C5A880] font-bold">{selectedBlock}</span>
-                      <span className="text-[10px] px-2 py-0.5 bg-blue-950 border border-blue-500 text-blue-300 font-bold uppercase hidden sm:inline">
+                      <span className="text-[10px] px-2 py-0.5 bg-blue-950 border border-blue-500 text-blue-300 font-bold uppercase hidden sm:inline inline-flex items-center whitespace-nowrap">
                         {t('TIỆN ÍCH & BQL (KHÔNG CÓ CĂN HỘ)', 'AMENITIES & MANAGEMENT (NO UNITS)')}
                       </span>
                     </div>
@@ -319,7 +319,7 @@ export default function LobbyFloorPlanConsole({
                             <span className="w-2 h-2 rounded-full bg-[#C5A880]" />
                             <strong className="text-white text-xs">{curZoneInfo.title}</strong>
                           </div>
-                          <span className="text-[10.5px] px-2 py-0.5 bg-[#182436] text-[#C5A880] border border-[#2B3E59]">
+                          <span className="text-[10.5px] px-2 py-0.5 bg-[#182436] text-[#C5A880] border border-[#2B3E59] inline-flex items-center whitespace-nowrap">
                             {curZoneInfo.status}
                           </span>
                         </div>

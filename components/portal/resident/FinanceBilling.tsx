@@ -777,7 +777,7 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
                   <span className="font-bold text-xs uppercase tracking-wider text-emerald-400 font-sans">
                     {t('THANH TOÁN THÀNH CÔNG', 'PAYMENT SUCCESSFUL')}
                   </span>
-                  <span className="px-1.5 py-0.5 bg-[#005BAA]/40 border border-[#005BAA] text-[10px] font-mono text-[#4CC9F0]">
+                  <span className="px-1.5 py-0.5 bg-[#005BAA]/40 border border-[#005BAA] text-[10px] font-mono text-[#4CC9F0] inline-flex items-center whitespace-nowrap">
                     {paymentSuccessToast.gateway}
                   </span>
                 </div>

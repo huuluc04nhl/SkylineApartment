@@ -266,7 +266,7 @@ export default function AccountPasswordSection({
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">
-          <span className="px-3 py-1.5 bg-[#161D26] border border-emerald-500/50 text-emerald-300 text-xs font-semibold rounded-none flex items-center gap-2">
+          <span className="px-3 py-1.5 bg-[#161D26] border border-emerald-500/50 text-emerald-300 text-xs font-semibold rounded-none flex items-center gap-2 whitespace-nowrap">
             <ShieldCheck className="w-4 h-4 text-emerald-400" /> {isEn ? 'AES 256-bit Encryption' : 'Mã Hóa Chuẩn AES 256-bit'}
           </span>
         </div>

@@ -451,7 +451,7 @@ export default function CccdOcrScannerModal({
                 !isFlipped 
                   ? 'bg-amber-950/80 text-[#C5A880] border border-[#C5A880]' 
                   : 'bg-cyan-950/80 text-cyan-400 border border-cyan-500'
-              }`}>
+              } inline-flex items-center whitespace-nowrap`}>
                 {!isFlipped ? t('MẶT TRƯỚC') : t('MẶT SAU')}
               </span>
             </div>

@@ -283,7 +283,7 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
                       tech.status === 'AVAILABLE' 
                         ? 'text-emerald-400 bg-emerald-950/80 border border-emerald-500/60' 
                         : 'text-amber-400 bg-amber-950/80 border border-amber-500/60'
-                    }`}>
+                    } inline-flex items-center whitespace-nowrap`}>
                       {tech.status === 'AVAILABLE' ? 'Đang Rảnh' : 'Đang Xử Lý Ca'}
                     </span>
                   </label>

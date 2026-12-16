@@ -38,7 +38,7 @@ export default function FacilityPassCard({
               {t('Đã Hủy Vé & Hoàn Tiền Tiện Ích', 'Facility Pass Revoked & Refunded')}
             </span>
           </div>
-          <span className="px-2 py-0.5 bg-rose-950/80 text-rose-300 font-mono text-[9px] font-bold border border-rose-500/30">
+          <span className="px-2 py-0.5 bg-rose-950/80 text-rose-300 font-mono text-[9px] font-bold border border-rose-500/30 inline-flex items-center whitespace-nowrap">
             {cancelled.refundRate}% REFUND
           </span>
         </div>
@@ -82,7 +82,7 @@ export default function FacilityPassCard({
           </div>
         </div>
 
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-950/80 text-emerald-400 text-[9px] font-mono font-bold border border-emerald-500/30">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-950/80 text-emerald-400 text-[9px] font-mono font-bold border border-emerald-500/30 whitespace-nowrap">
           <CheckCircle2 className="w-2.5 h-2.5" />
           {t('ĐÃ XÁC NHẬN', 'CONFIRMED')}
         </span>

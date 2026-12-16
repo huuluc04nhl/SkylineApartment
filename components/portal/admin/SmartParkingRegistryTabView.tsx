@@ -201,7 +201,7 @@ export default function SmartParkingRegistryTabView({ ctx }: { ctx: SmartParking
                         <span className={`px-2 py-0.5 text-[10px] font-semibold uppercase font-mono ${veh.type === 'CAR'
                           ? 'bg-amber-950/60 text-amber-300 border border-amber-500/40'
                           : 'bg-cyan-950/60 text-cyan-300 border border-cyan-500/40'
-                          }`}>
+                          } inline-flex items-center whitespace-nowrap`}>
                           {veh.type === 'CAR' ? t('Ô Tô', 'Car') : t('Xe Máy', 'Motorbike')}
                         </span>
                       </td>

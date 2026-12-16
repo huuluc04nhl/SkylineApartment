@@ -180,7 +180,7 @@ function VnpayGatewayInner() {
             <div className="flex items-center gap-1.5 font-black text-xl tracking-tighter">
               <span className="text-[#005BAA]">VN</span>
               <span className="text-[#ED1C24]">PAY</span>
-              <span className="text-[10px] text-[#F59E0B] font-mono font-semibold ml-1.5 px-1.5 py-0.5 bg-[#161B22] border border-[#F59E0B]/40 rounded-none">
+              <span className="text-[10px] text-[#F59E0B] font-mono font-semibold ml-1.5 px-1.5 py-0.5 bg-[#161B22] border border-[#F59E0B]/40 rounded-none inline-flex items-center whitespace-nowrap">
                 SIMULATED SANDBOX GATEWAY
               </span>
             </div>

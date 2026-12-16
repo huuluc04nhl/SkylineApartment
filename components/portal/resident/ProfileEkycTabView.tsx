@@ -394,7 +394,7 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                             : 'Chụp 4 góc tự động • Mở cổng sảnh và thang máy nhanh chóng không cần chạm.'}
                         </p>
                       </div>
-                      <span className="self-start sm:self-auto px-2 py-0.5 bg-[#16202C] border border-[#2D3A4B] text-[10px] text-cyan-300 font-medium">
+                      <span className="self-start sm:self-auto px-2 py-0.5 bg-[#16202C] border border-[#2D3A4B] text-[10px] text-cyan-300 font-medium inline-flex items-center whitespace-nowrap">
                         {isEn ? 'Auto Detection' : 'Tự động nhận diện'}
                       </span>
                     </div>
@@ -506,19 +506,19 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
               {/* Status Indicator */}
               <div className="flex items-center gap-2 flex-shrink-0">
                 {ekycStatus === 'VERIFIED' ? (
-                  <span className="px-2.5 sm:px-3 py-1 bg-emerald-950/80 border border-emerald-500 text-emerald-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 rounded-none shadow-sm">
+                  <span className="px-2.5 sm:px-3 py-1 bg-emerald-950/80 border border-emerald-500 text-emerald-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 rounded-none shadow-sm whitespace-nowrap">
                     <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0" /> {isEn ? 'Management Approved' : 'BQL Đã Phê Duyệt'}
                   </span>
                 ) : ekycStatus === 'PENDING' ? (
-                  <span className="px-2.5 sm:px-3 py-1 bg-amber-950/80 border border-amber-500 text-amber-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 rounded-none animate-pulse">
+                  <span className="px-2.5 sm:px-3 py-1 bg-amber-950/80 border border-amber-500 text-amber-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 rounded-none animate-pulse whitespace-nowrap">
                     <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" /> {isEn ? 'Awaiting Management Approval' : 'Chờ BQL Phê Duyệt'}
                   </span>
                 ) : ekycStatus === 'REJECTED' ? (
-                  <span className="px-2.5 sm:px-3 py-1 bg-rose-950/80 border border-rose-500 text-rose-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 rounded-none">
+                  <span className="px-2.5 sm:px-3 py-1 bg-rose-950/80 border border-rose-500 text-rose-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 rounded-none whitespace-nowrap">
                     <XCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-400 shrink-0" /> {isEn ? 'Resubmission Required' : 'Cần Cập Nhật Lại'}
                   </span>
                 ) : (
-                  <span className="px-2.5 sm:px-3 py-1 bg-[#161B22] border border-gray-600 text-gray-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 rounded-none">
+                  <span className="px-2.5 sm:px-3 py-1 bg-[#161B22] border border-gray-600 text-gray-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 rounded-none whitespace-nowrap">
                     <AlertCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#C5A880] shrink-0" /> {isEn ? 'Not Yet Submitted to BQL' : 'Chưa Chốt Gửi BQL'}
                   </span>
                 )}

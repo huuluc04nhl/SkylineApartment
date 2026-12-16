@@ -535,7 +535,7 @@ export default function AdminVisitorControl() {
                   filteredPasses.map((pass) => (
                     <tr key={pass.id} className="hover:bg-[#161D26]/70 transition-colors">
                       <td className="py-3 px-3">
-                        <span className="px-2 py-0.5 bg-[#0E131B] border border-[#C5A880]/50 text-[#C5A880] font-mono font-bold tracking-widest">
+                        <span className="px-2 py-0.5 bg-[#0E131B] border border-[#C5A880]/50 text-[#C5A880] font-mono font-bold tracking-widest inline-flex items-center whitespace-nowrap">
                           {pass.pinCode}
                         </span>
                       </td>
@@ -577,19 +577,19 @@ export default function AdminVisitorControl() {
 
                       <td className="py-3 px-3">
                         {pass.status === 'CHECKED_IN' ? (
-                          <span className="px-2 py-0.5 bg-emerald-950 text-emerald-300 border border-emerald-500/60 text-[10.5px] font-bold">
+                          <span className="px-2 py-0.5 bg-emerald-950 text-emerald-300 border border-emerald-500/60 text-[10.5px] font-bold inline-flex items-center whitespace-nowrap">
                             {t('Đang ở trong', 'Inside')}
                           </span>
                         ) : pass.status === 'ACTIVE' ? (
-                          <span className="px-2 py-0.5 bg-amber-950 text-amber-300 border border-amber-500/60 text-[10.5px] font-bold inline-flex items-center gap-1">
+                          <span className="px-2 py-0.5 bg-amber-950 text-amber-300 border border-amber-500/60 text-[10.5px] font-bold inline-flex items-center gap-1 whitespace-nowrap">
                             <Clock className="w-3 h-3" /> {t('Chờ đến', 'Expected')}
                           </span>
                         ) : pass.status === 'COMPLETED' ? (
-                          <span className="px-2 py-0.5 bg-gray-800 text-gray-300 border border-gray-600 text-[10.5px]">
+                          <span className="px-2 py-0.5 bg-gray-800 text-gray-300 border border-gray-600 text-[10.5px] inline-flex items-center whitespace-nowrap">
                             {t('Đã ra về', 'Departed')}
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 bg-rose-950 text-rose-300 border border-rose-600 text-[10.5px]">
+                          <span className="px-2 py-0.5 bg-rose-950 text-rose-300 border border-rose-600 text-[10.5px] inline-flex items-center whitespace-nowrap">
                             {t('Quá hạn', 'Expired')}
                           </span>
                         )}
@@ -699,7 +699,7 @@ export default function AdminVisitorControl() {
                               : log.action === 'CHECK_OUT'
                               ? 'bg-amber-950 text-amber-300 border-amber-600/60'
                               : 'bg-sky-950 text-sky-300 border-sky-600/60'
-                          }`}
+                          } inline-flex items-center whitespace-nowrap`}
                         >
                           {log.action === 'CHECK_IN'
                             ? t('KHÁCH VÀO', 'CHECK IN')

@@ -1046,7 +1046,7 @@ export default function AdminBuildingApartmentManager() {
                       <div>
                         <div className="font-serif text-base font-bold text-white flex items-center gap-2">
                           <span>{t('Căn', 'Unit')} {unit.code}</span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-none bg-[#161B22] border border-gray-700 text-[#C5A880] font-sans">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-none bg-[#161B22] border border-gray-700 text-[#C5A880] font-sans inline-flex items-center whitespace-nowrap">
                             {unit.typeLabel}
                           </span>
                         </div>
@@ -1067,7 +1067,7 @@ export default function AdminBuildingApartmentManager() {
                             : isMaint
                             ? 'bg-blue-950 text-blue-300 border-blue-500'
                             : 'bg-amber-950 text-amber-300 border-amber-500'
-                        }`}>
+                        } inline-flex items-center whitespace-nowrap`}>
                           {isOccupied ? t('Đã Ở', 'Occupied') : isMaint ? t('Nghiệm Thu', 'Inspection') : t('Trống', 'Vacant')}
                         </span>
                         <div className="text-[11px] font-mono text-[#C5A880] mt-1.5 font-bold">

@@ -337,7 +337,7 @@ function VisitorPassViewer() {
               </div>
             </div>
 
-            <span className="text-[10px] font-mono px-2 py-0.5 border border-current font-bold uppercase shrink-0">
+            <span className="text-[10px] font-mono px-2 py-0.5 border border-current font-bold uppercase shrink-0 inline-flex items-center whitespace-nowrap">
               {pass.id}
             </span>
           </div>
@@ -351,11 +351,11 @@ function VisitorPassViewer() {
                   <span>{t('Thời gian hiệu lực còn lại:', 'Remaining validity:')}</span>
                 </div>
                 <div className="font-mono text-sm font-bold text-emerald-400 flex items-center gap-1">
-                  <span className="bg-[#161D26] px-1.5 py-0.5 border border-emerald-500/40">{String(timeLeft.hours).padStart(2, '0')}h</span>
+                  <span className="bg-[#161D26] px-1.5 py-0.5 border border-emerald-500/40 inline-flex items-center whitespace-nowrap">{String(timeLeft.hours).padStart(2, '0')}h</span>
                   <span>:</span>
-                  <span className="bg-[#161D26] px-1.5 py-0.5 border border-emerald-500/40">{String(timeLeft.minutes).padStart(2, '0')}m</span>
+                  <span className="bg-[#161D26] px-1.5 py-0.5 border border-emerald-500/40 inline-flex items-center whitespace-nowrap">{String(timeLeft.minutes).padStart(2, '0')}m</span>
                   <span>:</span>
-                  <span className="bg-[#161D26] px-1.5 py-0.5 border border-emerald-500/40">{String(timeLeft.seconds).padStart(2, '0')}s</span>
+                  <span className="bg-[#161D26] px-1.5 py-0.5 border border-emerald-500/40 inline-flex items-center whitespace-nowrap">{String(timeLeft.seconds).padStart(2, '0')}s</span>
                 </div>
               </div>
             )}

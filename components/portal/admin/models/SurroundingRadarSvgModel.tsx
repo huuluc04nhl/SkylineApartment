@@ -58,7 +58,7 @@ export default function SurroundingRadarSvgModel({
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
           <span className="text-gray-400 text-[11px]">{t('Tiện ích:', 'Amenities:')}</span>
-          <span className="px-2 py-0.5 bg-[#141E2D] border border-[#23354C] text-cyan-300 font-bold text-[11px]">
+          <span className="px-2 py-0.5 bg-[#141E2D] border border-[#23354C] text-cyan-300 font-bold text-[11px] inline-flex items-center whitespace-nowrap">
             {t('8 Đại Tiện Ích Thành Phố Biển Hồ', '8 Landmark Amenities of Coastal Lake City')}
           </span>
         </div>

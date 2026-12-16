@@ -236,7 +236,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                       : currentSlotStatus.isFull
                       ? 'bg-rose-500/20 text-rose-300 border-rose-500/50'
                       : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
-                  }`}>
+                  } inline-flex items-center whitespace-nowrap`}>
                     {currentSlotStatus.statusBadge}
                   </span>
                 </div>
@@ -484,7 +484,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                               : isCheckedIn
                                 ? 'bg-emerald-950 text-emerald-300 border-emerald-500/40'
                                 : 'bg-gray-800 text-gray-400 border-gray-600'
-                          }`}>
+                          } inline-flex items-center whitespace-nowrap`}>
                             {isConfirmed ? 'ĐÃ XÁC NHẬN' : isCheckedIn ? '✓ ĐÃ CHECK-IN' : '✕ ĐÃ HỦY LỊCH'}
                           </span>
                         </div>

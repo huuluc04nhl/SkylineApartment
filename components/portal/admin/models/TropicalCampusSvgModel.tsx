@@ -158,7 +158,7 @@ export default function TropicalCampusSvgModel({
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span className="text-gray-400 text-[11px]">{t('Khối đang chọn:', 'Selected block:')}</span>
-            <span className="px-2 py-0.5 bg-[#141E2D] border border-[#23354C] text-[#C5A880] font-bold text-[11px]">
+            <span className="px-2 py-0.5 bg-[#141E2D] border border-[#23354C] text-[#C5A880] font-bold text-[11px] inline-flex items-center whitespace-nowrap">
               {t('Chung Cư', 'Block')} {selectedBlock}
             </span>
           </div>

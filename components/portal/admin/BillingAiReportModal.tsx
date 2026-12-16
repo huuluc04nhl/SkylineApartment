@@ -154,7 +154,7 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
               <span className="flex items-center gap-1.5 text-[#C5A880] font-bold uppercase">
                 <FileText className="w-3.5 h-3.5" /> Báo Cáo Số Liệu Tự Động
               </span>
-              <span className="px-2 py-0.5 bg-[#1C2533] border border-[#2D3A4D] text-gray-300">
+              <span className="px-2 py-0.5 bg-[#1C2533] border border-[#2D3A4D] text-gray-300 inline-flex items-center whitespace-nowrap">
                 Hàm Gọi: {reportResult.tool_called}
               </span>
             </div>

@@ -376,14 +376,14 @@ export default function BillingStudio() {
             </div>
 
             <div className="flex items-center gap-2 text-[10px] font-mono">
-              <span className="px-2 py-0.5 bg-red-950 text-red-300 border border-red-500 font-bold">
+              <span className="px-2 py-0.5 bg-red-950 text-red-300 border border-red-500 font-bold inline-flex items-center whitespace-nowrap">
                 {anomalies.filter(a => a.severity === 'HIGH').length} {t('Mức Cao', 'High')}
               </span>
-              <span className="px-2 py-0.5 bg-amber-950 text-amber-300 border border-amber-500 font-bold">
+              <span className="px-2 py-0.5 bg-amber-950 text-amber-300 border border-amber-500 font-bold inline-flex items-center whitespace-nowrap">
                 {anomalies.filter(a => a.severity === 'MEDIUM').length} {t('Trung Bình', 'Medium')}
               </span>
               {anomalies.filter(a => a.severity === 'LOW').length > 0 && (
-                <span className="px-2 py-0.5 bg-blue-950 text-blue-300 border border-blue-500">
+                <span className="px-2 py-0.5 bg-blue-950 text-blue-300 border border-blue-500 inline-flex items-center whitespace-nowrap">
                   {anomalies.filter(a => a.severity === 'LOW').length} {t('Thấp', 'Low')}
                 </span>
               )}
@@ -633,17 +633,17 @@ export default function BillingStudio() {
                         {isPaid && bill.payment_method && (
                           <div className="flex items-center gap-1 mt-0.5">
                             {bill.payment_method === 'VNPAY' && (
-                              <span className="px-1.5 py-0.5 bg-blue-950 text-blue-300 border border-blue-500/60 rounded-none text-[9px] font-bold font-mono">
+                              <span className="px-1.5 py-0.5 bg-blue-950 text-blue-300 border border-blue-500/60 rounded-none text-[9px] font-bold font-mono inline-flex items-center whitespace-nowrap">
                                 VNPAY
                               </span>
                             )}
                             {(bill.payment_method === 'VIETQR' || bill.payment_method === 'BANK_TRANSFER') && (
-                              <span className="px-1.5 py-0.5 bg-teal-950 text-teal-300 border border-teal-500/60 rounded-none text-[9px] font-bold font-mono">
+                              <span className="px-1.5 py-0.5 bg-teal-950 text-teal-300 border border-teal-500/60 rounded-none text-[9px] font-bold font-mono inline-flex items-center whitespace-nowrap">
                                 {bill.payment_method === 'VIETQR' ? 'VietQR BIDV' : t('CK Ngân Hàng', 'Bank Transfer')}
                               </span>
                             )}
                             {bill.payment_method === 'CASH_OFFICE' && (
-                              <span className="px-1.5 py-0.5 bg-slate-800 text-gray-200 border border-gray-500/60 rounded-none text-[9px] font-bold font-mono">
+                              <span className="px-1.5 py-0.5 bg-slate-800 text-gray-200 border border-gray-500/60 rounded-none text-[9px] font-bold font-mono inline-flex items-center whitespace-nowrap">
                                 {t('Thu Tại Quầy', 'Cash Desk')}
                               </span>
                             )}
@@ -656,13 +656,13 @@ export default function BillingStudio() {
                         )}
                       </div>
                     </td>
-                    <td className="p-3.5 text-center">
+                    <td className="p-3.5 text-center whitespace-nowrap">
                       {hasAnomaly ? (
-                        <span className="px-2 py-0.5 bg-red-900/60 border border-red-500 text-red-300 font-semibold text-[10px] uppercase">
+                        <span className="px-2 py-0.5 bg-red-900/60 border border-red-500 text-red-300 font-semibold text-[10px] uppercase inline-flex items-center whitespace-nowrap">
                           {t('Tiêu Thụ Tăng Vọt', 'Surge Alert')}
                         </span>
                       ) : (
-                        <span className="text-[11px] text-gray-500">
+                        <span className="text-[11px] text-gray-500 whitespace-nowrap">
                           {t('Bình thường', 'Normal')}
                         </span>
                       )}
@@ -846,7 +846,7 @@ export default function BillingStudio() {
                         <div className="text-white font-medium flex items-center gap-1.5">
                           <span>{name}</span>
                           {isService && (
-                            <span className="px-1.5 py-0.5 bg-purple-950/80 border border-purple-500/60 text-purple-300 text-[9px] font-mono font-bold">
+                            <span className="px-1.5 py-0.5 bg-purple-950/80 border border-purple-500/60 text-purple-300 text-[9px] font-mono font-bold inline-flex items-center whitespace-nowrap">
                               Dịch Vụ Cư Dân
                             </span>
                           )}

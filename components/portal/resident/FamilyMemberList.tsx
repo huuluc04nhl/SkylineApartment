@@ -201,34 +201,34 @@ export default function FamilyMemberList({ ctx }: { ctx: FamilyModalContext }) {
                         <span className="font-bold text-white text-sm sm:text-base truncate">
                           {m.fullName}
                         </span>
-                        <span className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-none border bg-purple-950/80 text-purple-300 border-purple-600/60 flex-shrink-0">
+                        <span className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-none border bg-purple-950/80 text-purple-300 border-purple-600/60 flex-shrink-0 whitespace-nowrap">
                           {m.relationship || 'Người Nhà'}
                         </span>
 
                         {/* Status Badges */}
                         {/* Trạng thái xác thực duy nhất, rõ ràng */}
                         {ekycStatus === 'APPROVED' && (
-                          <span className="px-2 py-0.5 text-[10.5px] font-bold rounded-none border bg-emerald-950/90 text-emerald-300 border-emerald-500/80 flex items-center gap-1 flex-shrink-0">
+                          <span className="px-2 py-0.5 text-[10.5px] font-bold rounded-none border bg-emerald-950/90 text-emerald-300 border-emerald-500/80 flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
                             <CheckCircle2 className="w-3 h-3 text-emerald-400" /> {t('Đã Kích Hoạt FaceID', 'FaceID Active')}
                           </span>
                         )}
                         {ekycStatus === 'PENDING_OWNER' && (
-                          <span className="px-2 py-0.5 text-[10.5px] font-bold rounded-none border bg-amber-950/90 text-amber-300 border-amber-500/80 flex items-center gap-1 animate-pulse flex-shrink-0">
+                          <span className="px-2 py-0.5 text-[10.5px] font-bold rounded-none border bg-amber-950/90 text-amber-300 border-amber-500/80 flex items-center gap-1 animate-pulse flex-shrink-0 whitespace-nowrap">
                             <Clock className="w-3 h-3 text-amber-400" /> {t('Chờ Chủ Hộ Xác Nhận', 'Pending Owner')}
                           </span>
                         )}
                         {ekycStatus === 'PENDING' && (
-                          <span className="px-2 py-0.5 text-[10.5px] font-bold rounded-none border bg-cyan-950/90 text-cyan-300 border-cyan-500/80 flex items-center gap-1 animate-pulse flex-shrink-0">
+                          <span className="px-2 py-0.5 text-[10.5px] font-bold rounded-none border bg-cyan-950/90 text-cyan-300 border-cyan-500/80 flex items-center gap-1 animate-pulse flex-shrink-0 whitespace-nowrap">
                             <Clock className="w-3 h-3 text-cyan-400" /> {t('Chờ Ban Quản Lý Duyệt', 'Pending BQL')}
                           </span>
                         )}
                         {ekycStatus === 'REJECTED' && (
-                          <span className="px-2 py-0.5 text-[10.5px] font-bold rounded-none border bg-rose-950/90 text-rose-300 border-rose-500/80 flex items-center gap-1 flex-shrink-0">
+                          <span className="px-2 py-0.5 text-[10.5px] font-bold rounded-none border bg-rose-950/90 text-rose-300 border-rose-500/80 flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
                             <XCircle className="w-3 h-3 text-rose-400" /> {t('Cần Gửi Lại Ảnh', 'Photo Resubmission Needed')}
                           </span>
                         )}
                         {ekycStatus === 'NOT_SUBMITTED' && (
-                          <span className="px-2 py-0.5 text-[10.5px] font-medium rounded-none border bg-gray-900/90 text-gray-300 border-gray-700 flex items-center gap-1 flex-shrink-0">
+                          <span className="px-2 py-0.5 text-[10.5px] font-medium rounded-none border bg-gray-900/90 text-gray-300 border-gray-700 flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
                             <AlertCircle className="w-3 h-3 text-gray-400" /> {t('Chưa Đăng Ký FaceID', 'Not Enrolled')}
                           </span>
                         )}

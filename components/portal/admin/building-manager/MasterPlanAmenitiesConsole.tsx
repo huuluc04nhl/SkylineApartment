@@ -97,7 +97,7 @@ export default function MasterPlanAmenitiesConsole({
                           </h3>
                         </div>
 
-                        <span className="px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-none border bg-emerald-950 text-emerald-300 border-emerald-500 shrink-0 ml-2">
+                        <span className="px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-none border bg-emerald-950 text-emerald-300 border-emerald-500 shrink-0 ml-2 inline-flex items-center whitespace-nowrap">
                           {t('VẬN HÀNH 5★', '5★ OPERATION')}
                         </span>
                       </div>
@@ -163,7 +163,7 @@ export default function MasterPlanAmenitiesConsole({
                           </h3>
                         </div>
 
-                        <span className="px-2.5 py-1 text-[11px] font-bold uppercase rounded-none border bg-blue-950 text-blue-300 border-blue-500 shrink-0 ml-2 font-mono">
+                        <span className="px-2.5 py-1 text-[11px] font-bold uppercase rounded-none border bg-blue-950 text-blue-300 border-blue-500 shrink-0 ml-2 font-mono inline-flex items-center whitespace-nowrap">
                           {currentTotalFloors} {t('TẦNG', 'FLOORS')}
                         </span>
                       </div>

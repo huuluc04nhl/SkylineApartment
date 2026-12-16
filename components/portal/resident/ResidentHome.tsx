@@ -580,7 +580,7 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
                 </div>
                 <div className="font-serif text-sm font-bold text-white group-hover:text-emerald-400 flex items-center justify-between">
                   <span>{t('Hóa Đơn Dịch Vụ')}</span>
-                  <span className="text-[10px] font-mono bg-emerald-950 text-emerald-300 px-1.5 py-0.5 border border-emerald-500">
+                  <span className="text-[10px] font-mono bg-emerald-950 text-emerald-300 px-1.5 py-0.5 border border-emerald-500 inline-flex items-center whitespace-nowrap">
                     {isEn ? `${latestBillTotal.toLocaleString('en-US')} VND` : `${latestBillTotal.toLocaleString('vi-VN')} đ`}
                   </span>
                 </div>

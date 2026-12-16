@@ -255,7 +255,7 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                                       {t('Đang ở căn này', 'In this unit')}
                                     </span>
                                   ) : (
-                                    <span className="text-[9px] px-1 py-0.5 bg-[#C5A880]/15 border border-[#C5A880]/30 text-[#C5A880] rounded-none flex-shrink-0 font-mono">
+                                    <span className="text-[9px] px-1 py-0.5 bg-[#C5A880]/15 border border-[#C5A880]/30 text-[#C5A880] rounded-none flex-shrink-0 font-mono whitespace-nowrap">
                                       {t('Người Nhà', 'Family')}
                                     </span>
                                   )}

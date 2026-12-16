@@ -134,7 +134,7 @@ export default function ResidentSmartCard({
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 bg-[#C5A880]/20 border border-[#C5A880] text-[#C5A880] text-[9px] font-mono font-bold tracking-widest uppercase">
+                <span className="px-2 py-0.5 bg-[#C5A880]/20 border border-[#C5A880] text-[#C5A880] text-[9px] font-mono font-bold tracking-widest uppercase inline-flex items-center whitespace-nowrap">
                   {cardType}
                 </span>
                 <Wifi className="w-4 h-4 text-[#C5A880] rotate-90" />

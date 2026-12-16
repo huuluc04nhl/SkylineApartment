@@ -126,7 +126,7 @@ export default function ConfirmDeleteModal({
               </span>
               <div className="flex items-center gap-2">
                 {itemCode && (
-                  <span className="px-2 py-0.5 bg-[#16202D] text-[#C5A880] border border-[#C5A880]/30 font-mono text-xs font-bold rounded-none">
+                  <span className="px-2 py-0.5 bg-[#16202D] text-[#C5A880] border border-[#C5A880]/30 font-mono text-xs font-bold rounded-none inline-flex items-center whitespace-nowrap">
                     {itemCode}
                   </span>
                 )}

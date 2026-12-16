@@ -71,7 +71,7 @@ export default function FloorUnitCadPlanView({
                       </span>
                       <span className="text-gray-500">•</span>
                       <span className="text-[#C5A880] font-bold">{selectedBlock}</span>
-                      <span className="text-[10.5px] px-2 py-0.5 bg-[#162232] border border-[#23354C] text-[#C5A880] hidden sm:inline">
+                      <span className="text-[10.5px] px-2 py-0.5 bg-[#162232] border border-[#23354C] text-[#C5A880] hidden sm:inline inline-flex items-center whitespace-nowrap">
                         {t('21 Căn Hộ CAD', '21 CAD Units')}
                       </span>
                     </div>
@@ -189,7 +189,7 @@ export default function FloorUnitCadPlanView({
                             : activeUnit.status === 'MAINTENANCE'
                             ? 'bg-blue-950 text-blue-300 border-blue-500'
                             : 'bg-amber-950 text-amber-300 border-amber-500'
-                        }`}>
+                        } inline-flex items-center whitespace-nowrap`}>
                           {activeUnit.status === 'OCCUPIED' ? t('Đã Có Người Ở', 'Occupied') : activeUnit.status === 'MAINTENANCE' ? t('Nghiệm Thu', 'Inspection') : t('Nhà Trống', 'Vacant')}
                         </span>
                       </div>

@@ -218,7 +218,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                   <span className="text-xs uppercase tracking-wider font-semibold text-gray-200 whitespace-nowrap">
                     {t('1. Chờ Tiếp Nhận', '1. Pending Assignment')}
                   </span>
-                  <span className="px-1.5 py-0.5 bg-blue-950/80 border border-blue-500/40 text-blue-300 font-mono text-[10px] font-bold shrink-0">
+                  <span className="px-1.5 py-0.5 bg-blue-950/80 border border-blue-500/40 text-blue-300 font-mono text-[10px] font-bold shrink-0 inline-flex items-center whitespace-nowrap">
                     {openTickets.length}
                   </span>
                 </div>
@@ -255,7 +255,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                             </span>
                           </div>
                           <div className="flex items-center gap-1.5">
-                            <span className="font-mono text-[10px] px-1.5 py-0.5 bg-[#141B24] border border-[#222B35] text-gray-300">
+                            <span className="font-mono text-[10px] px-1.5 py-0.5 bg-[#141B24] border border-[#222B35] text-gray-300 inline-flex items-center whitespace-nowrap">
                               {(ticket.apt_code || '').startsWith('Khu') || (ticket.apt_code || '').startsWith('Block') || (ticket.apt_code || '').startsWith('Tiện') ? ticket.apt_code : `Căn ${ticket.apt_code || ''}`}
                             </span>
                             <button
@@ -380,7 +380,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                   <span className="text-xs uppercase tracking-wider font-semibold text-white whitespace-nowrap">
                     {t('2. Đang Xử Lý', '2. In Progress')}
                   </span>
-                  <span className="px-1.5 py-0.5 bg-amber-950/80 border border-amber-500/40 text-amber-300 font-mono text-[10px] font-bold shrink-0">
+                  <span className="px-1.5 py-0.5 bg-amber-950/80 border border-amber-500/40 text-amber-300 font-mono text-[10px] font-bold shrink-0 inline-flex items-center whitespace-nowrap">
                     {inProgressTickets.length}
                   </span>
                 </div>
@@ -416,7 +416,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                             </span>
                           </div>
                           <div className="flex items-center gap-1.5">
-                            <span className="px-2 py-0.5 bg-[#141B24] text-gray-300 border border-[#222B35] text-[10px] font-mono">
+                            <span className="px-2 py-0.5 bg-[#141B24] text-gray-300 border border-[#222B35] text-[10px] font-mono inline-flex items-center whitespace-nowrap">
                               {ticket.ai_category || (isFeedback ? 'Ý Kiến' : 'Kỹ Thuật')}
                             </span>
                             <button
@@ -476,7 +476,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
 
                         {/* Card Actions */}
                         <div className="pt-2 border-t border-[#1E2630] flex items-center justify-between flex-wrap gap-2">
-                          <span className="text-[10px] text-amber-400 font-mono flex items-center gap-1.5 px-2 py-0.5 bg-amber-950/40 border border-amber-500/30">
+                          <span className="text-[10px] text-amber-400 font-mono flex items-center gap-1.5 px-2 py-0.5 bg-amber-950/40 border border-amber-500/30 whitespace-nowrap">
                             <span className="w-1.5 h-1.5 bg-amber-400 rounded-full animate-pulse shrink-0"></span>
                             <Clock className="w-3 h-3 text-amber-400 shrink-0" />
                             <span>{isFeedback ? t('24h') : t('SLA 45p')}</span>
@@ -519,7 +519,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                                   </button>
                                 ) : (
                                   <span
-                                    className="h-7 px-2 bg-amber-950/50 border border-amber-500/40 text-amber-300 text-[10px] font-mono rounded-none flex items-center gap-1"
+                                    className="h-7 px-2 bg-amber-950/50 border border-amber-500/40 text-amber-300 text-[10px] font-mono rounded-none flex items-center gap-1 whitespace-nowrap"
                                     title={t('Đã phân công, chờ KTV nhận việc tại hiện trường', 'Assigned, awaiting technician on-site start')}
                                   >
                                     <Clock className="w-3 h-3 shrink-0" />
@@ -557,7 +557,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                   <span className="text-xs uppercase tracking-wider font-semibold text-gray-200 whitespace-nowrap">
                     {t('3. Đã Xử Lý Xong', '3. Audited & Closed')}
                   </span>
-                  <span className="px-1.5 py-0.5 bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] font-bold shrink-0">
+                  <span className="px-1.5 py-0.5 bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] font-bold shrink-0 inline-flex items-center whitespace-nowrap">
                     {resolvedTickets.length}
                   </span>
                 </div>
@@ -593,11 +593,11 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                           </div>
                           <div className="flex items-center gap-1.5">
                             {ticket.rating ? (
-                              <span className="px-1.5 py-0.5 bg-[#141B24] text-amber-400 border border-[#222B35] text-[10px] font-mono flex items-center gap-1">
+                              <span className="px-1.5 py-0.5 bg-[#141B24] text-amber-400 border border-[#222B35] text-[10px] font-mono flex items-center gap-1 whitespace-nowrap">
                                 <Star className="w-3 h-3 fill-current text-amber-400" /> {ticket.rating}★
                               </span>
                             ) : (
-                              <span className="px-1.5 py-0.5 bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30 text-[10px] font-mono">
+                              <span className="px-1.5 py-0.5 bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30 text-[10px] font-mono inline-flex items-center whitespace-nowrap">
                                 {t('Đã Nghiệm Thu')}
                               </span>
                             )}
@@ -631,7 +631,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                           <div className="text-[11px] text-gray-400 italic line-clamp-2 pt-0.5 space-y-0.5">
                             <div className="flex items-center gap-1.5 not-italic font-medium text-xs">
                               {ticket.admin_replied_by?.includes('AI') ? (
-                                <span className="text-[#C5A880] flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 bg-[#C5A880]/10 border border-[#C5A880]/30">
+                                <span className="text-[#C5A880] flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 bg-[#C5A880]/10 border border-[#C5A880]/30 whitespace-nowrap">
                                   <Sparkles className="w-2.5 h-2.5" /> AI Tự Động Giải Quyết
                                 </span>
                               ) : (
@@ -754,11 +754,11 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                             </td>
                             <td className="py-3 px-3.5 whitespace-nowrap">
                               {isFeedback ? (
-                                <span className="px-2 py-0.5 bg-rose-950/80 text-rose-300 border border-rose-500/60 text-[10px] font-bold">
+                                <span className="px-2 py-0.5 bg-rose-950/80 text-rose-300 border border-rose-500/60 text-[10px] font-bold inline-flex items-center whitespace-nowrap">
                                   {t('Phản Ánh')}
                                 </span>
                               ) : (
-                                <span className="px-2 py-0.5 bg-[#0E131B] text-amber-300 border border-amber-500/40 text-[10px] font-mono font-bold">
+                                <span className="px-2 py-0.5 bg-[#0E131B] text-amber-300 border border-amber-500/40 text-[10px] font-mono font-bold inline-flex items-center whitespace-nowrap">
                                   🔧 {ticket.ai_category}
                                 </span>
                               )}
@@ -802,15 +802,15 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                             </td>
                             <td className="py-3 px-3.5 whitespace-nowrap">
                               {ticket.status === 'Open' ? (
-                                <span className="px-2 py-0.5 bg-[#141B24] border border-[#222B35] text-blue-300 text-[10px] font-mono">
+                                <span className="px-2 py-0.5 bg-[#141B24] border border-[#222B35] text-blue-300 text-[10px] font-mono inline-flex items-center whitespace-nowrap">
                                   {t('1. Tiếp Nhận')}
                                 </span>
                               ) : ticket.status === 'In_Progress' || ticket.status === 'Assigned' ? (
-                                <span className="px-2 py-0.5 bg-[#141B24] border border-[#222B35] text-amber-300 text-[10px] font-mono">
+                                <span className="px-2 py-0.5 bg-[#141B24] border border-[#222B35] text-amber-300 text-[10px] font-mono inline-flex items-center whitespace-nowrap">
                                   {t('2. Đang Xử Lý')}
                                 </span>
                               ) : (
-                                <span className="px-2 py-0.5 bg-[#10B981]/15 border border-[#10B981]/30 text-[#10B981] text-[10px] font-mono">
+                                <span className="px-2 py-0.5 bg-[#10B981]/15 border border-[#10B981]/30 text-[#10B981] text-[10px] font-mono inline-flex items-center whitespace-nowrap">
                                   {t('3. Nghiệm Thu')}
                                 </span>
                               )}
@@ -879,7 +879,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                                         {t('Nghiệm Thu')}
                                       </button>
                                     ) : (
-                                      <span className="h-6 px-2 bg-amber-950/50 border border-amber-500/40 text-amber-300 text-[10px] font-mono inline-flex items-center">
+                                      <span className="h-6 px-2 bg-amber-950/50 border border-amber-500/40 text-amber-300 text-[10px] font-mono inline-flex items-center whitespace-nowrap">
                                         {t('Chờ KTV Nhận Ca', 'Awaiting Tech')}
                                       </span>
                                     )}

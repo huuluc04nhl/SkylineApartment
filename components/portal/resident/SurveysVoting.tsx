@@ -745,11 +745,11 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
                             {t('Ban Quản Lý Skyline')}
                           </span>
                         ) : post.authorRole === 'OWNER' ? (
-                          <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[9px] font-semibold uppercase tracking-wider">
+                          <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[9px] font-semibold uppercase tracking-wider inline-flex items-center whitespace-nowrap">
                             {t('Chủ Hộ')} ({post.aptCode || '—'})
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 bg-gray-700/40 text-gray-300 border border-gray-600 text-[9px] font-semibold uppercase tracking-wider">
+                          <span className="px-2 py-0.5 bg-gray-700/40 text-gray-300 border border-gray-600 text-[9px] font-semibold uppercase tracking-wider inline-flex items-center whitespace-nowrap">
                             {t('Cư Dân')} ({post.aptCode || t('Căn Hộ')})
                           </span>
                         )}
@@ -762,7 +762,7 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
                         )}
 
                         {post.isHotspot && (
-                          <span className="inline-flex items-center gap-1 text-[10px] bg-rose-500/15 border border-rose-500/40 text-rose-400 px-2 py-0.5 font-bold uppercase tracking-wider animate-pulse">
+                          <span className="inline-flex items-center gap-1 text-[10px] bg-rose-500/15 border border-rose-500/40 text-rose-400 px-2 py-0.5 font-bold uppercase tracking-wider animate-pulse whitespace-nowrap">
                             <Flame className="w-3 h-3 text-rose-400" />
                             {t('Điểm Nóng BQL')}
                           </span>
@@ -780,17 +780,17 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
                   {/* AI MODERATION & SENTIMENT BADGES */}
                   <div className="flex items-center gap-2 flex-wrap">
                     {post.aiModeration === 'Toxic' ? (
-                      <span className="px-2 py-0.5 bg-rose-500/20 border border-rose-500 text-rose-400 text-[10px] font-mono flex items-center gap-1">
+                      <span className="px-2 py-0.5 bg-rose-500/20 border border-rose-500 text-rose-400 text-[10px] font-mono flex items-center gap-1 whitespace-nowrap">
                         <AlertTriangle className="w-3 h-3 text-rose-400" />
                         {t('AI: Vi Phạm Tiêu Chuẩn')}
                       </span>
                     ) : post.aiModeration === 'Warning' ? (
-                      <span className="px-2 py-0.5 bg-amber-500/20 border border-amber-500/40 text-amber-400 text-[10px] font-mono flex items-center gap-1">
+                      <span className="px-2 py-0.5 bg-amber-500/20 border border-amber-500/40 text-amber-400 text-[10px] font-mono flex items-center gap-1 whitespace-nowrap">
                         <AlertTriangle className="w-3 h-3 text-amber-400" />
                         {t('AI: Cần Lưu Tâm')}
                       </span>
                     ) : (
-                      <span className="px-2 py-0.5 bg-[#141B24] border border-[#10B981]/40 text-[#10B981] text-[10px] font-mono flex items-center gap-1">
+                      <span className="px-2 py-0.5 bg-[#141B24] border border-[#10B981]/40 text-[#10B981] text-[10px] font-mono flex items-center gap-1 whitespace-nowrap">
                         <ShieldCheck className="w-3 h-3" />
                         {t('AI: Chuẩn Văn Minh')}
                       </span>
@@ -802,7 +802,7 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
                         : post.aiSentimentLabel === 'Góp ý'
                         ? 'bg-[#C5A880]/10 text-[#C5A880] border-[#C5A880]/30'
                         : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
-                    }`}>
+                    } inline-flex items-center whitespace-nowrap`}>
                       {post.aiSentimentLabel === 'Tích cực' ? '🌱 ' : post.aiSentimentLabel === 'Góp ý' ? '💡 ' : '⚠️ '}
                       {t('Cảm xúc')}: {t(post.aiSentimentLabel)} ({post.aiSentiment > 0 ? `+${post.aiSentiment.toFixed(2)}` : post.aiSentiment.toFixed(2)})
                     </span>
@@ -900,7 +900,7 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
                       {post.tags.map(tag => (
                         <span 
                           key={tag}
-                          className="px-2 py-0.5 bg-[#141B24] border border-[#C5A880]/20 text-gray-400 text-[10px] flex items-center gap-1 font-mono"
+                          className="px-2 py-0.5 bg-[#141B24] border border-[#C5A880]/20 text-gray-400 text-[10px] flex items-center gap-1 font-mono whitespace-nowrap"
                         >
                           <Tag className="w-2.5 h-2.5 text-[#C5A880]" />
                           {tag}
@@ -920,21 +920,21 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
                             {t('Cuộc Thăm Dò & Biểu Quyết Tòa Nhà')}
                           </span>
                           {post.poll.isOwnerOnly ? (
-                            <span className="px-2 py-0.5 bg-amber-500/15 border border-amber-500/40 text-amber-400 text-[9px] font-semibold uppercase tracking-wider">
+                            <span className="px-2 py-0.5 bg-amber-500/15 border border-amber-500/40 text-amber-400 text-[9px] font-semibold uppercase tracking-wider inline-flex items-center whitespace-nowrap">
                               {t('Chủ Hộ (Owner Only)')}
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 bg-[#C5A880]/15 border border-[#C5A880]/40 text-[#C5A880] text-[9px] font-semibold uppercase tracking-wider">
+                            <span className="px-2 py-0.5 bg-[#C5A880]/15 border border-[#C5A880]/40 text-[#C5A880] text-[9px] font-semibold uppercase tracking-wider inline-flex items-center whitespace-nowrap">
                               {t('Toàn Thể Cư Dân')}
                             </span>
                           )}
                           {post.poll.isAnonymous && (
-                            <span className="px-2 py-0.5 bg-purple-500/15 border border-purple-500/40 text-purple-300 text-[9px] font-semibold uppercase tracking-wider">
+                            <span className="px-2 py-0.5 bg-purple-500/15 border border-purple-500/40 text-purple-300 text-[9px] font-semibold uppercase tracking-wider inline-flex items-center whitespace-nowrap">
                               {isEn ? 'Anonymous' : 'Ẩn danh'}
                             </span>
                           )}
                           {post.poll.allowMultipleAnswers && (
-                            <span className="px-2 py-0.5 bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[9px] font-semibold uppercase tracking-wider">
+                            <span className="px-2 py-0.5 bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[9px] font-semibold uppercase tracking-wider inline-flex items-center whitespace-nowrap">
                               {isEn ? 'Multiple choice' : 'Chọn nhiều PA'}
                             </span>
                           )}
@@ -1100,7 +1100,7 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
                                     <span className="text-gray-400 font-mono">({cmt.aptCode || (isEn ? 'Apartment' : 'Căn Hộ')})</span>
                                   )}
                                   {cmt.aiModeration === 'Toxic' && (
-                                    <span className="px-1.5 py-0.2 bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[8px]">{isEn ? 'Language filtered' : 'Đã lọc từ ngữ'}</span>
+                                    <span className="px-1.5 py-0.2 bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[8px] inline-flex items-center whitespace-nowrap">{isEn ? 'Language filtered' : 'Đã lọc từ ngữ'}</span>
                                   )}
                                 </div>
                                 <span className="text-gray-500 font-mono text-[10px]">

@@ -44,6 +44,7 @@ export async function POST(req: Request) {
         predict_date: body.predict_date || null,
         last_maintenance: body.last_maintenance || new Date().toISOString().split('T')[0],
         status: String(body.status || 'Hoạt động tốt'),
+        image_url: body.image_url ? String(body.image_url).trim() : null,
       })
       .select('*')
       .single();
@@ -74,6 +75,7 @@ export async function PATCH(req: Request) {
     if (body.predict_date !== undefined) patch.predict_date = body.predict_date;
     if (body.last_maintenance !== undefined) patch.last_maintenance = body.last_maintenance;
     if (body.status !== undefined) patch.status = body.status;
+    if (body.image_url !== undefined) patch.image_url = body.image_url ? String(body.image_url).trim() : null;
 
     const { data, error } = await supabaseAdmin
       .from('building_devices')

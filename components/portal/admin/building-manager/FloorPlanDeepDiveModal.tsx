@@ -122,7 +122,7 @@ export default function FloorPlanDeepDiveModal({
                 <div>
                   <h2 className="text-sm sm:text-base font-serif font-bold text-white tracking-wide flex items-center gap-2">
                     <span>{t('Mặt Bằng Tầng', 'Floor Plan - Level')} {selectedFloor}</span>
-                    <span className="text-[10px] px-2 py-0.5 bg-[#C5A880]/20 text-[#C5A880] border border-[#C5A880]/40 font-mono font-normal">
+                    <span className="text-[10px] px-2 py-0.5 bg-[#C5A880]/20 text-[#C5A880] border border-[#C5A880]/40 font-mono font-normal inline-flex items-center whitespace-nowrap">
                       {currentBlockName}
                     </span>
                   </h2>
@@ -537,7 +537,7 @@ export default function FloorPlanDeepDiveModal({
                         currentExpandedUnit.status === 'OCCUPIED'
                           ? 'bg-emerald-950 text-emerald-300 border-emerald-500'
                           : 'bg-amber-950 text-amber-300 border-amber-500'
-                      }`}>
+                      } inline-flex items-center whitespace-nowrap`}>
                         {currentExpandedUnit.status === 'OCCUPIED' ? t('CÓ CƯ DÂN', 'OCCUPIED') : t('NHÀ TRỐNG', 'VACANT')}
                       </span>
                     </div>

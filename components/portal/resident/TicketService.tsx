@@ -570,7 +570,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
                 <div>
                   <div className="font-bold text-white text-xs flex items-center gap-2">
                     <span>{createdTicketResult.assigned_technician || (isEn ? 'Skyline On-Duty Tech' : 'KTV Ca Trực Skyline')}</span>
-                    <span className="text-[10px] px-1.5 py-0.2 bg-emerald-950 text-emerald-300 border border-emerald-500/40">
+                    <span className="text-[10px] px-1.5 py-0.2 bg-emerald-950 text-emerald-300 border border-emerald-500/40 inline-flex items-center whitespace-nowrap">
                       Có mặt trong {createdTicketResult.scheduled_time || '30 - 45 phút'}
                     </span>
                   </div>
@@ -852,7 +852,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
 
               {/* Tự động phân loại ngầm của hệ thống */}
               {ticketPurpose === 'REPAIR' && content.trim() && (
-                <span className="text-[10px] text-amber-300/90 font-mono bg-[#161F2B] px-2 py-0.5 border border-amber-500/30">
+                <span className="text-[10px] text-amber-300/90 font-mono bg-[#161F2B] px-2 py-0.5 border border-amber-500/30 inline-flex items-center whitespace-nowrap">
                   {isEn ? 'Category: ' : 'Hạng mục: '}<strong>{aiDetectedCat}</strong> • {isEn ? 'Priority: ' : 'Ưu tiên: '}<strong>{urgencyLevel === 'HIGH' ? (isEn ? 'Urgent (< 45m)' : 'Khẩn cấp (< 45p)') : (isEn ? 'Standard' : 'Tiêu chuẩn')}</strong>
                 </span>
               )}
@@ -1104,7 +1104,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs uppercase tracking-wider text-gray-400 font-semibold border-b border-[#222B35] pb-2">
           <div className="flex items-center gap-2">
             <span>{isEn ? `Requests List ${aptCode ? `Unit ${aptCode}` : residentName} (${tickets.length})` : `Danh Sách Yêu Cầu ${aptCode ? `Căn Hộ ${aptCode}` : residentName} (${tickets.length})`}</span>
-            <span className="px-2 py-0.5 bg-emerald-950/80 border border-emerald-500/40 text-emerald-400 text-[10px] font-medium flex items-center gap-1">
+            <span className="px-2 py-0.5 bg-emerald-950/80 border border-emerald-500/40 text-emerald-400 text-[10px] font-medium flex items-center gap-1 whitespace-nowrap">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               Kết Nối Trực Tuyến
             </span>
@@ -1190,11 +1190,11 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
                       </span>
                       
                       {isFeedback ? (
-                        <span className="px-2 py-0.5 bg-rose-950 text-rose-300 border border-rose-500 text-[10px] font-bold">
+                        <span className="px-2 py-0.5 bg-rose-950 text-rose-300 border border-rose-500 text-[10px] font-bold inline-flex items-center whitespace-nowrap">
                           {isEn ? '📢 Feedback & Inquiry' : '📢 Phản Ánh & Ý Kiến'}
                         </span>
                       ) : (
-                        <span className="px-1.5 py-0.5 bg-[#1C2533] border border-gray-700 text-gray-300 text-[10px] font-mono">
+                        <span className="px-1.5 py-0.5 bg-[#1C2533] border border-gray-700 text-gray-300 text-[10px] font-mono inline-flex items-center whitespace-nowrap">
                           🔧 {isEn ? (t.ai_category === 'Nước' ? 'Water' : t.ai_category === 'Điện' ? 'Electrical' : (t.ai_category || 'Technical')) : (t.ai_category || 'Kỹ Thuật')}
                         </span>
                       )}
@@ -1213,7 +1213,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
                             : isFeedback
                               ? 'bg-rose-950 text-rose-400 border border-rose-600'
                               : 'bg-blue-950 text-blue-400 border border-blue-600'
-                      }`}>
+                      } whitespace-nowrap`}>
                         {isFeedback ? (
                           t.status === 'Resolved' 
                             ? (isEn ? <>✓ Response Received</> : <>✓ BQL Đã Phản Hồi</>) 

@@ -647,7 +647,7 @@ export default function AiConciergePage({ currentUser, onNavigateModule }: AiCon
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="px-3 py-1 bg-[#121820] border border-emerald-500/80 text-emerald-300 text-xs font-mono font-bold flex items-center gap-1.5 shadow">
+          <span className="px-3 py-1 bg-[#121820] border border-emerald-500/80 text-emerald-300 text-xs font-mono font-bold flex items-center gap-1.5 shadow whitespace-nowrap">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
             {isEn ? 'System Online 24/7' : 'Hệ Thống Trực Tuyến 24/7'}
           </span>
@@ -717,7 +717,7 @@ export default function AiConciergePage({ currentUser, onNavigateModule }: AiCon
               <div>
                 <div className="text-xs font-bold text-white flex items-center gap-2">
                   <span>Skyline AI Concierge</span>
-                  <span className="px-2 py-0.5 bg-emerald-950/80 text-emerald-400 text-[9px] font-mono font-bold uppercase rounded-none border-0">
+                  <span className="px-2 py-0.5 bg-emerald-950/80 text-emerald-400 text-[9px] font-mono font-bold uppercase rounded-none border-0 inline-flex items-center whitespace-nowrap">
                     Live
                   </span>
                 </div>

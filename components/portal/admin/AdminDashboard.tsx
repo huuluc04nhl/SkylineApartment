@@ -348,7 +348,7 @@ export default function AdminDashboard({ onNavigate }: AdminDashboardProps) {
                           : isOpen
                           ? 'bg-rose-950/60 text-rose-300 border-rose-500/50'
                           : 'bg-amber-950/60 text-amber-300 border-amber-500/50'
-                      }`}
+                      } inline-flex items-center whitespace-nowrap`}
                     >
                       {isResolved
                         ? t('Đã xong', 'Resolved')

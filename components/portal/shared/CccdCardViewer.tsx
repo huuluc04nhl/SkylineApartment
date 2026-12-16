@@ -125,7 +125,7 @@ export default function CccdCardViewer({
             </div>
             <h3 className="font-serif text-lg sm:text-xl font-bold text-white flex items-center gap-2">
               <span>{fullName}</span>
-              <span className="text-xs font-mono px-2 py-0.5 rounded-none bg-[#1C2533] border border-[#C5A880] text-[#C5A880]">
+              <span className="text-xs font-mono px-2 py-0.5 rounded-none bg-[#1C2533] border border-[#C5A880] text-[#C5A880] inline-flex items-center whitespace-nowrap">
                 {t('Căn', 'Apt')} {apartmentCode}
               </span>
             </h3>

@@ -649,7 +649,7 @@ export default function AiConciergeFloating({
 
             <span className="w-2 h-2 rounded-none bg-emerald-400 animate-pulse relative z-10"></span>
             <span className="transition-colors relative z-10 tracking-wide">{isEn ? 'Ask Skyline AI 24/7' : 'Hỏi Skyline AI 24/7'}</span>
-            <span className="px-1.5 py-0.5 bg-emerald-950/60 backdrop-blur-md text-emerald-400 text-[9px] font-mono font-bold rounded-none border border-emerald-500/40 relative z-10">
+            <span className="px-1.5 py-0.5 bg-emerald-950/60 backdrop-blur-md text-emerald-400 text-[9px] font-mono font-bold rounded-none border border-emerald-500/40 relative z-10 inline-flex items-center whitespace-nowrap">
               24/7
             </span>
           </button>
@@ -690,7 +690,7 @@ export default function AiConciergeFloating({
             <div className="min-w-0">
               <div className="text-xs font-semibold text-white group-hover:text-[#C5A880] transition-colors truncate flex items-center gap-1.5">
                 <span>Skyline AI Concierge</span>
-                <span className="text-[9px] font-mono font-normal text-[#C5A880] bg-[#16202D] px-1 py-0.2 rounded-none border border-[#C5A880]/20">
+                <span className="text-[9px] font-mono font-normal text-[#C5A880] bg-[#16202D] px-1 py-0.2 rounded-none border border-[#C5A880]/20 inline-flex items-center whitespace-nowrap">
                   {aptCode}
                 </span>
               </div>
@@ -756,7 +756,7 @@ export default function AiConciergeFloating({
               <div className="min-w-0">
                 <div className="text-xs sm:text-sm font-serif font-bold text-white flex items-center gap-1.5 sm:gap-2 leading-tight truncate">
                   <span className="truncate">Skyline AI Concierge</span>
-                  <span className="px-1.5 py-0.2 bg-emerald-950/80 text-emerald-400 text-[8px] sm:text-[9px] font-mono font-bold uppercase rounded-none border border-emerald-500/30 flex-shrink-0">
+                  <span className="px-1.5 py-0.2 bg-emerald-950/80 text-emerald-400 text-[8px] sm:text-[9px] font-mono font-bold uppercase rounded-none border border-emerald-500/30 flex-shrink-0 whitespace-nowrap">
                     24/7
                   </span>
                 </div>

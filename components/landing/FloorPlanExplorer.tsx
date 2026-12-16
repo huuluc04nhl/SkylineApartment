@@ -675,7 +675,7 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
                       cat === '3PN' ? 'bg-purple-500/20 text-purple-400 border-purple-500/40' :
                       cat === '2PN' ? 'bg-amber-500/20 text-amber-500 border-amber-500/40' :
                       'bg-sky-500/20 text-sky-400 border-sky-500/40'
-                    }`}>
+                    } inline-flex items-center whitespace-nowrap`}>
                       {cat === 'DUPLEX' ? t('2 Tầng Thông Suốt') : isEn ? `${apt.bedrooms} Bed • ${apt.bathrooms} Bath` : `${apt.bedrooms} PN • ${apt.bathrooms} WC`}
                     </span>
                   </div>
@@ -868,7 +868,7 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
                       </div>
                     </div>
                   </div>
-                  <span className="text-[10px] font-mono px-2 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 shrink-0 font-semibold">
+                  <span className="text-[10px] font-mono px-2 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 shrink-0 font-semibold inline-flex items-center whitespace-nowrap">
                     {t('ĐÃ BÀN GIAO')}
                   </span>
                 </div>
@@ -903,7 +903,7 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
                       <span className="text-[11px] text-gray-300">{t('Dữ liệu Skyline SCRMAI • Chung Cư BS-07 Tầng 30')}</span>
                     </div>
                   </div>
-                  <span className="text-[10px] font-mono px-2 py-0.5 bg-blue-500/20 text-blue-300 border border-blue-500/40">
+                  <span className="text-[10px] font-mono px-2 py-0.5 bg-blue-500/20 text-blue-300 border border-blue-500/40 inline-flex items-center whitespace-nowrap">
                     {t('QUẢN TRỊ VIÊN')}
                   </span>
                 </div>

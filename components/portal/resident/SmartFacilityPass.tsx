@@ -778,7 +778,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
                       <span className={`px-2 py-0.5 text-[9px] font-mono font-bold uppercase rounded-none border ${isFreeEntry
                         ? 'bg-emerald-950/90 text-emerald-300 border-emerald-500/50'
                         : 'bg-amber-950/90 text-amber-300 border-amber-500/50'
-                        }`}>
+                        } inline-flex items-center whitespace-nowrap`}>
                         {isFreeEntry ? t('CỔNG TỰ ĐỘNG') : t('CẦN ĐẶT LỊCH')}
                       </span>
                     </div>
