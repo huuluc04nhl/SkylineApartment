@@ -295,7 +295,7 @@ export default function HeroSection({ onOpenLogin }: HeroSectionProps) {
                     <span className={isDark ? 'text-gray-400' : 'text-gray-500'}>{t('Vai trò:', 'Role:')}</span>
                     <span className="font-semibold text-right text-xs text-[#C5A880]">
                       {currentUser.role === 'ADMIN' 
-                        ? 'Ban Quản Lý Skyline' 
+                        ? t('Ban Quản Lý Skyline', 'Skyline Management') 
                         : currentUser.role === 'TECHNICIAN' 
                         ? t('Kỹ Thuật Viên', 'Technician') 
                         : currentUser.role === 'RECEPTIONIST'

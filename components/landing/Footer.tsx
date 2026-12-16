@@ -70,8 +70,8 @@ export default function Footer() {
             </div>
             <div className={`text-xs space-y-1.5 ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
               <div>{t('Chung Cư BS-07, Phân khu Beverly Solari, Vinhomes Grand Park, TP. Thủ Đức, TP.HCM', 'BS-07 Building, The Beverly Solari, Vinhomes Grand Park, Thu Duc City, HCMC')}</div>
-              <div>{t('Hotline Tiếp Đón:')} <strong className={isDark ? 'text-white' : 'text-gray-900'}>0901 888 999</strong></div>
-              <div>{t('Hotline Kỹ Thuật:')} <strong className={isDark ? 'text-white' : 'text-gray-900'}>1900 8899</strong></div>
+              <div>{t('Hotline Tiếp Đón:', 'Reception Hotline:')} <strong className={isDark ? 'text-white' : 'text-gray-900'}>0901 888 999</strong></div>
+              <div>{t('Hotline Kỹ Thuật:', 'Technical Hotline:')} <strong className={isDark ? 'text-white' : 'text-gray-900'}>1900 8899</strong></div>
               <div>Email: banquanly@skyline-residence.vn</div>
             </div>
           </div>

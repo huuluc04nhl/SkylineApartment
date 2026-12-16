@@ -50,13 +50,13 @@ export default function HeaderNav({ onOpenLogin }: HeaderNavProps) {
             type="button"
             role="switch"
             aria-checked={!isDark}
-            aria-label={isDark ? 'Bật Chế độ Sáng' : 'Bật Chế độ Tối'}
+            aria-label={isDark ? t('nav.theme_light', 'Bật Chế độ Sáng') : t('nav.theme_dark', 'Bật Chế độ Tối')}
             className={`relative inline-flex items-center h-8 w-[62px] border cursor-pointer select-none transition-colors duration-200 rounded-none shrink-0 ${
               isDark
                 ? 'bg-[#121820] border-[#C5A880]/60'
                 : 'bg-slate-200 border-gray-400'
             }`}
-            title={isDark ? 'Bật Chế độ Sáng' : 'Bật Chế độ Tối'}
+            title={isDark ? t('nav.theme_light', 'Bật Chế độ Sáng') : t('nav.theme_dark', 'Bật Chế độ Tối')}
           >
             {/* 2 Icon cố định bên trong track */}
             <span className="w-full flex items-center justify-between px-2 pointer-events-none">
@@ -89,7 +89,7 @@ export default function HeaderNav({ onOpenLogin }: HeaderNavProps) {
                   {currentUser.full_name}
                 </div>
                 <div className="text-[10px] text-[#C5A880] font-mono uppercase font-bold whitespace-nowrap">
-                  {currentUser.role === 'ADMIN' ? 'Ban Quản Lý Skyline' : `${t('Căn')} ${currentUser.apartment_code || t('Chưa gán', 'Unassigned')} (${t(currentUser.role)})`}
+                  {currentUser.role === 'ADMIN' ? t('Ban Quản Lý Skyline', 'Skyline Management') : `${t('Căn', 'Unit')} ${currentUser.apartment_code || t('Chưa gán', 'Unassigned')} (${t(currentUser.role)})`}
                 </div>
               </div>
 
@@ -101,7 +101,7 @@ export default function HeaderNav({ onOpenLogin }: HeaderNavProps) {
                 {t('nav.dashboard', 'Vào Bảng Điều Khiển')}
               </Link>
 
-              <button aria-label="Đăng xuất"
+              <button aria-label={t('nav.logout', 'Đăng xuất')}
                 onClick={logout}
                 className="p-1.5 text-gray-400 hover:text-red-400 transition-colors rounded-none shrink-0"
                 title={t('nav.logout', 'Đăng xuất')}
@@ -191,7 +191,7 @@ export default function HeaderNav({ onOpenLogin }: HeaderNavProps) {
                 onClick={() => setMobileMenuOpen(false)}
                 className="w-full py-2.5 bg-[#C5A880] text-[#0D1117] text-xs uppercase tracking-wider font-bold text-center block rounded-none"
               >
-                {t('nav.dashboard', 'Vào Bảng Điều Khiển')} ({currentUser.role === 'ADMIN' ? 'Ban Quản Lý Skyline' : currentUser.role === 'TECHNICIAN' ? t('role.technician', 'Kỹ Thuật') : t('role.resident', 'Cư Dân')})
+                {t('nav.dashboard', 'Vào Bảng Điều Khiển')} ({currentUser.role === 'ADMIN' ? t('Ban Quản Lý Skyline', 'Skyline Management') : currentUser.role === 'TECHNICIAN' ? t('role.technician', 'Kỹ Thuật') : t('role.resident', 'Cư Dân')})
               </Link>
             ) : (
               <button

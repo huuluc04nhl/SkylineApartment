@@ -864,7 +864,7 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                       </div>
                       <div className={`text-[11px] mt-0.5 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
-                        {t('Chủ Hộ:')} <strong>{currentUser?.full_name}</strong> • {currentApartment.floorText}
+                        {t('Chủ Hộ:', 'Owner:')} <strong>{currentUser?.full_name}</strong> • {t(currentApartment.floorText)}
                       </div>
                     </div>
                   </div>
