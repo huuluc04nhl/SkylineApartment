@@ -2,15 +2,15 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { Bill, BillDetail } from '@/lib/dataStore';
-import { 
-  Receipt, 
-  AlertTriangle, 
-  CheckCircle2, 
-  Send, 
-  Download, 
-  Sparkles, 
-  Filter, 
-  Check, 
+import {
+  Receipt,
+  AlertTriangle,
+  CheckCircle2,
+  Send,
+  Download,
+  Sparkles,
+  Filter,
+  Check,
   X,
   CreditCard,
   Building,
@@ -29,13 +29,14 @@ import MeterOcrModal from './MeterOcrModal';
 import BillingAiReportModal from './BillingAiReportModal';
 import DebtReminderModal from './DebtReminderModal';
 import TowerCollectionSummaryCard from './TowerCollectionSummaryCard';
-import { 
-  getBills, 
-  confirmPaidByAdmin, 
+import {
+  getBills,
+  confirmPaidByAdmin,
   calculateBillFundAllocation,
+  calculateCondoBudgetPlan,
   SKYLINE_CASHFLOW_ACCOUNTS,
   SKYLINE_BANK_INFO,
-  ExtendedBill 
+  ExtendedBill
 } from '@/lib/billingStore';
 import { useLanguage } from '@/lib/languageContext';
 import { detectBillingAnomalies, BillingAnomaly } from '@/lib/billingAnomalyEngine';
@@ -65,6 +66,7 @@ export default function BillingStudio() {
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const [billingLoadError, setBillingLoadError] = useState<string | null>(null);
+  const [budgetCycle, setBudgetCycle] = useState<'MONTHLY' | 'ANNUAL'>('MONTHLY');
 
   const refreshBills = async () => {
     try {
@@ -334,34 +336,145 @@ export default function BillingStudio() {
               {totalUtilitiesCollected.toLocaleString('vi-VN')} đ
             </div>
             <p className="text-[10px] text-gray-400 leading-relaxed">
-              {t('Chi trả 100% cho Điện lực EVN HCMC, Cấp nước SAWACO & Viễn thông VNPT. Không hạch toán vào doanh thu BQL.')}
+              {t(
+                'Trả đủ 100% cho Điện lực EVN HCMC, Cấp nước SAWACO và Viễn thông VNPT theo chỉ số đồng hồ.',
+                '100% remitted directly to EVN Power, SAWACO Water, and VNPT Internet providers.'
+              )}
             </p>
           </div>
 
           <div className="p-3 bg-[#161B22] border border-emerald-500/30 space-y-1">
             <div className="text-[10px] text-emerald-400 uppercase font-bold tracking-wider flex items-center gap-1.5">
-              <Building className="w-3.5 h-3.5" /> {t('2. Quỹ Chi Vận Hành Tòa Nhà')}
+              <Building className="w-3.5 h-3.5" /> {t('2. Quỹ Vận Hành Tòa Nhà Hàng Ngày', '2. Daily Building Operations Fund')}
             </div>
             <div className="text-lg font-bold font-mono text-emerald-400">
-              {totalOperationsCollected.toLocaleString('vi-VN')} đ
+              {totalOperationsCollected.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}
             </div>
             <p className="text-[10px] text-gray-400 leading-relaxed">
-              {`Giữ tại ${SKYLINE_BANK_INFO.bankShortName} #${SKYLINE_BANK_INFO.accountNumber}: chi An ninh & hầm xe (35%), Vệ sinh & cảnh quan (28%), Điện hành lang/thang máy/hồ bơi (22%), Lễ tân & BQL (15%).`}
+              {t(
+                `Giữ tại ${SKYLINE_BANK_INFO.bankShortName} #${SKYLINE_BANK_INFO.accountNumber}: chi bảo vệ & hầm xe (35%), vệ sinh & cây xanh (28%), điện công cộng (22%), lễ tân & BQL (15%).`,
+                `Held in ${SKYLINE_BANK_INFO.bankShortName} #${SKYLINE_BANK_INFO.accountNumber}: security & parking (35%), cleaning & gardens (28%), common power (22%), front desk & ops (15%).`
+              )}
             </p>
           </div>
 
           <div className="p-3 bg-[#161B22] border border-[#C5A880]/30 space-y-1">
             <div className="text-[10px] text-[#C5A880] uppercase font-bold tracking-wider flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5" /> {t('3. Quỹ Duy Trì Tiện Ích & Bảo Trì', '3. Amenity & Maintenance Reserve')}
+              <ShieldCheck className="w-3.5 h-3.5" /> {t('3. Quỹ Duy Trì Tiện Ích & Bảo Trì', '3. Amenities & Maintenance Fund')}
             </div>
             <div className="text-lg font-bold font-mono text-[#C5A880]">
-              {totalMaintenanceCollected.toLocaleString('vi-VN')} đ
+              {totalMaintenanceCollected.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}
             </div>
             <p className="text-[10px] text-gray-400 leading-relaxed">
-              {`Chứa 100% tiền tiện ích & dịch vụ cư dân sử dụng tại TK ${SKYLINE_CASHFLOW_ACCOUNTS.amenityServiceReserveAccount.bankShortName} #${SKYLINE_CASHFLOW_ACCOUNTS.amenityServiceReserveAccount.accountNumber} + 12% trích lập bảo trì (#${SKYLINE_CASHFLOW_ACCOUNTS.maintenanceReserveAccount.accountNumber}) để chủ động xoay sở bảo dưỡng.`}
+              {t(
+                `Giữ 100% tiền tiện ích & dịch vụ cư dân dùng tại ${SKYLINE_CASHFLOW_ACCOUNTS.amenityServiceReserveAccount.bankShortName} #${SKYLINE_CASHFLOW_ACCOUNTS.amenityServiceReserveAccount.accountNumber} + 12% trích bảo trì (#${SKYLINE_CASHFLOW_ACCOUNTS.maintenanceReserveAccount.accountNumber}) để chủ động chăm sóc, bảo dưỡng chung cư.`,
+                `Retains 100% of resident amenity & service fees in ${SKYLINE_CASHFLOW_ACCOUNTS.amenityServiceReserveAccount.bankShortName} #${SKYLINE_CASHFLOW_ACCOUNTS.amenityServiceReserveAccount.accountNumber} + 12% maintenance reserve (#${SKYLINE_CASHFLOW_ACCOUNTS.maintenanceReserveAccount.accountNumber}).`
+              )}
             </p>
           </div>
         </div>
+
+        {/* Bài toán cân đối Thu - Chi duy trì chung cư (Tháng / Năm) */}
+        {(() => {
+          const plan = calculateCondoBudgetPlan(bills, budgetCycle);
+          return (
+            <div className="mt-3 pt-3 border-t border-[#222B35] space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-white flex flex-wrap items-center gap-2">
+                    <span>{t('Kế Hoạch Thu – Chi Duy Trì Chung Cư', 'Monthly & Annual Condo Upkeep Budget')}</span>
+                    <span className={`px-2 py-0.5 text-[10px] font-mono border rounded-none inline-flex items-center whitespace-nowrap ${
+                      plan.isHealthy
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                    }`}>
+                      {t('Mức đáp ứng:', 'Budget Coverage:')} {plan.coveragePercent}%
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-gray-400 mt-0.5">
+                    {t('Tổng nguồn thu giữ lại để vận hành & chăm sóc tòa nhà:', 'Total funds retained for building care & amenities:')}{' '}
+                    <strong className="text-[#E2C9A5] font-mono">
+                      {plan.totalCondoFund.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}
+                    </strong>
+                    {' · '}
+                    <span className={plan.reserveSurplus >= 0 ? 'text-emerald-400' : 'text-amber-300'}>
+                      {plan.reserveSurplus >= 0
+                        ? `${t('Dự phòng tích lũy thêm:', 'Extra reserve saved:')} +${plan.reserveSurplus.toLocaleString(isEn ? 'en-US' : 'vi-VN')} ${isEn ? 'VND' : 'đ'}`
+                        : `${t('Cần thu thêm từ hóa đơn chưa đóng:', 'Remaining from unpaid bills:')} ${Math.abs(plan.reserveSurplus).toLocaleString(isEn ? 'en-US' : 'vi-VN')} ${isEn ? 'VND' : 'đ'}`}
+                    </span>
+                  </p>
+                </div>
+
+                <div className="inline-flex border border-[#2D3748] bg-[#0D1117] shrink-0 self-start sm:self-center">
+                  <button
+                    type="button"
+                    onClick={() => setBudgetCycle('MONTHLY')}
+                    className={`px-3 py-1 text-[11px] font-bold uppercase cursor-pointer transition-colors ${
+                      budgetCycle === 'MONTHLY'
+                        ? 'bg-[#C5A880] text-[#0A0E14]'
+                        : 'text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    {t('Theo Tháng', 'Monthly')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBudgetCycle('ANNUAL')}
+                    className={`px-3 py-1 text-[11px] font-bold uppercase cursor-pointer transition-colors ${
+                      budgetCycle === 'ANNUAL'
+                        ? 'bg-[#C5A880] text-[#0A0E14]'
+                        : 'text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    {t('Dự Toán Năm (×12)', 'Annual (×12)')}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+                <div className="p-3 bg-[#121820] border border-emerald-500/25 space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-emerald-400 uppercase">
+                    <span>{t('Chi Vận Hành Hàng Ngày', 'Daily Operations Spending')}</span>
+                    <span className="font-mono">{plan.opsFund.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {plan.opsAllocations.map((item) => (
+                      <div key={item.label} className="space-y-0.5">
+                        <div className="flex justify-between text-[11px] text-gray-300">
+                          <span className="truncate pr-2">{isEn ? item.labelEn : item.label} ({item.percent}%)</span>
+                          <span className="font-mono text-white shrink-0">{item.amount.toLocaleString(isEn ? 'en-US' : 'vi-VN')} đ</span>
+                        </div>
+                        <div className="h-1 bg-[#0A0E14] w-full">
+                          <div className="h-full bg-emerald-500/70" style={{ width: `${item.percent}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="p-3 bg-[#121820] border border-[#C5A880]/30 space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-[#C5A880] uppercase">
+                    <span>{t('Chi Duy Trì Tiện Ích & Bảo Trì', 'Amenities & Maintenance Spending')}</span>
+                    <span className="font-mono">{plan.upkeepFund.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {plan.upkeepAllocations.map((item) => (
+                      <div key={item.label} className="space-y-0.5">
+                        <div className="flex justify-between text-[11px] text-gray-300">
+                          <span className="truncate pr-2">{isEn ? item.labelEn : item.label} ({item.percent}%)</span>
+                          <span className="font-mono text-[#E2C9A5] shrink-0">{item.amount.toLocaleString(isEn ? 'en-US' : 'vi-VN')} đ</span>
+                        </div>
+                        <div className="h-1 bg-[#0A0E14] w-full">
+                          <div className="h-full bg-[#C5A880]/80" style={{ width: `${item.percent}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* B1: Hệ Thống Phát Hiện Bất Thường Thống Kê & Quy Tắc Lập Hóa Đơn */}
@@ -410,19 +523,17 @@ export default function BillingStudio() {
               {anomalies.map((anom) => (
                 <div
                   key={anom.id}
-                  className={`p-3 border rounded-none flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${
-                    anom.severity === 'HIGH'
-                      ? 'bg-red-950/40 border-red-500/80'
-                      : anom.severity === 'MEDIUM'
+                  className={`p-3 border rounded-none flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${anom.severity === 'HIGH'
+                    ? 'bg-red-950/40 border-red-500/80'
+                    : anom.severity === 'MEDIUM'
                       ? 'bg-amber-950/30 border-amber-500/70'
                       : 'bg-[#161B22] border-blue-500/50'
-                  }`}
+                    }`}
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className={`px-1.5 py-0.2 text-[9px] font-bold font-mono uppercase ${
-                        anom.severity === 'HIGH' ? 'bg-red-900 text-white' : anom.severity === 'MEDIUM' ? 'bg-amber-900 text-amber-200' : 'bg-blue-900 text-blue-200'
-                      }`}>
+                      <span className={`px-1.5 py-0.2 text-[9px] font-bold font-mono uppercase ${anom.severity === 'HIGH' ? 'bg-red-900 text-white' : anom.severity === 'MEDIUM' ? 'bg-amber-900 text-amber-200' : 'bg-blue-900 text-blue-200'
+                        }`}>
                         {anom.severity === 'HIGH' ? t('MỨC ĐỘ CAO', 'HIGH') : anom.severity === 'MEDIUM' ? t('TRUNG BÌNH', 'MEDIUM') : t('THẤP', 'LOW')}
                       </span>
                       <strong className="text-white font-mono">Căn {anom.apartmentCode}</strong>
@@ -523,55 +634,50 @@ export default function BillingStudio() {
 
           <button
             onClick={() => setFilterType('ALL')}
-            className={`px-3 py-1.5 text-xs font-semibold border transition-all shrink-0 active:scale-95 ${
-              filterType === 'ALL'
-                ? 'bg-[#C5A880] text-[#0D1117] border-[#C5A880]'
-                : 'bg-[#161B22] border-[#2D3748] text-gray-300 hover:text-white'
-            }`}
+            className={`px-3 py-1.5 text-xs font-semibold border transition-all shrink-0 active:scale-95 ${filterType === 'ALL'
+              ? 'bg-[#C5A880] text-[#0D1117] border-[#C5A880]'
+              : 'bg-[#161B22] border-[#2D3748] text-gray-300 hover:text-white'
+              }`}
           >
             {t('Tất Cả', 'All')} ({bills.length})
           </button>
 
           <button
             onClick={() => setFilterType('UNPAID')}
-            className={`px-3 py-1.5 text-xs font-semibold border transition-all shrink-0 active:scale-95 ${
-              filterType === 'UNPAID'
-                ? 'bg-amber-500 text-[#0D1117] border-amber-500 font-bold'
-                : 'bg-[#161B22] border-[#2D3748] text-amber-400 hover:border-amber-400'
-            }`}
+            className={`px-3 py-1.5 text-xs font-semibold border transition-all shrink-0 active:scale-95 ${filterType === 'UNPAID'
+              ? 'bg-amber-500 text-[#0D1117] border-amber-500 font-bold'
+              : 'bg-[#161B22] border-[#2D3748] text-amber-400 hover:border-amber-400'
+              }`}
           >
             {t('Chờ Thanh Toán', 'Unpaid')} ({bills.filter(isUnpaidOpen).length})
           </button>
 
           <button
             onClick={() => setFilterType('PENDING_VERIFICATION')}
-            className={`px-3 py-1.5 text-xs font-semibold border transition-all shrink-0 active:scale-95 ${
-              filterType === 'PENDING_VERIFICATION'
-                ? 'bg-[#C5A880] text-[#0D1117] border-[#C5A880] font-bold'
-                : 'bg-[#161B22] border-[#2D3748] text-[#C5A880] hover:border-[#C5A880]'
-            }`}
+            className={`px-3 py-1.5 text-xs font-semibold border transition-all shrink-0 active:scale-95 ${filterType === 'PENDING_VERIFICATION'
+              ? 'bg-[#C5A880] text-[#0D1117] border-[#C5A880] font-bold'
+              : 'bg-[#161B22] border-[#2D3748] text-[#C5A880] hover:border-[#C5A880]'
+              }`}
           >
             {t('Chờ Đối Soát', 'Pending Verification')} ({bills.filter(b => b.payment_status === 'PENDING_VERIFICATION' && b.status !== 'Paid').length})
           </button>
 
           <button
             onClick={() => setFilterType('PAID')}
-            className={`px-3 py-1.5 text-xs font-semibold border transition-all shrink-0 active:scale-95 ${
-              filterType === 'PAID'
-                ? 'bg-emerald-600 text-white border-emerald-600 font-bold'
-                : 'bg-[#161B22] border-[#2D3748] text-emerald-400 hover:border-emerald-400'
-            }`}
+            className={`px-3 py-1.5 text-xs font-semibold border transition-all shrink-0 active:scale-95 ${filterType === 'PAID'
+              ? 'bg-emerald-600 text-white border-emerald-600 font-bold'
+              : 'bg-[#161B22] border-[#2D3748] text-emerald-400 hover:border-emerald-400'
+              }`}
           >
             {t('Đã Thanh Toán', 'Paid')} ({bills.filter(b => b.status === 'Paid').length})
           </button>
 
           <button
             onClick={() => setFilterType('ANOMALY')}
-            className={`px-3 py-1.5 text-xs font-semibold border transition-all shrink-0 active:scale-95 ${
-              filterType === 'ANOMALY'
-                ? 'bg-red-900 border-red-500 text-white font-bold'
-                : 'bg-[#161B22] border-[#2D3748] text-red-400 hover:border-red-400'
-            }`}
+            className={`px-3 py-1.5 text-xs font-semibold border transition-all shrink-0 active:scale-95 ${filterType === 'ANOMALY'
+              ? 'bg-red-900 border-red-500 text-white font-bold'
+              : 'bg-[#161B22] border-[#2D3748] text-red-400 hover:border-red-400'
+              }`}
           >
             {t('Biến Động Bất Thường', 'Anomalies')} ({bills.filter(b => b.has_ai_anomaly).length})
           </button>
@@ -630,9 +736,8 @@ export default function BillingStudio() {
                 return (
                   <tr
                     key={bill.id}
-                    className={`hover:bg-[#1A222C] transition-colors ${
-                      hasAnomaly ? 'bg-red-950/20' : ''
-                    }`}
+                    className={`hover:bg-[#1A222C] transition-colors ${hasAnomaly ? 'bg-red-950/20' : ''
+                      }`}
                   >
                     <td className="p-3.5 font-mono font-bold text-white">
                       {unitCode}
@@ -666,17 +771,16 @@ export default function BillingStudio() {
                     </td>
                     <td className="p-3.5 text-center whitespace-nowrap">
                       <div className="flex flex-col items-center gap-1">
-                        <span className={`inline-flex items-center justify-center min-w-[125px] h-6 px-3 text-[10px] font-bold uppercase tracking-wider rounded-none whitespace-nowrap ${
-                          isPaid
-                            ? 'bg-emerald-950 text-emerald-300 border border-emerald-500'
-                            : isDraft
-                              ? 'bg-gray-800 text-gray-300 border border-gray-600'
-                              : bill.payment_status === 'PENDING_VERIFICATION'
-                                ? 'bg-[#C5A880]/20 text-[#C5A880] border border-[#C5A880]'
-                                : bill.status === 'Overdue'
-                                  ? 'bg-rose-950 text-rose-300 border border-rose-500'
-                                  : 'bg-amber-950 text-amber-300 border border-amber-500'
-                        }`}>
+                        <span className={`inline-flex items-center justify-center min-w-[125px] h-6 px-3 text-[10px] font-bold uppercase tracking-wider rounded-none whitespace-nowrap ${isPaid
+                          ? 'bg-emerald-950 text-emerald-300 border border-emerald-500'
+                          : isDraft
+                            ? 'bg-gray-800 text-gray-300 border border-gray-600'
+                            : bill.payment_status === 'PENDING_VERIFICATION'
+                              ? 'bg-[#C5A880]/20 text-[#C5A880] border border-[#C5A880]'
+                              : bill.status === 'Overdue'
+                                ? 'bg-rose-950 text-rose-300 border border-rose-500'
+                                : 'bg-amber-950 text-amber-300 border border-amber-500'
+                          }`}>
                           {isPaid
                             ? t('Đã Thanh Toán ✓', 'Paid ✓')
                             : isDraft
@@ -726,7 +830,7 @@ export default function BillingStudio() {
                     </td>
                     <td className="p-3.5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-1.5">
-                        <button 
+                        <button
                           onClick={() => setSelectedDetailBill(bill)}
                           className="h-7 px-2.5 bg-[#1C2533] border border-gray-600 hover:border-[#C5A880] text-[11px] text-gray-200 transition-colors whitespace-nowrap shadow-sm flex items-center justify-center rounded-none"
                         >
@@ -800,7 +904,7 @@ export default function BillingStudio() {
                   Chi Tiết Hóa Đơn - Căn {getAptCode(selectedDetailBill)}
                 </h3>
               </div>
-              <button 
+              <button
                 onClick={() => setSelectedDetailBill(null)}
                 className="text-gray-400 hover:text-white"
               >
@@ -824,8 +928,8 @@ export default function BillingStudio() {
                     <span className="text-gray-400">{isEn ? 'Payment channel:' : 'Kênh thanh toán:'}</span>
                     <span className="font-bold text-white">
                       {selectedDetailBill.payment_method === 'VNPAY' ? 'Cổng VNPAY (Đối soát T+1 về BIDV BQL)' :
-                       selectedDetailBill.payment_method === 'VIETQR' || selectedDetailBill.payment_method === 'BANK_TRANSFER' ? `Chuyển khoản VietQR (${SKYLINE_BANK_INFO.bankShortName} ${SKYLINE_BANK_INFO.accountNumber})` :
-                       selectedDetailBill.payment_method === 'CASH_OFFICE' ? 'Thu tiền mặt tại quầy Kế toán BQL' : 'Kế toán ghi thu'}
+                        selectedDetailBill.payment_method === 'VIETQR' || selectedDetailBill.payment_method === 'BANK_TRANSFER' ? `Chuyển khoản VietQR (${SKYLINE_BANK_INFO.bankShortName} ${SKYLINE_BANK_INFO.accountNumber})` :
+                          selectedDetailBill.payment_method === 'CASH_OFFICE' ? 'Thu tiền mặt tại quầy Kế toán BQL' : 'Kế toán ghi thu'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-[11px]">
@@ -886,15 +990,15 @@ export default function BillingStudio() {
                   const isService = !['Electricity', 'Water', 'Management_Fee', 'Parking', 'Internet'].includes(d.service_type);
                   const name = d.service_name || (
                     d.service_type === 'Electricity' ? 'Tiền Điện Sinh Hoạt' :
-                    d.service_type === 'Water' ? 'Tiền Nước Sinh Hoạt' :
-                    d.service_type === 'Management_Fee' ? 'Phí Quản Lý Vận Hành' :
-                    d.service_type === 'Parking' ? 'Phí Gửi Xe Căn Hộ' :
-                    d.service_type === 'Internet' ? 'Cáp Quang Internet Tốc Độ Cao' :
-                    d.service_type === 'Facility' ? 'Phí Sử Dụng Tiện Ích Đặt Trước' :
-                    d.service_type === 'Laundry' ? 'Giặt Ủi & Giặt Hấp Cao Cấp' :
-                    d.service_type === 'Housekeeping' ? 'Giúp Việc & Dọn Dẹp Căn Hộ' :
-                    d.service_type === 'Personal_Trainer' ? 'Thuê Huấn Luyện Viên PT Bơi/Gym' :
-                    d.service_type === 'Car_Care' ? 'Chăm Sóc & Rửa Xe Hầm B2' : 'Phí Dịch Vụ'
+                      d.service_type === 'Water' ? 'Tiền Nước Sinh Hoạt' :
+                        d.service_type === 'Management_Fee' ? 'Phí Quản Lý Vận Hành' :
+                          d.service_type === 'Parking' ? 'Phí Gửi Xe Căn Hộ' :
+                            d.service_type === 'Internet' ? 'Cáp Quang Internet Tốc Độ Cao' :
+                              d.service_type === 'Facility' ? 'Phí Sử Dụng Tiện Ích Đặt Trước' :
+                                d.service_type === 'Laundry' ? 'Giặt Ủi & Giặt Hấp Cao Cấp' :
+                                  d.service_type === 'Housekeeping' ? 'Giúp Việc & Dọn Dẹp Căn Hộ' :
+                                    d.service_type === 'Personal_Trainer' ? 'Thuê Huấn Luyện Viên PT Bơi/Gym' :
+                                      d.service_type === 'Car_Care' ? 'Chăm Sóc & Rửa Xe Hầm B2' : 'Phí Dịch Vụ'
                   );
 
                   return (
@@ -1043,11 +1147,10 @@ export default function BillingStudio() {
               <button
                 type="submit"
                 disabled={isSubmittingReview}
-                className={`px-4 py-1.5 text-xs font-bold uppercase tracking-wider rounded-none ${
-                  pendingReviewModal.action === 'CONFIRM_PAID'
-                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                    : 'bg-rose-700 hover:bg-rose-600 text-white'
-                } disabled:opacity-50`}
+                className={`px-4 py-1.5 text-xs font-bold uppercase tracking-wider rounded-none ${pendingReviewModal.action === 'CONFIRM_PAID'
+                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                  : 'bg-rose-700 hover:bg-rose-600 text-white'
+                  } disabled:opacity-50`}
               >
                 {isSubmittingReview
                   ? 'Đang xử lý...'

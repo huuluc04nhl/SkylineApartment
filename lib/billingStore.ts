@@ -186,6 +186,151 @@ export function calculateBillFundAllocation(bill: ExtendedBill | Bill): BillFund
   };
 }
 
+export interface CondoBudgetLine {
+  label: string;
+  labelEn: string;
+  percent: number;
+  amount: number;
+}
+
+export interface CondoBudgetPlan {
+  cycle: 'MONTHLY' | 'ANNUAL';
+  totalCondoFund: number;
+  expectedCondoFund: number;
+  opsFund: number;
+  upkeepFund: number;
+  amenityDirectFund: number;
+  baseMaintFund: number;
+  operatingCostBaseline: number;
+  reserveSurplus: number;
+  coveragePercent: number;
+  isHealthy: boolean;
+  opsAllocations: CondoBudgetLine[];
+  upkeepAllocations: CondoBudgetLine[];
+}
+
+/**
+ * Thuật toán cân đối Thu - Chi duy trì chung cư (theo Tháng hoặc Dự toán 12 Tháng):
+ * - Nguồn thu giữ lại = Quỹ Vận Hành (88% Phí QL + Gửi xe) + Quỹ Duy Trì Tiện Ích & Bảo Trì (100% Tiện ích/Dịch vụ + 12% Bảo trì)
+ * - Không tính khoản thu hộ 100% (Điện EVN, Nước SAWACO, Internet VNPT).
+ */
+export function calculateCondoBudgetPlan(
+  bills: Array<ExtendedBill | Bill>,
+  cycle: 'MONTHLY' | 'ANNUAL' = 'MONTHLY'
+): CondoBudgetPlan {
+  const multiplier = cycle === 'ANNUAL' ? 12 : 1;
+  const activeBills = bills.filter((b) => b.status !== 'Draft');
+  const paidBills = activeBills.filter((b) => b.status === 'Paid');
+
+  let opsSingle = 0;
+  let upkeepSingle = 0;
+  let amenitySingle = 0;
+  let baseMaintSingle = 0;
+  let expectedSingle = 0;
+
+  for (const b of activeBills) {
+    const alloc = calculateBillFundAllocation(b);
+    expectedSingle += alloc.operationsAmount + alloc.maintenanceAmount;
+    if (b.status === 'Paid') {
+      opsSingle += alloc.operationsAmount;
+      upkeepSingle += alloc.maintenanceAmount;
+      amenitySingle += alloc.amenityServiceAmount;
+      baseMaintSingle += alloc.baseMaintenanceAmount;
+    }
+  }
+
+  const opsFund = opsSingle * multiplier;
+  const upkeepFund = upkeepSingle * multiplier;
+  const totalCondoFund = opsFund + upkeepFund;
+  const expectedCondoFund = expectedSingle * multiplier;
+  const amenityDirectFund = amenitySingle * multiplier;
+  const baseMaintFund = baseMaintSingle * multiplier;
+
+  // Định mức chi tối thiểu duy trì vận hành & tiện ích (85% tổng nguồn thu kỳ vọng; 15% giữ làm dự phòng đại tu)
+  const operatingCostBaseline = Math.round(expectedCondoFund * 0.85);
+  const reserveSurplus = totalCondoFund - operatingCostBaseline;
+  const coveragePercent =
+    operatingCostBaseline > 0
+      ? Math.min(150, Math.round((totalCondoFund / operatingCostBaseline) * 100))
+      : 100;
+
+  const ops35 = Math.round(opsFund * 0.35);
+  const ops28 = Math.round(opsFund * 0.28);
+  const ops22 = Math.round(opsFund * 0.22);
+  const ops15 = Math.max(0, opsFund - ops35 - ops28 - ops22);
+
+  const up35 = Math.round(upkeepFund * 0.35);
+  const up30 = Math.round(upkeepFund * 0.3);
+  const up20 = Math.round(upkeepFund * 0.2);
+  const up15 = Math.max(0, upkeepFund - up35 - up30 - up20);
+
+  return {
+    cycle,
+    totalCondoFund,
+    expectedCondoFund,
+    opsFund,
+    upkeepFund,
+    amenityDirectFund,
+    baseMaintFund,
+    operatingCostBaseline,
+    reserveSurplus,
+    coveragePercent,
+    isHealthy: totalCondoFund >= operatingCostBaseline,
+    opsAllocations: [
+      {
+        label: 'An ninh 24/7 & kiểm soát hầm xe B1/B2',
+        labelEn: '24/7 Security & B1/B2 Parking Control',
+        percent: 35,
+        amount: ops35,
+      },
+      {
+        label: 'Vệ sinh sảnh, thu gom rác & cảnh quan',
+        labelEn: 'Lobby Cleaning, Waste & Landscaping',
+        percent: 28,
+        amount: ops28,
+      },
+      {
+        label: 'Điện chiếu sáng hành lang, thang máy & bơm',
+        labelEn: 'Common Corridor, Lift & Pump Power',
+        percent: 22,
+        amount: ops22,
+      },
+      {
+        label: 'Lễ tân, hành chính & vận hành phần mềm BQL',
+        labelEn: 'Concierge, Admin & Management System',
+        percent: 15,
+        amount: ops15,
+      },
+    ],
+    upkeepAllocations: [
+      {
+        label: 'Bảo dưỡng Tiện ích Cư dân (Hồ bơi, BBQ, Gym, Sauna)',
+        labelEn: 'Resident Amenities Upkeep (Pool, BBQ, Gym, Sauna)',
+        percent: 35,
+        amount: up35,
+      },
+      {
+        label: 'Bảo trì Kỹ thuật Định kỳ (Thang máy, PCCC, Trạm bơm)',
+        labelEn: 'Scheduled MEP Maintenance (Lifts, Fire, Pumps)',
+        percent: 30,
+        amount: up30,
+      },
+      {
+        label: 'Vật tư & Sửa chữa Phát sinh (Ticket kỹ thuật 24/7)',
+        labelEn: 'Parts & On-Demand Repairs (24/7 Tickets)',
+        percent: 20,
+        amount: up20,
+      },
+      {
+        label: 'Quỹ Dự phòng Đại tu Năm & Nâng cấp hạ tầng',
+        labelEn: 'Annual Overhaul & Infrastructure Reserve',
+        percent: 15,
+        amount: up15,
+      },
+    ],
+  };
+}
+
 // Cấu hình tài khoản chuyên thu tập trung Ban Quản Lý Chung Cư Skyline (BIDV)
 export const SKYLINE_BANK_INFO = {
   bankName: SKYLINE_CASHFLOW_ACCOUNTS.operatingCollectionAccount.bankName,
