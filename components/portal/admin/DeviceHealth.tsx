@@ -110,7 +110,8 @@ export default function DeviceHealth() {
     async () => {
       const res = await fetch('/api/devices');
       if (!res.ok) throw new Error('Không thể tải danh sách thiết bị');
-      return res.json();
+      const json = await res.json();
+      return Array.isArray(json) ? json : (json.devices ?? []);
     },
     []
   );
@@ -216,13 +217,14 @@ export default function DeviceHealth() {
         }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Lưu thiết bị thất bại');
+      if (!res.ok) throw new Error(json.error || json.message || 'Lưu thiết bị thất bại');
+      const saved: Device = json.device ?? json;
 
       if (isEdit) {
-        setData((prev) => (prev || []).map((item) => (item.id === json.id ? json : item)));
+        setData((prev) => (prev || []).map((item) => (item.id === saved.id ? saved : item)));
         appToast.success('Đã cập nhật thiết bị');
       } else {
-        setData((prev) => [json, ...(prev || [])]);
+        setData((prev) => [saved, ...(prev || [])]);
         appToast.success('Đã thêm thiết bị mới');
       }
       setFormOpen(false);
