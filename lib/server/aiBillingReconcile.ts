@@ -190,8 +190,26 @@ export async function reconcileSingleBillWithRealAi(
       usedGemini ? 'AI Auto-Reconcile (Gemini)' : 'AI Auto-Reconcile (VietQR)',
       reason
     );
-  } else if (bill.last_payment_error?.startsWith('VIETQR_CLAIM:')) {
-    // Keep claim metadata intact, append AI review note only if needed
+  }
+
+  try {
+    await supabaseAdmin.from('ai_action_logs').insert({
+      feature: 'vietqr_reconcile',
+      entity_type: 'bill',
+      entity_id: bill.id,
+      input_summary: `${bill.apartment_code} (${bill.billing_month}) · ${expectedAmount.toLocaleString('vi-VN')}đ`,
+      output: {
+        approved,
+        reason,
+        ref: finalRef,
+        usedGemini,
+      },
+      confidence: usedGemini ? 0.95 : 0.85,
+      applied: approved,
+      fallback: !usedGemini,
+    });
+  } catch {
+    // non-fatal audit logging
   }
 
   return {

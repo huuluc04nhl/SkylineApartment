@@ -16,6 +16,7 @@ import { getApartmentUnits } from '@/lib/apartmentStore';
 import type { GeneratedVisitorPass } from '@/lib/visitorStore';
 import { getBills } from '@/lib/billingStore';
 import { useLanguage } from '@/lib/languageContext';
+import AiAutomationLogsPanel from './AiAutomationLogsPanel';
 
 interface AdminDashboardProps {
   onNavigate?: (moduleId: string) => void;
@@ -438,6 +439,9 @@ export default function AdminDashboard({ onNavigate }: AdminDashboardProps) {
           </div>
         </div>
       </div>
+
+      {/* Nhật Ký Tự Động Hóa AI từ Supabase (ai_action_logs) */}
+      <AiAutomationLogsPanel />
     </div>
   );
 }

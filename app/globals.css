@@ -209,3 +209,9 @@ h1, h2, h3, .font-editorial {
   animation: pulse-aura 3s ease-in-out infinite;
 }
 
+/* Ẩn nút con mắt mặc định của Microsoft Edge trên ô nhập mật khẩu để tránh trùng với nút tùy chỉnh */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+

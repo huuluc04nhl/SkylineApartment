@@ -217,6 +217,26 @@ export async function processSePayWebhookPayload(
       vnp_transaction_no: payload.id ? String(payload.id) : txRef,
       raw_payload: payload as unknown as Json,
     });
+
+    try {
+      await supabaseAdmin.from('ai_action_logs').insert({
+        feature: 'sepay_webhook',
+        entity_type: 'bill',
+        entity_id: bill.id,
+        input_summary: `${bill.apartment_code} (${bill.billing_month}) · ${amount.toLocaleString('vi-VN')}đ via ${gateway}`,
+        output: {
+          settled: true,
+          gateway,
+          transactionRef: txRef,
+          amount,
+        },
+        confidence: 1,
+        applied: true,
+        fallback: false,
+      });
+    } catch {
+      // non-fatal audit logging
+    }
   }
 
   return {
