@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/guard';
 import { getBillWithDetailsByIdDb } from '@/lib/server/billingDb';
 import {
+  getSePayBankConfig,
   getSePayDemoAmount,
-  signSePaySandboxToken,
 } from '@/lib/server/sepayService';
 
 export const dynamic = 'force-dynamic';
@@ -41,17 +41,10 @@ export async function GET(req: Request) {
       );
     }
 
-    const exp = Date.now() + 30 * 60 * 1000;
-    const token = signSePaySandboxToken(bill.id, exp);
-    const origin = new URL(req.url).origin;
-    const sandboxUrl = `${origin}/pay/sepay-sandbox?billId=${encodeURIComponent(bill.id)}&exp=${exp}&token=${token}`;
-
     return NextResponse.json({
       success: true,
       billId: bill.id,
-      sandboxUrl,
-      exp,
-      token,
+      bank: getSePayBankConfig(),
       demoAmount: getSePayDemoAmount(),
       sepayConfigured: Boolean((process.env.SEPAY_API_KEY || '').trim()),
     });
@@ -61,7 +54,7 @@ export async function GET(req: Request) {
         success: false,
         message:
           (err instanceof Error ? err.message : String(err)) ||
-          'Lỗi tạo phiên SePay.',
+          'Lỗi tải cấu hình SePay.',
       },
       { status: 500 }
     );

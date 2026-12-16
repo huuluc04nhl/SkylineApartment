@@ -1,6 +1,6 @@
 import 'server-only';
-import crypto from 'crypto';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { SKYLINE_BANK_INFO } from '@/lib/billingStore';
 import type { Json } from '@/lib/supabase/database.types';
 
 export interface SePayWebhookPayload {
@@ -31,40 +31,45 @@ export interface SePayProcessResult {
   message: string;
 }
 
-function getSigningSecret(): string {
-  return (
-    process.env.RESIDENT_CARD_SECRET ||
-    process.env.VNP_HASH_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    'skyline-sepay-sandbox-secret'
-  );
-}
-
 export function getSePayDemoAmount(): number {
   const n = Number(process.env.SEPAY_DEMO_AMOUNT || 0);
   return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
 }
 
-export function signSePaySandboxToken(billId: string, expiresAtMs: number): string {
-  return crypto
-    .createHmac('sha256', getSigningSecret())
-    .update(`${billId}:${expiresAtMs}`)
-    .digest('hex')
-    .slice(0, 32);
-}
+export function getSePayBankConfig() {
+  const bankShortName = (
+    process.env.SEPAY_BANK_SHORT_NAME ||
+    process.env.NEXT_PUBLIC_SEPAY_BANK_SHORT_NAME ||
+    SKYLINE_BANK_INFO.bankShortName
+  ).trim();
+  const bankBin = (
+    process.env.SEPAY_BANK_BIN ||
+    process.env.NEXT_PUBLIC_SEPAY_BANK_BIN ||
+    SKYLINE_BANK_INFO.bankBin
+  ).trim();
+  const accountNumber = (
+    process.env.SEPAY_ACCOUNT_NUMBER ||
+    process.env.NEXT_PUBLIC_SEPAY_ACCOUNT_NUMBER ||
+    SKYLINE_BANK_INFO.accountNumber
+  ).trim();
+  const accountHolder = (
+    process.env.SEPAY_ACCOUNT_HOLDER ||
+    process.env.NEXT_PUBLIC_SEPAY_ACCOUNT_HOLDER ||
+    SKYLINE_BANK_INFO.accountHolder
+  ).trim();
+  const branch = (
+    process.env.SEPAY_BANK_BRANCH ||
+    SKYLINE_BANK_INFO.branch
+  ).trim();
 
-export function verifySePaySandboxToken(
-  billId: string,
-  expiresAtMs: number,
-  token: string
-): boolean {
-  if (!billId || !token || !Number.isFinite(expiresAtMs)) return false;
-  if (Date.now() > expiresAtMs) return false;
-  const expected = signSePaySandboxToken(billId, expiresAtMs);
-  const a = Buffer.from(expected, 'utf8');
-  const b = Buffer.from(token, 'utf8');
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+  return {
+    bankShortName,
+    bankBin,
+    accountNumber,
+    accountHolder,
+    branch,
+    isDefaultPlaceholder: accountNumber === '124000088899',
+  };
 }
 
 function normalizeToken(value: string): string {
@@ -116,8 +121,7 @@ async function findMatchingBill(payload: SePayWebhookPayload) {
 }
 
 export async function processSePayWebhookPayload(
-  payload: SePayWebhookPayload,
-  source: 'SEPAY_WEBHOOK' | 'SEPAY_SANDBOX' = 'SEPAY_WEBHOOK'
+  payload: SePayWebhookPayload
 ): Promise<SePayProcessResult> {
   if (payload.transferType && payload.transferType.toLowerCase() !== 'in') {
     return {
@@ -159,11 +163,9 @@ export async function processSePayWebhookPayload(
 
   const demoAmount = getSePayDemoAmount();
   const requiredAmount =
-    source === 'SEPAY_SANDBOX'
-      ? Number(bill.total_amount || 0)
-      : demoAmount > 0
-        ? Math.min(demoAmount, Number(bill.total_amount || demoAmount))
-        : Number(bill.total_amount || 0);
+    demoAmount > 0
+      ? Math.min(demoAmount, Number(bill.total_amount || demoAmount))
+      : Number(bill.total_amount || 0);
 
   if (amount < requiredAmount) {
     return {
@@ -189,7 +191,7 @@ export async function processSePayWebhookPayload(
       payment_method: 'VIETQR',
       payment_status: 'PAID',
       transaction_ref: txRef,
-      confirmed_by: `${source}:${gateway}`,
+      confirmed_by: `SEPAY_WEBHOOK:${gateway}`,
       confirmed_at: now,
       paid_at: now,
       last_payment_error: null,
@@ -225,6 +227,6 @@ export async function processSePayWebhookPayload(
     billingMonth: bill.billing_month,
     transactionRef: txRef,
     amount,
-    message: `Đã gạch nợ tự động qua ${source} (${gateway} · ${txRef}).`,
+    message: `Đã gạch nợ tự động qua SePay (${gateway} · ${txRef}).`,
   };
 }

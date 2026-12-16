@@ -100,15 +100,18 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
   const [selectedQuarterId, setSelectedQuarterId] = useState<string>('Q4_2026');
   const [currentTime, setCurrentTime] = useState(() => new Date());
   const [showVietQrModal, setShowVietQrModal] = useState(false);
-  const [vietQrMode, setVietQrMode] = useState<'SANDBOX' | 'REAL'>('SANDBOX');
   const [sepaySession, setSepaySession] = useState<{
-    sandboxUrl: string;
-    exp: number;
-    token: string;
+    bank: {
+      bankShortName: string;
+      bankBin: string;
+      accountNumber: string;
+      accountHolder: string;
+      branch: string;
+      isDefaultPlaceholder: boolean;
+    };
     demoAmount: number;
     sepayConfigured: boolean;
   } | null>(null);
-  const [isSimulatingSepay, setIsSimulatingSepay] = useState(false);
   const [showManualProof, setShowManualProof] = useState(false);
   const [vietQrRef, setVietQrRef] = useState('');
   const [vietQrAmount, setVietQrAmount] = useState('');
@@ -376,7 +379,7 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
 
   const billAmountFormatted = currentBill ? currentBill.total_amount.toLocaleString('vi-VN') : '0';
 
-  // Khởi tạo phiên SePay (Sandbox + Real) & tự động polling trạng thái gạch nợ mỗi 2.5s
+  // Khởi tạo cấu hình SePay & tự động lắng nghe biến động số dư mỗi 2.5s
   useEffect(() => {
     if (!showVietQrModal || !currentBill || currentBill.status === 'Paid') return;
     let active = true;
@@ -386,11 +389,9 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
     })
       .then((res) => res.json())
       .then((json) => {
-        if (active && json?.success && json.sandboxUrl) {
+        if (active && json?.success && json.bank) {
           setSepaySession({
-            sandboxUrl: json.sandboxUrl,
-            exp: Number(json.exp || 0),
-            token: String(json.token || ''),
+            bank: json.bank,
             demoAmount: Number(json.demoAmount || 0),
             sepayConfigured: Boolean(json.sepayConfigured),
           });
@@ -428,43 +429,6 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
       clearInterval(pollTimer);
     };
   }, [showVietQrModal, currentBill, fetchServerBills, triggerPaymentSuccessToast]);
-
-  const handleSimulateSepayTransfer = async () => {
-    if (!currentBill || isSimulatingSepay) return;
-    setIsSimulatingSepay(true);
-    try {
-      const res = await fetch('/api/billing/sepay-simulate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          billId: currentBill.id,
-          exp: sepaySession?.exp,
-          token: sepaySession?.token,
-          gateway: 'BIDV',
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (res.ok && json.success) {
-        setShowVietQrModal(false);
-        const msg = json.message || 'Đã nhận tín hiệu SePay & gạch nợ tự động!';
-        setRedirectBanner({ type: 'success', message: msg });
-        triggerPaymentSuccessToast(
-          json.transactionRef || 'SEPAY-SIM',
-          currentBill.total_amount,
-          'SEPAY',
-          msg
-        );
-        await fetchServerBills();
-      } else {
-        toast.error(json.message || 'Không thể mô phỏng giao dịch SePay.');
-      }
-    } catch {
-      toast.error('Lỗi kết nối khi mô phỏng SePay.');
-    } finally {
-      setIsSimulatingSepay(false);
-    }
-  };
 
   // Gửi chứng từ chuyển khoản VietQR 24/7 để hệ thống AI đối soát (không cho bấm suông)
   const handleConfirmVietQrPaid = async () => {
@@ -1122,278 +1086,240 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
       {/* ========================================================================= */}
       {/* MODAL QUÉT MÃ VIETQR NAPAS 24/7 (CHUYỂN KHOẢN TẤT CẢ NGÂN HÀNG)          */}
       {/* ========================================================================= */}
-      {showVietQrModal && currentBill && (
-        <div className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-[#121820] border border-[#C5A880] max-w-lg w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl animate-fadeIn text-white rounded-none">
-            <div className="flex items-center justify-between border-b border-[#222B35] px-5 py-3.5 shrink-0">
-              <div className="flex items-center gap-2">
-                <QrCode className="w-5 h-5 text-[#C5A880]" />
-                <h3 className="font-serif text-base font-bold text-white">
-                  {t('Quét Mã VietQR Napas 24/7', 'Scan VietQR Napas 24/7')}
-                </h3>
+      {showVietQrModal && currentBill && (() => {
+        const bank = sepaySession?.bank || {
+          bankShortName: SKYLINE_BANK_INFO.bankShortName,
+          bankBin: SKYLINE_BANK_INFO.bankBin,
+          accountNumber: SKYLINE_BANK_INFO.accountNumber,
+          accountHolder: SKYLINE_BANK_INFO.accountHolder,
+          branch: SKYLINE_BANK_INFO.branch,
+          isDefaultPlaceholder: SKYLINE_BANK_INFO.accountNumber === '124000088899',
+        };
+        const qrAmount =
+          sepaySession && sepaySession.demoAmount > 0
+            ? Math.min(sepaySession.demoAmount, currentBill.total_amount)
+            : currentBill.total_amount;
+        const transferNote = `SKYLINE ${aptCode.replace(/[^A-Za-z0-9]/g, '')} ${currentBill.billing_month.replace(/[^A-Za-z0-9]/g, '')}`;
+        const vietQrImgUrl = `https://img.vietqr.io/image/${bank.bankBin}-${bank.accountNumber}-compact2.png?amount=${Math.round(qrAmount)}&addInfo=${encodeURIComponent(transferNote)}&accountName=${encodeURIComponent(bank.accountHolder)}`;
+
+        return (
+          <div className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+            <div className="bg-[#121820] border border-[#C5A880] max-w-2xl w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl animate-fadeIn text-white rounded-none">
+              <div className="flex items-center justify-between border-b border-[#222B35] px-5 py-3.5 bg-[#0E131B] shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <QrCode className="w-5 h-5 text-[#C5A880]" />
+                  <div>
+                    <h3 className="font-serif text-base font-bold text-white leading-tight">
+                      {t('Thanh Toán VietQR Napas 24/7', 'VietQR Napas 24/7 Payment')}
+                    </h3>
+                    <div className="text-[10px] text-emerald-400 font-mono uppercase tracking-wider mt-0.5">
+                      {t('Tự động gạch nợ qua biến động số dư SePay', 'Auto-settled via SePay balance webhook')}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowVietQrModal(false)}
+                  className="text-gray-400 hover:text-white p-1 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <button 
-                type="button"
-                onClick={() => setShowVietQrModal(false)}
-                className="text-gray-400 hover:text-white p-1 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            <div className="p-4 sm:p-5 space-y-3 overflow-y-auto flex-1">
-            {/* Chuyển chế độ SePay Sandbox (0đ) vs VietQR Thực */}
-            <div className="grid grid-cols-2 border border-[#222B35] bg-[#0E131B] text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setVietQrMode('SANDBOX')}
-                className={`py-2 px-2 text-center transition-colors cursor-pointer ${
-                  vietQrMode === 'SANDBOX'
-                    ? 'bg-[#C5A880] text-[#0A0E14]'
-                    : 'text-gray-400 hover:text-white'
-                }`}
-              >
-                {t('SePay Sandbox (0đ)', 'SePay Sandbox (Free)')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setVietQrMode('REAL')}
-                className={`py-2 px-2 text-center transition-colors cursor-pointer ${
-                  vietQrMode === 'REAL'
-                    ? 'bg-[#C5A880] text-[#0A0E14]'
-                    : 'text-gray-400 hover:text-white'
-                }`}
-              >
-                {t('VietQR Thực (Napas 24/7)', 'Real VietQR (Napas)')}
-              </button>
-            </div>
-
-            {(() => {
-              const realQrAmount =
-                sepaySession && sepaySession.demoAmount > 0
-                  ? Math.min(sepaySession.demoAmount, currentBill.total_amount)
-                  : currentBill.total_amount;
-              const transferNote = `SKYLINE ${aptCode.replace(/[^A-Za-z0-9]/g, '')} ${currentBill.billing_month.replace(/[^A-Za-z0-9]/g, '')}`;
-
-              return (
-                <>
-                  {/* Khối hiển thị mã QR */}
-                  <div className="p-3 bg-white rounded-none flex flex-col items-center justify-center text-center shadow-inner">
-                    {vietQrMode === 'SANDBOX' ? (
+              <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                  {/* Cột trái: Mã QR VietQR chuẩn Napas 24/7 */}
+                  <div className="md:col-span-5 space-y-2.5">
+                    <div className="p-3 bg-white rounded-none flex flex-col items-center justify-center text-center shadow-inner">
                       <QrImage
-                        value={
-                          sepaySession?.sandboxUrl ||
-                          `VIETQR|${SKYLINE_BANK_INFO.bankShortName}|${SKYLINE_BANK_INFO.accountNumber}|${currentBill.total_amount}|${transferNote}`
-                        }
-                        size={176}
-                        alt="SePay Sandbox QR"
-                        className="w-40 h-40 sm:w-44 sm:h-44 object-contain"
-                      />
-                    ) : (
-                      <QrImage
-                        externalImageUrl={generateVietQrUrl({
-                          amount: realQrAmount,
-                          transferNote,
-                        })}
-                        value={`VIETQR|${SKYLINE_BANK_INFO.bankShortName}|${SKYLINE_BANK_INFO.accountNumber}|${realQrAmount}|${transferNote}`}
-                        size={176}
+                        externalImageUrl={vietQrImgUrl}
+                        value={vietQrImgUrl}
+                        size={196}
                         alt="VietQR Napas 24/7"
-                        className="w-40 h-40 sm:w-44 sm:h-44 object-contain"
+                        className="w-44 h-44 sm:w-48 sm:h-48 object-contain"
                       />
-                    )}
-                    <div className="mt-1.5 text-[11px] text-gray-800 font-semibold">
-                      {vietQrMode === 'SANDBOX'
-                        ? t('Dùng camera ĐT quét để mở Ngân Hàng Giả Lập (0đ)', 'Scan with phone camera to open 0-VND Bank Simulator')
-                        : sepaySession && sepaySession.demoAmount > 0
-                          ? t(`Chế độ Demo SePay Thực: QR chỉ thu ${realQrAmount.toLocaleString('vi-VN')}đ`, `SePay Real Demo: QR set to ${realQrAmount.toLocaleString('en-US')} VND`)
-                          : t('Sử dụng ứng dụng ngân hàng để quét mã thanh toán', 'Scan with any Vietnamese banking app')}
+                      <div className="mt-1.5 text-[11px] text-gray-800 font-semibold">
+                        {t('Quét bằng mọi ứng dụng Ngân hàng', 'Scan with any Banking App')}
+                      </div>
+                    </div>
+
+                    <div className="px-3 py-2 bg-emerald-950/35 border border-emerald-500/40 flex items-center justify-between gap-2 text-[11px]">
+                      <span className="flex items-center gap-2 text-emerald-300 font-medium">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                        {t('Đang chờ SePay xác nhận...', 'Waiting for SePay webhook...')}
+                      </span>
+                      <span className="font-mono text-[10px] text-emerald-400 shrink-0">LIVE</span>
                     </div>
                   </div>
 
-                  {/* Trạng thái lắng nghe Webhook tự động */}
-                  <div className="px-3 py-2 bg-emerald-950/30 border border-emerald-500/35 flex items-center justify-between gap-2 text-[11px]">
-                    <span className="flex items-center gap-2 text-emerald-300 font-medium">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                      {t('Đang chờ tín hiệu Webhook SePay tự động gạch nợ...', 'Listening for SePay webhook auto-settlement...')}
-                    </span>
-                    <span className="font-mono text-[10px] text-emerald-400 shrink-0">LIVE</span>
-                  </div>
+                  {/* Cột phải: Thông tin tài khoản & số tiền */}
+                  <div className="md:col-span-7 space-y-3">
+                    {sepaySession && sepaySession.demoAmount > 0 && (
+                      <div className="px-3 py-2 bg-amber-500/10 border border-amber-500/40 text-[11px] text-amber-300">
+                        {t(
+                          `Chế độ Demo SePay đang bật: QR chỉ thu ${qrAmount.toLocaleString('vi-VN')}đ (thay cho ${currentBill.total_amount.toLocaleString('vi-VN')}đ) để test biến động số dư thật.`,
+                          `SePay Demo Mode active: QR set to ${qrAmount.toLocaleString('en-US')} VND for real webhook testing.`
+                        )}
+                      </div>
+                    )}
 
-                  {vietQrMode === 'SANDBOX' && (
-                    <div className="flex flex-col sm:flex-row gap-2">
+                    {bank.isDefaultPlaceholder && (
+                      <div className="px-3 py-2 bg-rose-950/40 border border-rose-500/40 text-[11px] text-rose-200 leading-relaxed">
+                        {t(
+                          'Đang dùng STK mẫu (124000088899). Để app ngân hàng quét ra đúng tài khoản thật, hãy cấu hình SEPAY_BANK_BIN, SEPAY_BANK_SHORT_NAME, SEPAY_ACCOUNT_NUMBER trên Vercel.',
+                          'Placeholder bank account active. Configure SEPAY_BANK_BIN & SEPAY_ACCOUNT_NUMBER in Vercel to scan a live account.'
+                        )}
+                      </div>
+                    )}
+
+                    <div className="p-3.5 bg-[#0E131B] border border-[#222B35] space-y-2.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-gray-400">{t('Ngân hàng', 'Bank')}:</span>
+                        <span className="font-bold text-white text-right">
+                          {bank.bankShortName} {bank.branch ? `(${bank.branch})` : ''}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-gray-400">{t('Số tài khoản', 'Account No.')}:</span>
+                        <div className="flex items-center gap-1.5 font-mono">
+                          <span className="font-bold text-[#C5A880] text-sm">{bank.accountNumber}</span>
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(bank.accountNumber, 'acc')}
+                            className="p-1 hover:text-[#C5A880] text-gray-400 cursor-pointer"
+                            title={t('Sao chép số tài khoản')}
+                          >
+                            {copiedField === 'acc' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-gray-400">{t('Người thụ hưởng', 'Beneficiary')}:</span>
+                        <span className="font-bold text-white text-right text-[11px]">{bank.accountHolder}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 border-t border-[#222B35] pt-2">
+                        <span className="text-gray-400">{t('Số tiền CK', 'Transfer Amount')}:</span>
+                        <div className="flex items-center gap-1.5 font-mono">
+                          <span className="font-bold text-emerald-400 text-sm">
+                            {qrAmount.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(Math.round(qrAmount).toString(), 'amount')}
+                            className="p-1 hover:text-[#C5A880] text-gray-400 cursor-pointer"
+                            title={t('Sao chép số tiền')}
+                          >
+                            {copiedField === 'amount' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 border-t border-[#222B35] pt-2">
+                        <span className="text-gray-400 shrink-0">{t('Nội dung CK', 'Transfer Note')}:</span>
+                        <div className="flex items-center gap-1.5 font-mono min-w-0">
+                          <span className="font-bold text-amber-400 truncate">{transferNote}</span>
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(transferNote, 'note')}
+                            className="p-1 hover:text-[#C5A880] text-gray-400 cursor-pointer shrink-0"
+                            title={t('Sao chép nội dung')}
+                          >
+                            {copiedField === 'note' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Tùy chọn dự phòng: Gửi chứng từ thủ công nếu Webhook chậm */}
+                    <div className="border border-[#222B35] bg-[#0E131B]">
                       <button
                         type="button"
-                        disabled={isSimulatingSepay}
-                        onClick={handleSimulateSepayTransfer}
-                        className="flex-1 py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                        onClick={() => setShowManualProof((v) => !v)}
+                        className="w-full px-3 py-2 flex items-center justify-between text-[11px] font-semibold text-gray-400 hover:text-[#C5A880] cursor-pointer"
                       >
-                        <Check className="w-4 h-4" />
-                        <span>
-                          {isSimulatingSepay
-                            ? t('Đang gửi Webhook...', 'Sending Webhook...')
-                            : t('Mô Phỏng Thanh Toán Thành Công', 'Simulate Instant Payment')}
-                        </span>
+                        <span>{t('Đã chuyển khoản nhưng chưa tự gạch nợ? Gửi chứng từ', 'Transferred manually? Submit proof for AI check')}</span>
+                        <span>{showManualProof ? '▲' : '▼'}</span>
                       </button>
-                      {sepaySession?.sandboxUrl && (
-                        <a
-                          href={sepaySession.sandboxUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="py-2.5 px-3 border border-[#C5A880]/60 text-[#E2C9A5] hover:bg-[#C5A880] hover:text-[#0A0E14] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          <span>{t('Mở Trang Ngân Hàng', 'Open Bank App')}</span>
-                        </a>
+                      {showManualProof && (
+                        <div className="p-3 pt-1 border-t border-[#222B35] space-y-2 text-xs">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                              <label className="block text-[10px] text-gray-400 mb-1">
+                                {t('Mã giao dịch (FT... / Ref) *', 'Transaction Ref *')}
+                              </label>
+                              <input
+                                type="text"
+                                value={vietQrRef}
+                                onChange={(e) => setVietQrRef(e.target.value)}
+                                placeholder="VD: FT2633800123"
+                                className="w-full px-2.5 py-1.5 bg-[#121820] border border-[#2D3748] focus:border-[#C5A880] text-xs font-mono text-white outline-none rounded-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] text-gray-400 mb-1">
+                                {t('Số tiền đã chuyển (đ)', 'Transferred Amount')}
+                              </label>
+                              <input
+                                type="number"
+                                value={vietQrAmount || currentBill.total_amount}
+                                onChange={(e) => setVietQrAmount(e.target.value)}
+                                className="w-full px-2.5 py-1.5 bg-[#121820] border border-[#2D3748] focus:border-[#C5A880] text-xs font-mono text-white outline-none rounded-none"
+                              />
+                            </div>
+                          </div>
+                          <label className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#121820] border border-dashed border-[#2D3748] hover:border-[#C5A880] cursor-pointer text-[11px] text-gray-300">
+                            <span className="flex items-center gap-1.5 truncate">
+                              <Upload className="w-3.5 h-3.5 text-[#C5A880] shrink-0" />
+                              {vietQrProofName
+                                ? `${t('Đã chọn:', 'Selected:')} ${vietQrProofName}`
+                                : t('Hoặc đính kèm ảnh biên lai chuyển khoản', 'Or attach transfer receipt image')}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                setVietQrProofName(file.name);
+                                const reader = new FileReader();
+                                reader.onload = () => {
+                                  if (typeof reader.result === 'string') {
+                                    setVietQrProofData(reader.result);
+                                  }
+                                };
+                                reader.readAsDataURL(file);
+                              }}
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            disabled={isSubmittingVietQr || (vietQrRef.trim().length < 6 && !vietQrProofName)}
+                            onClick={handleConfirmVietQrPaid}
+                            className="w-full py-2 bg-[#C5A880] hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed text-[#0D1117] text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <Check className="w-4 h-4" />
+                            <span>{isSubmittingVietQr ? t('Đang gửi...', 'Submitting...') : t('Gửi Chứng Từ Cho AI Đối Soát', 'Submit Proof to AI')}</span>
+                          </button>
+                        </div>
                       )}
                     </div>
-                  )}
-                </>
-              );
-            })()}
-
-            {/* Chi tiết tài khoản thụ hưởng có nút sao chép */}
-            <div className="p-3 bg-[#161B22] border border-[#222B35] space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-gray-400">{t('Ngân hàng')}:</span>
-                <span className="font-bold text-white text-right">{SKYLINE_BANK_INFO.bankShortName} ({SKYLINE_BANK_INFO.branch})</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-gray-400">{t('Số tài khoản')}:</span>
-                <div className="flex items-center gap-1.5 font-mono">
-                  <span className="font-bold text-[#C5A880]">{SKYLINE_BANK_INFO.accountNumber}</span>
-                  <button
-                    type="button"
-                    onClick={() => copyToClipboard(SKYLINE_BANK_INFO.accountNumber, 'acc')}
-                    className="p-1 hover:text-[#C5A880] text-gray-400 cursor-pointer"
-                    title={t('Sao chép số tài khoản')}
-                  >
-                    {copiedField === 'acc' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-gray-400">{t('Người thụ hưởng')}:</span>
-                <span className="font-bold text-white text-right text-[11px]">{SKYLINE_BANK_INFO.accountHolder}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-gray-400">{t('Số tiền')}:</span>
-                <div className="flex items-center gap-1.5 font-mono">
-                  <span className="font-bold text-white">{currentBill.total_amount.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}</span>
-                  <button
-                    type="button"
-                    onClick={() => copyToClipboard(currentBill.total_amount.toString(), 'amount')}
-                    className="p-1 hover:text-[#C5A880] text-gray-400 cursor-pointer"
-                    title={t('Sao chép số tiền')}
-                  >
-                    {copiedField === 'amount' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              </div>
-              <div className="flex items-center justify-between border-t border-[#222B35] pt-2">
-                <span className="text-gray-400">{t('Nội dung CK')}:</span>
-                <div className="flex items-center gap-1.5 font-mono">
-                  <span className="font-bold text-amber-400">{`SKYLINE ${aptCode.replace(/[^A-Za-z0-9]/g, '')} ${currentBill.billing_month.replace(/[^A-Za-z0-9]/g, '')}`}</span>
-                  <button
-                    type="button"
-                    onClick={() => copyToClipboard(`SKYLINE ${aptCode.replace(/[^A-Za-z0-9]/g, '')} ${currentBill.billing_month.replace(/[^A-Za-z0-9]/g, '')}`, 'note')}
-                    className="p-1 hover:text-[#C5A880] text-gray-400 cursor-pointer"
-                    title={t('Sao chép nội dung')}
-                  >
-                    {copiedField === 'note' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Tùy chọn dự phòng: Gửi chứng từ thủ công nếu Webhook chậm */}
-            <div className="border border-[#222B35] bg-[#0E131B]">
-              <button
-                type="button"
-                onClick={() => setShowManualProof((v) => !v)}
-                className="w-full px-3 py-2 flex items-center justify-between text-[11px] font-semibold text-gray-400 hover:text-[#C5A880] cursor-pointer"
-              >
-                <span>{t('Đã chuyển khoản thật nhưng chưa thấy gạch nợ? Gửi chứng từ thủ công', 'Already transferred manually? Submit receipt for AI check')}</span>
-                <span>{showManualProof ? '▲' : '▼'}</span>
-              </button>
-              {showManualProof && (
-                <div className="p-3 pt-1 border-t border-[#222B35] space-y-2.5 text-xs">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-[10px] text-gray-400 mb-1">
-                        {t('Mã giao dịch (FT... / Ref) *', 'Transaction Ref *')}
-                      </label>
-                      <input
-                        type="text"
-                        value={vietQrRef}
-                        onChange={(e) => setVietQrRef(e.target.value)}
-                        placeholder="VD: FT2633800123"
-                        className="w-full px-2.5 py-1.5 bg-[#121820] border border-[#2D3748] focus:border-[#C5A880] text-xs font-mono text-white outline-none rounded-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-gray-400 mb-1">
-                        {t('Số tiền đã chuyển (đ)', 'Transferred Amount')}
-                      </label>
-                      <input
-                        type="number"
-                        value={vietQrAmount || currentBill.total_amount}
-                        onChange={(e) => setVietQrAmount(e.target.value)}
-                        className="w-full px-2.5 py-1.5 bg-[#121820] border border-[#2D3748] focus:border-[#C5A880] text-xs font-mono text-white outline-none rounded-none"
-                      />
-                    </div>
                   </div>
-                  <label className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#121820] border border-dashed border-[#2D3748] hover:border-[#C5A880] cursor-pointer text-[11px] text-gray-300">
-                    <span className="flex items-center gap-1.5 truncate">
-                      <Upload className="w-3.5 h-3.5 text-[#C5A880] shrink-0" />
-                      {vietQrProofName
-                        ? `${t('Đã chọn:', 'Selected:')} ${vietQrProofName}`
-                        : t('Hoặc đính kèm ảnh biên lai chuyển khoản', 'Or attach transfer receipt image')}
-                    </span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        setVietQrProofName(file.name);
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          if (typeof reader.result === 'string') {
-                            setVietQrProofData(reader.result);
-                          }
-                        };
-                        reader.readAsDataURL(file);
-                      }}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    disabled={isSubmittingVietQr || (vietQrRef.trim().length < 6 && !vietQrProofName)}
-                    onClick={handleConfirmVietQrPaid}
-                    className="w-full py-2 bg-[#C5A880] hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed text-[#0D1117] text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Check className="w-4 h-4" />
-                    <span>{isSubmittingVietQr ? t('Đang gửi...', 'Submitting...') : t('Gửi Chứng Từ Cho AI Đối Soát', 'Submit Proof to AI')}</span>
-                  </button>
                 </div>
-              )}
-            </div>
-            </div>
+              </div>
 
-            {/* Footer */}
-            <div className="flex gap-2 px-5 py-3 border-t border-[#222B35] bg-[#0E131B] shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowVietQrModal(false)}
-                className="w-full py-2 border border-[#2D3748] hover:border-gray-500 text-xs font-semibold text-gray-300 hover:text-white transition-colors cursor-pointer"
-              >
-                {t('Đóng Lại', 'Close')}
-              </button>
+              <div className="flex justify-end px-5 py-3 border-t border-[#222B35] bg-[#0E131B] shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowVietQrModal(false)}
+                  className="px-6 py-2 border border-[#2D3748] hover:border-gray-500 text-xs font-semibold text-gray-300 hover:text-white transition-colors cursor-pointer"
+                >
+                  {t('Đóng Lại', 'Close')}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* A1: Trợ Lý Hóa Đơn AI Streaming Drawer */}
       <BillingAiAssistantDrawer

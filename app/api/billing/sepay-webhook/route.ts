@@ -47,7 +47,7 @@ export async function POST(req: Request) {
     }
 
     const payload = (await req.json().catch(() => ({}))) as SePayWebhookPayload;
-    const result = await processSePayWebhookPayload(payload, 'SEPAY_WEBHOOK');
+    const result = await processSePayWebhookPayload(payload);
 
     return NextResponse.json(result, { status: result.success ? 200 : 400 });
   } catch (err: unknown) {
