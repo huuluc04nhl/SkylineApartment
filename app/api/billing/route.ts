@@ -8,6 +8,7 @@ import {
   publishAllDraftBillsDb,
   ensureCurrentBillingPeriodDb,
 } from '@/lib/server/billingDb';
+import { reconcileAllPendingBillsWithRealAi } from '@/lib/server/aiBillingReconcile';
 
 export async function GET(req: Request) {
   try {
@@ -34,6 +35,7 @@ export async function GET(req: Request) {
       });
     }
 
+    await reconcileAllPendingBillsWithRealAi();
     const bills = await listBillsWithDetailsDb(requestedApt);
 
     return NextResponse.json({

@@ -43,6 +43,7 @@ import {
   CalendarDays,
   FileSpreadsheet,
   CheckCheck,
+  Upload,
   ArrowUpRight,
   ArrowDownRight,
   HelpCircle,
@@ -99,6 +100,11 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
   const [selectedQuarterId, setSelectedQuarterId] = useState<string>('Q4_2026');
   const [currentTime, setCurrentTime] = useState(() => new Date());
   const [showVietQrModal, setShowVietQrModal] = useState(false);
+  const [vietQrRef, setVietQrRef] = useState('');
+  const [vietQrAmount, setVietQrAmount] = useState('');
+  const [vietQrProofName, setVietQrProofName] = useState('');
+  const [vietQrProofData, setVietQrProofData] = useState('');
+  const [isSubmittingVietQr, setIsSubmittingVietQr] = useState(false);
   const [showAiAssistant, setShowAiAssistant] = useState(false);
   const [showExplainModal, setShowExplainModal] = useState(false);
   const [explainData, setExplainData] = useState<InvoiceExplanationData | null>(null);
@@ -360,27 +366,50 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
 
   const billAmountFormatted = currentBill ? currentBill.total_amount.toLocaleString('vi-VN') : '0';
 
-  // Gửi yêu cầu xác nhận đã chuyển khoản VietQR 24/7 (không tự gạch nợ)
+  // Gửi chứng từ chuyển khoản VietQR 24/7 để hệ thống AI đối soát (không cho bấm suông)
   const handleConfirmVietQrPaid = async () => {
     if (!currentBill) return;
+    const cleanRef = vietQrRef.trim().toUpperCase();
+    if (cleanRef.length < 6 && !vietQrProofData) {
+      toast.error(t('Vui lòng nhập mã giao dịch ngân hàng (tối thiểu 6 ký tự) hoặc đính kèm ảnh biên lai.', 'Please enter bank transaction ref (min 6 chars) or attach receipt.'));
+      return;
+    }
+    const parsedAmount = Number(vietQrAmount || currentBill.total_amount);
+    setIsSubmittingVietQr(true);
     try {
       const res = await fetch('/api/billing/transfer-claim', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ billId: currentBill.id }),
+        body: JSON.stringify({
+          billId: currentBill.id,
+          transferRef: cleanRef,
+          transferredAmount: Number.isFinite(parsedAmount) && parsedAmount > 0 ? parsedAmount : currentBill.total_amount,
+          proofImage: vietQrProofData || '',
+        }),
       });
       const json = await res.json().catch(() => ({}));
-      setShowVietQrModal(false);
       if (res.ok && json.success) {
-        const msg = json.message || 'Đã gửi yêu cầu, chờ Ban Quản Lý đối soát';
-        setRedirectBanner({ type: 'pending', message: msg });
-        toast.info(msg);
+        setShowVietQrModal(false);
+        setVietQrRef('');
+        setVietQrAmount('');
+        setVietQrProofName('');
+        setVietQrProofData('');
+        const msg = json.message || 'Đã gửi chứng từ, chờ AI đối soát';
+        if (json.autoApproved) {
+          setRedirectBanner({ type: 'success', message: msg });
+          toast.success(msg);
+        } else {
+          setRedirectBanner({ type: 'pending', message: msg });
+          toast.info(msg);
+        }
         await fetchServerBills();
       } else {
         toast.error(json.message || 'Không thể gửi yêu cầu đối soát.');
       }
     } catch {
       toast.error('Lỗi kết nối khi gửi yêu cầu đối soát.');
+    } finally {
+      setIsSubmittingVietQr(false);
     }
   };
 
@@ -1083,6 +1112,69 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
               </div>
             </div>
 
+            {/* Khối nhập chứng từ chuyển khoản để AI đối soát tự động */}
+            <div className="p-3 bg-[#0E131B] border border-[#C5A880]/40 space-y-2.5 text-xs">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#C5A880]">
+                {t('Xác Thực Giao Dịch Sau Khi Chuyển Khoản', 'Transfer Proof for AI Reconciliation')}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] text-gray-400 mb-1">
+                    {t('Mã giao dịch (FT... / Ref) *', 'Transaction Ref *')}
+                  </label>
+                  <input
+                    type="text"
+                    value={vietQrRef}
+                    onChange={(e) => setVietQrRef(e.target.value)}
+                    placeholder="VD: FT2633800123"
+                    className="w-full px-2.5 py-1.5 bg-[#121820] border border-[#2D3748] focus:border-[#C5A880] text-xs font-mono text-white outline-none rounded-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-gray-400 mb-1">
+                    {t('Số tiền đã chuyển (đ)', 'Transferred Amount')}
+                  </label>
+                  <input
+                    type="number"
+                    value={vietQrAmount || currentBill.total_amount}
+                    onChange={(e) => setVietQrAmount(e.target.value)}
+                    className="w-full px-2.5 py-1.5 bg-[#121820] border border-[#2D3748] focus:border-[#C5A880] text-xs font-mono text-white outline-none rounded-none"
+                  />
+                </div>
+              </div>
+              <label className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#121820] border border-dashed border-[#2D3748] hover:border-[#C5A880] cursor-pointer text-[11px] text-gray-300">
+                <span className="flex items-center gap-1.5 truncate">
+                  <Upload className="w-3.5 h-3.5 text-[#C5A880] shrink-0" />
+                  {vietQrProofName
+                    ? `${t('Đã chọn:', 'Selected:')} ${vietQrProofName}`
+                    : t('Hoặc đính kèm ảnh biên lai chuyển khoản', 'Or attach transfer receipt image')}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setVietQrProofName(file.name);
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') {
+                        setVietQrProofData(reader.result);
+                      }
+                    };
+                    reader.readAsDataURL(file);
+                  }}
+                />
+              </label>
+              <p className="text-[10px] text-gray-400 leading-relaxed">
+                {t(
+                  'Hệ thống chỉ ghi nhận khi nhận đủ số tiền & đối khớp mã giao dịch. Muốn gạch nợ tức thì hãy dùng cổng VNPAY.',
+                  'Only approved once full payment and transaction ref are verified. Use VNPAY for instant settlement.'
+                )}
+              </p>
+            </div>
+
             {/* Các nút hành động */}
             <div className="flex gap-2 pt-1">
               <button
@@ -1094,11 +1186,12 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
               </button>
               <button
                 type="button"
+                disabled={isSubmittingVietQr || (vietQrRef.trim().length < 6 && !vietQrProofName)}
                 onClick={handleConfirmVietQrPaid}
-                className="flex-1 py-2.5 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider transition-colors shadow flex items-center justify-center gap-1.5 cursor-pointer"
+                className="flex-1 py-2.5 bg-[#C5A880] hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed text-[#0D1117] text-xs font-bold uppercase tracking-wider transition-colors shadow flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Check className="w-4 h-4" />
-                <span>{t('Tôi Đã Chuyển Khoản', 'I Have Transferred')}</span>
+                <span>{isSubmittingVietQr ? t('Đang gửi...', 'Submitting...') : t('Gửi Chứng Từ Đối Soát', 'Submit Proof')}</span>
               </button>
             </div>
           </div>

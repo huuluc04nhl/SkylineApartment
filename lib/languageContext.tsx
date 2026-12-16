@@ -632,7 +632,7 @@ function getCookieLanguage(): Language {
         document.cookie = 'skyline_language=' + ls + '; path=/; max-age=31536000; SameSite=Lax';
         return ls as Language;
       }
-    } catch {}
+    } catch { }
   }
   return 'vi';
 }
@@ -642,7 +642,7 @@ function setCookieLanguage(lang: Language) {
     document.cookie = 'skyline_language=' + lang + '; path=/; max-age=31536000; SameSite=Lax';
     try {
       localStorage.setItem('skyline_language', lang);
-    } catch {}
+    } catch { }
   }
 }
 
@@ -653,10 +653,10 @@ function applyDocumentLang(lang: Language) {
   }
 }
 
-export function LanguageProvider({ 
+export function LanguageProvider({
   children,
   initialLanguage = 'vi',
-}: { 
+}: {
   children: React.ReactNode;
   initialLanguage?: Language;
 }) {
@@ -760,11 +760,11 @@ export function LanguageProvider({
   }, [language, localeVersion]);
 
   const value = useMemo(
-    () => ({ 
-      language, 
-      setLanguage, 
-      toggleLanguage, 
-      t, 
+    () => ({
+      language,
+      setLanguage,
+      toggleLanguage,
+      t,
       isMounted,
       isEn: language === 'en',
       isVi: language === 'vi'

@@ -461,9 +461,66 @@ export default function BillingStudio() {
         }}
       />
 
+      {/* Tổng Hợp Hóa Đơn & Trạng Thái Đối Soát Tự Động (Supabase + AI) */}
+      {(() => {
+        const aiApprovedBills = bills.filter(
+          (b) => b.status === 'Paid' && (b.confirmed_by || '').includes('AI Auto-Reconcile')
+        );
+        const vnpayPaidBills = bills.filter(
+          (b) => b.status === 'Paid' && b.payment_method === 'VNPAY'
+        );
+        const pendingBills = bills.filter(
+          (b) => b.payment_status === 'PENDING_VERIFICATION' && b.status !== 'Paid'
+        );
+        const autoCollectedTotal = [...aiApprovedBills, ...vnpayPaidBills].reduce(
+          (acc, b) => acc + Number(b.total_amount || 0),
+          0
+        );
+        return (
+          <div className="bg-[#121820] border border-[#222B35] p-4 rounded-none flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C5A880]">
+                <Sparkles className="w-4 h-4" />
+                <span>
+                  {t(
+                    'Tổng Hợp Thu Tự Động (Supabase & AI Đối Soát VietQR)',
+                    'Automated Settlement Summary (Supabase & AI VietQR)'
+                  )}
+                </span>
+              </div>
+              <p className="text-xs text-gray-300">
+                {t('Đã tự động gạch nợ', 'Auto-settled')}{' '}
+                <strong className="text-emerald-400">{vnpayPaidBills.length}</strong>{' '}
+                {t('hóa đơn VNPAY và', 'VNPAY &')}{' '}
+                <strong className="text-[#E2C9A5]">{aiApprovedBills.length}</strong>{' '}
+                {t('hóa đơn VietQR do AI tự động duyệt (tổng thu tự động:', 'AI-approved VietQR bills (total:')}{' '}
+                <strong className="text-white font-mono">
+                  {autoCollectedTotal.toLocaleString(isEn ? 'en-US' : 'vi-VN')}{' '}
+                  {isEn ? 'VND' : 'đ'}
+                </strong>
+                ).
+                {pendingBills.length > 0 && (
+                  <span className="text-amber-300 ml-1">
+                    {t(
+                      `Hiện còn ${pendingBills.length} hóa đơn chưa đủ tiền hoặc thiếu chứng từ để AI giữ lại kiểm tra.`,
+                      `${pendingBills.length} bills held for insufficient amount/proof.`
+                    )}
+                  </span>
+                )}
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] font-mono rounded-none shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              {t('Tự động hóa 24/7', '24/7 Auto-Reconcile')}
+            </span>
+          </div>
+        );
+      })()}
+
       {/* Filter Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar whitespace-nowrap pb-1">
+
           <button
             onClick={() => setFilterType('ALL')}
             className={`px-3 py-1.5 text-xs font-semibold border transition-all shrink-0 active:scale-95 ${
