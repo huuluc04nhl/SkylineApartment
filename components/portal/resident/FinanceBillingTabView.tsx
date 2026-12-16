@@ -555,6 +555,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
           {(() => {
             const alloc = calculateBillFundAllocation(currentBill);
             const opsAcc = SKYLINE_CASHFLOW_ACCOUNTS.operatingCollectionAccount;
+            const amenityAcc = SKYLINE_CASHFLOW_ACCOUNTS.amenityServiceReserveAccount;
             const maintAcc = SKYLINE_CASHFLOW_ACCOUNTS.maintenanceReserveAccount;
             return (
               <div className="p-4 sm:p-5 bg-[#0E131B] border border-[#C5A880]/40 space-y-4 rounded-none">
@@ -619,12 +620,12 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                     </div>
                   </div>
 
-                  {/* Khoản 3: Quỹ bảo trì & dự phòng kỹ thuật */}
+                  {/* Khoản 3: Quỹ duy trì tiện ích, dịch vụ & bảo trì chung cư */}
                   <div className="p-3.5 bg-[#141B24] border border-[#C5A880]/40 space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="text-[10.5px] font-bold uppercase text-[#E2C9A5] flex items-center gap-1.5">
                         <ShieldCheck className="w-3.5 h-3.5" />
-                        {t('3. Quỹ Bảo Trì Kỹ Thuật', '3. Technical Maintenance Reserve')}
+                        {t('3. Quỹ Duy Trì Tiện Ích & Bảo Trì', '3. Amenity & Maintenance Reserve')}
                       </span>
                       <span className="font-mono text-[10.5px] font-bold text-[#C5A880]">
                         {alloc.maintenancePercent}%
@@ -635,8 +636,8 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                     </div>
                     <div className="text-[11px] text-gray-300 leading-relaxed">
                       {isEn
-                        ? `Transferred to separate reserve account ${maintAcc.bankShortName} #${maintAcc.accountNumber} for scheduled elevator, generator, water pump & fire-safety overhaul.`
-                        : `Trích lập sang TK dự phòng riêng ${maintAcc.bankShortName} #${maintAcc.accountNumber}: chi bảo trì định kỳ thang máy, máy phát điện dự phòng, trạm bơm nước & hệ thống PCCC.`}
+                        ? `100% of resident amenity & service fees (${alloc.amenityServiceAmount.toLocaleString('en-US')} VND) settle into dedicated upkeep account ${amenityAcc.bankShortName} #${amenityAcc.accountNumber}, plus 12% technical reserve (${maintAcc.bankShortName} #${maintAcc.accountNumber}) to maintain pools, BBQ, gym & elevators.`
+                        : `100% tiền sử dụng tiện ích & dịch vụ (${alloc.amenityServiceAmount.toLocaleString('vi-VN')} đ) chuyển vào TK Quỹ Duy Trì ${amenityAcc.bankShortName} #${amenityAcc.accountNumber}, cùng 12% trích lập bảo trì (${maintAcc.bankShortName} #${maintAcc.accountNumber}) để xoay sở bảo dưỡng hồ bơi, BBQ, gym, thang máy & PCCC.`}
                     </div>
                   </div>
                 </div>

@@ -296,7 +296,7 @@ export async function ensureCurrentBillingPeriodDb(now = new Date()): Promise<nu
   const dueDate = new Date(now.getFullYear(), now.getMonth() + 1, 5, 23, 59, 59).toISOString();
   const { data: apartments, error: apartmentsError } = await supabaseAdmin
     .from('apartments')
-    .select('apt_code, owner_id')
+    .select('apt_code, owner_id, clear_area')
     .eq('status', 'OCCUPIED');
   if (apartmentsError) throw new Error(`Supabase apartments select error: ${apartmentsError.message}`);
   if (!apartments?.length) return 0;
@@ -315,34 +315,86 @@ export async function ensureCurrentBillingPeriodDb(now = new Date()): Promise<nu
   const ownerIds = missing
     .map((apartment) => apartment.owner_id)
     .filter((id): id is string => Boolean(id));
-  const { data: owners, error: ownersError } = ownerIds.length
-    ? await supabaseAdmin.from('users').select('id, full_name').in('id', ownerIds)
-    : { data: [], error: null };
+  const [{ data: owners, error: ownersError }, { data: occupiedSlots }] = await Promise.all([
+    ownerIds.length
+      ? supabaseAdmin.from('users').select('id, full_name').in('id', ownerIds)
+      : Promise.resolve({ data: [], error: null }),
+    supabaseAdmin
+      .from('parking_slots')
+      .select('apartment_code, monthly_fee')
+      .in('apartment_code', missing.map((m) => m.apt_code))
+      .eq('status', 'OCCUPIED'),
+  ]);
   if (ownersError) throw new Error(`Supabase users lookup error: ${ownersError.message}`);
   const ownerNames = new Map((owners || []).map((owner) => [owner.id, owner.full_name]));
 
-  const rows = await Promise.all(missing.map(async (apartment) => {
-    const { data: previous, error: previousError } = await supabaseAdmin
-      .from('bills')
-      .select('total_amount')
-      .eq('apartment_code', apartment.apt_code)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (previousError) throw new Error(`Supabase previous bill lookup error: ${previousError.message}`);
-    return {
-      id: `bill-${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${apartment.apt_code.toLowerCase()}`,
+  const rows: Array<{
+    id: string;
+    apartment_code: string;
+    owner_name: string;
+    billing_month: string;
+    due_date: string;
+    total_amount: number;
+    status: string;
+    has_ai_anomaly: boolean;
+  }> = [];
+  const detailRows: Array<{
+    id: string;
+    bill_id: string;
+    service_type: string;
+    service_name: string;
+    usage: number;
+    unit_price: number;
+    total_line_amount: number;
+  }> = [];
+
+  for (const apartment of missing) {
+    const billId = `bill-${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${apartment.apt_code.toLowerCase()}`;
+    const area = Number(apartment.clear_area || 65);
+    const mgmtTotal = Math.round(area * 18000);
+    detailRows.push({
+      id: `bd-${billId}-mgmt`,
+      bill_id: billId,
+      service_type: 'Management_Fee',
+      service_name: 'Phí Quản Lý Vận Hành',
+      usage: area,
+      unit_price: 18000,
+      total_line_amount: mgmtTotal,
+    });
+
+    const aptSlots = (occupiedSlots || []).filter((s) => s.apartment_code === apartment.apt_code);
+    let parkingTotal = 0;
+    if (aptSlots.length > 0) {
+      parkingTotal = aptSlots.reduce((acc, s) => acc + Number(s.monthly_fee || 0), 0);
+      detailRows.push({
+        id: `bd-${billId}-parking`,
+        bill_id: billId,
+        service_type: 'Parking',
+        service_name: `Phí Gửi Xe (${aptSlots.length} phương tiện)`,
+        usage: aptSlots.length,
+        unit_price: Math.round(parkingTotal / aptSlots.length),
+        total_line_amount: parkingTotal,
+      });
+    }
+
+    rows.push({
+      id: billId,
       apartment_code: apartment.apt_code,
       owner_name: (apartment.owner_id ? ownerNames.get(apartment.owner_id) : undefined) || 'Cư dân Skyline',
       billing_month: billingMonth,
       due_date: dueDate,
-      total_amount: Number(previous?.total_amount || 0),
+      total_amount: mgmtTotal + parkingTotal,
       status: 'Draft',
       has_ai_anomaly: false,
-    };
-  }));
+    });
+  }
+
   const { error: insertError } = await supabaseAdmin.from('bills').insert(rows);
   if (insertError) throw new Error(`Supabase bills period creation error: ${insertError.message}`);
+  if (detailRows.length > 0) {
+    const { error: detailsError } = await supabaseAdmin.from('bill_details').upsert(detailRows, { onConflict: 'id' });
+    if (detailsError) throw new Error(`Supabase bill_details creation error: ${detailsError.message}`);
+  }
   return rows.length;
 }
 

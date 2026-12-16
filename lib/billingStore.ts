@@ -38,12 +38,19 @@ export const SKYLINE_CASHFLOW_ACCOUNTS = {
     branch: 'Chi nhánh TP. Hồ Chí Minh',
     purpose: 'Tài khoản chuyên thu phí quản lý vận hành, gửi xe & dịch vụ cư dân',
   },
-  // 2. Tài khoản Quỹ Bảo Dưỡng / Đại Tu Kỹ Thuật tách biệt
+  // 2. Tài khoản Quỹ Duy Trì Tiện Ích & Dịch Vụ Chung Cư (chứa 100% tiền cư dân sử dụng tiện ích, dịch vụ nội khu để BQL xoay sở duy trì)
+  amenityServiceReserveAccount: {
+    bankShortName: 'BIDV',
+    accountNumber: '124000088918',
+    accountHolder: 'QUY DUY TRI TIEN ICH & DICH VU CHUNG CU SKYLINE',
+    purpose: 'Chứa 100% nguồn thu từ tiện ích & dịch vụ cư dân sử dụng (BBQ, Hồ bơi, Gym, Sauna, Dịch vụ kỹ thuật/vệ sinh) để xoay sở bảo dưỡng và vận hành tiện ích',
+  },
+  // 3. Tài khoản Quỹ Bảo Dưỡng / Đại Tu Kỹ Thuật tách biệt
   maintenanceReserveAccount: {
     bankShortName: 'BIDV',
     accountNumber: '124000088905',
     accountHolder: 'QUY BAO TRI & DAI TU CHUNG CU SKYLINE',
-    purpose: 'Trích lập 12% từ phí vận hành để bảo trì thang máy, máy phát điện, PCCC & kết cấu chung',
+    purpose: 'Trích lập 12% từ phí quản lý & gửi xe để bảo trì thang máy, máy phát điện, PCCC & kết cấu chung',
   },
   // 3. Đối tác Nhà nước & Viễn thông (Khoản thu hộ - chi trả 100% đúng kỳ, không hạch toán doanh thu BQL)
   passThroughBeneficiaries: {
@@ -71,6 +78,10 @@ export interface BillFundAllocation {
   stateUtilitiesItems: Array<{ name: string; beneficiary: string; amount: number }>;
   maintenanceAmount: number;
   maintenancePercent: number;
+  baseMaintenanceAmount: number;
+  amenityServiceAmount: number;
+  amenityServicePercent: number;
+  amenityServiceItems: Array<{ name: string; amount: number }>;
   taxesAndTelecomAmount: number;
   taxesAndTelecomPercent: number;
   telecomItems: Array<{ name: string; beneficiary: string; amount: number }>;
@@ -82,6 +93,8 @@ export function calculateBillFundAllocation(bill: ExtendedBill | Bill): BillFund
 
   let rawOperations = 0;
   const operationsItems: Array<{ name: string; amount: number }> = [];
+  let amenityServiceAmount = 0;
+  const amenityServiceItems: Array<{ name: string; amount: number }> = [];
   let stateUtilitiesAmount = 0;
   const stateUtilitiesItems: Array<{ name: string; beneficiary: string; amount: number }> = [];
   let taxesAndTelecomAmount = 0;
@@ -115,6 +128,10 @@ export function calculateBillFundAllocation(bill: ExtendedBill | Bill): BillFund
         beneficiary: SKYLINE_CASHFLOW_ACCOUNTS.passThroughBeneficiaries.internet,
         amount: amt,
       });
+    } else if (type !== 'Management_Fee' && type !== 'Parking') {
+      // 100% tiền sử dụng tiện ích & dịch vụ nội khu (Facility, Laundry, Housekeeping, Spa, Car_Care, ...) đưa vào Tài khoản Quỹ Duy Trì Tiện Ích & Dịch Vụ Chung Cư
+      amenityServiceAmount += amt;
+      amenityServiceItems.push({ name, amount: amt });
     } else {
       rawOperations += amt;
       operationsItems.push({
@@ -124,13 +141,15 @@ export function calculateBillFundAllocation(bill: ExtendedBill | Bill): BillFund
     }
   });
 
-  const maintenanceAmount = Math.round(rawOperations * 0.12);
-  const operationsAmount = Math.max(0, rawOperations - maintenanceAmount);
+  const baseMaintenanceAmount = Math.round(rawOperations * 0.12);
+  const maintenanceAmount = baseMaintenanceAmount + amenityServiceAmount;
+  const operationsAmount = Math.max(0, rawOperations - baseMaintenanceAmount);
   const safeTotal = total > 0 ? total : 1;
 
   const opsPct = Math.round((operationsAmount / safeTotal) * 100);
   const utilPct = Math.round((stateUtilitiesAmount / safeTotal) * 100);
   const maintPct = Math.round((maintenanceAmount / safeTotal) * 100);
+  const amenityPct = Math.round((amenityServiceAmount / safeTotal) * 100);
   const taxPct = Math.max(0, 100 - opsPct - utilPct - maintPct);
 
   // Cơ cấu chi tiêu thực tế của Quỹ Vận Hành Tòa Nhà
@@ -157,6 +176,10 @@ export function calculateBillFundAllocation(bill: ExtendedBill | Bill): BillFund
     stateUtilitiesItems,
     maintenanceAmount,
     maintenancePercent: maintPct,
+    baseMaintenanceAmount,
+    amenityServiceAmount,
+    amenityServicePercent: amenityPct,
+    amenityServiceItems,
     taxesAndTelecomAmount,
     taxesAndTelecomPercent: taxPct,
     telecomItems,

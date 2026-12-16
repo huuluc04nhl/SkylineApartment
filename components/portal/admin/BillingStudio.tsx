@@ -352,13 +352,13 @@ export default function BillingStudio() {
 
           <div className="p-3 bg-[#161B22] border border-[#C5A880]/30 space-y-1">
             <div className="text-[10px] text-[#C5A880] uppercase font-bold tracking-wider flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5" /> {t('3. Quỹ Bảo Trì & Đại Tu Kỹ Thuật')}
+              <ShieldCheck className="w-3.5 h-3.5" /> {t('3. Quỹ Duy Trì Tiện Ích & Bảo Trì', '3. Amenity & Maintenance Reserve')}
             </div>
             <div className="text-lg font-bold font-mono text-[#C5A880]">
               {totalMaintenanceCollected.toLocaleString('vi-VN')} đ
             </div>
             <p className="text-[10px] text-gray-400 leading-relaxed">
-              {`Kết chuyển sang TK dự phòng ${SKYLINE_CASHFLOW_ACCOUNTS.maintenanceReserveAccount.bankShortName} #${SKYLINE_CASHFLOW_ACCOUNTS.maintenanceReserveAccount.accountNumber}: dành riêng cho bảo dưỡng thang máy, máy phát, trạm bơm & PCCC.`}
+              {`Chứa 100% tiền tiện ích & dịch vụ cư dân sử dụng tại TK ${SKYLINE_CASHFLOW_ACCOUNTS.amenityServiceReserveAccount.bankShortName} #${SKYLINE_CASHFLOW_ACCOUNTS.amenityServiceReserveAccount.accountNumber} + 12% trích lập bảo trì (#${SKYLINE_CASHFLOW_ACCOUNTS.maintenanceReserveAccount.accountNumber}) để chủ động xoay sở bảo dưỡng.`}
             </p>
           </div>
         </div>
@@ -406,7 +406,7 @@ export default function BillingStudio() {
 
           {/* Detailed Anomaly Cards List */}
           {showAnomalyDetails && (
-            <div className="space-y-2 pt-2 border-t border-red-900/40 text-xs">
+            <div className="space-y-2 pt-2 border-t border-red-900/40 text-xs max-h-64 overflow-y-auto pr-1">
               {anomalies.map((anom) => (
                 <div
                   key={anom.id}
@@ -872,7 +872,7 @@ export default function BillingStudio() {
                     <div className="p-1.5 bg-[#121820] border border-[#C5A880]/30">
                       <div className="text-[#C5A880] font-bold">{alloc.maintenancePercent + alloc.taxesAndTelecomPercent}%</div>
                       <div className="text-white font-mono">{(alloc.maintenanceAmount + alloc.taxesAndTelecomAmount).toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}</div>
-                      <div className="text-gray-400 text-[9px] truncate">{isEn ? 'Maintenance & Telecom' : 'Bảo Dưỡng & Mạng'}</div>
+                      <div className="text-gray-400 text-[9px] truncate">{isEn ? 'Upkeep, Amenities & Fiber' : 'Quỹ Duy Trì & Mạng'}</div>
                     </div>
                   </div>
                 </div>
