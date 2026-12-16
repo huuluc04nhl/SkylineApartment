@@ -731,7 +731,7 @@ export function LanguageProvider({
 
     // 2. Target English
     if (language === 'en') {
-      if (fallback && !vnCharRegex.test(fallback) && !fallback.includes('.') && fallback !== trimmed) {
+      if (fallback && !vnCharRegex.test(fallback) && (fallback.includes(' ') || !fallback.includes('.')) && fallback !== trimmed) {
         return fallback;
       }
       const trans = translateString(trimmed, 'en');
