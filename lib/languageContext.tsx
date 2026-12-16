@@ -744,10 +744,14 @@ export function LanguageProvider({
     }
 
     // 3. Target Vietnamese
-    if (fallback && vnCharRegex.test(fallback) && (trimmed.includes('.') || trimmed.includes('_') || /^[a-z]+$/.test(trimmed))) {
+    const isI18nKey =
+      !trimmed.includes(' ') &&
+      !vnCharRegex.test(trimmed) &&
+      (trimmed.includes('.') || trimmed.includes('_') || /^[a-z]+$/.test(trimmed));
+    if (fallback && vnCharRegex.test(fallback) && isI18nKey) {
       return fallback;
     }
-    if (trimmed.includes('.') || trimmed.includes('_') || /^[a-z]+$/.test(trimmed)) {
+    if (isI18nKey) {
       return fallback || keyOrText;
     }
 
