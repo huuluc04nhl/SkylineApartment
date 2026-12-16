@@ -291,6 +291,61 @@ export async function publishAllDraftBillsDb(): Promise<number> {
   return data?.length ?? 0;
 }
 
+export async function ensureCurrentBillingPeriodDb(now = new Date()): Promise<number> {
+  const billingMonth = `Tháng ${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+  const dueDate = new Date(now.getFullYear(), now.getMonth() + 1, 5, 23, 59, 59).toISOString();
+  const { data: apartments, error: apartmentsError } = await supabaseAdmin
+    .from('apartments')
+    .select('apt_code, owner_id')
+    .eq('status', 'OCCUPIED');
+  if (apartmentsError) throw new Error(`Supabase apartments select error: ${apartmentsError.message}`);
+  if (!apartments?.length) return 0;
+
+  const codes = apartments.map((apartment) => apartment.apt_code);
+  const { data: existing, error: existingError } = await supabaseAdmin
+    .from('bills')
+    .select('apartment_code')
+    .in('apartment_code', codes)
+    .eq('billing_month', billingMonth);
+  if (existingError) throw new Error(`Supabase bills period lookup error: ${existingError.message}`);
+  const existingCodes = new Set((existing || []).map((bill) => bill.apartment_code));
+  const missing = apartments.filter((apartment) => !existingCodes.has(apartment.apt_code));
+  if (!missing.length) return 0;
+
+  const ownerIds = missing
+    .map((apartment) => apartment.owner_id)
+    .filter((id): id is string => Boolean(id));
+  const { data: owners, error: ownersError } = ownerIds.length
+    ? await supabaseAdmin.from('users').select('id, full_name').in('id', ownerIds)
+    : { data: [], error: null };
+  if (ownersError) throw new Error(`Supabase users lookup error: ${ownersError.message}`);
+  const ownerNames = new Map((owners || []).map((owner) => [owner.id, owner.full_name]));
+
+  const rows = await Promise.all(missing.map(async (apartment) => {
+    const { data: previous, error: previousError } = await supabaseAdmin
+      .from('bills')
+      .select('total_amount')
+      .eq('apartment_code', apartment.apt_code)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (previousError) throw new Error(`Supabase previous bill lookup error: ${previousError.message}`);
+    return {
+      id: `bill-${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${apartment.apt_code.toLowerCase()}`,
+      apartment_code: apartment.apt_code,
+      owner_name: (apartment.owner_id ? ownerNames.get(apartment.owner_id) : undefined) || 'Cư dân Skyline',
+      billing_month: billingMonth,
+      due_date: dueDate,
+      total_amount: Number(previous?.total_amount || 0),
+      status: 'Draft',
+      has_ai_anomaly: false,
+    };
+  }));
+  const { error: insertError } = await supabaseAdmin.from('bills').insert(rows);
+  if (insertError) throw new Error(`Supabase bills period creation error: ${insertError.message}`);
+  return rows.length;
+}
+
 export async function markBillPaidByIpnDb(
   billId: string,
   transactionRef: string,

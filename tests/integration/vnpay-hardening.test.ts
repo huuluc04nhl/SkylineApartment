@@ -393,9 +393,8 @@ describe('VNPay Hardening & Admin Billing Guard', () => {
   });
 
   it('cho phép gateway mô phỏng trên Vercel khi PAYMENT_GATEWAY_MODE=simulated', async () => {
-    const previousNodeEnv = process.env.NODE_ENV;
     const previousGatewayMode = process.env.PAYMENT_GATEWAY_MODE;
-    process.env.NODE_ENV = 'production';
+    vi.stubEnv('NODE_ENV', 'production');
     process.env.PAYMENT_GATEWAY_MODE = 'simulated';
 
     try {
@@ -419,7 +418,7 @@ describe('VNPay Hardening & Admin Billing Guard', () => {
       expect(res.status).toBe(200);
       expect((await res.json()).ipnResult?.RspCode).toBe('00');
     } finally {
-      process.env.NODE_ENV = previousNodeEnv;
+      vi.unstubAllEnvs();
       process.env.PAYMENT_GATEWAY_MODE = previousGatewayMode;
     }
   });

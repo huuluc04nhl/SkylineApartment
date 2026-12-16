@@ -6,6 +6,7 @@ import {
   confirmBillPaidByAdminDb,
   rejectTransferClaimByAdminDb,
   publishAllDraftBillsDb,
+  ensureCurrentBillingPeriodDb,
 } from '@/lib/server/billingDb';
 
 export async function GET(req: Request) {
@@ -98,11 +99,15 @@ export async function POST(req: Request) {
     }
 
     if (action === 'PUBLISH_ALL') {
+      const createdCount = await ensureCurrentBillingPeriodDb();
       const publishedCount = await publishAllDraftBillsDb();
       return NextResponse.json({
         success: true,
+        createdCount,
         publishedCount,
-        message: 'Đã phát hành toàn bộ hóa đơn.',
+        message: createdCount || publishedCount
+          ? `Đã tạo ${createdCount} và phát hành ${publishedCount} hóa đơn cho kỳ hiện tại.`
+          : 'Kỳ hiện tại đã được phát hành trước đó, không có hóa đơn mới.',
       });
     }
 
