@@ -7,12 +7,14 @@ import {
   Plus,
   LayoutGrid,
   CreditCard,
+  Video,
 } from 'lucide-react';
 import ConfirmDeleteModal from '@/components/portal/shared/ConfirmDeleteModal';
 import { ResourceSkeleton, ResourceError } from '@/components/ui/ResourceState';
 import { useSmartParking } from './useSmartParking';
 import SmartParkingMatrixTabView from './SmartParkingMatrixTabView';
 import SmartParkingRegistryTabView from './SmartParkingRegistryTabView';
+import SmartParkingCameraTabView from './SmartParkingCameraTabView';
 import SmartParkingRegisterModal from './SmartParkingRegisterModal';
 
 export default function SmartParking() {
@@ -164,8 +166,8 @@ export default function SmartParking() {
         </button>
       </div>
 
-      {/* 3. Chỉ 2 Tab Cốt Lõi: Danh Sách Phương Tiện & Sơ Đồ Ô Đỗ */}
-      <div className="border-b border-[#222B35] flex items-center gap-2">
+      {/* 3. Tab Cốt Lõi: Danh Sách Phương Tiện • Sơ Đồ Ô Đỗ • Quan Sát Camera */}
+      <div className="border-b border-[#222B35] flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => setActiveMainTab('REGISTRY')}
@@ -193,10 +195,25 @@ export default function SmartParking() {
           <LayoutGrid className="w-4 h-4" />
           <span>{t('Sơ Đồ Ô Đỗ Hầm B1 & B2', 'B1 & B2 Slot Map')}</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveMainTab('CAMERA')}
+          className={`px-4 py-2 text-xs font-bold flex items-center gap-2 border-b-2 transition-colors cursor-pointer ${
+            effectiveTab === 'CAMERA'
+              ? 'border-[#C5A880] text-[#C5A880] bg-[#121820]'
+              : 'border-transparent text-gray-400 hover:text-white'
+          }`}
+        >
+          <Video className="w-4 h-4" />
+          <span>{t('Quan Sát Camera (4)', 'Camera Monitor (4)')}</span>
+        </button>
       </div>
 
       {effectiveTab === 'REGISTRY' ? (
         <SmartParkingRegistryTabView ctx={ctx} />
+      ) : effectiveTab === 'CAMERA' ? (
+        <SmartParkingCameraTabView ctx={ctx} />
       ) : (
         <SmartParkingMatrixTabView ctx={ctx} />
       )}

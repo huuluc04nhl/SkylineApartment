@@ -43,7 +43,7 @@ export function useSmartParking() {
   const [parkingSlots, setParkingSlots] = useState<any[]>([]);
   const [isLoadingParking, setIsLoadingParking] = useState<boolean>(true);
   const [parkingError, setParkingError] = useState<string>('');
-  const [activeMainTab, setActiveMainTab] = useState<'MATRIX' | 'REGISTRY' | 'WAITLIST'>('REGISTRY');
+  const [activeMainTab, setActiveMainTab] = useState<'MATRIX' | 'REGISTRY' | 'CAMERA' | 'WAITLIST'>('REGISTRY');
   const [searchPlate, setSearchPlate] = useState('');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'CAR' | 'MOTORBIKE'>('ALL');
   const [selectedFloorMap, setSelectedFloorMap] = useState<'B2_FIXED' | 'B2_FLOATING' | 'B1_MOTO' | 'SOLARI_HUB'>('B2_FIXED');
