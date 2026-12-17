@@ -220,12 +220,10 @@ export async function POST(req: Request) {
           id_place: approved.idPlace,
           dob: approved.dob,
           pob: approved.pob,
-          avatar_url: approved.avatarUrl,
         });
         if (approved.apartmentCode) {
           await updateApartmentMemberDb(approved.apartmentCode, approved.userId, {
             faceStatus: 'Đã Kích Hoạt FaceID',
-            avatarUrl: approved.avatarUrl,
             idCard: approved.idCardNo,
           });
         }

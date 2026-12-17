@@ -1157,17 +1157,8 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
                     {sepaySession && sepaySession.demoAmount > 0 && (
                       <div className="px-3 py-2 bg-amber-500/10 border border-amber-500/40 text-[11px] text-amber-300">
                         {t(
-                          `Chế độ Demo SePay đang bật: QR chỉ thu ${qrAmount.toLocaleString('vi-VN')}đ (thay cho ${currentBill.total_amount.toLocaleString('vi-VN')}đ) để test biến động số dư thật.`,
-                          `SePay Demo Mode active: QR set to ${qrAmount.toLocaleString('en-US')} VND for real webhook testing.`
-                        )}
-                      </div>
-                    )}
-
-                    {bank.isDefaultPlaceholder && (
-                      <div className="px-3 py-2 bg-rose-950/40 border border-rose-500/40 text-[11px] text-rose-200 leading-relaxed">
-                        {t(
-                          'Đang dùng STK mẫu (124000088899). Để app ngân hàng quét ra đúng tài khoản thật, hãy cấu hình SEPAY_BANK_BIN, SEPAY_BANK_SHORT_NAME, SEPAY_ACCOUNT_NUMBER trên Vercel.',
-                          'Placeholder bank account active. Configure SEPAY_BANK_BIN & SEPAY_ACCOUNT_NUMBER in Vercel to scan a live account.'
+                          `Chế độ trải nghiệm SePay: QR thu ${qrAmount.toLocaleString('vi-VN')}đ để xác thực giao dịch tự động.`,
+                          `SePay demo mode: QR set to ${qrAmount.toLocaleString('en-US')} VND for automated verification.`
                         )}
                       </div>
                     )}

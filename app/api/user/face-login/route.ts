@@ -85,10 +85,10 @@ export async function POST(req: Request) {
     const challengeToken = typeof body.challengeToken === 'string' ? body.challengeToken.trim() : '';
     const vectors = body.vectors as { front?: unknown; turn?: unknown } | undefined;
 
-    if (!identifier || !challengeToken || !vectors || typeof vectors !== 'object') {
+    if (!challengeToken || !vectors || typeof vectors !== 'object') {
       logFailedAttempt(ip, 'MISSING_REQUIRED_FIELDS');
       return NextResponse.json(
-        { success: false, message: 'Thiếu thông tin định danh, mã thử thách hoặc vector sinh trắc học.' },
+        { success: false, message: 'Thiếu mã thử thách hoặc vector sinh trắc học.' },
         { status: 400 }
       );
     }
@@ -115,15 +115,15 @@ export async function POST(req: Request) {
       );
     }
 
-    // 1. Rate limit theo IP và theo tài khoản (5 lần / 15 phút)
-    const normalizedAcct = identifier.toLowerCase().replace(/[\s.-]/g, '');
+    // 1. Rate limit theo IP (và theo tài khoản nếu có identifier)
     const ipLimitKey = `face_login_ip:${ip}`;
-    const acctLimitKey = `face_login_acct:${normalizedAcct}`;
-
-    const [ipAllowed, acctAllowed] = await Promise.all([
-      checkRateLimit(ipLimitKey, RATE_LIMIT_MAX_ATTEMPTS, RATE_LIMIT_WINDOW_SECONDS),
-      checkRateLimit(acctLimitKey, RATE_LIMIT_MAX_ATTEMPTS, RATE_LIMIT_WINDOW_SECONDS),
-    ]);
+    const ipAllowed = await checkRateLimit(ipLimitKey, identifier ? RATE_LIMIT_MAX_ATTEMPTS : 10, RATE_LIMIT_WINDOW_SECONDS);
+    let acctAllowed = true;
+    const normalizedAcct = identifier ? identifier.toLowerCase().replace(/[\s.-]/g, '') : '';
+    const acctLimitKey = normalizedAcct ? `face_login_acct:${normalizedAcct}` : '';
+    if (acctLimitKey) {
+      acctAllowed = await checkRateLimit(acctLimitKey, RATE_LIMIT_MAX_ATTEMPTS, RATE_LIMIT_WINDOW_SECONDS);
+    }
 
     if (!ipAllowed || !acctAllowed) {
       logFailedAttempt(ip, 'RATE_LIMIT_EXCEEDED', { ipAllowed, acctAllowed });
@@ -143,78 +143,163 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3. Tra cứu profile theo identifier (không tiết lộ tài khoản có tồn tại hay không)
-    const profileRow = await findProfileByIdentifier(identifier);
-    if (!profileRow || !profileRow.email) {
-      logFailedAttempt(ip, 'PROFILE_NOT_FOUND');
-      return NextResponse.json(
-        { success: false, message: GENERIC_AUTH_FAILURE_MESSAGE },
-        { status: 401 }
-      );
-    }
+    let profileRow: Awaited<ReturnType<typeof findProfileByIdentifier>> = null;
+    let bestMatch: ReturnType<typeof matchEnrollment> | null = null;
 
-    // 4. Chỉ cho phép OWNER và TENANT đăng nhập bằng FaceID
-    if (profileRow.role !== 'OWNER' && profileRow.role !== 'TENANT') {
-      logFailedAttempt(ip, 'ROLE_FORBIDDEN', { role: profileRow.role });
-      return NextResponse.json(
-        { success: false, message: 'Vai trò này phải đăng nhập bằng mật khẩu/OTP' },
-        { status: 403 }
-      );
-    }
+    if (identifier) {
+      // Chế độ 1:1 khi có identifier
+      profileRow = await findProfileByIdentifier(identifier);
+      if (!profileRow || !profileRow.email) {
+        logFailedAttempt(ip, 'PROFILE_NOT_FOUND');
+        return NextResponse.json(
+          { success: false, message: GENERIC_AUTH_FAILURE_MESSAGE },
+          { status: 401 }
+        );
+      }
 
-    // 5. Chỉ lấy hồ sơ APPROVED của đúng user và đúng descriptor_model chuẩn neural (không tải cột samples nặng)
-    const safeId = sanitizePostgrestValue(profileRow.id);
-    const safeLegacy = profileRow.legacy_user_id ? sanitizePostgrestValue(profileRow.legacy_user_id) : '';
-    const safePhone = profileRow.phone ? sanitizePostgrestValue(profileRow.phone) : '';
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(safeId);
-    const orParts = [`user_id.eq.${safeId}`];
-    if (isUuid) orParts.push(`auth_user_id.eq.${safeId}`);
-    if (safeLegacy) orParts.push(`user_id.eq.${safeLegacy}`);
-    if (safePhone) orParts.push(`phone.eq.${safePhone}`);
-    const orExpr = orParts.join(',');
+      if (profileRow.role !== 'OWNER' && profileRow.role !== 'TENANT') {
+        logFailedAttempt(ip, 'ROLE_FORBIDDEN', { role: profileRow.role });
+        return NextResponse.json(
+          { success: false, message: 'Vai trò này phải đăng nhập bằng mật khẩu/OTP' },
+          { status: 403 }
+        );
+      }
 
-    const { data: candidateRow, error: fetchError } = await supabaseAdmin
-      .from('face_enrollments')
-      .select('user_id, auth_user_id, avatar_url, status, descriptor, descriptor_model, metadata')
-      .or(orExpr)
-      .maybeSingle();
+      const safeId = sanitizePostgrestValue(profileRow.id);
+      const safeLegacy = profileRow.legacy_user_id ? sanitizePostgrestValue(profileRow.legacy_user_id) : '';
+      const safePhone = profileRow.phone ? sanitizePostgrestValue(profileRow.phone) : '';
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(safeId);
+      const orParts = [`user_id.eq.${safeId}`];
+      if (isUuid) orParts.push(`auth_user_id.eq.${safeId}`);
+      if (safeLegacy) orParts.push(`user_id.eq.${safeLegacy}`);
+      if (safePhone) orParts.push(`phone.eq.${safePhone}`);
 
-    if (fetchError) {
-      throw new Error(`Lỗi truy vấn face_enrollments: ${fetchError.message}`);
-    }
+      const { data: candidateRow, error: fetchError } = await supabaseAdmin
+        .from('face_enrollments')
+        .select('user_id, auth_user_id, avatar_url, status, descriptor, descriptor_model, metadata')
+        .or(orParts.join(','))
+        .maybeSingle();
 
-    const userEnrollment = candidateRow?.status === 'APPROVED' ? candidateRow : null;
+      if (fetchError) {
+        throw new Error(`Lỗi truy vấn face_enrollments: ${fetchError.message}`);
+      }
 
-    if (!userEnrollment || userEnrollment.descriptor_model !== DESCRIPTOR_MODEL) {
-      logFailedAttempt(ip, 'ENROLLMENT_MISSING_OR_LEGACY_MODEL', {
-        hasEnrollment: Boolean(userEnrollment),
-        model: userEnrollment?.descriptor_model ?? null,
+      const userEnrollment = candidateRow?.status === 'APPROVED' ? candidateRow : null;
+      if (!userEnrollment || userEnrollment.descriptor_model !== DESCRIPTOR_MODEL) {
+        logFailedAttempt(ip, 'ENROLLMENT_MISSING_OR_LEGACY_MODEL', {
+          hasEnrollment: Boolean(userEnrollment),
+          model: userEnrollment?.descriptor_model ?? null,
+        });
+        return NextResponse.json(
+          { success: false, message: GENERIC_AUTH_FAILURE_MESSAGE },
+          { status: 401 }
+        );
+      }
+
+      const metadataObj = (userEnrollment.metadata ?? null) as {
+        descriptorsByAngle?: Partial<Record<'front' | 'left' | 'right' | 'smile', unknown>>;
+      } | null;
+
+      bestMatch = matchEnrollment([frontCheck.vector, turnCheck.vector], {
+        descriptor: userEnrollment.descriptor,
+        descriptorsByAngle: metadataObj?.descriptorsByAngle ?? null,
       });
-      return NextResponse.json(
-        { success: false, message: GENERIC_AUTH_FAILURE_MESSAGE },
-        { status: 401 }
-      );
+    } else {
+      // Chế độ 1:N trực tiếp: quét toàn bộ hồ sơ FaceID đã APPROVED và chọn hồ sơ khớp nhất
+      const { data: enrollments, error: listErr } = await supabaseAdmin
+        .from('face_enrollments')
+        .select('user_id, auth_user_id, phone, email, status, descriptor, descriptor_model, metadata')
+        .eq('status', 'APPROVED')
+        .eq('descriptor_model', DESCRIPTOR_MODEL);
+
+      if (listErr) {
+        throw new Error(`Lỗi truy vấn danh sách face_enrollments: ${listErr.message}`);
+      }
+
+      let winningEnrollment: NonNullable<typeof enrollments>[number] | null = null;
+      let winningMatch: ReturnType<typeof matchEnrollment> | null = null;
+
+      for (const row of enrollments ?? []) {
+        const metadataObj = (row.metadata ?? null) as {
+          descriptorsByAngle?: Partial<Record<'front' | 'left' | 'right' | 'smile', unknown>>;
+        } | null;
+        const m = matchEnrollment([frontCheck.vector, turnCheck.vector], {
+          descriptor: row.descriptor,
+          descriptorsByAngle: metadataObj?.descriptorsByAngle ?? null,
+        });
+        if (m.passed && (!winningMatch || m.minDistance < winningMatch.minDistance)) {
+          winningMatch = m;
+          winningEnrollment = row;
+        }
+      }
+
+      if (!winningEnrollment || !winningMatch) {
+        logFailedAttempt(ip, 'FACE_1N_NO_MATCH', { candidates: enrollments?.length ?? 0 });
+        return NextResponse.json(
+          { success: false, message: GENERIC_AUTH_FAILURE_MESSAGE },
+          { status: 401 }
+        );
+      }
+
+      bestMatch = winningMatch;
+
+      // Tra cứu profile tương ứng với hồ sơ khuôn mặt khớp nhất
+      const pConds: string[] = [];
+      if (winningEnrollment.auth_user_id) {
+        pConds.push(`id.eq.${sanitizePostgrestValue(winningEnrollment.auth_user_id)}`);
+      }
+      if (winningEnrollment.user_id) {
+        const uid = sanitizePostgrestValue(winningEnrollment.user_id);
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uid)) {
+          pConds.push(`id.eq.${uid}`);
+        } else {
+          pConds.push(`legacy_user_id.eq.${uid}`);
+        }
+      }
+      if (winningEnrollment.email) {
+        pConds.push(`email.eq.${sanitizePostgrestValue(winningEnrollment.email.toLowerCase())}`);
+      }
+      if (winningEnrollment.phone) {
+        pConds.push(`phone.eq.${sanitizePostgrestValue(winningEnrollment.phone)}`);
+      }
+
+      if (pConds.length > 0) {
+        const { data: matchedProfile } = await supabaseAdmin
+          .from('profiles')
+          .select('*')
+          .or(pConds.join(','))
+          .limit(1)
+          .maybeSingle();
+        profileRow = matchedProfile;
+      }
+
+      if (!profileRow || !profileRow.email) {
+        logFailedAttempt(ip, 'PROFILE_NOT_FOUND_FOR_FACE');
+        return NextResponse.json(
+          { success: false, message: GENERIC_AUTH_FAILURE_MESSAGE },
+          { status: 401 }
+        );
+      }
+
+      if (profileRow.role !== 'OWNER' && profileRow.role !== 'TENANT') {
+        logFailedAttempt(ip, 'ROLE_FORBIDDEN', { role: profileRow.role });
+        return NextResponse.json(
+          { success: false, message: 'Vai trò này phải đăng nhập bằng mật khẩu/OTP' },
+          { status: 403 }
+        );
+      }
     }
 
-    // 6. Đối soát cả 2 vector (front & turn) với hồ sơ của đúng user
-    const metadataObj = (userEnrollment.metadata ?? null) as {
-      descriptorsByAngle?: Partial<Record<'front' | 'left' | 'right' | 'smile', unknown>>;
-    } | null;
-
-    const match = matchEnrollment([frontCheck.vector, turnCheck.vector], {
-      descriptor: userEnrollment.descriptor,
-      descriptorsByAngle: metadataObj?.descriptorsByAngle ?? null,
-    });
-
-    if (!match.passed) {
+    const match = bestMatch;
+    if (!match || !match.passed) {
       logFailedAttempt(ip, 'FACE_MISMATCH', {
-        minDistance: match.minDistance,
-        maxDistance: match.maxDistance,
+        minDistance: match?.minDistance,
+        maxDistance: match?.maxDistance,
       });
       return NextResponse.json(
         {
           success: false,
-          matchScore: match.displayScore,
+          matchScore: match?.displayScore ?? 0,
           message: GENERIC_AUTH_FAILURE_MESSAGE,
         },
         { status: 401 }
@@ -249,14 +334,17 @@ export async function POST(req: Request) {
       );
     }
 
-    await Promise.all([resetRateLimit(ipLimitKey), resetRateLimit(acctLimitKey)]);
+    await Promise.all([
+      resetRateLimit(ipLimitKey),
+      ...(acctLimitKey ? [resetRateLimit(acctLimitKey)] : []),
+    ]);
 
     const legacyUser =
       (profileRow.legacy_user_id && (await findUserByIdentifierDb(profileRow.legacy_user_id))) ||
       (await findUserByIdentifierDb(profileRow.email)) ||
       undefined;
 
-    const avatarUrl = profileRow.avatar_url || userEnrollment.avatar_url || '';
+    const avatarUrl = profileRow.avatar_url || '';
     const formattedUser = {
       id: legacyUser?.id || profileRow.id,
       username: legacyUser?.username || profileRow.email,

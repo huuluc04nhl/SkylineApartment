@@ -445,11 +445,6 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
     setSuccessMessage(null);
 
     const identifier = account.trim();
-    if (!identifier) {
-      setFaceScanStatus('FAILED');
-      setErrorMessage('Vui lòng nhập số điện thoại hoặc email trước khi quét FaceID.');
-      return;
-    }
 
     if (!isCameraActive || !videoRef.current || videoRef.current.readyState < 2) {
       setFaceScanStatus('FAILED');
@@ -487,7 +482,7 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
       const chRes = await fetch('/api/user/face-challenge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier }),
+        body: JSON.stringify(identifier ? { identifier } : {}),
       });
       const chData = await chRes.json().catch(() => ({}));
       if (!chRes.ok || !chData?.challengeToken) {
@@ -596,7 +591,7 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
 
     try {
       const result = await faceLogin({
-        identifier,
+        ...(identifier ? { identifier } : {}),
         challengeToken,
         vectors: {
           front: frontVec,
@@ -951,21 +946,6 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
         {authMethod === 'FACE_ID' && (
           <div className="space-y-3 animate-fadeIn">
             <canvas ref={canvasRef} className="hidden" />
-
-            {/* Bước 1: Nhập SĐT hoặc Email trước khi quét FaceID */}
-            <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-gray-300">
-                {t('Số điện thoại hoặc Email tài khoản:')}
-              </label>
-              <input
-                type="text"
-                value={account}
-                onChange={(e) => setAccount(e.target.value)}
-                placeholder={t('VD: owner.ch06@skyline.example.com hoặc 0900000007')}
-                disabled={faceScanStatus === 'SCANNING' || faceScanStatus === 'LIVENESS' || faceScanStatus === 'MATCHING'}
-                className="w-full px-3 py-2.5 bg-[#141B24] border border-[#222B35] focus:border-[#C5A880] rounded-none text-xs text-white placeholder-gray-500 outline-none transition-colors"
-              />
-            </div>
 
             {/* Central Biometric Viewport */}
             <div className={`relative w-full h-60 sm:h-64 bg-[#0A0E14] border rounded-none overflow-hidden transition-all duration-300 flex items-center justify-center ${

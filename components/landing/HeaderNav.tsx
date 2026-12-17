@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { KeyRound, X, LogOut, LayoutDashboard, UserCheck, Sun, Moon } from 'lucide-react';
 import SkylineLogo from '@/components/shared/SkylineLogo';
+import LanguageSwitcher from '@/components/shared/LanguageSwitcher';
 import { useAuth } from '@/lib/authContext';
 import { useTheme } from '@/lib/themeContext';
 import { useLanguage } from '@/lib/languageContext';
@@ -44,6 +45,7 @@ export default function HeaderNav({ onOpenLogin }: HeaderNavProps) {
 
         {/* Action Controls & Authentication */}
         <div className="hidden lg:flex items-center gap-3 shrink-0">
+          <LanguageSwitcher variant="inline" />
           {/* CÔNG TẮC BẬT SÁNG / TỐI (TOGGLE SWITCH - KHÔNG BORDER-RADIUS) */}
           <button
             onClick={toggleTheme}

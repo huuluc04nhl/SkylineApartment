@@ -345,7 +345,7 @@ export async function skylineUpdateFamilyMember(payload: {
  * 11. FaceID Biometric Login API (POST /api/user/face-login)
  */
 export async function skylineFaceLogin(payload: {
-  identifier: string;
+  identifier?: string;
   challengeToken: string;
   vectors: {
     front: number[];

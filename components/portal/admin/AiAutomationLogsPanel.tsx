@@ -23,7 +23,7 @@ const FEATURE_LABELS: Record<string, { vi: string; en: string }> = {
   bill_anomaly_scan: { vi: 'Kiểm toán Hóa đơn Cron', en: 'Cron Bill Audit' },
   debt_reminder: { vi: 'Soạn Nhắc nợ AI', en: 'AI Debt Reminder' },
   vietqr_reconcile: { vi: 'Đối soát VietQR AI', en: 'AI VietQR Reconcile' },
-  sepay_webhook: { vi: 'Gạch nợ SePay Webhook', en: 'SePay Auto-Settle' },
+  sepay_webhook: { vi: 'Gạch nợ SePay Tự Động', en: 'SePay Auto-Settle' },
 };
 
 function formatOutputSummary(output: Record<string, unknown> | null | undefined): string {
@@ -68,7 +68,7 @@ export default function AiAutomationLogsPanel() {
         <div>
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C5A880]">
             <Bot className="w-4 h-4" />
-            <span>{t('Nhật Ký Tự Động Hóa AI (Supabase Audit)', 'AI Automation Audit Trail')}</span>
+            <span>{t('Nhật Ký Tự Động Hóa AI', 'AI Automation Activity Log')}</span>
           </div>
           <p className="text-[11px] text-gray-400 mt-0.5">
             {t(
@@ -140,7 +140,7 @@ export default function AiAutomationLogsPanel() {
                       {featureText}
                     </span>
                     <span className="font-mono text-[11px] text-white font-semibold">
-                      {log.entity_type.toUpperCase()} #{log.entity_id}
+                      {(log.entity_type === 'bill' ? t('Hóa đơn', 'Bill') : log.entity_type === 'ticket' ? t('Phiếu', 'Ticket') : log.entity_type.toUpperCase())} #{log.entity_id}
                     </span>
                     {log.applied && (
                       <span className="inline-flex items-center gap-1 whitespace-nowrap px-1.5 py-0.5 bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-mono rounded-none">
@@ -150,7 +150,7 @@ export default function AiAutomationLogsPanel() {
                     )}
                     {log.fallback && (
                       <span className="inline-flex items-center whitespace-nowrap px-1.5 py-0.5 bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-mono rounded-none">
-                        Fallback
+                        {t('Dự phòng', 'Backup')}
                       </span>
                     )}
                   </div>
@@ -162,7 +162,7 @@ export default function AiAutomationLogsPanel() {
                 <div className="flex items-center gap-3 text-[10px] font-mono text-gray-400 shrink-0">
                   {typeof log.confidence === 'number' && (
                     <span className="text-[#C5A880]">
-                      {Math.round(log.confidence * 100)}% conf
+                      {Math.round(log.confidence * 100)}% {t('tin cậy', 'conf')}
                     </span>
                   )}
                   <span className="flex items-center gap-1">

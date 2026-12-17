@@ -61,7 +61,7 @@ export default function LanguageSwitcher({
     return (
       <aside 
         aria-label="Language selector"
-        className={`fixed bottom-5 left-5 sm:bottom-6 sm:left-6 z-40 flex items-center gap-1.5 p-1.5 bg-[#0E131B]/95 backdrop-blur-xl border border-[#C5A880]/40 shadow-[0_10px_35px_rgba(0,0,0,0.85),0_0_15px_rgba(197,168,128,0.15)] rounded-none transition-all duration-300 hover:border-[#C5A880] ${className}`}
+        className={`lg:hidden fixed bottom-4 left-4 z-40 flex items-center gap-1.5 p-1.5 bg-[#0E131B]/95 backdrop-blur-xl border border-[#C5A880]/40 shadow-[0_10px_35px_rgba(0,0,0,0.85),0_0_15px_rgba(197,168,128,0.15)] rounded-none transition-all duration-300 hover:border-[#C5A880] ${className}`}
       >
         {/* Tiếng Việt */}
         <button

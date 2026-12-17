@@ -82,9 +82,9 @@ export default function Footer() {
         }`}>
           <div>© 2026 SKYLINE Smart Residence. All rights reserved. Hendon Architectural Edition.</div>
           <div className="flex flex-wrap items-center gap-3 sm:gap-6 justify-center sm:justify-end text-[11px] sm:text-xs">
-            <span>{t('Bảo mật dữ liệu (Data at-rest)', 'Data Security (At-rest)')}</span>
+            <span>{t('Bảo mật dữ liệu chuẩn hóa', 'Standardized Data Security')}</span>
             <span>{t('Chuẩn WCAG 2.1', 'WCAG 2.1 Standard')}</span>
-            <span>Next.js 14 SPA</span>
+            <span>Skyline Smart Platform</span>
           </div>
         </div>
       </div>

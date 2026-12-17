@@ -335,16 +335,16 @@ export default function Topbar({
           <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder={isEn ? "Quick search services (e.g. 'water repair', 'billing', 'pool')..." : "Tìm nhanh dịch vụ (VD: 'sửa nước', 'hóa đơn', 'hồ bơi')..."}
+            placeholder={isEn ? "Search services (water, bill, pool)..." : "Tìm dịch vụ (sửa nước, hóa đơn, hồ bơi)..."}
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
               setShowSearchSuggestions(true);
             }}
             onFocus={() => setShowSearchSuggestions(true)}
-            className="w-full bg-[#161B22] border border-[#2D3748] text-xs text-white pl-10 pr-16 py-2 focus:outline-none focus:border-[#C5A880] transition-colors placeholder-gray-500"
+            className="w-full bg-[#161B22] border border-[#2D3748] text-xs text-white pl-10 pr-24 py-2 focus:outline-none focus:border-[#C5A880] transition-colors placeholder-gray-500"
           />
-          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] font-mono text-gray-400 bg-[#222B35] px-1.5 py-0.5 border border-gray-600 inline-flex items-center whitespace-nowrap">
+          <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-mono text-gray-400 bg-[#222B35] px-1.5 py-0.5 border border-gray-600 inline-flex items-center whitespace-nowrap">
             {isEn ? 'SEARCH' : 'TÌM NHANH'}
           </span>
         </div>

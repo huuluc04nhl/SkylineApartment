@@ -266,7 +266,7 @@ function PortalContent() {
         {/* Right Main Content Viewport with Dynamic Margin for Fixed Sidebar */}
         <main
           key={`${language}-${activeModule}`}
-          className={`flex-1 min-w-0 p-3 sm:p-5 lg:p-8 pb-24 md:pb-8 overflow-y-auto overflow-x-hidden bg-[#0A0E14] text-white transition-all duration-300 ease-in-out ${
+          className={`flex-1 min-w-0 p-3 sm:p-5 lg:p-8 pb-24 md:pb-20 overflow-y-auto overflow-x-hidden bg-[#0A0E14] text-white transition-all duration-300 ease-in-out ${
             isSidebarCollapsed ? 'md:ml-20' : 'md:ml-64'
           }`}
         >
@@ -465,13 +465,15 @@ function PortalContent() {
         </nav>
       )}
 
-      {/* Floating High-Tech AI Concierge Chatbot Widget (Always on Top with Expanding Animation) */}
-      <AiConciergeFloating
-        currentUser={currentUser}
-        isOpen={isAiChatOpen}
-        onToggle={() => setIsAiChatOpen(!isAiChatOpen)}
-        onNavigateModule={(modId) => handleSelectModule(modId)}
-      />
+      {/* Floating High-Tech AI Concierge Chatbot Widget (ẩn khi đang ở trang AI Concierge toàn màn hình) */}
+      {activeModule !== 'resident-ai-assistant' && (
+        <AiConciergeFloating
+          currentUser={currentUser}
+          isOpen={isAiChatOpen}
+          onToggle={() => setIsAiChatOpen(!isAiChatOpen)}
+          onNavigateModule={(modId) => handleSelectModule(modId)}
+        />
+      )}
 
       {/* Shared Visitor QR Generation Modal */}
       <VisitorQrModal

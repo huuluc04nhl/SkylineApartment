@@ -512,8 +512,8 @@ export default function BillingStudio() {
 
           <p className="text-[11px] text-gray-300 leading-relaxed">
             {t(
-              'Thuật toán thống kê Z-score và quy tắc định mức phát hiện các trường hợp chỉ số giảm, tăng vọt, sai đơn giá hoặc trùng hóa đơn. Vui lòng kiểm tra và xử lý trước khi bấm phát hành.',
-              'Statistical Z-score and fee rules flagged consumption drops, surges, unit price mismatches, or duplicate bills. Review before publishing.'
+              'Hệ thống kiểm tra tự động phát hiện các trường hợp chỉ số giảm, tăng vọt, sai đơn giá hoặc trùng hóa đơn. Vui lòng kiểm tra và xử lý trước khi bấm phát hành.',
+              'Automated billing checks flagged consumption drops, surges, unit price mismatches, or duplicate bills. Review before publishing.'
             )}
           </p>
 
@@ -594,8 +594,8 @@ export default function BillingStudio() {
                 <Sparkles className="w-4 h-4" />
                 <span>
                   {t(
-                    'Tổng Hợp Thu Tự Động (Supabase & AI Đối Soát VietQR)',
-                    'Automated Settlement Summary (Supabase & AI VietQR)'
+                    'Tổng Hợp Thu Tự Động (VNPAY & AI Đối Soát VietQR)',
+                    'Automated Settlement Summary (VNPAY & AI VietQR)'
                   )}
                 </span>
               </div>

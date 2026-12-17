@@ -10,7 +10,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (roleOrUsername: UserRole | string, password?: string) => Promise<User | null>;
   faceLogin: (payload: {
-    identifier: string;
+    identifier?: string;
     challengeToken: string;
     vectors: {
       front: number[];
@@ -96,7 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // 2.1 Biometric FaceID Login via Server API (Sets HTTP-Only Cookie)
   const faceLogin = async (payload: {
-    identifier: string;
+    identifier?: string;
     challengeToken: string;
     vectors: {
       front: number[];

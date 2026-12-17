@@ -450,7 +450,7 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
         {/* Footer */}
         <div className="mt-6 pt-4 border-t border-[#222B35] flex items-center justify-between text-[11px] text-gray-500">
           <div>
-            Tuân thủ Tiêu chuẩn BQL: Confidence &lt; 0.85 bắt buộc duyệt thủ công
+            Tiêu chuẩn BQL: Độ rõ ảnh dưới 85% bắt buộc kiểm tra thủ công
           </div>
           <button
             onClick={onClose}
