@@ -228,7 +228,9 @@ export default function SmartTechSection() {
                 onClick={() => setActiveSlot(m.id)}
                 className={`p-3.5 sm:p-4 text-left transition-all duration-300 rounded-none border flex flex-col justify-between group cursor-pointer ${
                   isActive
-                    ? 'bg-[#141B24] border-[#C5A880] shadow-[0_10px_25px_rgba(0,0,0,0.6)] text-white'
+                    ? isDark
+                      ? 'bg-[#141B24] border-[#C5A880] shadow-[0_10px_25px_rgba(0,0,0,0.6)] text-white'
+                      : 'bg-white border-[#C5A880] ring-1 ring-[#C5A880] shadow-[0_10px_25px_rgba(124,94,54,0.14)] text-[#141920]'
                     : isDark
                       ? 'bg-[#0E131B]/80 border-[#222B35] hover:border-[#C5A880]/50 text-gray-400 hover:text-white'
                       : 'bg-white border-gray-200 hover:border-[#C5A880] text-gray-600 hover:text-gray-900 shadow-sm'
@@ -245,12 +247,16 @@ export default function SmartTechSection() {
                     {m.timeSlot}
                   </span>
                   <Icon className={`w-4 h-4 transition-colors ${
-                    isActive ? 'text-[#C5A880]' : 'text-gray-500 group-hover:text-[#C5A880]'
+                    isActive
+                      ? isDark ? 'text-[#C5A880]' : 'text-[#7C5E36]'
+                      : 'text-gray-500 group-hover:text-[#C5A880]'
                   }`} />
                 </div>
                 <div>
                   <div className={`text-xs sm:text-sm font-serif font-bold line-clamp-2 leading-tight min-h-[2.25rem] flex items-center ${
-                    isActive ? 'text-white' : isDark ? 'text-gray-300' : 'text-gray-800'
+                    isActive
+                      ? isDark ? 'text-white' : 'text-[#141920]'
+                      : isDark ? 'text-gray-300' : 'text-gray-800'
                   }`} title={m.periodName}>
                     {m.periodName}
                   </div>

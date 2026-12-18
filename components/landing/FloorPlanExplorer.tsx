@@ -895,27 +895,39 @@ export default function FloorPlanExplorer({ onOpenLogin }: FloorPlanExplorerProp
               )}
 
               {isAdmin && (
-                <div className="p-3 bg-[#161F2E] border-l-4 border-l-blue-400 border border-[#233146] flex items-center justify-between gap-2">
+                <div className={`p-3 border-l-4 border flex items-center justify-between gap-2 ${
+                  isDark
+                    ? 'bg-[#161F2E] border-l-blue-400 border-[#233146]'
+                    : 'bg-sky-50 border-l-sky-600 border-sky-200'
+                }`}>
                   <div className="flex items-center gap-2">
-                    <Building className="w-4 h-4 text-blue-400 shrink-0" />
+                    <Building className={`w-4 h-4 shrink-0 ${isDark ? 'text-blue-400' : 'text-sky-700'}`} />
                     <div className="text-xs">
-                      <span className="font-bold text-blue-400 block uppercase">{t('Chế Độ Quản Trị Chung Cư')}</span>
-                      <span className="text-[11px] text-gray-300">{t('Dữ liệu Skyline SCRMAI • Chung Cư BS-07 Tầng 30')}</span>
+                      <span className={`font-bold block uppercase ${isDark ? 'text-blue-400' : 'text-sky-800'}`}>{t('Chế Độ Quản Trị Chung Cư')}</span>
+                      <span className={`text-[11px] ${isDark ? 'text-gray-300' : 'text-slate-700'}`}>{t('Dữ liệu Skyline SCRMAI • Chung Cư BS-07 Tầng 30')}</span>
                     </div>
                   </div>
-                  <span className="text-[10px] font-mono px-2 py-0.5 bg-blue-500/20 text-blue-300 border border-blue-500/40 inline-flex items-center whitespace-nowrap">
+                  <span className={`text-[10px] font-mono px-2 py-0.5 border inline-flex items-center whitespace-nowrap ${
+                    isDark
+                      ? 'bg-blue-500/20 text-blue-300 border-blue-500/40'
+                      : 'bg-white text-sky-800 border-sky-300'
+                  }`}>
                     {t('QUẢN TRỊ VIÊN')}
                   </span>
                 </div>
               )}
 
               {isTechnician && (
-                <div className="p-3 bg-[#161F2E] border-l-4 border-l-amber-400 border border-[#233146] flex items-center justify-between gap-2">
+                <div className={`p-3 border-l-4 border flex items-center justify-between gap-2 ${
+                  isDark
+                    ? 'bg-[#161F2E] border-l-amber-400 border-[#233146]'
+                    : 'bg-amber-50 border-l-amber-600 border-amber-200'
+                }`}>
                   <div className="flex items-center gap-2">
-                    <Wrench className="w-4 h-4 text-amber-400 shrink-0" />
+                    <Wrench className={`w-4 h-4 shrink-0 ${isDark ? 'text-amber-400' : 'text-amber-700'}`} />
                     <div className="text-xs">
-                      <span className="font-bold text-amber-400 block uppercase">{t('Chế Độ Kỹ Thuật Viên Vận Hành')}</span>
-                      <span className="text-[11px] text-gray-300">{t('Giám sát sơ đồ MEP, điện nước & PCCC')}</span>
+                      <span className={`font-bold block uppercase ${isDark ? 'text-amber-400' : 'text-amber-800'}`}>{t('Chế Độ Kỹ Thuật Viên Vận Hành')}</span>
+                      <span className={`text-[11px] ${isDark ? 'text-gray-300' : 'text-slate-700'}`}>{t('Giám sát sơ đồ MEP, điện nước & PCCC')}</span>
                     </div>
                   </div>
                 </div>

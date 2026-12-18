@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { KeyRound, X, LogOut, LayoutDashboard, UserCheck, Sun, Moon } from 'lucide-react';
 import SkylineLogo from '@/components/shared/SkylineLogo';
-import LanguageSwitcher from '@/components/shared/LanguageSwitcher';
 import { useAuth } from '@/lib/authContext';
 import { useTheme } from '@/lib/themeContext';
 import { useLanguage } from '@/lib/languageContext';
@@ -27,14 +26,14 @@ export default function HeaderNav({ onOpenLogin }: HeaderNavProps) {
         ? 'bg-[#0D1117]/95 border-[#222B35] text-white' 
         : 'bg-white/95 border-gray-200 text-gray-800 shadow-sm'
     }`}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between gap-4">
         {/* Logo */}
         <Link href="/" className="group flex-shrink-0">
           <SkylineLogo variant="full" size="md" theme={isDark ? 'dark' : 'light'} />
         </Link>
 
         {/* Desktop Menu */}
-        <nav suppressHydrationWarning className={`hidden lg:flex items-center gap-5 xl:gap-8 text-[11px] xl:text-[12px] uppercase tracking-[0.14em] xl:tracking-[0.18em] font-medium transition-colors whitespace-nowrap ${
+        <nav suppressHydrationWarning className={`hidden lg:flex items-center gap-4 xl:gap-7 text-[11px] xl:text-[12px] uppercase tracking-[0.12em] xl:tracking-[0.16em] font-medium transition-colors whitespace-nowrap min-w-0 ${
           isDark ? 'text-gray-300' : 'text-gray-700'
         }`}>
           <a href="#concept" suppressHydrationWarning className={`whitespace-nowrap transition-colors ${isDark ? 'hover:text-[#C5A880]' : 'hover:text-[#9E8057]'}`}><span suppressHydrationWarning>{t('nav.about', 'Tổng Quan')}</span></a>
@@ -43,9 +42,8 @@ export default function HeaderNav({ onOpenLogin }: HeaderNavProps) {
           <a href="#smart-tech" suppressHydrationWarning className={`whitespace-nowrap transition-colors ${isDark ? 'hover:text-[#C5A880]' : 'hover:text-[#9E8057]'}`}><span suppressHydrationWarning>{t('nav.services', 'Lõi Công Nghệ AI')}</span></a>
         </nav>
 
-        {/* Action Controls & Authentication */}
+        {/* Action Controls & Authentication (language switcher stays floating at bottom-left) */}
         <div className="hidden lg:flex items-center gap-3 shrink-0">
-          <LanguageSwitcher variant="inline" />
           {/* CÔNG TẮC BẬT SÁNG / TỐI (TOGGLE SWITCH - KHÔNG BORDER-RADIUS) */}
           <button
             onClick={toggleTheme}
