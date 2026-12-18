@@ -223,51 +223,51 @@ export default function BillingStudio() {
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#222B35] pb-4">
-        <div>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#222B35] pb-4">
+        <div className="min-w-0">
           <div className="text-[10px] uppercase tracking-[0.25em] text-[#C5A880] font-semibold flex items-center gap-1.5">
             <Building className="w-3.5 h-3.5" /> {t('Tài Chính • Kế Toán', 'Finance • Accounting')}
           </div>
           {billingLoadError && (
-            <div className="border border-amber-500/60 bg-amber-950/30 px-3 py-2 text-xs text-amber-200" role="alert">
+            <div className="border border-amber-500/60 bg-amber-950/30 px-3 py-2 text-xs text-amber-200 mt-1" role="alert">
               {billingLoadError} Dữ liệu dự phòng đang được hiển thị; hãy thử tải lại trang.
             </div>
           )}
-          <h2 className="font-serif text-2xl text-white font-bold mt-1">
+          <h2 className="font-serif text-2xl text-white font-bold mt-1 sm:whitespace-nowrap">
             {t('Sổ Cái Thu Phí Dịch Vụ', 'Service Fee Ledger')}
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 shrink-0">
           <button
             onClick={() => setShowAiReportModal(true)}
-            className="px-4 py-2 bg-[#1C2533] border border-cyan-500/60 hover:border-cyan-400 text-cyan-300 text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 shadow cursor-pointer"
+            className="h-9 px-4 bg-[#1C2533] border border-cyan-500/60 hover:border-cyan-400 text-cyan-300 text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap rounded-none shadow cursor-pointer"
           >
-            <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+            <Sparkles className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
             <span>{t('Hỏi Báo Cáo AI', 'Ask AI Report')}</span>
           </button>
 
           <button
             onClick={() => setShowMeterOcrModal(true)}
-            className="px-4 py-2 bg-[#1C2533] border border-[#C5A880]/60 hover:border-[#C5A880] text-[#C5A880] text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 shadow cursor-pointer"
+            className="h-9 px-4 bg-[#1C2533] border border-[#C5A880]/60 hover:border-[#C5A880] text-[#C5A880] text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap rounded-none shadow cursor-pointer"
           >
-            <Camera className="w-3.5 h-3.5 text-[#C5A880]" />
+            <Camera className="w-3.5 h-3.5 text-[#C5A880] shrink-0" />
             <span>{t('Nhập Số Bằng Ảnh (AI)', 'OCR Meter Reading')}</span>
           </button>
 
           <button
             onClick={handlePublishAll}
-            className="px-4 py-2 bg-[#C5A880] text-[#0D1117] text-xs font-bold uppercase tracking-wider hover:bg-white transition-colors shadow"
+            className="h-9 px-4 bg-[#C5A880] text-[#0D1117] text-xs font-bold uppercase tracking-wider hover:bg-white transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap rounded-none shadow cursor-pointer"
           >
             {isPublishedAll ? t('Đã Phát Hành Xong ✓', 'Issued Successfully ✓') : t('Phát Hành Hóa Đơn', 'Issue Invoices')}
           </button>
 
           <button
             onClick={handleSendReminders}
-            className="px-4 py-2 bg-[#1C2533] border border-[#2D3748] hover:border-[#C5A880] text-gray-200 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center gap-1.5"
+            className="h-9 px-4 bg-[#1C2533] border border-[#2D3748] hover:border-[#C5A880] text-gray-200 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap rounded-none cursor-pointer"
           >
-            <Send className="w-3.5 h-3.5 text-[#C5A880]" />
-            {reminderSent ? t('Đã Gửi Nhắc Phí ✓', 'Reminders Sent ✓') : t('Gửi Nhắc Phí', 'Send Reminders')}
+            <Send className="w-3.5 h-3.5 text-[#C5A880] shrink-0" />
+            <span>{reminderSent ? t('Đã Gửi Nhắc Phí ✓', 'Reminders Sent ✓') : t('Gửi Nhắc Phí', 'Send Reminders')}</span>
           </button>
         </div>
       </div>
