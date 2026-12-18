@@ -215,3 +215,219 @@ input[type="password"]::-ms-clear {
   display: none;
 }
 
+/* ------------------------------------------------------------- */
+/* PORTAL LIGHT MODE (Scoped to html.light .portal-shell)        */
+/* Mirrors luxury warm-ivory/alabaster surfaces with sharp 0px   */
+/* geometry & high-contrast typography across all role portals.  */
+/* ------------------------------------------------------------- */
+html.light .portal-shell {
+  background-color: #F4F1EA;
+  color: #1A202C;
+}
+
+html.light .portal-shell main {
+  background-color: #F4F1EA !important;
+  color: #1A202C !important;
+}
+
+/* Base obsidian/charcoal page & modal backgrounds -> warm alabaster / white */
+html.light .portal-shell :is(
+  [class*="bg-[#0A0E14]"],
+  [class*="bg-[#0A0E17]"],
+  [class*="bg-[#070B12]"],
+  [class*="bg-[#0D1117]"]
+) {
+  background-color: #F4F1EA !important;
+}
+
+html.light .portal-shell :is(
+  [class*="bg-[#0E131B]"],
+  [class*="bg-[#0E131A]"],
+  [class*="bg-[#111622]"],
+  [class*="bg-[#121820]"],
+  [class*="bg-[#121822]"],
+  [class*="bg-[#121A26]"],
+  [class*="bg-[#141B24]"],
+  [class*="bg-[#141E2B]"],
+  [class*="bg-[#141E2D]"]
+) {
+  background-color: #FFFFFF !important;
+}
+
+html.light .portal-shell :is(
+  [class*="bg-[#161B22]"],
+  [class*="bg-[#161D26]"],
+  [class*="bg-[#161F2C]"],
+  [class*="bg-[#16202D]"],
+  [class*="bg-[#1A2637]"],
+  [class*="bg-[#1C2533]"],
+  [class*="bg-[#1E2631]"],
+  [class*="bg-[#202936]"],
+  [class*="bg-[#222B35]"]
+) {
+  background-color: #EFECE5 !important;
+}
+
+/* Dark tinted backdrop overlays remain subtle translucent dark on modal backdrops */
+html.light .portal-shell .fixed.inset-0[class*="bg-[#0A0E14]/"],
+html.light .portal-shell .fixed.inset-0[class*="bg-[#0D1117]/"],
+html.light .portal-shell .fixed.inset-0[class*="bg-black/"] {
+  background-color: rgba(15, 23, 42, 0.55) !important;
+}
+
+/* Hover states on dark neutral surfaces */
+html.light .portal-shell :is(
+  [class*="hover:bg-[#141B24]"]:hover,
+  [class*="hover:bg-[#161D26]"]:hover,
+  [class*="hover:bg-[#1C2533]"]:hover,
+  [class*="hover:bg-[#232F41]"]:hover,
+  [class*="hover:bg-[#2B394E]"]:hover
+) {
+  background-color: #E5E0D5 !important;
+}
+
+/* Keep primary luxury gold surfaces crisp & readable */
+html.light .portal-shell [class*="bg-[#C5A880]"]:not([class*="bg-[#C5A880]/"]) {
+  color: #0D1117 !important;
+}
+
+/* Borders */
+html.light .portal-shell :is(
+  [class*="border-[#1C2533]"],
+  [class*="border-[#1E2630]"],
+  [class*="border-[#1E293B]"],
+  [class*="border-[#1E2D42]"],
+  [class*="border-[#222B35]"],
+  [class*="border-[#222E3E]"],
+  [class*="border-[#223247]"],
+  [class*="border-[#232D3B]"],
+  [class*="border-[#23354C]"],
+  [class*="border-[#263140]"],
+  [class*="border-[#263548]"],
+  [class*="border-[#2A3441]"],
+  [class*="border-[#2A3647]"],
+  [class*="border-[#2A374A]"],
+  [class*="border-[#2D3748]"],
+  [class*="border-[#2D3A4B]"],
+  [class*="border-[#2D3A4D]"],
+  [class*="border-[#2E3D52]"],
+  [class*="border-gray-700"],
+  [class*="border-gray-800"]
+) {
+  border-color: #D8D2C5 !important;
+}
+
+/* Typography hierarchy */
+html.light .portal-shell .text-white {
+  color: #0F172A !important;
+}
+
+/* Keep white text on saturated solid status buttons/badges */
+html.light .portal-shell :is(
+  [class*="bg-emerald-600"],
+  [class*="bg-emerald-700"],
+  [class*="bg-rose-600"],
+  [class*="bg-rose-700"],
+  [class*="bg-red-600"],
+  [class*="bg-red-700"],
+  [class*="bg-amber-600"],
+  [class*="bg-blue-600"],
+  [class*="bg-sky-600"],
+  [class*="bg-cyan-600"],
+  [class*="bg-purple-600"],
+  [class*="bg-indigo-600"]
+).text-white,
+html.light .portal-shell :is(
+  [class*="bg-emerald-600"],
+  [class*="bg-emerald-700"],
+  [class*="bg-rose-600"],
+  [class*="bg-rose-700"],
+  [class*="bg-red-600"],
+  [class*="bg-red-700"],
+  [class*="bg-amber-600"],
+  [class*="bg-blue-600"],
+  [class*="bg-sky-600"],
+  [class*="bg-cyan-600"],
+  [class*="bg-purple-600"],
+  [class*="bg-indigo-600"]
+) .text-white {
+  color: #FFFFFF !important;
+}
+
+/* Keep light text readable inside photo overlay captions */
+html.light .portal-shell .absolute[class*="bg-[#0A0E14]/"] {
+  background-color: rgba(15, 23, 42, 0.72) !important;
+  color: #F8FAFC !important;
+}
+html.light .portal-shell .absolute[class*="bg-[#0A0E14]/"] .text-white,
+html.light .portal-shell .absolute[class*="bg-[#0A0E14]/"] [class*="text-gray-"] {
+  color: #F1F5F9 !important;
+}
+
+html.light .portal-shell .text-gray-200 {
+  color: #1E293B !important;
+}
+html.light .portal-shell .text-gray-300 {
+  color: #334155 !important;
+}
+html.light .portal-shell .text-gray-400 {
+  color: #475569 !important;
+}
+html.light .portal-shell .text-gray-500 {
+  color: #64748B !important;
+}
+html.light .portal-shell .text-gray-600 {
+  color: #475569 !important;
+}
+
+/* Dark semantic badge backgrounds -> soft pastel equivalents */
+html.light .portal-shell [class*="bg-emerald-950"] {
+  background-color: #ECFDF5 !important;
+}
+html.light .portal-shell [class*="bg-amber-950"] {
+  background-color: #FFFBEB !important;
+}
+html.light .portal-shell :is([class*="bg-rose-950"], [class*="bg-red-950"]) {
+  background-color: #FFF1F2 !important;
+}
+html.light .portal-shell :is([class*="bg-sky-950"], [class*="bg-cyan-950"], [class*="bg-blue-950"]) {
+  background-color: #F0F9FF !important;
+}
+html.light .portal-shell :is([class*="bg-purple-950"], [class*="bg-indigo-950"]) {
+  background-color: #F5F3FF !important;
+}
+
+/* Ensure bright pastel semantic texts have strong contrast on light surfaces */
+html.light .portal-shell :is(.text-emerald-200, .text-emerald-300, .text-emerald-400) {
+  color: #047857 !important;
+}
+html.light .portal-shell :is(.text-amber-200, .text-amber-300, .text-amber-400) {
+  color: #B45309 !important;
+}
+html.light .portal-shell :is(.text-rose-200, .text-rose-300, .text-rose-400, .text-red-300, .text-red-400) {
+  color: #BE123C !important;
+}
+html.light .portal-shell :is(.text-cyan-200, .text-cyan-300, .text-cyan-400, .text-sky-300, .text-sky-400) {
+  color: #0369A1 !important;
+}
+html.light .portal-shell :is(.text-purple-200, .text-purple-300, .text-purple-400) {
+  color: #6D28D9 !important;
+}
+
+/* Form controls */
+html.light .portal-shell :is(input, select, textarea) {
+  color: #0F172A;
+}
+html.light .portal-shell :is(input, select, textarea)::placeholder {
+  color: #64748B;
+}
+
+/* Scrollbar in light mode */
+html.light .portal-shell ::-webkit-scrollbar-track {
+  background: #EDE9DF;
+}
+html.light .portal-shell ::-webkit-scrollbar-thumb {
+  background: #C5BBAE;
+}
+
+

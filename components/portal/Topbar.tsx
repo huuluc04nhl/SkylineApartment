@@ -21,12 +21,15 @@ import {
   Radio,
   SlidersHorizontal,
   ArrowRight,
-  KeyRound
+  KeyRound,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { UserRole, User as UserType } from '@/lib/dataStore';
 import SkylineLogo from '@/components/shared/SkylineLogo';
 import { useAuth } from '@/lib/authContext';
 import { useLanguage } from '@/lib/languageContext';
+import { useTheme } from '@/lib/themeContext';
 import { getUserApiAvatar, formatApiAvatarUrl } from '@/lib/avatarHelper';
 import { skylineGetUserInfo } from '@/lib/skylineApiClient';
 import AccountPasswordModal from './shared/AccountPasswordModal';
@@ -46,6 +49,7 @@ export default function Topbar({
   const router = useRouter();
   const { logout } = useAuth();
   const { t, language, isEn } = useLanguage();
+  const { theme, toggleTheme } = useTheme();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchSuggestions, setShowSearchSuggestions] = useState(false);
@@ -394,6 +398,17 @@ export default function Topbar({
 
         {/* Inline Language Switcher inside Topbar */}
         <LanguageSwitcher variant="inline" className="inline-flex" />
+
+        {/* Theme Toggle (Dark / Light Mode) inside Portal */}
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="h-8 w-8 sm:h-9 sm:w-9 flex items-center justify-center bg-[#161B22] border border-[#2D3748] hover:border-[#C5A880] text-[#C5A880] transition-colors rounded-none cursor-pointer flex-shrink-0"
+          aria-label={theme === 'dark' ? t('Bật Chế độ Sáng', 'Switch to Light Mode') : t('Bật Chế độ Tối', 'Switch to Dark Mode')}
+          title={theme === 'dark' ? t('Bật Chế độ Sáng', 'Switch to Light Mode') : t('Bật Chế độ Tối', 'Switch to Dark Mode')}
+        >
+          {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#9E8057]" />}
+        </button>
 
         {/* Notification Icon */}
         <div className="relative">

@@ -157,7 +157,7 @@ function PortalContent() {
   // 1. Loading State
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#0A0E14] flex items-center justify-center text-white">
+      <div className="portal-shell min-h-screen bg-[#0A0E14] flex items-center justify-center text-white">
         <div className="text-center space-y-3">
           <RefreshCw className="w-8 h-8 text-[#C5A880] animate-spin mx-auto" />
           <div className="font-serif text-lg tracking-wider text-[#C5A880]">
@@ -171,7 +171,7 @@ function PortalContent() {
   // 2. Unauthenticated State
   if (!currentUser) {
     return (
-      <div className="min-h-screen bg-[#0A0E14] flex items-center justify-center p-4 text-white">
+      <div className="portal-shell min-h-screen bg-[#0A0E14] flex items-center justify-center p-4 text-white">
         <div className="max-w-md w-full p-8 bg-[#121820] border border-[#C5A880] shadow-2xl text-center space-y-6">
           <div className="w-14 h-14 bg-[#161B22] border border-[#C5A880] flex items-center justify-center mx-auto text-[#C5A880]">
             <Lock className="w-7 h-7" />
@@ -237,7 +237,7 @@ function PortalContent() {
   };
 
   return (
-    <div key={language} className="min-h-screen w-full bg-[#0A0E14] flex flex-col select-none overflow-x-hidden">
+    <div key={language} className="portal-shell min-h-screen w-full bg-[#0A0E14] flex flex-col select-none overflow-x-hidden">
       {/* Topbar Header (Fixed Top) */}
       <Topbar
         currentUser={currentUser}

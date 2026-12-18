@@ -31,9 +31,11 @@ export default function RootLayout({
   const cookieStore = cookies();
   const langCookie = cookieStore.get('skyline_language')?.value;
   const initialLanguage: Language = langCookie === 'en' ? 'en' : 'vi';
+  const themeCookie = cookieStore.get('skyline_theme')?.value;
+  const initialTheme = themeCookie === 'light' ? 'light' : 'dark';
 
   return (
-    <html lang={initialLanguage} className="scroll-smooth dark" suppressHydrationWarning>
+    <html lang={initialLanguage} className={`scroll-smooth ${initialTheme}`} suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -44,7 +46,7 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..700;1,400..700&family=Plus+Jakarta+Sans:wght@300..700&display=swap"
         />
       </head>
-      <body className="min-h-screen bg-[#0A0E17] dark:bg-[#0A0E17] text-[#FAFAFA] antialiased transition-colors duration-300" suppressHydrationWarning>
+      <body className="min-h-screen bg-[#F6F4EF] dark:bg-[#0A0E17] text-[#1A202C] dark:text-[#FAFAFA] antialiased transition-colors duration-300" suppressHydrationWarning>
         <LanguageProvider initialLanguage={initialLanguage}>
           <ThemeProvider>
             <AuthProvider>
