@@ -480,7 +480,7 @@ describe('Server-managed Phone OTP Auth (/api/auth/otp/send & /api/auth/otp/veri
     expect(twentyFirstFromIp.status).toBe(429);
   });
 
-  it('handles eSMS provider (SandBox=1, CodeResult=100 vs error -> generic 502) and Twilio Verify', async () => {
+  it('handles eSMS provider (SandBox=1, CodeResult=100 vs error -> generic 502)', async () => {
     process.env.SMS_PROVIDER = 'esms';
     process.env.ESMS_API_KEY = 'esms-key-test';
     process.env.ESMS_SECRET_KEY = 'esms-secret-test';
@@ -525,29 +525,5 @@ describe('Server-managed Phone OTP Auth (/api/auth/otp/send & /api/auth/otp/veri
     expect(failEsmsJson.message).toBe('Không gửi được tin nhắn, vui lòng thử lại');
     expect(JSON.stringify(failEsmsJson)).not.toContain('101');
     expect(JSON.stringify(failEsmsJson)).not.toContain('esms-key-test');
-
-    // Twilio Verify: không tự sinh mã, kiểm tra qua VerificationCheck
-    db.rateLimits.clear();
-    process.env.SMS_PROVIDER = 'twilio_verify';
-    process.env.TWILIO_ACCOUNT_SID = 'AC_TEST';
-    process.env.TWILIO_AUTH_TOKEN = 'AUTH_TEST';
-    process.env.TWILIO_VERIFY_SERVICE_SID = 'VA_TEST';
-
-    fetchMock
-      .mockResolvedValueOnce(new Response(JSON.stringify({ status: 'pending' }), { status: 201 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ status: 'approved', valid: true }), { status: 200 }));
-
-    const twilioSendRes = await sendOtpPost(
-      makeJsonRequest('http://localhost:3000/api/auth/otp/send', { phone: '0364967082' }, '192.0.2.12')
-    );
-    expect(twilioSendRes.status).toBe(200);
-
-    const twilioVerifyRes = await verifyOtpPost(
-      makeJsonRequest('http://localhost:3000/api/auth/otp/verify', {
-        phone: '0364967082',
-        code: '999888',
-      })
-    );
-    expect(twilioVerifyRes.status).toBe(200);
   });
 });

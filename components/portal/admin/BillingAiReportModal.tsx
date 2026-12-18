@@ -3,6 +3,7 @@ import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
 
 import React, { useState } from 'react';
 import { Sparkles, Send, X, Table, ShieldCheck, RefreshCw, HelpCircle, FileText } from 'lucide-react';
+import { useLanguage } from '@/lib/languageContext';
 
 interface BillingAiReportModalProps {
   isOpen: boolean;
@@ -10,6 +11,7 @@ interface BillingAiReportModalProps {
 }
 
 export default function BillingAiReportModal({ isOpen, onClose }: BillingAiReportModalProps) {
+  const { isEn } = useLanguage();
   useEscapeKey(isOpen, onClose);
   const [query, setQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -55,12 +57,19 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
     }
   };
 
-  const sampleQuestions = [
-    'Công nợ BS-08 tháng này?',
-    'Top 5 căn nợ lâu nhất?',
-    'Tỷ lệ thu hồi toàn dự án BS-07 đến BS-10?',
-    'Công nợ tòa BS-07?',
-  ];
+  const sampleQuestions = isEn
+    ? [
+        'BS-08 receivables this month?',
+        'Top 5 longest overdue apartments?',
+        'Collection rate across BS-07 to BS-10?',
+        'Tower BS-07 outstanding debt?',
+      ]
+    : [
+        'Công nợ BS-08 tháng này?',
+        'Top 5 căn nợ lâu nhất?',
+        'Tỷ lệ thu hồi toàn dự án BS-07 đến BS-10?',
+        'Công nợ tòa BS-07?',
+      ];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A0E14]/80 backdrop-blur-md">
@@ -74,14 +83,16 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
             </div>
             <div>
               <h2 className="text-base font-bold text-white font-serif uppercase tracking-wide">
-                Trợ Lý Báo Cáo Tài Chính BQL (AI SQL & Function Calling)
+                {isEn ? 'Management Financial AI Assistant (SQL & Function Calling)' : 'Trợ Lý Báo Cáo Tài Chính BQL (AI SQL & Function Calling)'}
               </h2>
               <p className="text-xs text-gray-400">
-                Hỏi đáp tự nhiên về công nợ, doanh thu từng tòa BS-07...BS-10, căn nợ lâu nhất bằng tiếng Việt
+                {isEn
+                  ? 'Ask naturally about receivables, revenue by tower BS-07...BS-10, or longest overdue units'
+                  : 'Hỏi đáp tự nhiên về công nợ, doanh thu từng tòa BS-07...BS-10, căn nợ lâu nhất bằng tiếng Việt'}
               </p>
             </div>
           </div>
-          <button aria-label="Đóng"
+          <button aria-label={isEn ? 'Close' : 'Đóng'}
             onClick={onClose}
             className="p-1.5 text-gray-400 hover:text-white hover:bg-[#1E2530] transition-colors"
           >
@@ -93,7 +104,7 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
         <div className="space-y-1.5">
           <div className="text-[10px] uppercase font-mono tracking-wider text-gray-400 flex items-center gap-1">
             <HelpCircle className="w-3 h-3 text-[#C5A880]" />
-            <span>Gợi Ý Câu Hỏi Mẫu Cho Ban Quản Lý:</span>
+            <span>{isEn ? 'Sample Management Queries:' : 'Gợi Ý Câu Hỏi Mẫu Cho Ban Quản Lý:'}</span>
           </div>
           <div className="flex flex-wrap gap-2">
             {sampleQuestions.map((q, idx) => (
@@ -116,7 +127,7 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleRunQuery()}
-            placeholder="Nhập câu hỏi, ví dụ: 'Công nợ BS-08 tháng này?' hoặc 'Top 10 căn nợ lâu nhất?'..."
+            placeholder={isEn ? "Ask a question, e.g. 'BS-08 receivables this month?'..." : "Nhập câu hỏi, ví dụ: 'Công nợ BS-08 tháng này?' hoặc 'Top 10 căn nợ lâu nhất?'..."}
             className="flex-1 bg-[#141B24] border border-[#2A3441] px-4 py-2.5 text-xs text-white focus:outline-none focus:border-[#C5A880]"
           />
           <button
@@ -126,7 +137,7 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
             className="px-5 py-2.5 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow"
           >
             {isLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            <span>Truy Vấn</span>
+            <span>{isEn ? 'Query' : 'Truy Vấn'}</span>
           </button>
         </div>
 
@@ -135,7 +146,9 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
           <div className="p-8 text-center bg-[#131922] border border-[#222B35] space-y-2">
             <RefreshCw className="w-6 h-6 animate-spin text-[#C5A880] mx-auto" />
             <p className="text-xs text-gray-300">
-              AI đang gọi hàm truy vấn cơ sở dữ liệu sổ cái và tính toán số liệu thống kê...
+              {isEn
+                ? 'AI is querying ledger database & computing statistical metrics...'
+                : 'AI đang gọi hàm truy vấn cơ sở dữ liệu sổ cái và tính toán số liệu thống kê...'}
             </p>
           </div>
         )}
@@ -152,10 +165,10 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
           <div className="p-4 bg-[#141B24] border border-[#253042] space-y-4 animate-fadeIn">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-2 text-[10px] font-mono text-gray-400">
               <span className="flex items-center gap-1.5 text-[#C5A880] font-bold uppercase">
-                <FileText className="w-3.5 h-3.5" /> Báo Cáo Số Liệu Tự Động
+                <FileText className="w-3.5 h-3.5" /> {isEn ? 'Automated Ledger Report' : 'Báo Cáo Số Liệu Tự Động'}
               </span>
               <span className="px-2 py-0.5 bg-[#1C2533] border border-[#2D3A4D] text-gray-300 inline-flex items-center whitespace-nowrap">
-                Hàm Gọi: {reportResult.tool_called}
+                {isEn ? 'Tool:' : 'Hàm Gọi:'} {reportResult.tool_called}
               </span>
             </div>
 
@@ -195,10 +208,10 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
             {/* Disclaimer */}
             <div className="pt-2 border-t border-[#222B35] flex items-center justify-between text-[10px] text-gray-400">
               <span className="italic">
-                {reportResult.ai_disclaimer || 'Nội dung do AI tạo, vui lòng đối chiếu hóa đơn gốc.'}
+                {reportResult.ai_disclaimer || (isEn ? 'AI-generated summary; please cross-check original invoices.' : 'Nội dung do AI tạo, vui lòng đối chiếu hóa đơn gốc.')}
               </span>
               <span className="font-semibold text-emerald-400">
-                ✓ Đã che CCCD/SĐT cư dân
+                {isEn ? '✓ Resident PII Masked' : '✓ Đã che CCCD/SĐT cư dân'}
               </span>
             </div>
           </div>
@@ -207,13 +220,15 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
         {/* Footer */}
         <div className="pt-3 border-t border-[#222B35] flex items-center justify-between text-[11px] text-gray-500">
           <span>
-            Bảo mật: Không đưa thông tin nhạy cảm vào prompt. Số tiền do code tính toán chính xác.
+            {isEn
+              ? 'Security: No sensitive PII sent to prompt. Amounts computed deterministically.'
+              : 'Bảo mật: Không đưa thông tin nhạy cảm vào prompt. Số tiền do code tính toán chính xác.'}
           </span>
           <button
             onClick={onClose}
             className="px-4 py-1.5 border border-[#2D3A4D] hover:border-gray-500 text-gray-300 text-xs font-semibold"
           >
-            Đóng
+            {isEn ? 'Close' : 'Đóng'}
           </button>
         </div>
       </div>

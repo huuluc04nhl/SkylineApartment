@@ -75,7 +75,7 @@ export default function EkycApproval() {
       .then(res => res.json())
       .then(data => {
         if (data.success && Array.isArray(data.profiles)) {
-          data.profiles.forEach((p: any) => saveEnrolledFaceProfile(p));
+          data.profiles.forEach((p: any) => saveEnrolledFaceProfile(p, { silent: true }));
         }
       })
       .catch(e => console.warn('Lỗi đồng bộ face profiles:', e));
@@ -658,7 +658,7 @@ export default function EkycApproval() {
                           : t('⏳ CHỜ THẨM ĐỊNH', '⏳ PENDING APPRAISAL')}
                       </span>
                     )}
-                    {inspectingRequest.roleLabel.includes('Bảo lãnh') && (
+                    {inspectingRequest.roleLabel?.includes('Bảo lãnh') && (
                       <span className="px-2 py-0.5 bg-purple-950/90 border border-purple-500/80 text-purple-300 font-sans text-[10px] rounded-none normal-case font-semibold flex items-center gap-1 whitespace-nowrap">
                         <Users className="w-3 h-3 text-purple-400" /> {t('Được Chủ Hộ Bảo Lãnh', 'Owner Sponsored')}
                       </span>
@@ -881,7 +881,7 @@ export default function EkycApproval() {
               const faceSource = inspectingRequest.faceSamples?.front || inspectingRequest.avatarUrl;
               const bio = verifyFaceWithCccd(faceSource, inspectingRequest.idCardFrontUrl);
               const card = validateCccdCard(inspectingRequest.idCardFrontUrl, 'Mặt trước CCCD');
-              const displayScore = inspectingRequest.faceScore || bio.similarity;
+              const displayScore = Number(inspectingRequest.faceScore || bio.similarity || 0);
               const isEligible = displayScore >= 85.0 && card.isValid;
               const isSimulated = !!(inspectingRequest as any).isSimulation || !!bio.isSimulation;
               const isDemo = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';

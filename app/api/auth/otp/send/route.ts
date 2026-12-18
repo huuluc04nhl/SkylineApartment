@@ -113,8 +113,8 @@ export async function POST(req: Request) {
       );
     }
 
-    const code = provider === 'twilio_verify' ? undefined : generateSixDigitOtp();
-    const codeHash = provider === 'twilio_verify' ? 'TWILIO_VERIFY' : hashOtpCode(phoneE164, code!);
+    const code = generateSixDigitOtp();
+    const codeHash = hashOtpCode(phoneE164, code);
 
     const { data: insertedOtp, error: insertError } = await supabaseAdmin
       .from('login_otps')
@@ -151,8 +151,7 @@ export async function POST(req: Request) {
     const shouldEchoDevCode =
       provider === 'console' &&
       process.env.OTP_DEV_ECHO === 'true' &&
-      process.env.NODE_ENV !== 'production' &&
-      Boolean(code);
+      process.env.NODE_ENV !== 'production';
 
     return NextResponse.json({
       success: true,

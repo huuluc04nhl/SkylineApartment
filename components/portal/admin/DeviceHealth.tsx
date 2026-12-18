@@ -29,6 +29,7 @@ import { toast as appToast } from '@/components/ui/Toast';
 import { useAsyncResource } from '@/lib/hooks/useAsyncResource';
 import { ResourceSkeleton, ResourceError } from '@/components/ui/ResourceState';
 import ConfirmDeleteModal from '@/components/portal/shared/ConfirmDeleteModal';
+import { useLanguage } from '@/lib/languageContext';
 
 const DEVICE_CATEGORIES = [
   'Thang máy',
@@ -105,7 +106,25 @@ const emptyForm = (): DeviceFormState => ({
   image_url: CATEGORY_IMAGES['Thang máy'],
 });
 
+const CATEGORY_EN: Record<string, string> = {
+  'Thang máy': 'Elevator',
+  'Máy bơm': 'Water Pump',
+  'Hệ thống PCCC': 'Fire Safety System',
+  'Trạm biến áp': 'Transformer Station',
+  'Thông gió & Hút khói': 'Ventilation & Smoke Exhaust',
+  'Khác': 'Other',
+};
+
+const STATUS_EN: Record<string, string> = {
+  'Hoạt động tốt': 'Operational',
+  'Cần kiểm tra': 'Needs Inspection',
+  'Cảnh báo hỏng': 'Fault Alert',
+};
+
 export default function DeviceHealth() {
+  const { isEn } = useLanguage();
+  const catLabel = (c: string) => (isEn ? CATEGORY_EN[c] || c : c);
+  const statusLabel = (s: string) => (isEn ? STATUS_EN[s] || s : s);
   const { data: devices, loading, error, retry, setData } = useAsyncResource<Device[]>(
     async () => {
       const res = await fetch('/api/devices');
@@ -295,7 +314,7 @@ export default function DeviceHealth() {
     }
   };
 
-  if (loading) return <ResourceSkeleton label="Đang tải danh sách thiết bị..." />;
+  if (loading) return <ResourceSkeleton label={isEn ? 'Loading building devices...' : 'Đang tải danh sách thiết bị...'} />;
   if (error) return <ResourceError message={error} onRetry={retry} />;
 
   return (
@@ -306,25 +325,29 @@ export default function DeviceHealth() {
           <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#C5A880]">
             <span>The Tropical · BS-07 — BS-10</span>
           </div>
-          <h2 className="text-xl font-bold text-white mt-1">Quản Lý Thiết Bị Tòa Nhà</h2>
+          <h2 className="text-xl font-bold text-white mt-1">
+            {isEn ? 'Building Device Management' : 'Quản Lý Thiết Bị Tòa Nhà'}
+          </h2>
           <p className="text-xs text-[#94A3B8] mt-1">
-            Theo dõi trạng thái vận hành, hình ảnh thực tế và lập phiếu bảo trì kỹ thuật.
+            {isEn
+              ? 'Monitor operational status, real equipment photos, and create technical maintenance tickets.'
+              : 'Theo dõi trạng thái vận hành, hình ảnh thực tế và lập phiếu bảo trì kỹ thuật.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-4 px-4 py-2 bg-[#0E131B] border border-[#232D3B] text-xs rounded-none">
             <span className="text-[#94A3B8]">
-              Tổng: <strong className="text-white">{counts.total}</strong>
+              {isEn ? 'Total:' : 'Tổng:'} <strong className="text-white">{counts.total}</strong>
             </span>
             <span className="text-emerald-400">
-              Tốt: <strong>{counts.ok}</strong>
+              {isEn ? 'Good:' : 'Tốt:'} <strong>{counts.ok}</strong>
             </span>
             <span className="text-amber-400">
-              Kiểm tra: <strong>{counts.warn}</strong>
+              {isEn ? 'Inspect:' : 'Kiểm tra:'} <strong>{counts.warn}</strong>
             </span>
             <span className="text-rose-400">
-              Cảnh báo: <strong>{counts.danger}</strong>
+              {isEn ? 'Alert:' : 'Cảnh báo:'} <strong>{counts.danger}</strong>
             </span>
           </div>
 
@@ -334,7 +357,7 @@ export default function DeviceHealth() {
             className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0A0E14] text-xs font-bold uppercase tracking-wider transition-colors rounded-none cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            Thêm thiết bị
+            {isEn ? 'Add Device' : 'Thêm thiết bị'}
           </button>
         </div>
       </div>
@@ -347,7 +370,7 @@ export default function DeviceHealth() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm theo tên thiết bị, vị trí, mã..."
+            placeholder={isEn ? 'Search by device name, location, ID...' : 'Tìm theo tên thiết bị, vị trí, mã...'}
             className="w-full pl-9 pr-3 py-2.5 bg-[#121820] border border-[#232D3B] focus:border-[#C5A880] text-sm text-white placeholder-[#64748B] outline-none rounded-none"
           />
         </div>
@@ -358,10 +381,10 @@ export default function DeviceHealth() {
             onChange={(e) => setCategoryFilter(e.target.value)}
             className="px-3 py-2.5 bg-[#121820] border border-[#232D3B] focus:border-[#C5A880] text-xs text-white outline-none rounded-none"
           >
-            <option value="ALL">Tất cả nhóm thiết bị</option>
+            <option value="ALL">{isEn ? 'All Categories' : 'Tất cả nhóm thiết bị'}</option>
             {DEVICE_CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
-                {cat}
+                {catLabel(cat)}
               </option>
             ))}
           </select>
@@ -371,10 +394,10 @@ export default function DeviceHealth() {
             onChange={(e) => setStatusFilter(e.target.value as 'ALL' | Device['status'])}
             className="px-3 py-2.5 bg-[#121820] border border-[#232D3B] focus:border-[#C5A880] text-xs text-white outline-none rounded-none"
           >
-            <option value="ALL">Tất cả trạng thái</option>
+            <option value="ALL">{isEn ? 'All Statuses' : 'Tất cả trạng thái'}</option>
             {DEVICE_STATUSES.map((st) => (
               <option key={st} value={st}>
-                {st}
+                {statusLabel(st)}
               </option>
             ))}
           </select>
@@ -384,7 +407,9 @@ export default function DeviceHealth() {
       {/* Device Grid */}
       {filteredDevices.length === 0 ? (
         <div className="bg-[#121820] border border-[#232D3B] p-12 text-center rounded-none">
-          <p className="text-sm text-[#94A3B8]">Không có thiết bị nào phù hợp bộ lọc hiện tại.</p>
+          <p className="text-sm text-[#94A3B8]">
+            {isEn ? 'No devices match the current filters.' : 'Không có thiết bị nào phù hợp bộ lọc hiện tại.'}
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -424,12 +449,12 @@ export default function DeviceHealth() {
                     className={`absolute top-3 right-3 inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider backdrop-blur-md border rounded-none ${badge.wrapper}`}
                   >
                     <span className={`w-1.5 h-1.5 rounded-full ${badge.dot}`} />
-                    {device.status}
+                    {statusLabel(device.status)}
                   </span>
 
                   {/* Bottom-left Category */}
                   <span className="absolute bottom-3 left-3 inline-flex items-center whitespace-nowrap text-[10px] font-bold uppercase tracking-[0.16em] text-[#E2C9A5]">
-                    {device.category}
+                    {catLabel(device.category)}
                   </span>
                 </div>
 
@@ -449,7 +474,7 @@ export default function DeviceHealth() {
                     <div>
                       <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-[#64748B]">
                         <Clock className="w-3 h-3" />
-                        <span>Bảo trì gần nhất</span>
+                        <span>{isEn ? 'Last Maint.' : 'Bảo trì gần nhất'}</span>
                       </div>
                       <p className="text-white font-mono mt-0.5">
                         {device.last_maintenance || '—'}
@@ -458,7 +483,7 @@ export default function DeviceHealth() {
                     <div className="border-l border-[#232D3B] pl-2.5">
                       <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-[#64748B]">
                         <Calendar className="w-3 h-3" />
-                        <span>Kế hoạch tới</span>
+                        <span>{isEn ? 'Next Planned' : 'Kế hoạch tới'}</span>
                       </div>
                       <p className="text-[#C5A880] font-mono mt-0.5">
                         {device.predict_date || '—'}
@@ -475,13 +500,13 @@ export default function DeviceHealth() {
                     className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#141B24] hover:bg-[#C5A880] text-[#E2C9A5] hover:text-[#0A0E14] border border-[#232D3B] hover:border-[#C5A880] text-xs font-bold uppercase tracking-wider transition-colors rounded-none cursor-pointer"
                   >
                     <Wrench className="w-3.5 h-3.5" />
-                    Lập Bảo Trì
+                    {isEn ? 'Schedule Maint.' : 'Lập Bảo Trì'}
                   </button>
 
                   <button
                     type="button"
                     onClick={() => openEditModal(device)}
-                    title="Chỉnh sửa thiết bị"
+                    title={isEn ? 'Edit device' : 'Chỉnh sửa thiết bị'}
                     className="p-2 bg-[#141B24] hover:bg-[#1C2530] text-[#94A3B8] hover:text-white border border-[#232D3B] transition-colors rounded-none cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
@@ -490,7 +515,7 @@ export default function DeviceHealth() {
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(device)}
-                    title="Xóa thiết bị"
+                    title={isEn ? 'Delete device' : 'Xóa thiết bị'}
                     className="p-2 bg-[#141B24] hover:bg-rose-500/20 text-[#94A3B8] hover:text-rose-400 border border-[#232D3B] hover:border-rose-500/40 transition-colors rounded-none cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -508,7 +533,9 @@ export default function DeviceHealth() {
           <div className="w-full max-w-lg bg-[#0E131B] border border-[#C5A880]/40 rounded-none overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-[#232D3B] bg-[#121820]">
               <h3 className="text-sm font-bold uppercase tracking-wider text-white">
-                {formState.id ? 'Cập nhật thiết bị' : 'Thêm thiết bị mới'}
+                {formState.id
+                  ? (isEn ? 'Update Device' : 'Cập nhật thiết bị')
+                  : (isEn ? 'Add New Device' : 'Thêm thiết bị mới')}
               </h3>
               <button
                 type="button"
@@ -522,14 +549,14 @@ export default function DeviceHealth() {
             <form onSubmit={handleSaveDevice} className="p-5 space-y-4">
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-[#94A3B8] mb-1.5">
-                  Tên thiết bị *
+                  {isEn ? 'Device Name *' : 'Tên thiết bị *'}
                 </label>
                 <input
                   type="text"
                   required
                   value={formState.name}
                   onChange={(e) => setFormState((s) => ({ ...s, name: e.target.value }))}
-                  placeholder="VD: Thang máy Mitsubishi BS-07 #1"
+                  placeholder={isEn ? 'e.g. Mitsubishi Elevator BS-07 #1' : 'VD: Thang máy Mitsubishi BS-07 #1'}
                   className="w-full px-3 py-2 bg-[#121820] border border-[#232D3B] focus:border-[#C5A880] text-sm text-white outline-none rounded-none"
                 />
               </div>
@@ -537,7 +564,7 @@ export default function DeviceHealth() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-[#94A3B8] mb-1.5">
-                    Nhóm thiết bị
+                    {isEn ? 'Category' : 'Nhóm thiết bị'}
                   </label>
                   <select
                     value={formState.category}
@@ -559,7 +586,7 @@ export default function DeviceHealth() {
                   >
                     {DEVICE_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
-                        {cat}
+                        {catLabel(cat)}
                       </option>
                     ))}
                   </select>
@@ -567,7 +594,7 @@ export default function DeviceHealth() {
 
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-[#94A3B8] mb-1.5">
-                    Trạng thái
+                    {isEn ? 'Status' : 'Trạng thái'}
                   </label>
                   <select
                     value={formState.status}
@@ -581,7 +608,7 @@ export default function DeviceHealth() {
                   >
                     {DEVICE_STATUSES.map((st) => (
                       <option key={st} value={st}>
-                        {st}
+                        {statusLabel(st)}
                       </option>
                     ))}
                   </select>
@@ -662,14 +689,14 @@ export default function DeviceHealth() {
                   onClick={() => setFormOpen(false)}
                   className="px-4 py-2 bg-[#121820] hover:bg-[#1C2530] text-[#94A3B8] border border-[#232D3B] text-xs font-bold uppercase tracking-wider rounded-none cursor-pointer"
                 >
-                  Hủy
+                  {isEn ? 'Cancel' : 'Hủy'}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="px-5 py-2 bg-[#C5A880] hover:bg-[#E2C9A5] disabled:opacity-50 text-[#0A0E14] text-xs font-bold uppercase tracking-wider rounded-none cursor-pointer"
                 >
-                  {saving ? 'Đang lưu...' : formState.id ? 'Lưu thay đổi' : 'Tạo thiết bị'}
+                  {saving ? (isEn ? 'Saving...' : 'Đang lưu...') : formState.id ? (isEn ? 'Save Changes' : 'Lưu thay đổi') : (isEn ? 'Create Device' : 'Tạo thiết bị')}
                 </button>
               </div>
             </form>
@@ -684,7 +711,7 @@ export default function DeviceHealth() {
             <div className="flex items-center justify-between px-5 py-4 border-b border-[#232D3B] bg-[#121820]">
               <div>
                 <h3 className="text-sm font-bold uppercase tracking-wider text-white">
-                  Lập Phiếu Bảo Trì Kỹ Thuật
+                  {isEn ? 'Create Technical Maintenance Ticket' : 'Lập Phiếu Bảo Trì Kỹ Thuật'}
                 </h3>
                 <p className="text-xs text-[#C5A880] mt-0.5">
                   {ticketDevice.name} · {ticketDevice.location}
@@ -702,7 +729,7 @@ export default function DeviceHealth() {
             <form onSubmit={handleCreateTicket} className="p-5 space-y-4">
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-[#94A3B8] mb-1.5">
-                  Tiêu đề phiếu
+                  {isEn ? 'Ticket Title' : 'Tiêu đề phiếu'}
                 </label>
                 <input
                   type="text"
@@ -716,7 +743,7 @@ export default function DeviceHealth() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-[#94A3B8] mb-1.5">
-                    Mức độ ưu tiên
+                    {isEn ? 'Priority' : 'Mức độ ưu tiên'}
                   </label>
                   <select
                     value={ticketPriority}
@@ -727,23 +754,23 @@ export default function DeviceHealth() {
                     }
                     className="w-full px-3 py-2 bg-[#121820] border border-[#232D3B] focus:border-[#C5A880] text-sm text-white outline-none rounded-none"
                   >
-                    <option value="Thấp">Thấp</option>
-                    <option value="Trung bình">Trung bình</option>
-                    <option value="Cao">Cao</option>
-                    <option value="Khẩn cấp">Khẩn cấp</option>
+                    <option value="Thấp">{isEn ? 'Low' : 'Thấp'}</option>
+                    <option value="Trung bình">{isEn ? 'Medium' : 'Trung bình'}</option>
+                    <option value="Cao">{isEn ? 'High' : 'Cao'}</option>
+                    <option value="Khẩn cấp">{isEn ? 'Urgent' : 'Khẩn cấp'}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-[#94A3B8] mb-1.5">
-                    Kỹ thuật viên phụ trách
+                    {isEn ? 'Assigned Technician' : 'Kỹ thuật viên phụ trách'}
                   </label>
                   <select
                     value={ticketTechId}
                     onChange={(e) => setTicketTechId(e.target.value)}
                     className="w-full px-3 py-2 bg-[#121820] border border-[#232D3B] focus:border-[#C5A880] text-sm text-white outline-none rounded-none"
                   >
-                    <option value="">-- Chưa phân công --</option>
+                    <option value="">{isEn ? '-- Unassigned --' : '-- Chưa phân công --'}</option>
                     {technicians.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.name} ({t.specialty})
@@ -755,7 +782,7 @@ export default function DeviceHealth() {
 
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-[#94A3B8] mb-1.5">
-                  Nội dung kiểm tra
+                  {isEn ? 'Inspection Details' : 'Nội dung kiểm tra'}
                 </label>
                 <textarea
                   rows={3}
@@ -771,7 +798,7 @@ export default function DeviceHealth() {
                   onClick={() => setTicketDevice(null)}
                   className="px-4 py-2 bg-[#121820] hover:bg-[#1C2530] text-[#94A3B8] border border-[#232D3B] text-xs font-bold uppercase tracking-wider rounded-none cursor-pointer"
                 >
-                  Đóng
+                  {isEn ? 'Close' : 'Đóng'}
                 </button>
                 <button
                   type="submit"
@@ -779,7 +806,7 @@ export default function DeviceHealth() {
                   className="inline-flex items-center gap-1.5 px-5 py-2 bg-[#C5A880] hover:bg-[#E2C9A5] disabled:opacity-50 text-[#0A0E14] text-xs font-bold uppercase tracking-wider rounded-none cursor-pointer"
                 >
                   <FileDown className="w-3.5 h-3.5" />
-                  {creatingTicket ? 'Đang tạo...' : 'Tạo phiếu & Xuất PDF'}
+                  {creatingTicket ? (isEn ? 'Creating...' : 'Đang tạo...') : (isEn ? 'Create Ticket & Export PDF' : 'Tạo phiếu & Xuất PDF')}
                 </button>
               </div>
             </form>
@@ -790,10 +817,12 @@ export default function DeviceHealth() {
       {/* Delete Confirm */}
       <ConfirmDeleteModal
         isOpen={Boolean(deleteTarget)}
-        title="Xác nhận xóa thiết bị"
+        title={isEn ? 'Confirm Device Deletion' : 'Xác nhận xóa thiết bị'}
         message={
           deleteTarget
-            ? `Bạn có chắc muốn xóa thiết bị "${deleteTarget.name}" khỏi hệ thống?`
+            ? (isEn
+                ? `Are you sure you want to remove "${deleteTarget.name}" from the system?`
+                : `Bạn có chắc muốn xóa thiết bị "${deleteTarget.name}" khỏi hệ thống?`)
             : ''
         }
         itemCode={deleteTarget?.id}

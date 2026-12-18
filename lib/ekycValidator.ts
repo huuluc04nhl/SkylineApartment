@@ -223,7 +223,7 @@ function extractFaceBiometricVector(imageInput: string | Buffer): Float32Array {
   const vector = new Float32Array(64);
   let rawStr = '';
 
-  if (Buffer.isBuffer(imageInput)) {
+  if (typeof Buffer !== 'undefined' && Buffer.isBuffer(imageInput)) {
     rawStr = imageInput.toString('binary');
   } else if (typeof imageInput === 'string') {
     rawStr = imageInput;

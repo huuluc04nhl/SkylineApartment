@@ -9,16 +9,17 @@ export function getAllEnrolledFaceProfiles(): EnrolledFaceProfile[] {
   const list: EnrolledFaceProfile[] = [];
 
   faceEnrollCache.forEach(p => {
+    const uid = typeof p.userId === 'string' ? p.userId : '';
     const hasValidDescriptor = Array.isArray(p.descriptor) && p.descriptor.length === 128 && p.descriptor.some(v => v !== 0);
-    if (!seen.has(p.userId) && hasValidDescriptor) {
-      seen.add(p.userId);
+    if (uid && !seen.has(uid) && hasValidDescriptor) {
+      seen.add(uid);
       list.push({
-        userId: p.userId,
-        fullName: p.fullName,
-        phone: p.phone,
+        userId: uid,
+        fullName: p.fullName || '',
+        phone: p.phone || '',
         apartmentCode: p.apartmentCode || '',
-        avatarUrl: p.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(p.fullName)}&background=1C2533&color=C5A880`,
-        faceScore: p.faceScore || 99,
+        avatarUrl: p.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(p.fullName || 'User')}&background=1C2533&color=C5A880`,
+        faceScore: Number(p.faceScore || 99),
         descriptor: p.descriptor,
         samples: p.samples as any || { front: '', left: '', right: '', smile: '' },
         enrolledAt: p.enrolledAt,
@@ -30,53 +31,65 @@ export function getAllEnrolledFaceProfiles(): EnrolledFaceProfile[] {
 }
 
 export function getEnrolledFaceProfile(userId: string): EnrolledFaceProfile | null {
-  if (!userId) return null;
+  if (typeof userId !== 'string' || !userId.trim()) return null;
   const clean = userId.toLowerCase().trim();
+  const trimmed = userId.trim();
   const rec = faceEnrollCache.find(p =>
-    p.userId.toLowerCase() === clean ||
-    (p.phone && p.phone.trim() === userId.trim())
+    (typeof p.userId === 'string' && p.userId.toLowerCase() === clean) ||
+    (typeof p.phone === 'string' && p.phone.trim() === trimmed)
   );
   if (!rec) return null;
   const hasValidDescriptor = Array.isArray(rec.descriptor) && rec.descriptor.length === 128 && rec.descriptor.some(v => v !== 0);
-  if (!hasValidDescriptor) return null;
+  const samplesObj = (rec.samples && typeof rec.samples === 'object') ? rec.samples as any : { front: '', left: '', right: '', smile: '' };
+  const hasSamples = Boolean(samplesObj.front || samplesObj.left || samplesObj.right || samplesObj.smile);
+  if (!hasValidDescriptor && !hasSamples) return null;
 
   return {
     userId: rec.userId,
-    fullName: rec.fullName,
-    phone: rec.phone,
+    fullName: rec.fullName || '',
+    phone: rec.phone || '',
     apartmentCode: rec.apartmentCode || '',
-    avatarUrl: rec.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(rec.fullName)}&background=1C2533&color=C5A880`,
-    faceScore: rec.faceScore || 99,
-    descriptor: rec.descriptor,
-    samples: rec.samples as any || { front: '', left: '', right: '', smile: '' },
+    avatarUrl: rec.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(rec.fullName || 'User')}&background=1C2533&color=C5A880`,
+    faceScore: Number(rec.faceScore || 99),
+    descriptor: Array.isArray(rec.descriptor) ? rec.descriptor : [],
+    samples: samplesObj,
     enrolledAt: rec.enrolledAt,
     status: rec.status,
   };
 }
 
-export function saveEnrolledFaceProfile(profile: EnrolledFaceProfile): boolean {
+export function saveEnrolledFaceProfile(
+  profile: EnrolledFaceProfile | Record<string, any>,
+  options?: { silent?: boolean }
+): boolean {
+  const raw = profile as Record<string, any>;
+  const userId = typeof raw?.userId === 'string' && raw.userId.trim()
+    ? raw.userId.trim()
+    : (typeof raw?.user_id === 'string' ? raw.user_id.trim() : '');
+  if (!userId) return false;
+
   const rec: FaceEnrollmentRecord = {
-    userId: profile.userId,
-    fullName: profile.fullName,
-    phone: profile.phone,
-    apartmentCode: profile.apartmentCode,
-    avatarUrl: profile.avatarUrl,
-    faceScore: profile.faceScore,
-    descriptor: profile.descriptor,
-    samples: profile.samples,
-    enrolledAt: profile.enrolledAt,
-    status: profile.status,
+    userId,
+    fullName: raw.fullName ?? raw.full_name ?? '',
+    phone: raw.phone ?? '',
+    apartmentCode: raw.apartmentCode ?? raw.apartment_code ?? '',
+    avatarUrl: raw.avatarUrl ?? raw.avatar_url ?? '',
+    faceScore: Number(raw.faceScore ?? raw.face_score ?? 99),
+    descriptor: Array.isArray(raw.descriptor) ? raw.descriptor : [],
+    samples: raw.samples ?? { front: '', left: '', right: '', smile: '' },
+    enrolledAt: raw.enrolledAt ?? raw.enrolled_at ?? '',
+    status: raw.status === 'APPROVED' ? 'ACTIVE' : raw.status,
   };
 
-  const idx = faceEnrollCache.findIndex(p => p.userId === profile.userId);
+  const idx = faceEnrollCache.findIndex(p => p.userId === userId);
   if (idx >= 0) {
     faceEnrollCache[idx] = rec;
   } else {
     faceEnrollCache.push(rec);
   }
 
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('skyline_faceid_enrolled', { detail: profile }));
+  if (!options?.silent && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('skyline_faceid_enrolled', { detail: rec }));
   }
   return true;
 }

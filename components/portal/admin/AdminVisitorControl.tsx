@@ -748,7 +748,7 @@ export default function AdminVisitorControl() {
                         </option>
                       ))
                     ) : (
-                      <option value="CH-06">Căn CH-06 — The Tropical BS-07</option>
+                      <option value="CH-06">{t('Căn', 'Unit')} CH-06 — The Tropical BS-07</option>
                     )}
                   </select>
                 </div>

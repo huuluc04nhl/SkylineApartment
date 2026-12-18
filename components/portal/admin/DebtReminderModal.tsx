@@ -4,6 +4,7 @@ import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
 import React, { useState, useEffect } from 'react';
 import { Send, AlertTriangle, ShieldAlert, CheckCircle2, X, RefreshCw, Edit3, ShieldCheck } from 'lucide-react';
 import { Bill } from '@/lib/dataStore';
+import { useLanguage } from '@/lib/languageContext';
 
 interface DebtReminderModalProps {
   isOpen: boolean;
@@ -20,6 +21,7 @@ export default function DebtReminderModal({
   selectedBillId,
   onSentSuccess
 }: DebtReminderModalProps) {
+  const { isEn } = useLanguage();
   useEscapeKey(isOpen, onClose);
   const [activeBillId, setActiveBillId] = useState<string>('');
   const [toneOverride, setToneOverride] = useState<'LEVEL_1_GENTLE' | 'LEVEL_2_STANDARD' | 'LEVEL_3_STRICT' | ''>('');
@@ -127,14 +129,16 @@ export default function DebtReminderModal({
             </div>
             <div>
               <h2 className="text-base font-bold text-white font-serif uppercase tracking-wide">
-                Soạn Nhắc Nợ Cá Nhân Hóa (3 Mức Giọng Điệu)
+                {isEn ? 'Personalized Debt Reminder (3 Tone Levels)' : 'Soạn Nhắc Nợ Cá Nhân Hóa (3 Mức Giọng Điệu)'}
               </h2>
               <p className="text-xs text-gray-400">
-                AI cá nhân hóa theo số ngày quá hạn • BQL bắt buộc duyệt & sửa trước khi gửi (KHÔNG tự động gửi)
+                {isEn
+                  ? 'AI tailors by overdue days • Management must review & edit before sending (NEVER auto-sent)'
+                  : 'AI cá nhân hóa theo số ngày quá hạn • BQL bắt buộc duyệt & sửa trước khi gửi (KHÔNG tự động gửi)'}
               </p>
             </div>
           </div>
-          <button aria-label="Đóng"
+          <button aria-label={isEn ? 'Close' : 'Đóng'}
             onClick={onClose}
             className="p-1.5 text-gray-400 hover:text-white hover:bg-[#1E2530] transition-colors"
           >
@@ -146,7 +150,7 @@ export default function DebtReminderModal({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-[11px] font-mono uppercase text-gray-400 mb-1">
-              Chọn Căn Hộ Còn Nợ
+              {isEn ? 'Select Unpaid Apartment' : 'Chọn Căn Hộ Còn Nợ'}
             </label>
             <select
               value={activeBillId}
@@ -166,7 +170,7 @@ export default function DebtReminderModal({
 
           <div>
             <label className="block text-[11px] font-mono uppercase text-gray-400 mb-1">
-              Cấp Độ Giọng Điệu (Tone)
+              {isEn ? 'Tone Level' : 'Cấp Độ Giọng Điệu (Tone)'}
             </label>
             <div className="grid grid-cols-3 gap-1.5">
               <button
@@ -178,7 +182,7 @@ export default function DebtReminderModal({
                     : 'bg-[#161D26] border-[#2A3441] text-gray-400 hover:text-white'
                 }`}
               >
-                Mức 1 (1-5 ngày)
+                {isEn ? 'Level 1 (1-5d)' : 'Mức 1 (1-5 ngày)'}
               </button>
               <button
                 type="button"
@@ -189,7 +193,7 @@ export default function DebtReminderModal({
                     : 'bg-[#161D26] border-[#2A3441] text-gray-400 hover:text-white'
                 }`}
               >
-                Mức 2 (6-15 ngày)
+                {isEn ? 'Level 2 (6-15d)' : 'Mức 2 (6-15 ngày)'}
               </button>
               <button
                 type="button"
@@ -200,7 +204,7 @@ export default function DebtReminderModal({
                     : 'bg-[#161D26] border-[#2A3441] text-gray-400 hover:text-white'
                 }`}
               >
-                Mức 3 (&gt;15 ngày)
+                {isEn ? 'Level 3 (>15d)' : 'Mức 3 (>15 ngày)'}
               </button>
             </div>
           </div>
@@ -209,7 +213,7 @@ export default function DebtReminderModal({
         {/* Current Tone Badge Info */}
         <div className="flex items-center justify-between p-2.5 bg-[#141B24] border border-[#253042] text-xs">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-gray-400">Trạng Thái:</span>
+            <span className="font-mono text-gray-400">{isEn ? 'Status:' : 'Trạng Thái:'}</span>
             <span className={`px-2 py-0.5 text-[10px] font-mono font-bold ${
               detectedLevel === 'LEVEL_3_STRICT'
                 ? 'bg-red-950 text-red-400 border border-red-500'
@@ -221,7 +225,8 @@ export default function DebtReminderModal({
             </span>
           </div>
           <div className="text-gray-400 font-mono text-[11px]">
-            Quá hạn thực tế: <strong className="text-white">{overdueDays} ngày</strong>
+            {isEn ? 'Actual overdue:' : 'Quá hạn thực tế:'}{' '}
+            <strong className="text-white">{overdueDays} {isEn ? 'days' : 'ngày'}</strong>
           </div>
         </div>
 
@@ -229,13 +234,15 @@ export default function DebtReminderModal({
         {isLoading ? (
           <div className="p-10 text-center bg-[#131922] border border-[#222B35]">
             <RefreshCw className="w-6 h-6 animate-spin text-[#C5A880] mx-auto mb-2" />
-            <p className="text-xs text-gray-400">AI đang phân tích hợp đồng & soạn thảo nội dung văn bản...</p>
+            <p className="text-xs text-gray-400">
+              {isEn ? 'AI is analyzing lease terms & drafting notice...' : 'AI đang phân tích hợp đồng & soạn thảo nội dung văn bản...'}
+            </p>
           </div>
         ) : (
           <div className="space-y-3">
             <div>
               <label className="block text-[11px] font-mono uppercase text-gray-400 mb-1">
-                Tiêu Đề Thông Báo:
+                {isEn ? 'Notice Subject:' : 'Tiêu Đề Thông Báo:'}
               </label>
               <input
                 type="text"
@@ -247,7 +254,7 @@ export default function DebtReminderModal({
 
             <div>
               <label className="block text-[11px] font-mono uppercase text-gray-400 mb-1">
-                Nội Dung Soạn Thảo (Ban Quản Lý có thể sửa trực tiếp):
+                {isEn ? 'Draft Content (Editable by Management):' : 'Nội Dung Soạn Thảo (Ban Quản Lý có thể sửa trực tiếp):'}
               </label>
               <textarea
                 rows={9}
@@ -263,7 +270,15 @@ export default function DebtReminderModal({
         <div className="p-3 bg-amber-950/40 border border-amber-500/40 text-amber-200 text-xs flex items-start gap-2.5">
           <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
           <div className="text-[11px] leading-relaxed text-amber-300/90">
-            <strong>Nguyên tắc bảo vệ cư dân:</strong> Hệ thống AI không bao giờ tự động gửi thông báo nhắc nợ. Ban Quản Lý có toàn quyền duyệt, tinh chỉnh từ ngữ và chịu trách nhiệm trước khi nhấn nút phát hành văn bản.
+            {isEn ? (
+              <>
+                <strong>Resident Protection Policy:</strong> AI never sends debt reminders automatically. Management has full authority to review, edit wording, and approve before publishing.
+              </>
+            ) : (
+              <>
+                <strong>Nguyên tắc bảo vệ cư dân:</strong> Hệ thống AI không bao giờ tự động gửi thông báo nhắc nợ. Ban Quản Lý có toàn quyền duyệt, tinh chỉnh từ ngữ và chịu trách nhiệm trước khi nhấn nút phát hành văn bản.
+              </>
+            )}
           </div>
         </div>
 
@@ -286,7 +301,7 @@ export default function DebtReminderModal({
             onClick={onClose}
             className="px-4 py-2 border border-[#2D3A4D] hover:border-gray-500 text-gray-300 text-xs font-semibold"
           >
-            Hủy Bỏ
+            {isEn ? 'Cancel' : 'Hủy Bỏ'}
           </button>
 
           <button
@@ -298,12 +313,12 @@ export default function DebtReminderModal({
             {isSending ? (
               <>
                 <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>Đang Gửi...</span>
+                <span>{isEn ? 'Sending...' : 'Đang Gửi...'}</span>
               </>
             ) : (
               <>
                 <Send className="w-4 h-4" />
-                <span>Duyệt & Gửi Nhắc Nợ</span>
+                <span>{isEn ? 'Approve & Send Reminder' : 'Duyệt & Gửi Nhắc Nợ'}</span>
               </>
             )}
           </button>

@@ -29,7 +29,7 @@ import dynamic from 'next/dynamic';
 
 // Tách mỗi module thành chunk riêng: chỉ tải tab đang mở thay vì toàn bộ portal (~460 kB)
 const TabLoading = () => (
-  <div className="p-8 text-xs font-mono text-[#C5A880] animate-pulse" role="status">Đang tải...</div>
+  <div className="p-8 text-xs font-mono text-[#C5A880] animate-pulse" role="status">Loading...</div>
 );
 const lazy = <P,>(load: () => Promise<{ default: React.ComponentType<P> }>) =>
   dynamic(load, { ssr: false, loading: TabLoading });
@@ -278,7 +278,7 @@ function PortalContent() {
                 {activeModule === 'admin-apartments' && <AdminBuildingApartmentManager />}
                 {activeModule === 'admin-ekyc' && <EkycApproval />}
                 {activeModule === 'admin-visitors' && <AdminVisitorControl />}
-                {activeModule === 'admin-kanban' && <KanbanBoard />}
+                {activeModule === 'admin-kanban' && <KanbanBoard userRole={currentUser.role} />}
                 {activeModule === 'admin-billing' && <BillingStudio />}
                 {activeModule === 'admin-devices' && <DeviceHealth />}
                 {activeModule === 'admin-parking' && <SmartParking />}
@@ -288,7 +288,7 @@ function PortalContent() {
 
             {currentUser.role === 'TECHNICIAN' && (
               <>
-                {activeModule === 'admin-kanban' && <KanbanBoard />}
+                {activeModule === 'admin-kanban' && <KanbanBoard userRole={currentUser.role} />}
                 {activeModule === 'admin-devices' && <DeviceHealth />}
               </>
             )}

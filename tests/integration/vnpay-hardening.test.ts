@@ -19,6 +19,14 @@ vi.mock('@/lib/supabase/admin', () => ({
   },
 }));
 
+vi.mock('@/lib/server/aiBillingReconcile', () => ({
+  reconcileSingleBillWithRealAi: vi.fn().mockResolvedValue({
+    approved: false,
+    usedGemini: false,
+    reason: 'Chờ BQL đối soát sao kê',
+  }),
+}));
+
 function signParams(params: Record<string, string>) {
   const sorted = Object.keys(params)
     .sort()
@@ -285,20 +293,30 @@ describe('VNPay Hardening & Admin Billing Guard', () => {
     });
   });
 
-  it('POST /api/billing/transfer-claim ghi PENDING_VERIFICATION mà không tự gạch nợ và chặn căn hộ khác (403)', async () => {
+  it('POST /api/billing/transfer-claim yêu cầu chứng từ (400), ghi PENDING_VERIFICATION mà không tự gạch nợ và chặn căn hộ khác (403)', async () => {
     const { POST } = await import('@/app/api/billing/transfer-claim/route');
 
-    const resOk = await POST(
+    // Thiếu mã giao dịch & ảnh biên lai -> 400
+    const resMissing = await POST(
       new Request('http://localhost/api/billing/transfer-claim', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ billId: billState.id }),
       })
     );
+    expect(resMissing.status).toBe(400);
+
+    const resOk = await POST(
+      new Request('http://localhost/api/billing/transfer-claim', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ billId: billState.id, transferRef: 'FT263380001' }),
+      })
+    );
     expect(resOk.status).toBe(200);
     const jsonOk = await resOk.json();
     expect(jsonOk.payment_status).toBe('PENDING_VERIFICATION');
-    expect(jsonOk.message).toBe('Đã gửi yêu cầu, chờ Ban Quản Lý đối soát');
+    expect(jsonOk.autoApproved).toBe(false);
     expect(billState.status).toBe('Unpaid');
     expect(billState.payment_status).toBe('PENDING_VERIFICATION');
 
@@ -311,7 +329,7 @@ describe('VNPay Hardening & Admin Billing Guard', () => {
       new Request('http://localhost/api/billing/transfer-claim', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ billId: billState.id }),
+        body: JSON.stringify({ billId: billState.id, transferRef: 'FT263380001' }),
       })
     );
     expect(resForbidden.status).toBe(403);

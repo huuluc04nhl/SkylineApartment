@@ -130,15 +130,15 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
             </div>
 
             {/* Keyword Search Input & View Mode Toggle */}
-            <div className="flex items-center gap-2 shrink-0">
-              <div className="relative w-48 sm:w-60">
+            <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+              <div className="relative flex-1 sm:flex-none sm:w-60 min-w-0">
                 <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t('Tìm căn hộ, cư dân, KTV...', 'Search apt, resident, tech...')}
-                  className="w-full pl-8 pr-7 py-1.5 bg-[#0A0E14] border border-[#222B35] focus:border-[#C5A880] text-xs text-white placeholder-gray-500 rounded-none outline-none transition-colors"
+                  className="w-full min-h-[38px] sm:min-h-0 pl-8 pr-7 py-1.5 bg-[#0A0E14] border border-[#222B35] focus:border-[#C5A880] text-xs text-white placeholder-gray-500 rounded-none outline-none transition-colors"
                 />
                 {searchQuery && (
                   <button
@@ -189,7 +189,7 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
               </span>
             </div>
 
-            <div className="flex items-center gap-4 text-xs font-mono">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono">
               <div className="flex items-center gap-1.5 text-gray-400">
                 <span>1. {t('Tiếp nhận:', 'Intake:')}</span>
                 <span className="text-white font-bold">{openTickets.length}</span>
@@ -209,30 +209,33 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
 
           {/* Main Requests View (Kanban Board vs Structured List) */}
           {viewMode === 'KANBAN' ? (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 xl:gap-4">
             {/* Column 1: Chờ tiếp nhận */}
-            <div className="bg-[#121820] border border-[#222B35] flex flex-col shadow-xl">
-              <div className="p-3.5 border-b border-[#222B35] flex items-center justify-between bg-[#161B22]">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="w-2.5 h-2.5 bg-blue-500 shrink-0"></span>
-                  <span className="text-xs uppercase tracking-wider font-semibold text-gray-200 whitespace-nowrap">
-                    {t('1. Chờ Tiếp Nhận', '1. Pending Assignment')}
+            <div className="bg-[#121820] border border-[#222B35] flex flex-col shadow-xl min-w-0">
+              <div className="px-2.5 py-2.5 border-b border-[#222B35] flex flex-nowrap items-center justify-between gap-1.5 bg-[#161B22]">
+                <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                  <span className="w-2 h-2 bg-blue-500 shrink-0"></span>
+                  <span className="text-[11px] uppercase tracking-normal font-semibold text-gray-200 truncate">
+                    {t('1. Chờ Tiếp Nhận', '1. Pending')}
                   </span>
                   <span className="px-1.5 py-0.5 bg-blue-950/80 border border-blue-500/40 text-blue-300 font-mono text-[10px] font-bold shrink-0 inline-flex items-center whitespace-nowrap">
                     {openTickets.length}
                   </span>
                 </div>
 
-                <span className="text-[10px] font-mono text-[#C5A880] bg-[#141B24] border border-[#C5A880]/30 px-2 py-0.5 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                  <span className="w-1.5 h-1.5 bg-[#C5A880] rounded-none animate-ping shrink-0"></span>
-                  <span>{t('AI Phân Công 24/7', 'AI Auto-Dispatch 24/7')}</span>
+                <span className="text-[9.5px] font-mono text-[#C5A880] bg-[#141B24] border border-[#C5A880]/30 px-1.5 py-0.5 inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
+                  <span className="relative flex h-1.5 w-1.5 shrink-0">
+                    <span className="animate-ping absolute inset-0 bg-[#C5A880] opacity-75 rounded-none"></span>
+                    <span className="relative inline-flex h-1.5 w-1.5 bg-[#C5A880] rounded-none"></span>
+                  </span>
+                  <span>{t('AI Phân Công 24/7', 'AI Auto 24/7')}</span>
                 </span>
               </div>
 
-              <div className="p-4 space-y-3.5 flex-1 min-h-[420px] overflow-y-auto flex flex-col justify-start">
+              <div className="p-3 sm:p-4 space-y-3.5 flex-1 min-h-[220px] lg:min-h-[420px] overflow-y-auto flex flex-col justify-start">
                 {openTickets.length === 0 ? (
-                  <div className="text-xs text-gray-500 italic text-center py-16">
-                    Không có phiếu nào đang chờ tiếp nhận.
+                  <div className="text-xs text-gray-500 italic text-center py-10 lg:py-16">
+                    {t('Không có phiếu nào đang chờ tiếp nhận.', 'No tickets pending assignment.')}
                   </div>
                 ) : (
                   openTickets.map((ticket: any) => {
@@ -373,11 +376,11 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
             </div>
 
             {/* Column 2: Đang xử lý */}
-            <div className="bg-[#121820] border border-[#222B35] flex flex-col shadow-xl">
-              <div className="p-3.5 border-b border-[#222B35] flex items-center justify-between bg-[#161B22]">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="w-2.5 h-2.5 bg-amber-400 rounded-none animate-pulse shrink-0"></span>
-                  <span className="text-xs uppercase tracking-wider font-semibold text-white whitespace-nowrap">
+            <div className="bg-[#121820] border border-[#222B35] flex flex-col shadow-xl min-w-0">
+              <div className="px-2.5 py-2.5 border-b border-[#222B35] flex flex-nowrap items-center justify-between gap-1.5 bg-[#161B22]">
+                <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                  <span className="w-2 h-2 bg-amber-400 rounded-none animate-pulse shrink-0"></span>
+                  <span className="text-[11px] uppercase tracking-normal font-semibold text-white truncate">
                     {t('2. Đang Xử Lý', '2. In Progress')}
                   </span>
                   <span className="px-1.5 py-0.5 bg-amber-950/80 border border-amber-500/40 text-amber-300 font-mono text-[10px] font-bold shrink-0 inline-flex items-center whitespace-nowrap">
@@ -385,16 +388,16 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                   </span>
                 </div>
 
-                <span className="text-[10px] font-mono text-amber-300 bg-amber-950/60 border border-amber-500/40 px-2 py-0.5 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+                <span className="text-[9.5px] font-mono text-amber-300 bg-amber-950/60 border border-amber-500/40 px-1.5 py-0.5 inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
                   <span className="w-1.5 h-1.5 bg-amber-400 rounded-full animate-pulse shrink-0"></span>
                   <span>{t('Hiện Trường', 'On-Site')}</span>
                 </span>
               </div>
 
-              <div className="p-4 space-y-3.5 flex-1 min-h-[420px] overflow-y-auto flex flex-col justify-start">
+              <div className="p-3 sm:p-4 space-y-3.5 flex-1 min-h-[220px] lg:min-h-[420px] overflow-y-auto flex flex-col justify-start">
                 {inProgressTickets.length === 0 ? (
-                  <div className="text-xs text-gray-500 italic text-center py-16">
-                    Không có phiếu nào đang xử lý.
+                  <div className="text-xs text-gray-500 italic text-center py-10 lg:py-16">
+                    {t('Không có phiếu nào đang xử lý.', 'No tickets currently in progress.')}
                   </div>
                 ) : (
                   inProgressTickets.map((ticket: any) => {
@@ -462,15 +465,36 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                             <span className="truncate">{t('BQL CSKH đang kiểm tra & xử lý hiện trường')}</span>
                           </div>
                         ) : (
-                          <div className="flex items-center justify-between text-[11px] text-gray-400 pt-0.5">
-                            <span className="flex items-center gap-1.5 text-gray-300 truncate">
-                              <Wrench className="w-3 h-3 text-[#C5A880] shrink-0" />
-                              <span className="truncate text-white font-medium">{ticket.assigned_technician || t('KTV Chưa Chỉ Định')}</span>
-                              {ticket.assigned_technician_phone && (
-                                <span className="text-[10px] text-gray-500 font-mono">({ticket.assigned_technician_phone})</span>
-                              )}
-                            </span>
-                            <span className="text-[10px] text-gray-500 font-mono shrink-0 ml-2">{ticket.scheduled_time || 'SLA 45p'}</span>
+                          <div className="space-y-1.5 pt-0.5">
+                            {ticket.auto_dispatched && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-[#C5A880] bg-[#C5A880]/10 border border-[#C5A880]/40 whitespace-nowrap">
+                                  <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                                  <span>{t('AI Tự Phân Công', 'AI Auto-Assigned')}</span>
+                                </span>
+                                {ticket.ai_priority === 1 && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-rose-300 bg-rose-950/60 border border-rose-500/40 whitespace-nowrap">
+                                    <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
+                                    <span>{t('Khẩn cấp · Đã báo BQL', 'Urgent · BQL Alerted')}</span>
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            {ticket.auto_dispatched && ticket.ai_dispatch_reason && (
+                              <p className="text-[10.5px] text-gray-400 italic line-clamp-2 leading-snug">
+                                {ticket.ai_dispatch_reason}
+                              </p>
+                            )}
+                            <div className="flex items-center justify-between text-[11px] text-gray-400">
+                              <span className="flex items-center gap-1.5 text-gray-300 truncate">
+                                <Wrench className="w-3 h-3 text-[#C5A880] shrink-0" />
+                                <span className="truncate text-white font-medium">{ticket.assigned_technician || ticket.assigned_technician_name || t('KTV Chưa Chỉ Định')}</span>
+                                {ticket.assigned_technician_phone && (
+                                  <span className="text-[10px] text-gray-500 font-mono">({ticket.assigned_technician_phone})</span>
+                                )}
+                              </span>
+                              <span className="text-[10px] text-gray-500 font-mono shrink-0 ml-2">{ticket.scheduled_time || 'SLA 45p'}</span>
+                            </div>
                           </div>
                         )}
 
@@ -517,6 +541,16 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                                     <Check className="w-3.5 h-3.5 shrink-0" />
                                     <span>{t('Nghiệm Thu')}</span>
                                   </button>
+                                ) : ctx.isTechnician ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => ctx.handleStartTicketWork(ticket)}
+                                    className="h-7 px-2.5 bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0A0E14] text-xs font-semibold rounded-none transition-colors flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                                    title={t('Xác nhận nhận ca và bắt đầu xử lý tại hiện trường', 'Accept shift and start on-site work')}
+                                  >
+                                    <Check className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
+                                    <span>{t('Nhận Ca', 'Accept Shift')}</span>
+                                  </button>
                                 ) : (
                                   <span
                                     className="h-7 px-2 bg-amber-950/50 border border-amber-500/40 text-amber-300 text-[10px] font-mono rounded-none flex items-center gap-1 whitespace-nowrap"
@@ -550,27 +584,27 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
             </div>
 
             {/* Column 3: Đã nghiệm thu / Đã đóng */}
-            <div className="bg-[#121820] border border-[#222B35] flex flex-col shadow-xl">
-              <div className="p-3.5 border-b border-[#222B35] flex items-center justify-between bg-[#161B22]">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="w-2.5 h-2.5 bg-emerald-500 rounded-none shrink-0"></span>
-                  <span className="text-xs uppercase tracking-wider font-semibold text-gray-200 whitespace-nowrap">
-                    {t('3. Đã Xử Lý Xong', '3. Audited & Closed')}
+            <div className="bg-[#121820] border border-[#222B35] flex flex-col shadow-xl min-w-0">
+              <div className="px-2.5 py-2.5 border-b border-[#222B35] flex flex-nowrap items-center justify-between gap-1.5 bg-[#161B22]">
+                <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                  <span className="w-2 h-2 bg-emerald-500 rounded-none shrink-0"></span>
+                  <span className="text-[11px] uppercase tracking-normal font-semibold text-gray-200 truncate">
+                    {t('3. Đã Xử Lý Xong', '3. Closed')}
                   </span>
                   <span className="px-1.5 py-0.5 bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] font-bold shrink-0 inline-flex items-center whitespace-nowrap">
                     {resolvedTickets.length}
                   </span>
                 </div>
-                <span className="text-[10px] font-mono text-emerald-300 bg-emerald-950/60 border border-emerald-500/40 px-2 py-0.5 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+                <span className="text-[9.5px] font-mono text-emerald-300 bg-emerald-950/60 border border-emerald-500/40 px-1.5 py-0.5 inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
                   <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
                   <span>{t('Hoàn Tất', 'Completed')}</span>
                 </span>
               </div>
 
-              <div className="p-4 space-y-3.5 flex-1 min-h-[420px] overflow-y-auto flex flex-col justify-start">
+              <div className="p-3 sm:p-4 space-y-3.5 flex-1 min-h-[220px] lg:min-h-[420px] overflow-y-auto flex flex-col justify-start">
                 {resolvedTickets.length === 0 ? (
-                  <div className="text-xs text-gray-500 italic text-center py-16">
-                    Chưa có phiếu hoàn thành.
+                  <div className="text-xs text-gray-500 italic text-center py-10 lg:py-16">
+                    {t('Chưa có phiếu hoàn thành.', 'No completed tickets yet.')}
                   </div>
                 ) : (
                   resolvedTickets.map((ticket: any) => {
@@ -629,14 +663,14 @@ export default function KanbanBoardTabView({ ctx }: { ctx: any }) {
                         {/* Feedback Response Summary (Subtle Line, No Boxes) */}
                         {isFeedback && ticket.admin_reply && (
                           <div className="text-[11px] text-gray-400 italic line-clamp-2 pt-0.5 space-y-0.5">
-                            <div className="flex items-center gap-1.5 not-italic font-medium text-xs">
+                            <div className="flex flex-wrap items-center gap-1.5 not-italic font-medium text-xs">
                               {ticket.admin_replied_by?.includes('AI') ? (
                                 <span className="text-[#C5A880] flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 bg-[#C5A880]/10 border border-[#C5A880]/30 whitespace-nowrap">
-                                  <Sparkles className="w-2.5 h-2.5" /> AI Tự Động Giải Quyết
+                                  <Sparkles className="w-2.5 h-2.5" /> {t('AI Tự Động Giải Quyết', 'AI Auto-Resolved')}
                                 </span>
                               ) : (
                                 <span className="text-emerald-400 text-[10px] font-mono flex items-center gap-1">
-                                  <Check className="w-3 h-3" /> BQL Đã Phản Hồi
+                                  <Check className="w-3 h-3" /> {t('BQL Đã Phản Hồi', 'Management Replied')}
                                 </span>
                               )}
                             </div>

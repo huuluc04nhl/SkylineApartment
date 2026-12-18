@@ -3,11 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { findProfileByPhone, normalizePhone } from '@/lib/server/phone';
 import { verifyOtpCodeHash } from '@/lib/server/otpCrypto';
-import {
-  checkTwilioVerifyOtp,
-  GENERIC_SMS_ERROR_MESSAGE,
-  getSmsProvider,
-} from '@/lib/server/sms';
+import { GENERIC_SMS_ERROR_MESSAGE, getSmsProvider } from '@/lib/server/sms';
 import { findUserByIdentifierDb } from '@/lib/server/userDb';
 import { checkRateLimit, getClientIp } from '@/lib/server/rateLimit';
 
@@ -94,19 +90,7 @@ export async function POST(req: Request) {
       );
     }
 
-    let isCodeValid = false;
-    if (provider === 'twilio_verify') {
-      const checkRes = await checkTwilioVerifyOtp({ phoneE164, code });
-      if (!checkRes.ok) {
-        return NextResponse.json(
-          { success: false, message: GENERIC_SMS_ERROR_MESSAGE },
-          { status: 502 }
-        );
-      }
-      isCodeValid = checkRes.approved;
-    } else {
-      isCodeValid = verifyOtpCodeHash(phoneE164, code, otpRow.code_hash);
-    }
+    const isCodeValid = verifyOtpCodeHash(phoneE164, code, otpRow.code_hash);
 
     if (!isCodeValid) {
       const nextAttempts = (otpRow.attempts || 0) + 1;

@@ -59,28 +59,28 @@ export default function SmartTechSection() {
       id: 'morning',
       timeSlot: '06:30',
       timeLabel: '06:30 AM',
-      periodName: isEn ? 'Fresh Start & Touchless Departure' : 'Khởi Đầu & Xuất Hành Không Chạm',
-      headline: isEn ? 'Natural Awakening & Smart Commuting' : 'Thức Giấc Tự Nhiên & Di Chuyển Thông Minh',
+      periodName: isEn ? 'Fresh Start & Touchless Access' : 'Khởi Đầu & Ra Vào Không Chạm',
+      headline: isEn ? 'FaceID 1:N Login & Smart Home' : 'Đăng Nhập FaceID & Nhà Thông Minh',
       story: isEn 
-        ? 'Curtains open 45° automatically to welcome natural sunlight. Central AC shifts to Fresh Air filtration. As residents enter the Tower BS-07 lobby, Vision AI cameras identify faces in <0.5s to unlock doors, and basement barriers scan license plates hands-free.'
-        : 'Rèm tự động mở góc 45° đón ánh nắng tự nhiên. Điều hòa trung tâm chuyển chế độ lọc khí tươi Fresh Air. Khi cư dân bước xuống sảnh chung cư BS-07, camera Vision AI định danh khuôn mặt <0.5s để mở cửa sảnh và hệ thống barrier hầm đỗ xe tự động quét biển số xe mà không cần hạ kính.',
+        ? 'Trigger one-touch Smart Home scenes (Home, Eco, Movie) synced directly with the apartment database. Log into the resident portal in seconds with passwordless FaceID 1:N, and flip the digital resident card for a dynamic QR code that refreshes every 60 seconds.'
+        : 'Kích hoạt nhanh các ngữ cảnh Nhà Thông Minh 1 chạm (Về Nhà, Tiết Kiệm, Xem Phim) đồng bộ trạng thái thật về cơ sở dữ liệu. Cư dân đăng nhập cổng trực tuyến bằng FaceID 1:N không cần mật khẩu và sử dụng thẻ cư dân điện tử kèm mã QR động tự đổi mới mỗi 60 giây.',
       icon: Sun,
       techSpecs: [
-        { label: isEn ? 'FaceID Recognition Speed' : 'Tốc Độ Định Danh FaceID', value: isEn ? '< 0.5 Seconds' : '< 0.5 Giây' },
-        { label: isEn ? 'License Plate Accuracy' : 'Chính Xác Biển Số Xe', value: '99.8% Vision AI' },
-        { label: isEn ? 'Smart Home Scene' : 'Kịch Bản Smart Home', value: 'Auto Morning Scene' }
+        { label: isEn ? 'FaceID 1:N Login' : 'Đăng Nhập FaceID 1:N', value: isEn ? 'Passwordless AI' : 'Không Cần Mật Khẩu' },
+        { label: isEn ? 'Dynamic Resident QR' : 'Thẻ QR Cư Dân Động', value: isEn ? 'Refreshes Every 60s' : 'Đổi Mới Mỗi 60 Giây' },
+        { label: isEn ? 'Smart Home Scene' : 'Ngữ Cảnh Smart Home', value: isEn ? '1-Touch Sync' : 'Đồng Bộ 1 Chạm' }
       ],
       portalTab: 'resident-smarthome',
       actionText: isEn ? 'Experience Smart Home Living' : 'Trải Nghiệm Smart Home Căn Hộ',
       visualWidget: {
-        badge: isEn ? 'SMART BASEMENT ACCESS' : 'NHẬN DIỆN MỞ CỔNG TẦNG HẦM',
-        title: isEn ? 'Automated Parking Barrier & Elevators' : 'Barrier Xe & Thang Máy Tự Động',
-        subtitle: isEn ? 'Tower BS-07 • Basement B1-B2 The Tropical' : 'Chung cư BS-07 • Hầm B1-B2 The Tropical',
+        badge: isEn ? 'BIOMETRIC & SMART ACCESS' : 'ĐỊNH DANH & RA VÀO THÔNG MINH',
+        title: isEn ? 'FaceID AI & Digital Resident Card' : 'FaceID AI & Thẻ Cư Dân Điện Tử',
+        subtitle: isEn ? '4 Towers The Tropical (BS-07 – BS-10) • Beverly Solari' : '4 tòa nhà The Tropical (BS-07 – BS-10) • Beverly Solari',
         statusColor: 'emerald',
         details: [
-          { icon: ScanFace, text: isEn ? 'Resident FaceID: Recognition Successful (99.8%)' : 'FaceID Cư Dân: Nhận diện thành công (99.8%)' },
-          { icon: Car, text: isEn ? 'License Plate 51K-889.99: Matched Resident Card' : 'Biển số 51K-889.99: Khớp thẻ xe cư dân' },
-          { icon: Building2, text: isEn ? 'Elevator Dispatched: Lobby Floor 1 → Floor 30' : 'Thang máy đón sẵn: Sảnh Tầng 1 → Tầng 30' }
+          { icon: ScanFace, text: isEn ? 'FaceID 1:N: 4-angle e-KYC verified by Management' : 'FaceID 1:N: Xác thực 4 góc & Ban Quản Lý phê duyệt' },
+          { icon: QrCode, text: isEn ? 'Dynamic QR Card: Auto-refreshes every 60 seconds' : 'Thẻ QR động: Tự động làm mới mỗi 60 giây chống sao chụp' },
+          { icon: Car, text: isEn ? 'Parking B1–B2: Synced license plates & 4 CCTV views' : 'Bãi đỗ xe B1–B2: Đồng bộ biển số & 4 góc camera giám sát' }
         ]
       }
     },
@@ -88,28 +88,28 @@ export default function SmartTechSection() {
       id: 'noon',
       timeSlot: '12:00',
       timeLabel: '12:00 PM',
-      periodName: isEn ? 'Midday Comfort & Leisure Amenities' : 'Tiện Nghi & Nghỉ Dưỡng Giữa Trưa',
-      headline: isEn ? '5-Star Service & One-Touch Amenity Booking' : 'Dịch Vụ 5 Sao & Đặt Chỗ Tiện Ích Một Chạm',
+      periodName: isEn ? 'Resort Amenities & AI Assistant' : 'Tiện Ích 5 Sao & Trợ Lý AI',
+      headline: isEn ? '14 Resort Amenities & AI Concierge' : '14 Tiện Ích Nội Khu & AI Concierge',
       story: isEn 
-        ? 'During a busy day, residents can effortlessly book dining tables at 1st-floor restaurants or reserve Sky BBQ grill slots & VIP sauna rooms on amenity floors. Skyline AI Concierge 24/7 automatically verifies apartment quota, generates QR ticket passes, and confirms reservations instantaneously.'
-        : 'Giữa ngày bận rộn, cư dân dễ dàng đặt bàn tại nhà hàng ẩm thực tầng 1 hoặc giữ chỗ ca nướng BBQ chân mây & phòng xông hơi VIP tầng tiện ích. Trợ lý ảo Skyline AI Concierge 24/7 tự động kiểm tra hạn mức quota căn hộ, xuất mã vé QR và xác nhận lịch tức thì.',
+        ? 'Browse and filter 14 resort-style amenities including the tropical pool, Sky BBQ, sports courts, and VIP sauna. Pick an open time slot and receive a digital QR pass instantly, or ask Skyline AI Concierge to look up real apartment bills and navigate directly to payment.'
+        : 'Khám phá và lọc nhanh 14 tiện ích nội khu chuẩn resort như bể bơi nhiệt đới, vườn nướng BBQ, sân thể thao và xông hơi VIP. Cư dân chọn khung giờ trống để nhận vé QR điện tử, hoặc hỏi trực tiếp trợ lý AI Concierge tra cứu hóa đơn thật và chuyển thẳng sang trang thanh toán.',
       icon: Utensils,
       techSpecs: [
-        { label: isEn ? 'Amenity Quota Allowance' : 'Hạn Mức Quota Tiện Ích', value: isEn ? 'Complimentary Monthly' : 'Miễn Phí Hàng Tháng' },
-        { label: isEn ? 'Booking Confirmation' : 'Xác Nhận Đặt Chỗ', value: isEn ? 'Realtime Instant' : 'Thời Gian Thực (Realtime)' },
-        { label: isEn ? 'Cancellation & Reschedule' : 'Hủy & Đổi Lịch', value: isEn ? '100% Deposit Refund' : 'Hoàn 100% Giữ Chỗ' }
+        { label: isEn ? 'Resort Amenities' : 'Hệ Thống Tiện Ích', value: isEn ? '14 On-Site Zones' : '14 Tiện Ích Nội Khu' },
+        { label: isEn ? 'Booking & Entry' : 'Đặt Chỗ & Vào Cổng', value: isEn ? 'Instant QR Pass' : 'Vé QR Điện Tử' },
+        { label: isEn ? 'AI Concierge 24/7' : 'Trợ Lý AI 24/7', value: isEn ? 'Live Data & Actions' : 'Dữ Liệu Thật & Điều Hướng' }
       ],
       portalTab: 'resident-facilities',
       actionText: isEn ? 'Explore Amenity Booking' : 'Khám Phá Đặt Chỗ Tiện Ích',
       visualWidget: {
         badge: isEn ? 'DIGITAL AMENITY PASS SYSTEM' : 'HỆ THỐNG VÉ ĐIỆN TỬ TIỆN ÍCH',
-        title: isEn ? 'Sky BBQ Garden Pass' : 'Vé Vườn Nướng BBQ Chân Mây',
-        subtitle: isEn ? 'High Floor The Tropical • Beverly Solari' : 'Tầng cao The Tropical • Phân khu Beverly Solari',
+        title: isEn ? 'Amenity Booking & AI Concierge' : 'Đặt Chỗ Tiện Ích & Trợ Lý AI',
+        subtitle: isEn ? 'The Tropical • Beverly Solari' : 'The Tropical • Phân khu Beverly Solari',
         statusColor: 'amber',
         details: [
-          { icon: QrCode, text: isEn ? 'QR Check-in Pass: TROPICAL-BBQ-2026' : 'Mã QR Check-in: TROPICAL-BBQ-2026' },
-          { icon: Clock, text: isEn ? 'Reserved Time Window: 18:00 - 21:30' : 'Khung giờ giữ chỗ: 18:00 - 21:30' },
-          { icon: CheckCircle2, text: isEn ? 'Quota Allowance: Approved for Unit CH-06' : 'Hạn mức: Đã cấp quyền sử dụng cho Căn CH-06' }
+          { icon: QrCode, text: isEn ? 'QR Check-in Pass: Generated immediately after booking' : 'Vé QR Check-in: Xuất tự động ngay sau khi đặt chỗ' },
+          { icon: Clock, text: isEn ? 'Flexible Slots: Pool, BBQ, Sports & VIP Sauna' : 'Khung giờ linh hoạt: Hồ bơi, BBQ, Thể thao & Xông hơi VIP' },
+          { icon: CheckCircle2, text: isEn ? 'AI Concierge: Queries live bills & opens payment directly' : 'AI Concierge: Tra cứu hóa đơn thật & mở trang thanh toán' }
         ]
       }
     },
@@ -117,28 +117,28 @@ export default function SmartTechSection() {
       id: 'evening',
       timeSlot: '18:30',
       timeLabel: '06:30 PM',
-      periodName: isEn ? 'Elite Hospitality & Multi-Layer Security' : 'Tiếp Đón Thượng Lưu & An Ninh Đa Lớp',
-      headline: isEn ? 'Welcoming Guests & Remote Door Access' : 'Đón Bạn Bè & Quản Lý Cửa Căn Hộ Từ Xa',
+      periodName: isEn ? 'Guest Passes & Transparent Billing' : 'Đón Khách QR & Hóa Đơn Minh Bạch',
+      headline: isEn ? 'Visitor QR Pass & Temp Door PIN' : 'Tạo Mã QR Đón Khách & PIN Tạm Thời',
       story: isEn 
-        ? 'When friends or partners visit, residents generate guest QR passes or 24-hour PIN codes. As guests ring the smart Doorbell at the lobby, live video streams directly to mobile, enabling remote lobby and elevator unlock.'
-        : 'Khi bạn bè hoặc đối tác đến thăm, chủ hộ chủ động cấp mã QR khách thăm hoặc mã PIN tạm thời có hiệu lực 24 giờ. Khi khách bấm chuông hình thông minh Doorbell tại sảnh chung cư, video trực tiếp lập tức truyền về điện thoại để chủ hộ mở cửa sảnh và thang máy đón khách từ xa.',
+        ? 'When hosting guests, generate an official visitor QR pass paired with a 6-digit lookup PIN valid from 1 to 24 hours. Share it via Zalo, Messenger, link, or downloadable PNG card for fast reception check-in, and issue a temporary door PIN right inside Smart Home.'
+        : 'Khi có khách đến thăm, chủ hộ tạo nhanh thẻ QR đón khách kèm mã PIN 6 số với thời hạn linh hoạt từ 1 đến 24 giờ. Dễ dàng chia sẻ qua Zalo, Messenger, liên kết hoặc tải ảnh thẻ PNG để khách quét tại bàn lễ tân, đồng thời cấp mã PIN mở cửa tạm thời ngay trong mục Nhà Thông Minh.',
       icon: KeyRound,
       techSpecs: [
-        { label: isEn ? 'Visitor QR Code' : 'Mã QR Khách Thăm', value: 'SHA-256 Encrypted' },
-        { label: isEn ? 'Smart Doorbell' : 'Chuông Hình Doorbell', value: '1080P HD Video Call' },
-        { label: isEn ? 'Multi-Layer Protection' : 'Bảo Vệ Đa Lớp', value: isEn ? 'Elevator Floor Access Control' : 'Phân Tầng Thang Máy' }
+        { label: isEn ? 'Visitor Pass' : 'Thẻ Mời Khách', value: isEn ? 'QR + 6-Digit PIN' : 'QR + Mã PIN 6 Số' },
+        { label: isEn ? 'Flexible Validity' : 'Thời Hạn Linh Hoạt', value: isEn ? '1 – 24 Hours' : '1 – 24 Giờ' },
+        { label: isEn ? 'Quick Sharing' : 'Chia Sẻ Nhanh', value: isEn ? 'Zalo / Link / PNG' : 'Zalo / Link / Ảnh PNG' }
       ],
-      portalTab: 'resident-smarthome',
-      actionText: isEn ? 'Generate Guest Pass & Door Control' : 'Tạo Thẻ Khách & Quản Lý Cửa',
+      portalTab: 'resident-home',
+      actionText: isEn ? 'Open Resident Portal' : 'Mở Cổng Cư Dân',
       visualWidget: {
-        badge: isEn ? 'SMART LOBBY L1 DOORBELL' : 'CHUÔNG HÌNH THÔNG MINH SẢNH L1',
-        title: isEn ? 'Grant Visitor Access Authorization' : 'Cấp Quyền Đón Khách Thăm',
-        subtitle: isEn ? 'Tower BS-07 Lobby Door → Apartment CH-06' : 'Cửa sảnh chung cư BS-07 → Căn hộ CH-06',
+        badge: isEn ? 'VISITOR & RECEPTION CONTROL' : 'KIỂM SOÁT KHÁCH TẠI LỄ TÂN',
+        title: isEn ? 'Digital Visitor Pass & PIN' : 'Thẻ Đón Khách Điện Tử & PIN',
+        subtitle: isEn ? 'Reception Lobby • The Tropical (BS-07 – BS-10)' : 'Sảnh lễ tân • 4 tòa nhà The Tropical',
         statusColor: 'emerald',
         details: [
-          { icon: QrCode, text: isEn ? 'Guest Pass: Scan QR code at arrival barrier' : 'Thẻ Khách: Quét mã QR tại barrier đón' },
-          { icon: KeyRound, text: isEn ? 'Temporary OTP PIN: 889922 (Valid 4 hours)' : 'Mã PIN OTP tạm thời: 889922 (Hiệu lực 4 giờ)' },
-          { icon: Eye, text: isEn ? 'Lobby Security Camera: Verified valid visitor' : 'Camera an ninh sảnh: Xác nhận khách hợp lệ' }
+          { icon: QrCode, text: isEn ? 'Guest Pass: Scan QR or read 6-digit PIN at reception' : 'Thẻ Khách: Quét mã QR hoặc đọc PIN 6 số tại lễ tân' },
+          { icon: KeyRound, text: isEn ? 'Temporary Door PIN: Created inside Smart Home tab' : 'Mã PIN cửa tạm thời: Cấp trực tiếp trong Nhà Thông Minh' },
+          { icon: Eye, text: isEn ? 'Privacy First: No unnecessary visitor profile stored' : 'Bảo mật: Không lưu trữ hồ sơ cá nhân thừa của khách' }
         ]
       }
     },
@@ -146,28 +146,28 @@ export default function SmartTechSection() {
       id: 'night',
       timeSlot: '23:00',
       timeLabel: '11:00 PM',
-      periodName: isEn ? 'Peaceful Sleep & Risk Screening' : 'An Tâm Giấc Ngủ & Tầm Soát Rủi Ro',
-      headline: isEn ? 'Nighttime Security & Energy Leak Detection' : 'An Ninh Ban Đêm & Dự Báo Rò Rỉ Năng Lượng',
+      periodName: isEn ? 'AI Billing & Automated Maintenance' : 'Hóa Đơn AI & Sửa Chữa Tự Động',
+      headline: isEn ? 'AI OCR, VietQR SePay & Auto-Dispatch' : 'AI OCR, VietQR SePay & Điều Phối KTV',
       story: isEn 
-        ? 'Night scenario activates automatically: deadbolt secured against tampering, non-essential power disconnected to optimize energy. The AI Core continuously monitors smart water meters to detect leak anomalies between 2 AM - 4 AM, while thermal cameras scan for fire & smoke 24/7.'
-        : 'Kịch bản ban đêm tự động kích hoạt: khóa chốt an toàn chống cạy cửa, ngắt các nguồn điện không cần thiết để tối ưu hóa năng lượng. Lõi AI liên tục theo dõi đồng hồ nước thông minh để phát hiện rò rỉ bất thường vào khung giờ 2h - 4h sáng, đồng thời camera nhiệt tòa nhà quét tầm soát khói lửa 24/7.',
+        ? 'Monthly fees are transparently split into 3 funds with VietQR linked to SePay for automatic settlement. AI Vision OCR reads electric & water meter photos, while repair tickets with photos are automatically triaged, dispatched to available technicians, and verified by AI before closing.'
+        : 'Hóa đơn hàng tháng tách minh bạch 3 quỹ, tích hợp VietQR liên kết SePay tự động gạch nợ khi có biến động số dư. AI Vision OCR hỗ trợ đọc ảnh chỉ số đồng hồ điện nước; khi cư dân gửi ảnh báo hỏng, AI tự phân loại, điều phối kỹ thuật viên 24/7 và thẩm định ảnh nghiệm thu trước khi đóng phiếu.',
       icon: Moon,
       techSpecs: [
-        { label: isEn ? 'Water Leak Warning' : 'Cảnh Báo Rò Rỉ Nước', value: isEn ? 'Detected within 15 mins' : 'Phát Hiện Sau 15 Phút' },
-        { label: isEn ? 'Energy Efficiency' : 'Tiết Kiệm Năng Lượng', value: isEn ? '-20% Power Usage' : '-20% Điện Tiêu Thụ' },
-        { label: isEn ? 'Skyline Technical Response' : 'Ứng Trực Kỹ Thuật Skyline', value: isEn ? 'On-site in 15 - 60 mins' : 'Có Mặt 15 - 60 Phút' }
+        { label: isEn ? 'AI Vision OCR' : 'AI Vision OCR', value: isEn ? 'Meter Reading & Verify' : 'Đọc Số & Thẩm Định Ảnh' },
+        { label: isEn ? 'Auto Settlement' : 'Gạch Nợ Tự Động', value: 'VietQR × SePay' },
+        { label: isEn ? 'Technical Hotline' : 'Hotline Kỹ Thuật', value: '1900 8899 (24/7)' }
       ],
       portalTab: 'resident-tickets',
-      actionText: isEn ? 'Request Skyline Technical Service' : 'Yêu Cầu Hỗ Trợ Kỹ Thuật Skyline',
+      actionText: isEn ? 'Request Technical Service' : 'Gửi Yêu Cầu Sửa Chữa',
       visualWidget: {
-        badge: isEn ? 'INFRASTRUCTURE & NIGHT SECURITY' : 'GIÁM SÁT HẠ TẦNG & AN NINH ĐÊM',
-        title: isEn ? 'Energy & Safety Core Monitoring' : 'Lõi Giám Sát Năng Lượng & An Toàn',
-        subtitle: isEn ? 'Smart operation system across 4 towers of The Tropical' : 'Hệ thống vận hành thông minh 4 chung cư The Tropical',
+        badge: isEn ? 'AI OPERATIONS AUTOMATION' : 'TỰ ĐỘNG HÓA VẬN HÀNH BẰNG AI',
+        title: isEn ? 'Billing & Maintenance AI Core' : 'Lõi AI Hóa Đơn & Điều Phối Sự Cố',
+        subtitle: isEn ? 'Unified operations across 4 towers of The Tropical' : 'Vận hành đồng bộ 4 tòa nhà The Tropical',
         statusColor: 'emerald',
         details: [
-          { icon: Droplets, text: isEn ? 'Night water flow: Normal (0 leaks)' : 'Lưu lượng nước đêm: Bình thường (0 rò rỉ)' },
-          { icon: Zap, text: isEn ? 'Power consumption: Optimized Standby Mode' : 'Điện năng tiêu thụ: Chế độ Standby tối ưu' },
-          { icon: ShieldCheck, text: isEn ? 'Smoke & thermal sensors: 100% Online' : 'Cảm biến khói & nhiệt: Trực tuyến 100%' }
+          { icon: Zap, text: isEn ? 'AI Vision OCR: Reads meter photos & flags anomalies' : 'AI Vision OCR: Đọc ảnh đồng hồ điện nước & soát bất thường' },
+          { icon: Droplets, text: isEn ? 'Auto-Dispatch 24/7: AI assigns technician & verifies fix' : 'AI Phân Công 24/7: Tự gán KTV & thẩm định ảnh sau sửa' },
+          { icon: ShieldCheck, text: isEn ? 'Audit Log: Records every automated AI decision' : 'Nhật ký AI: Ghi nhận minh bạch mọi phiên tự động hóa' }
         ]
       }
     }
@@ -210,7 +210,7 @@ export default function SmartTechSection() {
             isDark ? 'text-gray-300' : 'text-gray-600'
           }`}>
             {t(
-              'Không chỉ là những thiết bị công nghệ rời rạc, Skyline liên kết toàn diện hạ tầng từ căn hộ thông minh đến hệ thống quản trị vận hành 4 chung cư The Tropical trong từng khoảnh khắc nhịp sống của cư dân.',
+              'Không chỉ là những thiết bị công nghệ rời rạc, Skyline liên kết toàn diện từ căn hộ thông minh, tiện ích cư dân đến hệ thống quản trị vận hành 4 tòa nhà The Tropical trong từng khoảnh khắc nhịp sống.',
               'Beyond isolated smart gadgets, Skyline seamlessly integrates infrastructure from smart apartments to the 4-tower management system of The Tropical throughout every resident moment.'
             )}
           </p>
@@ -322,7 +322,7 @@ export default function SmartTechSection() {
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
                 <span className={`text-[11px] font-mono hidden sm:inline ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-                  {t('Tích hợp 4 chung cư The Tropical', 'Integrated across 4 towers of The Tropical')}
+                  {t('Tích hợp 4 tòa nhà The Tropical', 'Integrated across 4 towers of The Tropical')}
                 </span>
               </div>
             </div>
@@ -379,9 +379,9 @@ export default function SmartTechSection() {
                 }`}>
                   <span className="flex items-center gap-1">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                    {t('Mã hóa bảo mật 256-bit', '256-bit Secure Encryption')}
+                    {t('Đồng bộ dữ liệu thời gian thực', 'Real-time Data Sync')}
                   </span>
-                  <span>{t('Lõi AI Skyline 4.0', 'Skyline AI 4.0 Core')}</span>
+                  <span>{t('Skyline Smart Residence', 'Skyline Smart Residence')}</span>
                 </div>
               </div>
             </div>

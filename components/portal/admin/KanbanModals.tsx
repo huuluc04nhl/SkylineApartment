@@ -81,12 +81,12 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
   return (
     <>
       {isCreateModalOpen && (
-        <div className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <form onSubmit={handleCreateTicketSubmit} className="bg-[#0E131B] border border-[#C5A880]/60 max-w-xl w-full p-6 space-y-4 shadow-2xl rounded-none animate-fadeIn">
+        <div className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-md z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <form onSubmit={handleCreateTicketSubmit} className="bg-[#0E131B] border-t sm:border border-[#C5A880]/60 sm:max-w-xl w-full h-[100dvh] sm:h-auto sm:max-h-[92dvh] overflow-y-auto p-4 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 space-y-4 shadow-2xl rounded-none animate-fadeIn">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
               <div>
                 <div className="text-[10px] uppercase tracking-wider text-[#C5A880] font-semibold flex items-center gap-1.5">
-                  <PhoneCall className="w-3.5 h-3.5" /> Hotline 1900 8899 • Trực Ban Kỹ Thuật
+                  <PhoneCall className="w-3.5 h-3.5" /> {t('Hotline 1900 8899 • Trực Ban Kỹ Thuật', 'Hotline 1900 8899 • Technical Desk')}
                 </div>
                 <h3 className="font-serif text-lg font-bold text-white mt-0.5">
                   {t('Tiếp Nhận Sự Cố & Yêu Cầu Kỹ Thuật', 'Incident Intake & Maintenance Request')}
@@ -115,7 +115,7 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
                 {apartmentUnits.length > 0 ? (
                   apartmentUnits.map((u: any) => (
                     <option key={u.code} value={u.code}>
-                      Căn {u.code} — Tòa {u.towerName} {u.owner?.name ? `(${u.owner.name})` : ''}
+                      {isEn ? `Unit ${u.code} — ${u.towerName}` : `Căn ${u.code} — Tòa ${u.towerName}`} {u.owner?.name ? `(${u.owner.name})` : ''}
                     </option>
                   ))
                 ) : (
@@ -230,12 +230,12 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
       {/* MODAL 1: PHÂN CÔNG KỸ THUẬT VIÊN                                         */}
       {/* ========================================================================= */}
       {assigningTicket && (
-        <div className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <form onSubmit={handleConfirmAssign} className="bg-[#121820] border border-[#C5A880] max-w-lg w-full p-6 space-y-4 shadow-2xl animate-fadeIn">
+        <div className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <form onSubmit={handleConfirmAssign} className="bg-[#121820] border-t sm:border border-[#C5A880] sm:max-w-lg w-full h-[100dvh] sm:h-auto sm:max-h-[92dvh] overflow-y-auto p-4 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 space-y-4 shadow-2xl animate-fadeIn rounded-none">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
-              <h3 className="font-serif text-lg font-bold text-white flex items-center gap-2">
-                <Users className="w-5 h-5 text-[#C5A880]" />
-                Phân Công Kỹ Thuật Viên Xử Lý Phiếu #{assigningTicket.id}
+              <h3 className="font-serif text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                <Users className="w-5 h-5 text-[#C5A880] shrink-0" />
+                <span>{isEn ? `Assign Technician for Ticket #${assigningTicket.id}` : `Phân Công Kỹ Thuật Viên Xử Lý Phiếu #${assigningTicket.id}`}</span>
               </h3>
               <button 
                 type="button"
@@ -284,7 +284,7 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
                         ? 'text-emerald-400 bg-emerald-950/80 border border-emerald-500/60' 
                         : 'text-amber-400 bg-amber-950/80 border border-amber-500/60'
                     } inline-flex items-center whitespace-nowrap`}>
-                      {tech.status === 'AVAILABLE' ? 'Đang Rảnh' : 'Đang Xử Lý Ca'}
+                      {tech.status === 'AVAILABLE' ? t('Đang Rảnh', 'Available') : t('Đang Xử Lý Ca', 'Busy')}
                     </span>
                   </label>
                 ))}
@@ -307,15 +307,15 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
               <button
                 type="button"
                 onClick={() => setAssigningTicket(null)}
-                className="px-4 py-2 border border-gray-700 text-xs text-gray-300"
+                className="min-h-[40px] sm:min-h-0 px-4 py-2 border border-gray-700 text-xs text-gray-300 rounded-none"
               >
-                Hủy
+                {t('Hủy', 'Cancel')}
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider transition-colors shadow-lg"
+                className="min-h-[40px] sm:min-h-0 px-5 py-2 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider transition-colors shadow-lg rounded-none"
               >
-                Xác Nhận & Báo Cư Dân
+                {t('Xác Nhận & Báo Cư Dân', 'Confirm & Notify Resident')}
               </button>
             </div>
           </form>
@@ -326,10 +326,10 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
       {/* MODAL 2: NGHIỆM THU & TẢI ẢNH HOÀN TẤT                                    */}
       {/* ========================================================================= */}
       {resolvingTicket && (
-        <div className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+        <div className="fixed inset-0 bg-[#0A0E14]/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
           <form 
             onSubmit={handleConfirmResolve} 
-            className="bg-[#121820] border border-[#C5A880] max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl animate-fadeIn rounded-none"
+            className="bg-[#121820] border-t sm:border border-[#C5A880] sm:max-w-lg w-full h-[100dvh] sm:h-auto sm:max-h-[90dvh] flex flex-col shadow-2xl animate-fadeIn rounded-none"
           >
             {/* Modal Header (Fixed) */}
             <div className="flex items-center justify-between border-b border-[#222B35] px-5 py-3.5 shrink-0 bg-[#0E131B]">
@@ -385,7 +385,11 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
                     className="px-3 py-1.5 bg-[#161B22] border border-[#2D3748] hover:border-[#C5A880] text-gray-300 hover:text-white text-xs flex items-center gap-2 transition-colors rounded-none"
                   >
                     <Camera className="w-3.5 h-3.5 text-[#C5A880]" />
-                    {isReadingAfterImage ? 'Đang nạp ảnh...' : afterImageBase64 ? 'Đổi Ảnh Nghiệm Thu' : 'Chụp / Chọn Ảnh Sửa Xong'}
+                    {isReadingAfterImage
+                      ? t('Đang nạp ảnh...', 'Loading photo...')
+                      : afterImageBase64
+                        ? t('Đổi Ảnh Nghiệm Thu', 'Change Acceptance Photo')
+                        : t('Chụp / Chọn Ảnh Sửa Xong', 'Take / Choose After Photo')}
                   </button>
 
                   {afterImageBase64 ? (
@@ -463,7 +467,7 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
                         onClick={() => handleVerifyResolutionImage(afterImageBase64, resolvingTicket, resolutionNotes)}
                         className="text-[10px] text-gray-400 hover:text-white underline"
                       >
-                        Thẩm định lại
+                        {t('Thẩm định lại', 'Re-verify')}
                       </button>
                     )}
                   </div>
@@ -478,7 +482,7 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
                   )}
                   {aiVerificationResult.risk_warning && (
                     <div className="text-[10px] bg-rose-950/70 border border-rose-500/40 p-1.5 text-rose-200 font-medium rounded-none">
-                      Rủi ro: {aiVerificationResult.risk_warning}
+                      {t('Rủi ro:', 'Risk:')} {aiVerificationResult.risk_warning}
                     </div>
                   )}
 
@@ -501,7 +505,7 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
             </div>
 
             {/* Modal Footer (Sticky Bottom, Never Cut Off) */}
-            <div className="border-t border-[#222B35] px-5 py-3 bg-[#0E131B] shrink-0 flex items-center justify-between gap-2">
+            <div className="border-t border-[#222B35] px-4 sm:px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3 bg-[#0E131B] shrink-0 flex flex-wrap items-center justify-between gap-2">
               <div>
                 {aiVerificationResult && (aiVerificationResult.status === 'SUSPICIOUS' || aiVerificationResult.status === 'INCOMPLETE') && (
                   <button
@@ -522,9 +526,9 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
                     setResolvingTicket(null);
                     setAllowOverrideVerification(false);
                   }}
-                  className="px-3.5 py-1.5 border border-gray-700 text-xs text-gray-300 hover:text-white rounded-none transition-colors"
+                  className="min-h-[40px] sm:min-h-0 px-3.5 py-1.5 border border-gray-700 text-xs text-gray-300 hover:text-white rounded-none transition-colors"
                 >
-                  Hủy
+                  {t('Hủy', 'Cancel')}
                 </button>
                 <button
                   type="submit"
@@ -533,13 +537,13 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
                     !afterImageBase64 ||
                     (aiVerificationResult && (aiVerificationResult.status === 'SUSPICIOUS' || aiVerificationResult.status === 'INCOMPLETE') && !allowOverrideVerification)
                   )}
-                  className={`px-4 py-1.5 text-xs font-bold uppercase tracking-wider rounded-none transition-colors shadow ${
+                  className={`min-h-[40px] sm:min-h-0 px-4 py-1.5 text-xs font-bold uppercase tracking-wider rounded-none transition-colors shadow ${
                     (aiVerificationResult && (aiVerificationResult.status === 'SUSPICIOUS' || aiVerificationResult.status === 'INCOMPLETE') && !allowOverrideVerification) || isVerifyingAfterImage || !afterImageBase64
                       ? 'bg-emerald-950/40 border border-emerald-800/40 text-emerald-400/40 cursor-not-allowed'
                       : 'bg-emerald-600 hover:bg-emerald-500 text-white'
                   }`}
                 >
-                  Xác Nhận Nghiệm Thu
+                  {t('Xác Nhận Nghiệm Thu', 'Confirm Acceptance')}
                 </button>
               </div>
             </div>
@@ -551,8 +555,8 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
       {/* MODAL 3: XEM CHI TIẾT PHIẾU LƯƠNG KỸ THUẬT VIÊN                           */}
       {/* ========================================================================= */}
       {viewingPayrollTech && (
-        <div className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[#0D1117] border border-[#C5A880] max-w-xl w-full p-6 text-white space-y-5 shadow-2xl animate-fadeIn">
+        <div className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-[#0D1117] border-t sm:border border-[#C5A880] sm:max-w-xl w-full h-[100dvh] sm:h-auto sm:max-h-[92dvh] overflow-y-auto p-4 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 text-white space-y-5 shadow-2xl animate-fadeIn rounded-none">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
               <div>
                 <span className="text-[10px] text-[#C5A880] font-mono uppercase font-bold tracking-wider">{isEn ? 'PROPERTY MANAGEMENT BOARD' : 'BAN QUẢN LÝ CHUNG CƯ'}</span>
@@ -607,9 +611,9 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
               <span>{isEn ? 'Confirmed:' : 'Xác nhận:'} <strong>{isEn ? 'Skyline Property Management' : 'Ban Quản Lý Chung Cư'}</strong></span>
               <button 
                 onClick={() => window.print()} 
-                className="px-4 py-2 bg-[#C5A880] text-[#0D1117] text-xs font-bold uppercase tracking-wider hover:bg-white"
+                className="min-h-[40px] sm:min-h-0 px-4 py-2 bg-[#C5A880] text-[#0D1117] text-xs font-bold uppercase tracking-wider hover:bg-white rounded-none"
               >
-                In Phiếu Chi Lương
+                {t('In Phiếu Chi Lương', 'Print Payslip')}
               </button>
             </div>
           </div>
@@ -620,13 +624,15 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
       {/* MODAL 4: XEM ẢNH HIỆN TRƯỜNG CỦA PHIẾU                                    */}
       {/* ========================================================================= */}
       {inspectingTicket && (
-        <div className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[#121820] border border-[#C5A880] max-w-2xl w-full p-6 space-y-4 shadow-2xl animate-fadeIn">
+        <div className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-[#121820] border-t sm:border border-[#C5A880] sm:max-w-2xl w-full h-[100dvh] sm:h-auto sm:max-h-[92dvh] overflow-y-auto p-4 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 space-y-4 shadow-2xl animate-fadeIn rounded-none">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
-              <div className="flex items-center gap-2">
-                <Eye className="w-4 h-4 text-[#C5A880]" />
-                <h3 className="font-serif text-base font-bold text-white">
-                  Ảnh Hiện Trường Phiếu #{inspectingTicket.id} - Căn {inspectingTicket.apt_code}
+              <div className="flex items-center gap-2 min-w-0">
+                <Eye className="w-4 h-4 text-[#C5A880] shrink-0" />
+                <h3 className="font-serif text-sm sm:text-base font-bold text-white truncate">
+                  {isEn
+                    ? `Scene Photos Ticket #${inspectingTicket.id} - Unit ${inspectingTicket.apt_code}`
+                    : `Ảnh Hiện Trường Phiếu #${inspectingTicket.id} - Căn ${inspectingTicket.apt_code}`}
                 </h3>
               </div>
               <button onClick={() => setInspectingTicket(null)} className="text-gray-400 hover:text-white">✕</button>
@@ -711,9 +717,9 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
             <div className="flex justify-end pt-2 border-t border-[#222B35]">
               <button 
                 onClick={() => setInspectingTicket(null)}
-                className="px-4 py-1.5 bg-[#161B22] border border-[#2D3748] text-gray-300 hover:text-white text-xs"
+                className="min-h-[40px] sm:min-h-0 px-4 py-1.5 bg-[#161B22] border border-[#2D3748] text-gray-300 hover:text-white text-xs rounded-none"
               >
-                Đóng
+                {t('Đóng', 'Close')}
               </button>
             </div>
           </div>
@@ -724,13 +730,13 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
       {/* MODAL 5: BAN QUẢN LÝ PHẢN HỒI Ý KIẾN / KHIẾU NẠI CƯ DÂN                  */}
       {/* ========================================================================= */}
       {feedbackReplyTicket && (
-        <div className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[#121820] border border-[#C5A880] max-w-xl w-full p-6 text-white space-y-4 shadow-2xl animate-fadeIn">
+        <div className="fixed inset-0 bg-[#0A0E14]/85 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-[#121820] border-t sm:border border-[#C5A880] sm:max-w-xl w-full h-[100dvh] sm:h-auto sm:max-h-[92dvh] overflow-y-auto p-4 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 text-white space-y-4 shadow-2xl animate-fadeIn rounded-none">
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
               <div className="flex items-center gap-2">
-                <MessageSquare className="w-5 h-5 text-rose-400" />
+                <MessageSquare className="w-5 h-5 text-rose-400 shrink-0" />
                 <h3 className="font-serif text-base font-bold text-white">
-                  Phản Hồi Chính Thức Từ Ban Quản Lý
+                  {t('Phản Hồi Chính Thức Từ Ban Quản Lý', 'Official Response from Management')}
                 </h3>
               </div>
               <button 
@@ -835,13 +841,13 @@ export default function KanbanModals({ ctx }: { ctx: any }) {
                 <button
                   type="button"
                   onClick={() => setFeedbackReplyTicket(null)}
-                  className="px-4 py-2 border border-gray-700 text-xs text-gray-300 hover:text-white rounded-none"
+                  className="min-h-[40px] sm:min-h-0 px-4 py-2 border border-gray-700 text-xs text-gray-300 hover:text-white rounded-none"
                 >
-                  Hủy
+                  {t('Hủy', 'Cancel')}
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-rose-950/80 hover:bg-rose-900 border border-rose-500/70 text-rose-200 text-xs font-bold uppercase tracking-wider transition-colors shadow-lg flex items-center gap-1.5 rounded-none"
+                  className="min-h-[40px] sm:min-h-0 px-5 py-2 bg-rose-950/80 hover:bg-rose-900 border border-rose-500/70 text-rose-200 text-xs font-bold uppercase tracking-wider transition-colors shadow-lg flex items-center gap-1.5 rounded-none"
                 >
                   <Send className="w-3.5 h-3.5 text-rose-400" />
                   <span>{isEn ? 'Send Response to Resident' : 'Gửi Phản Hồi Cho Cư Dân'}</span>

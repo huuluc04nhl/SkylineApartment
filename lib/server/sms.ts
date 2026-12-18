@@ -1,7 +1,7 @@
 import 'server-only';
 import { toLocalVnPhone } from '@/lib/server/phone';
 
-export type SmsProviderName = 'console' | 'esms' | 'twilio_verify';
+export type SmsProviderName = 'console' | 'esms';
 
 export const GENERIC_SMS_ERROR_MESSAGE = 'Không gửi được tin nhắn, vui lòng thử lại';
 const SMS_TIMEOUT_MS = 8000;
@@ -9,7 +9,7 @@ const ESMS_SEND_ENDPOINT = 'https://rest.esms.vn/MainService.svc/json/SendMultip
 
 export function getSmsProvider(): SmsProviderName | null {
   const raw = (process.env.SMS_PROVIDER || 'console').trim().toLowerCase();
-  if (raw === 'console' || raw === 'esms' || raw === 'twilio_verify') {
+  if (raw === 'console' || raw === 'esms') {
     return raw;
   }
   return null;
@@ -39,7 +39,6 @@ function renderEsmsTemplate(template: string, code: string): string | null {
  * Gửi mã OTP qua nhà cung cấp cấu hình trong SMS_PROVIDER:
  * - 'console': ghi nhận phía server (không gọi mạng ngoài)
  * - 'esms': GET SendMultipleMessage_V4_get (SmsType=2, Phone dạng 0xxxxxxxxx, CodeResult === '100', hỗ trợ ESMS_SANDBOX=1)
- * - 'twilio_verify': gọi Twilio Verify Verifications (To dạng E.164, Twilio tự sinh và quản lý mã)
  */
 export async function sendOtpSms(params: {
   phoneE164: string;
@@ -113,92 +112,5 @@ export async function sendOtpSms(params: {
     }
   }
 
-  // provider === 'twilio_verify' (chỉ dùng cho demo)
-  const accountSid = process.env.TWILIO_ACCOUNT_SID?.trim();
-  const authToken = process.env.TWILIO_AUTH_TOKEN?.trim();
-  const serviceSid = process.env.TWILIO_VERIFY_SERVICE_SID?.trim();
-
-  if (!accountSid || !authToken || !serviceSid) {
-    console.error('[SMS:twilio_verify] Missing Twilio Verify configuration');
-    return { ok: false, message: GENERIC_SMS_ERROR_MESSAGE };
-  }
-
-  const url = `https://verify.twilio.com/v2/Services/${encodeURIComponent(serviceSid)}/Verifications`;
-  const basicAuth = Buffer.from(`${accountSid}:${authToken}`, 'utf8').toString('base64');
-
-  try {
-    const res = await fetchWithTimeout(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${basicAuth}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-        Accept: 'application/json',
-      },
-      body: new URLSearchParams({
-        To: params.phoneE164,
-        Channel: 'sms',
-      }).toString(),
-    });
-
-    if (!res.ok) {
-      console.error('[SMS:twilio_verify] HTTP non-200 status:', res.status);
-      return { ok: false, message: GENERIC_SMS_ERROR_MESSAGE };
-    }
-
-    return { ok: true };
-  } catch (err: unknown) {
-    console.error('[SMS:twilio_verify] Request failed:', err instanceof Error ? err.name : 'UnknownError');
-    return { ok: false, message: GENERIC_SMS_ERROR_MESSAGE };
-  }
-}
-
-/**
- * Kiểm tra mã OTP qua Twilio Verify VerificationCheck (khi SMS_PROVIDER='twilio_verify').
- */
-export async function checkTwilioVerifyOtp(params: {
-  phoneE164: string;
-  code: string;
-}): Promise<{ ok: true; approved: boolean } | { ok: false; message: string }> {
-  const accountSid = process.env.TWILIO_ACCOUNT_SID?.trim();
-  const authToken = process.env.TWILIO_AUTH_TOKEN?.trim();
-  const serviceSid = process.env.TWILIO_VERIFY_SERVICE_SID?.trim();
-
-  if (!accountSid || !authToken || !serviceSid) {
-    console.error('[SMS:twilio_verify] Missing Twilio Verify configuration');
-    return { ok: false, message: GENERIC_SMS_ERROR_MESSAGE };
-  }
-
-  const url = `https://verify.twilio.com/v2/Services/${encodeURIComponent(serviceSid)}/VerificationCheck`;
-  const basicAuth = Buffer.from(`${accountSid}:${authToken}`, 'utf8').toString('base64');
-
-  try {
-    const res = await fetchWithTimeout(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${basicAuth}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-        Accept: 'application/json',
-      },
-      body: new URLSearchParams({
-        To: params.phoneE164,
-        Code: params.code,
-      }).toString(),
-    });
-
-    if (res.status === 404) {
-      return { ok: true, approved: false };
-    }
-
-    if (!res.ok) {
-      console.error('[SMS:twilio_verify] VerificationCheck HTTP status:', res.status);
-      return { ok: false, message: GENERIC_SMS_ERROR_MESSAGE };
-    }
-
-    const data = (await res.json()) as { status?: string; valid?: boolean };
-    const approved = data?.status === 'approved' && data?.valid !== false;
-    return { ok: true, approved };
-  } catch (err: unknown) {
-    console.error('[SMS:twilio_verify] VerificationCheck failed:', err instanceof Error ? err.name : 'UnknownError');
-    return { ok: false, message: GENERIC_SMS_ERROR_MESSAGE };
-  }
+  return { ok: false, message: GENERIC_SMS_ERROR_MESSAGE };
 }

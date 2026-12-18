@@ -186,7 +186,7 @@ export default function VisitorQrModal({
   const visitorPassesResource = useAsyncResource(async () => {
     if (!isOpen) return [];
     const res = await fetch('/api/visitor', { credentials: 'include' });
-    if (!res.ok) throw new Error(`Không thể tải danh sách thẻ khách (HTTP ${res.status})`);
+    if (!res.ok) throw new Error(isEn ? `Unable to load visitor passes (HTTP ${res.status})` : `Không thể tải danh sách thẻ khách (HTTP ${res.status})`);
     const json = await res.json();
     const passes: GeneratedVisitorPass[] = Array.isArray(json?.passes) ? json.passes : [];
     return passes;
@@ -198,11 +198,11 @@ export default function VisitorQrModal({
   const handleGeneratePass = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!visitorName.trim()) {
-      showToast('Vui lòng nhập họ tên khách thăm!');
+      showToast(t('Vui lòng nhập họ tên khách thăm!', 'Please enter visitor full name!'));
       return;
     }
     if (visitorPhone.trim() && !isValidPhoneNumber(visitorPhone)) {
-      showToast(getPhoneValidationError(visitorPhone) || 'Số điện thoại khách không hợp lệ!');
+      showToast(getPhoneValidationError(visitorPhone) || t('Số điện thoại khách không hợp lệ!', 'Invalid visitor phone number!'));
       return;
     }
     setIsGenerating(true);
@@ -224,14 +224,14 @@ export default function VisitorQrModal({
       });
       const data = await res.json();
       if (!res.ok || !data?.pass) {
-        showToast(data?.message || 'Không thể tạo mã QR đón khách.');
+        showToast(data?.message || t('Không thể tạo mã QR đón khách.', 'Unable to create visitor QR pass.'));
         return;
       }
       setActivePass(data.pass);
       visitorPassesResource.retry();
-      showToast('Đã tạo mã QR đón khách thành công!');
+      showToast(t('Đã tạo mã QR đón khách thành công!', 'Visitor QR pass created successfully!'));
     } catch {
-      showToast('Lỗi kết nối khi tạo mã QR đón khách.');
+      showToast(t('Lỗi kết nối khi tạo mã QR đón khách.', 'Connection error while creating visitor QR pass.'));
     } finally {
       setIsGenerating(false);
     }
@@ -278,7 +278,7 @@ export default function VisitorQrModal({
   const handleCopyPin = () => {
     if (!activePass) return;
     navigator.clipboard.writeText(activePass.pinCode);
-    showToast(`Đã sao chép mã PIN: ${activePass.pinCode}`);
+    showToast(isEn ? `Copied PIN: ${activePass.pinCode}` : `Đã sao chép mã PIN: ${activePass.pinCode}`);
   };
 
   // Copy Direct Link
@@ -290,14 +290,14 @@ export default function VisitorQrModal({
     navigator.clipboard.writeText(shareUrl);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2500);
-    showToast('Đã sao chép liên kết đón khách!');
+    showToast(t('Đã sao chép liên kết đón khách!', 'Guest access link copied!'));
   };
 
   // Share via Zalo
   const handleShareZalo = () => {
     if (!activePass) return;
     handleCopyPass();
-    showToast('Đã sao chép thư mời! Đang mở Zalo để gửi...');
+    showToast(t('Đã sao chép thư mời! Đang mở Zalo để gửi...', 'Invitation copied! Opening Zalo...'));
     setTimeout(() => {
       const isMobile = typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
       if (isMobile) {
@@ -312,7 +312,7 @@ export default function VisitorQrModal({
   const handleShareMessenger = () => {
     if (!activePass) return;
     handleCopyPass();
-    showToast('Đã sao chép thư mời! Đang mở Messenger...');
+    showToast(t('Đã sao chép thư mời! Đang mở Messenger...', 'Invitation copied! Opening Messenger...'));
     setTimeout(() => {
       const isMobile = typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
       if (isMobile) {
@@ -332,11 +332,13 @@ export default function VisitorQrModal({
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `Thẻ Mời Khách Căn Hộ ${activePass.apartmentCode} - Skyline Smart Residence`,
+          title: isEn
+            ? `Visitor Pass Apt ${activePass.apartmentCode} - Skyline Smart Residence`
+            : `Thẻ Mời Khách Căn Hộ ${activePass.apartmentCode} - Skyline Smart Residence`,
           text: shareText,
           url: shareUrl,
         });
-        showToast('Đã mở menu chia sẻ hệ thống!');
+        showToast(t('Đã mở menu chia sẻ hệ thống!', 'System share sheet opened!'));
       } catch (e) {
         // User dismissed
       }
@@ -518,18 +520,18 @@ export default function VisitorQrModal({
       a.download = `Skyline_The_Moi_Khach_${activePass.apartmentCode}_${(activePass.visitorName || 'VIP').replace(/\s+/g, '_')}.png`;
       a.href = dataUrl;
       a.click();
-      showToast('Đã lưu ảnh Thẻ Mời Khách vào máy thành công!');
+      showToast(t('Đã lưu ảnh Thẻ Mời Khách vào máy thành công!', 'Visitor pass PNG saved successfully!'));
     } catch (err) {
       console.error('Download card error:', err);
-      showToast('Không thể lưu ảnh, vui lòng thử lại.');
+      showToast(t('Không thể lưu ảnh, vui lòng thử lại.', 'Unable to save image, please try again.'));
     } finally {
       setIsDownloading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0A0E14]/85 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-[#0D1117] border border-[#C5A880]/80 max-w-3xl w-full p-4 sm:p-6 text-white space-y-4 sm:space-y-5 shadow-2xl rounded-none max-h-[94vh] overflow-y-auto relative">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0A0E14]/85 backdrop-blur-sm animate-fadeIn">
+      <div className={`bg-[#0D1117] border-t sm:border border-[#C5A880]/80 ${activePass ? 'sm:max-w-4xl lg:max-w-5xl' : 'sm:max-w-3xl'} w-full p-4 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 text-white space-y-4 shadow-2xl rounded-none h-[100dvh] sm:h-auto sm:max-h-[94dvh] overflow-y-auto relative transition-[max-width] duration-200`}>
         
         {/* Toast Notification */}
         {toastMessage && (
@@ -543,14 +545,14 @@ export default function VisitorQrModal({
         <div className="flex items-center justify-between border-b border-[#222B35] pb-3 sm:pb-4">
           <div>
             <div className="text-[10px] uppercase tracking-[0.25em] text-[#C5A880] font-semibold flex items-center gap-1.5 font-mono">
-              <QrCode className="w-3.5 h-3.5" /> Đón Khách • Căn {apartmentCode}
+              <QrCode className="w-3.5 h-3.5" /> {isEn ? `Visitor Pass • Apt ${apartmentCode}` : `Đón Khách • Căn ${apartmentCode}`}
             </div>
             <h2 className="font-serif text-lg sm:text-2xl font-bold text-white mt-0.5">
-              Mã QR Đón Khách
+              {isEn ? 'Visitor QR Access Pass' : 'Mã QR Đón Khách'}
             </h2>
           </div>
 
-          <button aria-label="Đóng"
+          <button aria-label={isEn ? 'Close' : 'Đóng'}
             onClick={handleModalClose}
             className="p-1.5 rounded-none text-gray-400 hover:text-white hover:bg-[#161B22] transition-colors cursor-pointer"
           >
@@ -564,22 +566,24 @@ export default function VisitorQrModal({
             <div className="p-3 bg-[#121E2A] border border-[#1E3A5F] rounded-none flex items-start gap-2.5 text-xs text-cyan-200">
               <Info className="w-4 h-4 text-cyan-400 flex-shrink-0 mt-0.5" />
               <div className="line-clamp-2 sm:line-clamp-none">
-                Mã QR dùng để khách quét qua sảnh lễ tân và thang máy lên căn hộ. Hàng shipper vui lòng gửi tại sảnh lễ tân.
+                {isEn
+                  ? 'QR pass lets guests scan at the reception lobby and elevator to your apartment. Deliveries must be left at reception.'
+                  : 'Mã QR dùng để khách quét qua sảnh lễ tân và thang máy lên căn hộ. Hàng shipper vui lòng gửi tại sảnh lễ tân.'}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 items-start">
+            <div className={`grid grid-cols-1 md:grid-cols-2 ${activePass ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]' : ''} gap-4 sm:gap-5 items-start`}>
               
               {/* Form tạo mã thông tin khách */}
-              <form onSubmit={handleGeneratePass} className="space-y-3.5 bg-[#121820] border border-[#222B35] p-3.5 sm:p-5 rounded-none text-xs">
+              <form onSubmit={handleGeneratePass} className="space-y-3.5 bg-[#121820] border border-[#222B35] p-3.5 sm:p-5 rounded-none text-xs min-w-0">
                 <div className="text-xs font-bold uppercase tracking-wider text-[#C5A880] flex items-center gap-1.5 pb-2 border-b border-[#222B35]">
-                  <UserCheck className="w-3.5 h-3.5" /> Thông Tin Khách Thăm
+                  <UserCheck className="w-3.5 h-3.5" /> {isEn ? 'Visitor Information' : 'Thông Tin Khách Thăm'}
                 </div>
 
                 {/* 1. Họ tên khách */}
                 <div>
                   <label className="text-gray-300 font-medium block mb-1">
-                    Họ Tên Khách Thăm <span className="text-rose-400">*</span>:
+                    {isEn ? 'Visitor Full Name' : 'Họ Tên Khách Thăm'} <span className="text-rose-400">*</span>:
                   </label>
                   <input
                     type="text"
@@ -594,7 +598,7 @@ export default function VisitorQrModal({
                 {/* 2. Số điện thoại khách */}
                 <div>
                   <label className="text-gray-300 font-medium block mb-1">
-                    Số Điện Thoại Khách (10 số):
+                    {isEn ? 'Visitor Phone (10 digits):' : 'Số Điện Thoại Khách (10 số):'}
                   </label>
                   <div className="relative">
                     <input
@@ -618,7 +622,7 @@ export default function VisitorQrModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="text-gray-300 font-medium block mb-1">
-                      Biển Số Xe (Nếu Có):
+                      {isEn ? 'License Plate (Optional):' : 'Biển Số Xe (Nếu Có):'}
                     </label>
                     <div className="relative">
                       <input
@@ -634,7 +638,7 @@ export default function VisitorQrModal({
 
                   <div>
                     <label className="text-gray-300 font-medium block mb-1">
-                      Thời Gian Hiệu Lực:
+                      {isEn ? 'Validity Duration:' : 'Thời Gian Hiệu Lực:'}
                     </label>
                     <select
                       value={validHours}
@@ -658,11 +662,11 @@ export default function VisitorQrModal({
                 >
                   {isGenerating ? (
                     <>
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Đang Tạo Mã Mới...
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" /> {isEn ? 'Generating Pass...' : 'Đang Tạo Mã Mới...'}
                     </>
                   ) : (
                     <>
-                      <QrCode className="w-4 h-4" /> Tạo Mã QR Mời Khách
+                      <QrCode className="w-4 h-4" /> {isEn ? 'Generate Guest QR Pass' : 'Tạo Mã QR Mời Khách'}
                     </>
                   )}
                 </button>
@@ -681,24 +685,24 @@ export default function VisitorQrModal({
                     </p>
                   </div>
                   <div className="text-[11px] text-gray-500 flex items-center gap-1.5 pt-2">
-                    <ShieldCheck className="w-4 h-4 text-emerald-400" /> Hệ thống bảo mật 100% không lưu hồ sơ cá nhân
+                    <ShieldCheck className="w-4 h-4 text-emerald-400" /> {isEn ? '100% private — no personal visitor profile stored' : 'Hệ thống bảo mật 100% không lưu hồ sơ cá nhân'}
                   </div>
                 </div>
               ) : (
-                <div className="bg-gradient-to-b from-[#161D26] to-[#0E131A] border-2 border-[#C5A880] p-4 sm:p-5 rounded-none space-y-3.5 shadow-2xl flex flex-col justify-between">
+                <div className="bg-gradient-to-b from-[#161D26] to-[#0E131A] border-2 border-[#C5A880] p-3.5 sm:p-4 rounded-none space-y-3 shadow-2xl flex flex-col justify-between min-w-0">
                   
                   {/* Card Header */}
-                  <div className="flex items-center justify-between border-b border-[#222B35] pb-2.5">
-                    <div className="space-y-0.5">
+                  <div className="flex items-start justify-between gap-2 border-b border-[#222B35] pb-2.5">
+                    <div className="space-y-0.5 min-w-0 flex-1">
                       <div className="font-serif font-bold text-white text-base truncate">
-                        {activePass.visitorName || 'Khách Thăm Nhà'}
+                        {activePass.visitorName || (isEn ? 'Guest Visitor' : 'Khách Thăm Nhà')}
                       </div>
                       <div className="text-[11px] text-[#C5A880]">
-                        Điểm đến: Căn hộ {activePass.apartmentCode} • {activePass.towerName || 'Chung cư Skyline'}
-                        {activePass.licensePlate && ` • Xe: ${activePass.licensePlate}`}
+                        {isEn ? `Destination: Apt ${activePass.apartmentCode}` : `Điểm đến: Căn hộ ${activePass.apartmentCode}`} • {activePass.towerName || (isEn ? 'Skyline Residence' : 'Chung cư Skyline')}
+                        {activePass.licensePlate && ` • ${isEn ? 'Plate:' : 'Xe:'} ${activePass.licensePlate}`}
                       </div>
                       <div className="text-[10px] text-gray-400">
-                        Chủ hộ: {activePass.hostName || 'Chủ hộ'} {activePass.hostPhone ? `(${activePass.hostPhone})` : ''}
+                        {isEn ? 'Host:' : 'Chủ hộ:'} {activePass.hostName || (isEn ? 'Resident' : 'Chủ hộ')} {activePass.hostPhone ? `(${activePass.hostPhone})` : ''}
                       </div>
                     </div>
                     <div className="flex flex-col items-end shrink-0 ml-2">
@@ -710,39 +714,47 @@ export default function VisitorQrModal({
                   </div>
 
                   {/* QR Image Container */}
-                  <div className="flex flex-col sm:flex-row items-center gap-3.5 bg-[#0A0E14] p-3.5 rounded-none border border-[#222B35]">
-                    <button type="button" className="bg-white p-2.5 rounded-none shadow-inner flex-shrink-0 group relative cursor-pointer" onClick={handleDownloadCardImage} title={isEn ? 'Click to save image' : 'Nhấn để lưu ảnh'} aria-label={isEn ? 'Save QR pass image' : 'Lưu ảnh mã QR khách thăm'}>
+                  <div className="flex flex-col lg:flex-row items-center lg:items-start gap-3.5 bg-[#0A0E14] p-3 rounded-none border border-[#222B35] min-w-0">
+                    <button type="button" className="bg-white p-2 rounded-none shadow-inner flex-shrink-0 group relative cursor-pointer" onClick={handleDownloadCardImage} title={isEn ? 'Click to save image' : 'Nhấn để lưu ảnh'} aria-label={isEn ? 'Save QR pass image' : 'Lưu ảnh mã QR khách thăm'}>
                       <QrImage
                         value={getScannableQrUrl(activePass)}
                         size={168}
                         alt={isEn ? 'Guest QR Pass' : 'QR Mời Khách'}
-                        className="w-36 h-36 object-contain"
+                        className="w-32 h-32 sm:w-36 sm:h-36 object-contain"
                       />
                       <div className="absolute inset-0 bg-[#0A0E14]/70 opacity-0 group-hover:opacity-100 transition-opacity rounded-none flex items-center justify-center text-white text-[10px] font-bold gap-1">
-                        <Download className="w-3.5 h-3.5" /> Lưu ảnh
+                        <Download className="w-3.5 h-3.5" /> {isEn ? 'Save' : 'Lưu ảnh'}
                       </div>
                     </button>
 
-                    <div className="space-y-2 text-xs flex-1 w-full sm:w-auto">
-                      <div className="p-2.5 bg-[#121820] border border-[#222B35] rounded-none flex items-center justify-between">
-                        <div>
-                          <div className="text-gray-400 text-[10px]">{isEn ? 'Reception Lookup PIN (6 digits):' : 'Mã PIN 6 Số Đọc Tại Lễ Tân:'}</div>
-                          <div className="font-mono text-xl font-bold text-[#C5A880] tracking-wider">
+                    <div className="space-y-2 text-xs flex-1 min-w-0 w-full">
+                      <div className="p-2.5 bg-[#121820] border border-[#222B35] rounded-none flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-gray-400 text-[10px] leading-snug">{isEn ? 'Reception Lookup PIN (6 digits):' : 'Mã PIN 6 Số Đọc Tại Lễ Tân:'}</div>
+                          <div className="font-mono text-lg sm:text-xl font-bold text-[#C5A880] tracking-wider">
                             {activePass.pinCode}
                           </div>
                         </div>
                         <button
                           type="button"
                           onClick={handleCopyPin}
-                          className="px-2.5 py-1 bg-[#1C2533] hover:bg-[#2A374A] text-gray-300 hover:text-white rounded-none text-[10px] flex items-center gap-1 border border-gray-700 transition-colors cursor-pointer"
+                          className="px-2.5 py-1.5 bg-[#1C2533] hover:bg-[#2A374A] text-gray-300 hover:text-white rounded-none text-[10px] inline-flex items-center gap-1 border border-gray-700 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                           title={isEn ? 'Copy PIN code' : 'Sao chép mã PIN'}
                         >
-                          <Copy className="w-3 h-3 text-[#C5A880]" /> Chép PIN
+                          <Copy className="w-3 h-3 text-[#C5A880] shrink-0" /> {isEn ? 'Copy PIN' : 'Chép PIN'}
                         </button>
                       </div>
 
                       <div className="text-[10.5px] text-gray-300 bg-[#121820]/80 border border-[#222B35] p-2 leading-relaxed">
-                        <strong className="text-[#C5A880]">Cách dùng:</strong> Khách quét mã QR để mở thẻ mời trên điện thoại, hoặc đọc <strong className="text-white font-mono">{activePass.pinCode}</strong> cho Lễ tân nhập tại mục <em>Kiểm Soát Khách → Nhập PIN</em>.
+                        {isEn ? (
+                          <>
+                            <strong className="text-[#C5A880]">How to use:</strong> Visitor scans QR to open pass on mobile, or tells <strong className="text-white font-mono">{activePass.pinCode}</strong> to reception at <em>Visitor Control → Enter PIN</em>.
+                          </>
+                        ) : (
+                          <>
+                            <strong className="text-[#C5A880]">Cách dùng:</strong> Khách quét mã QR để mở thẻ mời trên điện thoại, hoặc đọc <strong className="text-white font-mono">{activePass.pinCode}</strong> cho Lễ tân nhập tại mục <em>Kiểm Soát Khách → Nhập PIN</em>.
+                          </>
+                        )}
                       </div>
 
                       <div className="text-[11px] text-gray-300 space-y-0.5">
@@ -751,7 +763,7 @@ export default function VisitorQrModal({
                           <span>{isEn ? `Valid duration: ${activePass.validHours} hours` : `Thời hạn hiệu lực: ${activePass.validHours} giờ`}</span>
                         </div>
                         <div className="text-[10px] text-gray-400">
-                          Đến {new Date(activePass.validUntil).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} ({new Date(activePass.validUntil).toLocaleDateString('vi-VN')})
+                          {isEn ? 'Until' : 'Đến'} {new Date(activePass.validUntil).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} ({new Date(activePass.validUntil).toLocaleDateString('vi-VN')})
                         </div>
                       </div>
                     </div>
@@ -763,13 +775,13 @@ export default function VisitorQrModal({
                   <div className="space-y-2 pt-1 border-t border-[#222B35]">
                     <div className="text-[10px] uppercase tracking-wider font-bold text-gray-400 flex items-center justify-between">
                       <span className="flex items-center gap-1">
-                        <Share2 className="w-3 h-3 text-[#C5A880]" /> Chia Sẻ Mã Đến Khách:
+                        <Share2 className="w-3 h-3 text-[#C5A880]" /> {isEn ? 'Share Pass to Visitor:' : 'Chia Sẻ Mã Đến Khách:'}
                       </span>
                       <span className="text-[9.5px] text-emerald-400 font-normal">{isEn ? 'Ready to share' : 'Sẵn sàng gửi'}</span>
                     </div>
 
                     {/* HÀNG 1: CÁC KÊNH CHIA SẺ TRỰC TIẾP */}
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       {/* Nút Gửi Zalo */}
                       <button
                         type="button"
@@ -843,7 +855,7 @@ export default function VisitorQrModal({
 
                     {/* HÀNG 3: XEM TRƯỚC NỘI DUNG KHI KHÁCH QUÉT MÃ QR & TRANG WEB ONLINE */}
                     <div className="pt-2 border-t border-[#222B35] space-y-2">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <button
                           type="button"
                           onClick={() => setShowScannedContent(!showScannedContent)}

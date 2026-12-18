@@ -844,7 +844,7 @@ export default function BillingStudio() {
                               setShowDebtReminderModal(true);
                             }}
                             className="h-7 px-2 bg-[#1C2533] border border-amber-500/50 hover:border-amber-400 text-amber-300 text-[11px] font-semibold transition-colors shadow whitespace-nowrap flex items-center justify-center rounded-none cursor-pointer"
-                            title="Soạn nhắc nợ cá nhân hóa (3 mức)"
+                            title={t('Soạn nhắc nợ cá nhân hóa (3 mức)', 'Draft personalized debt reminder (3 levels)')}
                           >
                             <Send className="w-3 h-3 mr-1" />
                             {t('Nhắc Nợ', 'Remind')}

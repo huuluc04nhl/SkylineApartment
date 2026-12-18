@@ -78,7 +78,8 @@ import { cleanPhoneNumber, isValidPhoneNumber, getPhoneValidationError } from '@
 import KanbanBoardTabView from './KanbanBoardTabView';
 import KanbanPayrollTab from './KanbanPayrollTab';
 import KanbanModals from './KanbanModals';
-export default function KanbanBoard() {
+export default function KanbanBoard({ userRole }: { userRole?: string } = {}) {
+  const isTechnician = userRole === 'TECHNICIAN';
   const { t, isEn, language } = useLanguage();
   const [activeTab, setActiveTabState] = useState<'KANBAN' | 'PAYROLL'>(() => {
     if (typeof window !== 'undefined') {
@@ -206,7 +207,7 @@ export default function KanbanBoard() {
     try {
       await syncTicketsWithServer();
       refreshAllData();
-      setActionSuccessMsg('Đã cập nhật danh sách sự cố mới nhất từ hệ thống tiếp nhận!');
+      setActionSuccessMsg(t('Đã cập nhật danh sách sự cố mới nhất từ hệ thống tiếp nhận!', 'Refreshed latest incident tickets from server!'));
       setTimeout(() => setActionSuccessMsg(null), 3000);
     } catch (err) {
       console.warn('Lỗi cập nhật dữ liệu sự cố:', err);
@@ -224,7 +225,7 @@ export default function KanbanBoard() {
     const code = `#${ticketToDelete.id}`;
     await deleteTicketAsync(ticketToDelete.id);
     refreshAllData();
-    setActionSuccessMsg(`Đã xóa vĩnh viễn phiếu sự cố ${code}.`);
+    setActionSuccessMsg(isEn ? `Permanently deleted ticket ${code}.` : `Đã xóa vĩnh viễn phiếu sự cố ${code}.`);
     setTicketToDelete(null);
     setTimeout(() => setActionSuccessMsg(null), 3000);
   };
@@ -236,9 +237,9 @@ export default function KanbanBoard() {
       const res = autoDispatchAllPendingTickets();
       refreshAllData();
       if (res.successCount > 0) {
-        setActionSuccessMsg(`AI đã phân công ${res.successCount} phiếu sự cố.`);
+        setActionSuccessMsg(isEn ? `AI auto-assigned ${res.successCount} incident tickets.` : `AI đã phân công ${res.successCount} phiếu sự cố.`);
       } else {
-        setActionSuccessMsg('Không còn phiếu nào đang chờ tiếp nhận.');
+        setActionSuccessMsg(t('Không còn phiếu nào đang chờ tiếp nhận.', 'No pending tickets remaining.'));
       }
       setTimeout(() => setActionSuccessMsg(null), 4000);
     } finally {
@@ -250,7 +251,7 @@ export default function KanbanBoard() {
     const res = autoDispatchSingleTicket(ticketId);
     if (res && res.assigned_technician) {
       refreshAllData();
-      setActionSuccessMsg(`Đã phân công ${res.assigned_technician} cho phiếu #${res.id}.`);
+      setActionSuccessMsg(isEn ? `Assigned ${res.assigned_technician} to ticket #${res.id}.` : `Đã phân công ${res.assigned_technician} cho phiếu #${res.id}.`);
       setTimeout(() => setActionSuccessMsg(null), 3500);
     }
   };
@@ -359,15 +360,15 @@ export default function KanbanBoard() {
   const handleCreateTicketSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newAptCode.trim()) {
-      toast.warning('Vui lòng chọn mã căn hộ!');
+      toast.warning(t('Vui lòng chọn mã căn hộ!', 'Please select an apartment unit!'));
       return;
     }
     if (!newContent.trim()) {
-      toast.warning('Vui lòng nhập mô tả sự cố hoặc yêu cầu!');
+      toast.warning(t('Vui lòng nhập mô tả sự cố hoặc yêu cầu!', 'Please enter an incident description or request!'));
       return;
     }
     if (newResidentPhone.trim() && newResidentPhone.trim() !== '1900 8899' && !isValidPhoneNumber(newResidentPhone)) {
-      toast.warning(getPhoneValidationError(newResidentPhone) || 'Số điện thoại liên hệ không hợp lệ!');
+      toast.warning(getPhoneValidationError(newResidentPhone) || t('Số điện thoại liên hệ không hợp lệ!', 'Invalid contact phone number!'));
       return;
     }
     setIsSubmittingNewTicket(true);
@@ -383,11 +384,11 @@ export default function KanbanBoard() {
       refreshAllData();
       setIsCreateModalOpen(false);
       setNewContent('');
-      setActionSuccessMsg(`Đã tiếp nhận sự cố thành công! Phiếu #${res.id} đã được đưa vào hàng đợi.`);
+      setActionSuccessMsg(isEn ? `Incident logged! Ticket #${res.id} has been queued.` : `Đã tiếp nhận sự cố thành công! Phiếu #${res.id} đã được đưa vào hàng đợi.`);
       setTimeout(() => setActionSuccessMsg(null), 4000);
     } catch (err) {
       console.error('Lỗi tiếp nhận sự cố:', err);
-      toast.error('Có lỗi khi tạo phiếu sự cố. Vui lòng kiểm tra lại.');
+      toast.error(t('Có lỗi khi tạo phiếu sự cố. Vui lòng kiểm tra lại.', 'Failed to create incident ticket. Please check and retry.'));
     } finally {
       setIsSubmittingNewTicket(false);
     }
@@ -452,7 +453,7 @@ export default function KanbanBoard() {
       replyEngineerName.trim() || undefined
     );
     refreshAllData();
-    setActionSuccessMsg(`Đã gửi phản hồi và cập nhật KTV cho phiếu #${feedbackReplyTicket.id}!`);
+    setActionSuccessMsg(isEn ? `Sent response & updated technician for ticket #${feedbackReplyTicket.id}!` : `Đã gửi phản hồi và cập nhật KTV cho phiếu #${feedbackReplyTicket.id}!`);
     setTimeout(() => setActionSuccessMsg(null), 4000);
     setFeedbackReplyTicket(null);
     setFeedbackReplyContent('');
@@ -464,7 +465,7 @@ export default function KanbanBoard() {
     const res = aiAnswerTicket(ticket.id);
     if (res) {
       refreshAllData();
-      setActionSuccessMsg(`AI đã hoàn tất giải đáp thông tin cho phiếu #${res.id}!`);
+      setActionSuccessMsg(isEn ? `AI completed inquiry response for ticket #${res.id}!` : `AI đã hoàn tất giải đáp thông tin cho phiếu #${res.id}!`);
       setTimeout(() => setActionSuccessMsg(null), 3500);
     }
   };
@@ -476,10 +477,33 @@ export default function KanbanBoard() {
 
     const res = assignTechnicianToTicket(assigningTicket.id, selectedTechId, scheduledTimeInput);
     if (res) {
-      setActionSuccessMsg(`Đã phân công KTV ${res.assigned_technician} xử lý phiếu #${res.id}!`);
+      setActionSuccessMsg(isEn ? `Assigned technician ${res.assigned_technician} to ticket #${res.id}!` : `Đã phân công KTV ${res.assigned_technician} xử lý phiếu #${res.id}!`);
       setTimeout(() => setActionSuccessMsg(null), 3500);
     }
     setAssigningTicket(null);
+  };
+
+  // KTV bấm nhận ca (Assigned -> In_Progress)
+  const handleStartTicketWork = async (ticket: ExtendedServiceRequest) => {
+    try {
+      const res = await fetch('/api/tickets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ action: 'START_WORK', ticketId: ticket.id }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        toast.warning(data?.message || t('Không thể nhận ca xử lý phiếu này.', 'Unable to accept shift for this ticket.'));
+        return;
+      }
+      await syncTicketsWithServer();
+      refreshAllData();
+      setActionSuccessMsg(isEn ? `Shift accepted — started work on ticket #${ticket.id}!` : `Đã nhận ca và bắt đầu xử lý phiếu #${ticket.id}!`);
+      setTimeout(() => setActionSuccessMsg(null), 3500);
+    } catch {
+      toast.error(t('Lỗi kết nối khi nhận ca xử lý.', 'Connection error while accepting shift.'));
+    }
   };
 
   // Ban Quản Lý bấm 1 chạm DUYỆT ĐỀ XUẤT ĐIỀU PHỐI KTV CỦA AI
@@ -501,7 +525,7 @@ export default function KanbanBoard() {
       );
       if (res) {
         refreshAllData();
-        setActionSuccessMsg(`BQL đã duyệt phân công KTV ${res.assigned_technician} xử lý phiếu #${res.id}!`);
+        setActionSuccessMsg(isEn ? `Management approved technician ${res.assigned_technician} for ticket #${res.id}!` : `BQL đã duyệt phân công KTV ${res.assigned_technician} xử lý phiếu #${res.id}!`);
         setTimeout(() => setActionSuccessMsg(null), 4000);
       }
     }
@@ -513,7 +537,7 @@ export default function KanbanBoard() {
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      toast.warning('Vui lòng chọn tệp hình ảnh hợp lệ (JPG, PNG).');
+      toast.warning(t('Vui lòng chọn tệp hình ảnh hợp lệ (JPG, PNG).', 'Please select a valid image file (JPG, PNG).'));
       return;
     }
 
@@ -525,7 +549,7 @@ export default function KanbanBoard() {
         handleVerifyResolutionImage(b64, resolvingTicket, resolutionNotes);
       }
     } catch (err) {
-      toast.error('Không thể đọc file ảnh. Vui lòng thử lại.');
+      toast.error(t('Không thể đọc file ảnh. Vui lòng thử lại.', 'Unable to read image file. Please try again.'));
     } finally {
       setIsReadingAfterImage(false);
     }
@@ -537,18 +561,18 @@ export default function KanbanBoard() {
     if (!resolvingTicket) return;
 
     if (!afterImageBase64) {
-      toast.warning('Vui lòng chụp hoặc tải ảnh hiện trường sau khi sửa chữa để nghiệm thu!');
+      toast.warning(t('Vui lòng chụp hoặc tải ảnh hiện trường sau khi sửa chữa để nghiệm thu!', 'Please capture or upload an after-repair photo for acceptance!'));
       return;
     }
 
     if (!resolutionNotes.trim()) {
-      toast.warning('Vui lòng nhập ghi chú kỹ thuật khi nghiệm thu bàn giao!');
+      toast.warning(t('Vui lòng nhập ghi chú kỹ thuật khi nghiệm thu bàn giao!', 'Please enter technical handover notes!'));
       return;
     }
 
     const isProblematic = aiVerificationResult && (aiVerificationResult.status === 'SUSPICIOUS' || aiVerificationResult.status === 'INCOMPLETE');
     if (isProblematic && !allowOverrideVerification) {
-      toast.warning('AI cảnh báo chất lượng ảnh hoặc kết quả sửa chữa chưa đạt chuẩn! Vui lòng chọn "Từ Chối & Yêu Cầu Sửa Lại" hoặc tích chọn duyệt ngoại lệ nếu đã thẩm định thực tế.');
+      toast.warning(t('AI cảnh báo chất lượng ảnh hoặc kết quả sửa chữa chưa đạt chuẩn! Vui lòng chọn "Từ Chối & Yêu Cầu Sửa Lại" hoặc tích chọn duyệt ngoại lệ nếu đã thẩm định thực tế.', 'AI flagged the photo or repair result! Choose "Reject & Request Rework" or check exception approval after on-site inspection.'));
       return;
     }
 
@@ -559,7 +583,7 @@ export default function KanbanBoard() {
       aiVerificationResult || undefined
     );
     if (res) {
-      setActionSuccessMsg(`Đã nghiệm thu và hoàn tất phiếu #${res.id}. Hệ thống tự động ghi nhận thù lao cho KTV!`);
+      setActionSuccessMsg(isEn ? `Accepted & closed ticket #${res.id}. Technician remuneration recorded!` : `Đã nghiệm thu và hoàn tất phiếu #${res.id}. Hệ thống tự động ghi nhận thù lao cho KTV!`);
       setTimeout(() => setActionSuccessMsg(null), 4000);
     }
     setResolvingTicket(null);
@@ -575,7 +599,7 @@ export default function KanbanBoard() {
     const defaultReason = aiVerificationResult?.risk_warning || aiVerificationResult?.verification_detail || 'Ảnh nghiệm thu không đạt chuẩn kỹ thuật, yêu cầu kiểm tra và xử lý lại.';
     rejectTicketResolution(resolvingTicket.id, defaultReason);
     refreshAllData();
-    setActionSuccessMsg(`Đã từ chối nghiệm thu #${resolvingTicket.id}. Yêu cầu KTV khắc phục lại!`);
+    setActionSuccessMsg(isEn ? `Rejected acceptance for #${resolvingTicket.id}. Sent back to technician for rework!` : `Đã từ chối nghiệm thu #${resolvingTicket.id}. Yêu cầu KTV khắc phục lại!`);
     setTimeout(() => setActionSuccessMsg(null), 4000);
     setResolvingTicket(null);
     setAfterImageBase64('');
@@ -590,7 +614,7 @@ export default function KanbanBoard() {
 
   const ticketsResource = { loading: isSyncing && tickets.length === 0, error: null, retry: handleSyncTickets };
 
-  const boardCtx: any = { t, isEn, isValidPhoneNumber, getPhoneValidationError, activeTab, setActiveTabState, tickets, setTickets, technicians, setTechnicians, payrollList, setPayrollList, categoryFilter, setCategoryFilter, searchQuery, setSearchQuery, viewMode, setViewMode, isCreateModalOpen, setIsCreateModalOpen, apartmentUnits, setApartmentUnits, newAptCode, setNewAptCode, newResidentName, setNewResidentName, newResidentPhone, setNewResidentPhone, newCategory, setNewCategory, newTicketType, setNewTicketType, newContent, setNewContent, isSubmittingNewTicket, setIsSubmittingNewTicket, isAutoDispatching, setIsAutoDispatching, assigningTicket, setAssigningTicket, selectedTechId, setSelectedTechId, scheduledTimeInput, setScheduledTimeInput, feedbackReplyTicket, setFeedbackReplyTicket, feedbackReplyContent, setFeedbackReplyContent, replyEngineerName, setReplyEngineerName, isGeneratingAiReply, setIsGeneratingAiReply, resolvingTicket, setResolvingTicket, afterImageBase64, setAfterImageBase64, resolutionNotes, setResolutionNotes, isReadingAfterImage, setIsReadingAfterImage, isVerifyingAfterImage, setIsVerifyingAfterImage, allowOverrideVerification, setAllowOverrideVerification, aiVerificationResult, setAiVerificationResult, inspectingTicket, setInspectingTicket, viewingPayrollTech, setViewingPayrollTech, actionSuccessMsg, setActionSuccessMsg, ticketToDelete, setTicketToDelete, isSyncing, setIsSyncing, setActiveTab, feedbackReplyAdminName, handleGenerateAiAdminReply, afterFileInputRef, refreshAllData, handleSyncTickets, handleDeleteTicket, confirmDeleteTicket, handleOneClickAutoDispatch, handleAutoDispatchOne, handleVerifyResolutionImage, handleOpenResolveModal, handleAiCheckAfterImage, handleAptCodeChange, handleCreateTicketSubmit, repairCount, feedbackCount, filteredTickets, openTickets, inProgressTickets, resolvedTickets, handleConfirmAdminReply, handleAiAutoAnswerInquiry, handleConfirmAssign, handleApproveAiRecommendation, handleAfterFileChange, handleConfirmResolve, handleRejectResolution, totalFund, totalCompletedMonth, ticketsResource };
+  const boardCtx: any = { t, isEn, isTechnician, handleStartTicketWork, isValidPhoneNumber, getPhoneValidationError, activeTab, setActiveTabState, tickets, setTickets, technicians, setTechnicians, payrollList, setPayrollList, categoryFilter, setCategoryFilter, searchQuery, setSearchQuery, viewMode, setViewMode, isCreateModalOpen, setIsCreateModalOpen, apartmentUnits, setApartmentUnits, newAptCode, setNewAptCode, newResidentName, setNewResidentName, newResidentPhone, setNewResidentPhone, newCategory, setNewCategory, newTicketType, setNewTicketType, newContent, setNewContent, isSubmittingNewTicket, setIsSubmittingNewTicket, isAutoDispatching, setIsAutoDispatching, assigningTicket, setAssigningTicket, selectedTechId, setSelectedTechId, scheduledTimeInput, setScheduledTimeInput, feedbackReplyTicket, setFeedbackReplyTicket, feedbackReplyContent, setFeedbackReplyContent, replyEngineerName, setReplyEngineerName, isGeneratingAiReply, setIsGeneratingAiReply, resolvingTicket, setResolvingTicket, afterImageBase64, setAfterImageBase64, resolutionNotes, setResolutionNotes, isReadingAfterImage, setIsReadingAfterImage, isVerifyingAfterImage, setIsVerifyingAfterImage, allowOverrideVerification, setAllowOverrideVerification, aiVerificationResult, setAiVerificationResult, inspectingTicket, setInspectingTicket, viewingPayrollTech, setViewingPayrollTech, actionSuccessMsg, setActionSuccessMsg, ticketToDelete, setTicketToDelete, isSyncing, setIsSyncing, setActiveTab, feedbackReplyAdminName, handleGenerateAiAdminReply, afterFileInputRef, refreshAllData, handleSyncTickets, handleDeleteTicket, confirmDeleteTicket, handleOneClickAutoDispatch, handleAutoDispatchOne, handleVerifyResolutionImage, handleOpenResolveModal, handleAiCheckAfterImage, handleAptCodeChange, handleCreateTicketSubmit, repairCount, feedbackCount, filteredTickets, openTickets, inProgressTickets, resolvedTickets, handleConfirmAdminReply, handleAiAutoAnswerInquiry, handleConfirmAssign, handleApproveAiRecommendation, handleAfterFileChange, handleConfirmResolve, handleRejectResolution, totalFund, totalCompletedMonth, ticketsResource };
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* Header & Sub-Navigation Tabs */}
@@ -605,12 +629,12 @@ export default function KanbanBoard() {
         </div>
 
         {/* Unified Static Toolbar */}
-        <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
+        <div className="flex items-stretch sm:items-center gap-2 flex-wrap sm:flex-nowrap">
           {/* Nút BQL Tiếp Nhận Sự Cố Trực Tiếp (Hotline 1900 8899) */}
           <button
             onClick={() => setIsCreateModalOpen(true)}
-            className="px-3.5 py-1.5 bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0A0E14] text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors shadow-md rounded-none"
-            title={t('Ban Quản Lý trực tiếp ghi nhận sự cố kỹ thuật từ Hotline 1900 8899')}
+            className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0A0E14] text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors shadow-md rounded-none flex-1 sm:flex-none whitespace-nowrap"
+            title={t('Ban Quản Lý trực tiếp ghi nhận sự cố kỹ thuật từ Hotline 1900 8899', 'Log technical incident directly from Hotline 1900 8899')}
           >
             <Plus className="w-3.5 h-3.5 text-[#0A0E14] stroke-[2.5]" />
             <span>{t('Tiếp Nhận Sự Cố', 'New Incident Intake')}</span>
@@ -620,7 +644,7 @@ export default function KanbanBoard() {
           <button
             onClick={handleSyncTickets}
             disabled={isSyncing}
-            className="px-3 py-1.5 bg-[#121820] hover:bg-[#161B22] border border-[#222B35] hover:border-[#C5A880]/50 text-xs font-semibold text-gray-300 hover:text-white flex items-center gap-1.5 transition-colors disabled:opacity-50"
+            className="min-h-[40px] sm:min-h-0 px-3 py-2 sm:py-1.5 bg-[#121820] hover:bg-[#161B22] border border-[#222B35] hover:border-[#C5A880]/50 text-xs font-semibold text-gray-300 hover:text-white flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap"
             title={t('Cập nhật danh sách yêu cầu thực tế mới nhất từ cư dân', 'Refresh latest resident service requests')}
           >
             <RefreshCw className={`w-3.5 h-3.5 text-[#C5A880] ${isSyncing ? 'animate-spin' : ''}`} />
@@ -628,16 +652,16 @@ export default function KanbanBoard() {
           </button>
 
           {/* Tab Switcher: KANBAN vs PAYROLL */}
-          <div className="flex items-center bg-[#0D1117] p-1 border border-[#222B35]">
+          <div className="flex items-center bg-[#0D1117] p-1 border border-[#222B35] w-full sm:w-auto">
             <button
               onClick={() => setActiveTab('KANBAN')}
-              className={`px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 ${
+              className={`min-h-[38px] sm:min-h-0 flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
                 activeTab === 'KANBAN'
                   ? 'bg-[#C5A880] text-[#0D1117] shadow-md'
                   : 'text-gray-400 hover:text-white'
               }`}
             >
-              <Wrench className="w-3.5 h-3.5" />
+              <Wrench className="w-3.5 h-3.5 shrink-0" />
               <span>{t('Yêu Cầu & Sự Cố', 'Requests & Incidents')}</span>
               <span className={`text-[10px] px-1.5 py-0.2 font-mono font-bold ${
                 activeTab === 'KANBAN' ? 'bg-[#0D1117]/20 text-[#0D1117]' : 'bg-[#161B22] text-gray-400'
@@ -648,14 +672,14 @@ export default function KanbanBoard() {
 
             <button
               onClick={() => setActiveTab('PAYROLL')}
-              className={`px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 ${
+              className={`min-h-[38px] sm:min-h-0 flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
                 activeTab === 'PAYROLL'
                   ? 'bg-[#C5A880] text-[#0D1117] shadow-md'
                   : 'text-gray-400 hover:text-white'
               }`}
             >
-              <Award className="w-3.5 h-3.5" />
-              <span>{t('KTV & Thù Lao', 'Technicians & Payroll')}</span>
+              <Award className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('KTV & Thù Lao', 'Techs & Payroll')}</span>
               <span className={`text-[10px] px-1.5 py-0.2 font-mono font-bold ${
                 activeTab === 'PAYROLL' ? 'bg-[#0D1117]/20 text-[#0D1117]' : 'bg-[#161B22] text-gray-400'
               }`}>

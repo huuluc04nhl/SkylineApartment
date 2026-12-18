@@ -14,41 +14,51 @@ import {
 import { updateUserProfileDb, updateApartmentMemberDb } from '@/lib/server/userDb';
 import { verifyFaceWithCccd } from '@/lib/ekycValidator';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * GET /api/ekyc
  * Returns e-KYC requests for BQL or own user
  */
 export async function GET(req: Request) {
-  const guard = await requireAuth(['ADMIN', 'OWNER', 'TENANT']);
-  if (!guard.ok) return guard.response;
+  try {
+    const guard = await requireAuth(['ADMIN', 'OWNER', 'TENANT']);
+    if (!guard.ok) return guard.response;
 
-  const { searchParams } = new URL(req.url);
-  const userId = searchParams.get('userId');
+    const { searchParams } = new URL(req.url);
+    const userId = searchParams.get('userId');
 
-  if (guard.session.role !== 'ADMIN') {
-    const ownEkyc =
-      (await getEkycForUserDb(guard.session.profile.id)) ||
-      (guard.session.profile.phone ? await getEkycForUserDb(guard.session.profile.phone) : null) ||
-      (guard.session.email ? await getEkycForUserDb(guard.session.email) : null);
+    if (guard.session.role !== 'ADMIN') {
+      const ownEkyc =
+        (await getEkycForUserDb(guard.session.profile.id)) ||
+        (guard.session.profile.phone ? await getEkycForUserDb(guard.session.profile.phone) : null) ||
+        (guard.session.email ? await getEkycForUserDb(guard.session.email) : null);
+      return NextResponse.json({
+        success: true,
+        ekyc: ownEkyc || null,
+      });
+    }
+
+    if (userId) {
+      const userEkyc = await getEkycForUserDb(userId);
+      return NextResponse.json({
+        success: true,
+        ekyc: userEkyc || null,
+      });
+    }
+
+    const allRequests = await listEkycSubmissionsDb();
     return NextResponse.json({
       success: true,
-      ekyc: ownEkyc || null,
+      requests: allRequests,
     });
+  } catch (err: unknown) {
+    console.error('[GET /api/ekyc] Error:', err instanceof Error ? err.message : String(err));
+    return NextResponse.json(
+      { success: false, message: 'Không thể tải danh sách hồ sơ e-KYC.' },
+      { status: 500 }
+    );
   }
-
-  if (userId) {
-    const userEkyc = await getEkycForUserDb(userId);
-    return NextResponse.json({
-      success: true,
-      ekyc: userEkyc || null,
-    });
-  }
-
-  const allRequests = await listEkycSubmissionsDb();
-  return NextResponse.json({
-    success: true,
-    requests: allRequests,
-  });
 }
 
 /**

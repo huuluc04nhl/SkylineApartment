@@ -4,6 +4,7 @@ import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
 import React, { useState, useRef, useEffect } from 'react';
 import { Camera, Upload, CheckCircle2, AlertTriangle, ShieldCheck, X, RefreshCw, Zap, Droplets, Info } from 'lucide-react';
 import { getApartmentUnits, syncApartmentsFromApi, type ApartmentUnit } from '@/lib/apartmentStore';
+import { useLanguage } from '@/lib/languageContext';
 
 interface MeterOcrModalProps {
   isOpen: boolean;
@@ -12,6 +13,7 @@ interface MeterOcrModalProps {
 }
 
 export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrModalProps) {
+  const { isEn } = useLanguage();
   useEscapeKey(isOpen, onClose);
   const [aptCode, setAptCode] = useState('CH-06');
   const [apartments, setApartments] = useState<ApartmentUnit[]>(() => {
@@ -175,14 +177,16 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
             </div>
             <div>
               <h2 className="text-base font-bold text-white font-serif uppercase tracking-wide">
-                Nhập Chỉ Số Đồng Hồ Bằng AI Vision
+                {isEn ? 'AI Vision Utility Meter Scanner' : 'Nhập Chỉ Số Đồng Hồ Bằng AI Vision'}
               </h2>
               <p className="text-xs text-gray-400">
-                Chụp hoặc upload ảnh đồng hồ điện/nước • AI OCR tự động trích xuất & kiểm định độ tin cậy
+                {isEn
+                  ? 'Upload electric/water meter photo • AI OCR extracts digits & verifies confidence'
+                  : 'Chụp hoặc upload ảnh đồng hồ điện/nước • AI OCR tự động trích xuất & kiểm định độ tin cậy'}
               </p>
             </div>
           </div>
-          <button aria-label="Đóng"
+          <button aria-label={isEn ? 'Close' : 'Đóng'}
             onClick={onClose}
             className="p-1.5 text-gray-400 hover:text-white hover:bg-[#1E2530] transition-colors"
           >
@@ -196,7 +200,7 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[11px] font-mono uppercase text-gray-400 mb-1">
-                Căn Hộ Ghi Nhận
+                {isEn ? 'Apartment Unit' : 'Căn Hộ Ghi Nhận'}
               </label>
               <select
                 value={aptCode}
@@ -206,18 +210,18 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
                 {apartments.length > 0 ? (
                   apartments.map((u) => (
                     <option key={u.code} value={u.code}>
-                      {u.code} ({u.towerName} • Tầng {u.floor})
+                      {u.code} ({u.towerName} • {isEn ? 'Fl' : 'Tầng'} {u.floor})
                     </option>
                   ))
                 ) : (
-                  <option value="CH-06">CH-06 (The Tropical BS-07 • Tầng 30)</option>
+                  <option value="CH-06">CH-06 (The Tropical BS-07 • {isEn ? 'Fl 30' : 'Tầng 30'})</option>
                 )}
               </select>
             </div>
 
             <div>
               <label className="block text-[11px] font-mono uppercase text-gray-400 mb-1">
-                Loại Chỉ Số Đồng Hồ
+                {isEn ? 'Meter Type' : 'Loại Chỉ Số Đồng Hồ'}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -230,7 +234,7 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
                   }`}
                 >
                   <Zap className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Điện (kWh)</span>
+                  <span>{isEn ? 'Electric (kWh)' : 'Điện (kWh)'}</span>
                 </button>
                 <button
                   type="button"
@@ -242,7 +246,7 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
                   }`}
                 >
                   <Droplets className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Nước (m³)</span>
+                  <span>{isEn ? 'Water (m³)' : 'Nước (m³)'}</span>
                 </button>
               </div>
             </div>
@@ -273,7 +277,7 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
                     onClick={() => fileInputRef.current?.click()}
                     className="px-3 py-1.5 bg-[#1C2533] hover:bg-[#253042] text-xs font-semibold text-gray-300 border border-[#2D3A4D]"
                   >
-                    Chọn Ảnh Khác
+                    {isEn ? 'Choose Another Photo' : 'Chọn Ảnh Khác'}
                   </button>
                   <button
                     type="button"
@@ -284,12 +288,12 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
                     {isAnalyzing ? (
                       <>
                         <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                        <span>AI Đang Phân Tích...</span>
+                        <span>{isEn ? 'AI Analyzing...' : 'AI Đang Phân Tích...'}</span>
                       </>
                     ) : (
                       <>
                         <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>Quét Chỉ Số Bằng AI Vision</span>
+                        <span>{isEn ? 'Scan Reading with AI Vision' : 'Quét Chỉ Số Bằng AI Vision'}</span>
                       </>
                     )}
                   </button>
@@ -302,10 +306,10 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
               >
                 <Upload className="w-10 h-10 text-gray-500 mx-auto mb-2" />
                 <p className="text-xs text-gray-300 font-semibold">
-                  Bấm để tải ảnh đồng hồ điện/nước từ thiết bị
+                  {isEn ? 'Click to upload electric/water meter photo' : 'Bấm để tải ảnh đồng hồ điện/nước từ thiết bị'}
                 </p>
                 <p className="text-[10px] text-gray-500 mt-1">
-                  Hỗ trợ định dạng JPG, PNG, ảnh chụp thực địa từ camera điện thoại
+                  {isEn ? 'Supports JPG, PNG, field camera photos' : 'Hỗ trợ định dạng JPG, PNG, ảnh chụp thực địa từ camera điện thoại'}
                 </p>
               </div>
             )}
@@ -317,19 +321,21 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
               <div className="flex items-center justify-between border-b border-[#222B35] pb-2">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-mono font-bold uppercase text-[#C5A880]">
-                    Kết Quả Nhận Dạng AI
+                    {isEn ? 'AI Recognition Result' : 'Kết Quả Nhận Dạng AI'}
                   </span>
                   <span className={`px-2 py-0.5 text-[10px] font-mono font-bold ${
                     ocrResult.confidence >= 0.85
                       ? 'bg-emerald-950 text-emerald-400 border border-emerald-500/50'
                       : 'bg-amber-950 text-amber-400 border border-amber-500/50'
                   } inline-flex items-center whitespace-nowrap`}>
-                    Độ Tin Cậy: {(ocrResult.confidence * 100).toFixed(0)}%
-                    {ocrResult.confidence >= 0.85 ? ' (Tin Cậy Cao)' : ' (Cần Xác Nhận)'}
+                    {isEn ? 'Confidence:' : 'Độ Tin Cậy:'} {(ocrResult.confidence * 100).toFixed(0)}%
+                    {ocrResult.confidence >= 0.85
+                      ? (isEn ? ' (High)' : ' (Tin Cậy Cao)')
+                      : (isEn ? ' (Verify)' : ' (Cần Xác Nhận)')}
                   </span>
                 </div>
                 <div className="text-[11px] text-gray-400 font-mono">
-                  Kỳ trước: {ocrResult.previous_reading !== undefined ? `${ocrResult.previous_reading} ${meterType === 'ELECTRIC' ? 'kWh' : 'm³'}` : 'Chưa có'}
+                  {isEn ? 'Prev:' : 'Kỳ trước:'} {ocrResult.previous_reading !== undefined ? `${ocrResult.previous_reading} ${meterType === 'ELECTRIC' ? 'kWh' : 'm³'}` : (isEn ? 'None' : 'Chưa có')}
                 </div>
               </div>
 
@@ -339,10 +345,14 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
                   <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     <div className="font-bold">
-                      Quy Tắc An Toàn: Độ tin cậy dưới 85% ({ (ocrResult.confidence * 100).toFixed(0) }%)
+                      {isEn
+                        ? `Safety Rule: Confidence below 85% (${(ocrResult.confidence * 100).toFixed(0)}%)`
+                        : `Quy Tắc An Toàn: Độ tin cậy dưới 85% (${(ocrResult.confidence * 100).toFixed(0)}%)`}
                     </div>
                     <div className="text-[11px] text-amber-300/90 leading-relaxed">
-                      Ảnh chụp có thể bị chói sáng hoặc góc chụp nghiêng. Bắt buộc người quản trị phải kiểm tra lại số thực tế trên ảnh, chỉnh sửa nếu cần và tích vào ô xác nhận trước khi lưu vào hệ thống.
+                      {isEn
+                        ? 'Photo may have glare or tilt. Admin must verify the actual digits on the photo, adjust if needed, and check confirmation before saving.'
+                        : 'Ảnh chụp có thể bị chói sáng hoặc góc chụp nghiêng. Bắt buộc người quản trị phải kiểm tra lại số thực tế trên ảnh, chỉnh sửa nếu cần và tích vào ô xác nhận trước khi lưu vào hệ thống.'}
                     </div>
                   </div>
                 </div>
@@ -352,7 +362,7 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
                 <div>
                   <label className="block text-[11px] font-mono uppercase text-gray-400 mb-1">
-                    Chỉ Số Ghi Nhận ({meterType === 'ELECTRIC' ? 'kWh' : 'm³'}):
+                    {isEn ? 'Recorded Reading' : 'Chỉ Số Ghi Nhận'} ({meterType === 'ELECTRIC' ? 'kWh' : 'm³'}):
                   </label>
                   <input
                     type="number"
@@ -365,7 +375,7 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
 
                 <div>
                   <div className="text-[11px] font-mono uppercase text-gray-400 mb-1">
-                    Ước Tính Sản Lượng Tiêu Thụ:
+                    {isEn ? 'Estimated Consumption:' : 'Ước Tính Sản Lượng Tiêu Thụ:'}
                   </div>
                   <div className="p-2 bg-[#0D1117] border border-[#222B35] text-xs font-mono">
                     {ocrResult.previous_reading !== undefined && editReading !== '' ? (
@@ -373,7 +383,7 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
                         +{Number((Number(editReading) - ocrResult.previous_reading).toFixed(1))} {meterType === 'ELECTRIC' ? 'kWh' : 'm³'}
                       </span>
                     ) : (
-                      <span className="text-gray-500">Kỳ khởi tạo đầu tiên</span>
+                      <span className="text-gray-500">{isEn ? 'Initial baseline period' : 'Kỳ khởi tạo đầu tiên'}</span>
                     )}
                   </div>
                 </div>
@@ -382,7 +392,7 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
               {ocrResult.notes && (
                 <div className="text-[11px] text-gray-400 italic flex items-center gap-1.5">
                   <Info className="w-3.5 h-3.5 text-[#C5A880] shrink-0" />
-                  <span>Diễn giải AI: {ocrResult.notes}</span>
+                  <span>{isEn ? 'AI Notes:' : 'Diễn giải AI:'} {ocrResult.notes}</span>
                 </div>
               )}
 
@@ -397,7 +407,9 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
                       className="w-4 h-4 accent-[#C5A880] rounded-none cursor-pointer"
                     />
                     <span className="text-xs font-semibold text-white">
-                      Tôi đã đối chiếu số trên ảnh và xác nhận chỉ số này là chính xác
+                      {isEn
+                        ? 'I have verified the digits on the photo and confirm this reading is accurate'
+                        : 'Tôi đã đối chiếu số trên ảnh và xác nhận chỉ số này là chính xác'}
                     </span>
                   </label>
                 </div>
@@ -418,12 +430,12 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
                   {isSaving ? (
                     <>
                       <RefreshCw className="w-4 h-4 animate-spin" />
-                      <span>Đang Lưu...</span>
+                      <span>{isEn ? 'Saving...' : 'Đang Lưu...'}</span>
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>Xác Nhận & Lưu Vào Hệ Thống</span>
+                      <span>{isEn ? 'Confirm & Save to System' : 'Xác Nhận & Lưu Vào Hệ Thống'}</span>
                     </>
                   )}
                 </button>
@@ -450,13 +462,15 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
         {/* Footer */}
         <div className="mt-6 pt-4 border-t border-[#222B35] flex items-center justify-between text-[11px] text-gray-500">
           <div>
-            Tiêu chuẩn BQL: Độ rõ ảnh dưới 85% bắt buộc kiểm tra thủ công
+            {isEn
+              ? 'SKYLINE Standard: Confidence below 85% requires manual verification'
+              : 'Tiêu chuẩn BQL: Độ rõ ảnh dưới 85% bắt buộc kiểm tra thủ công'}
           </div>
           <button
             onClick={onClose}
             className="px-4 py-1.5 border border-[#2D3A4D] hover:border-gray-500 text-gray-300 text-xs font-semibold"
           >
-            Đóng
+            {isEn ? 'Close' : 'Đóng'}
           </button>
         </div>
       </div>
