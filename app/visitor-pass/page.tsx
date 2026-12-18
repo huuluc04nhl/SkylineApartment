@@ -185,7 +185,7 @@ function VisitorPassViewer() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#070A0E] flex flex-col items-center justify-center p-4 text-[#C5A880] space-y-3">
+      <div className="portal-shell min-h-screen bg-[#070A0E] flex flex-col items-center justify-center p-4 text-[#C5A880] space-y-3">
         <RefreshCw className="w-8 h-8 animate-spin" />
         <p className="text-xs font-mono uppercase tracking-widest text-gray-300">{t('Đang tải thẻ mời khách Skyline...', 'Loading Skyline visitor pass...')}</p>
       </div>
@@ -194,7 +194,7 @@ function VisitorPassViewer() {
 
   if (!pass) {
     return (
-      <div className="min-h-screen bg-[#0A0E14] flex flex-col items-center justify-center p-4 text-white relative">
+      <div className="portal-shell min-h-screen bg-[#0A0E14] flex flex-col items-center justify-center p-4 text-white relative">
         <div className="absolute top-4 right-4"><LanguageSwitcher variant="inline" /></div>
         <div className="max-w-md w-full bg-[#0E131B] border border-[#C5A880]/60 p-6 space-y-5 shadow-2xl rounded-none">
           <div className="text-center space-y-1.5">
@@ -275,7 +275,7 @@ function VisitorPassViewer() {
   const expDateStr = expDateObj.toLocaleDateString('vi-VN');
 
   return (
-    <div className="min-h-screen bg-[#070A0E] text-white flex flex-col items-center justify-center p-3 sm:p-6 py-8 relative">
+    <div className="portal-shell min-h-screen bg-[#070A0E] text-white flex flex-col items-center justify-center p-3 sm:p-6 py-8 relative">
       {/* Background Ambience */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#1C2533]/40 via-[#070A0E] to-[#05070A] pointer-events-none" />
 
@@ -538,7 +538,7 @@ function VisitorPassViewer() {
 export default function VisitorPassPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-[#070A0E] flex flex-col items-center justify-center p-4 text-[#C5A880] space-y-3">
+      <div className="portal-shell min-h-screen bg-[#070A0E] flex flex-col items-center justify-center p-4 text-[#C5A880] space-y-3">
         <RefreshCw className="w-8 h-8 animate-spin" />
         <p className="text-xs font-mono uppercase tracking-widest text-gray-300">Đang khởi tạo thẻ mời khách...</p>
       </div>

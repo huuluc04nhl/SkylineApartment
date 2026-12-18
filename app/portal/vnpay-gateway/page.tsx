@@ -64,7 +64,7 @@ function VnpayGatewayInner() {
 
   if (process.env.NODE_ENV === 'production' && !simulatedGatewayEnabled) {
     return (
-      <div className="min-h-screen bg-[#0A0E14] text-gray-200 flex items-center justify-center p-6">
+      <div className="portal-shell min-h-screen bg-[#0A0E14] text-gray-200 flex items-center justify-center p-6">
         <div className="max-w-md w-full bg-[#0E131B] border border-[#C5A880]/30 p-6 rounded-none space-y-4 text-center">
           <AlertCircle className="w-8 h-8 text-[#F59E0B] mx-auto" />
           <h1 className="text-lg font-semibold text-white">
@@ -97,7 +97,7 @@ function VnpayGatewayInner() {
 
   if (!aptCode || !billId) {
     return (
-      <div className="min-h-screen bg-[#0A0E14] text-white flex items-center justify-center p-4">
+      <div className="portal-shell min-h-screen bg-[#0A0E14] text-white flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-[#0E131B] border border-rose-500/40 p-6 text-center space-y-4 rounded-none">
           <h2 className="font-serif text-lg font-bold text-rose-400">
             {t('Thiếu thông tin hóa đơn hoặc mã căn hộ', 'Missing Bill or Apartment Code')}
@@ -171,7 +171,7 @@ function VnpayGatewayInner() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0A0E14] text-gray-200 flex flex-col font-sans selection:bg-[#005BAA] selection:text-white">
+    <div className="portal-shell min-h-screen bg-[#0A0E14] text-gray-200 flex flex-col font-sans selection:bg-[#005BAA] selection:text-white">
       {/* VNPAY Official Header Bar */}
       <header className="bg-[#0D1117] border-b border-[#222B35] sticky top-0 z-40 px-4 py-3 shadow-md">
         <div className="max-w-5xl mx-auto flex items-center justify-between">

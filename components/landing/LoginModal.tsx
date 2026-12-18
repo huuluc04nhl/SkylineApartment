@@ -35,6 +35,7 @@ import {
 import SkylineLogo from '@/components/shared/SkylineLogo';
 import { useAuth } from '@/lib/authContext';
 import { useLanguage } from '@/lib/languageContext';
+import { useTheme } from '@/lib/themeContext';
 import LanguageSwitcher from '@/components/shared/LanguageSwitcher';
 import { analyzeVideoLighting, LightingAnalysisResult } from '@/lib/biometricFaceEngine';
 import { loadFaceVisionModels, detectRealtimeFacePose } from '@/lib/realtimeFaceVision';
@@ -53,6 +54,7 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
   const router = useRouter();
   const { login, faceLogin, refreshUser } = useAuth();
   const { t, language, isEn } = useLanguage();
+  const { theme } = useTheme();
 
   const [authMethod, setAuthMethod] = useState<AuthMethod>('CREDENTIALS');
 
@@ -640,7 +642,7 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A0E14]/85 backdrop-blur-md animate-fadeIn">
+    <div className="portal-shell fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0A0E14]/85 backdrop-blur-md animate-fadeIn">
       <div key={language} className="relative w-full max-w-md bg-[#0D1117] border border-[#C5A880]/80 p-5 sm:p-7 shadow-2xl text-white space-y-4 select-none rounded-none max-h-[92vh] overflow-y-auto">
 
         {/* Language Switcher */}
@@ -662,7 +664,7 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
 
         {/* Header Brand */}
         <div className="text-center space-y-1 border-b border-[#222B35] pb-3">
-          <SkylineLogo variant="stacked" size="md" theme="dark" className="mx-auto" />
+          <SkylineLogo variant="stacked" size="md" theme={theme} className="mx-auto" />
           <h3 className="font-serif text-lg text-white font-bold tracking-wide">
             {t('Cổng SKYLINE Smart Residence')}
           </h3>

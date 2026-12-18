@@ -502,7 +502,7 @@ export default function PortalPage() {
   const { t } = useLanguage();
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-[#0A0E14] flex items-center justify-center text-white">
+      <div className="portal-shell min-h-screen bg-[#0A0E14] flex items-center justify-center text-white">
         <div className="text-center space-y-3">
           <RefreshCw className="w-8 h-8 text-[#C5A880] animate-spin mx-auto" />
           <div className="font-serif text-lg tracking-wider text-[#C5A880]">
