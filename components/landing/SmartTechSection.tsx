@@ -276,7 +276,11 @@ export default function SmartTechSection() {
             {/* Left: Narrative & Specifications */}
             <div className="lg:col-span-7 space-y-6">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-[#16202D] border border-[#C5A880]/40 flex items-center justify-center text-[#C5A880] rounded-none shadow shrink-0">
+                <div className={`w-10 h-10 border flex items-center justify-center rounded-none shadow shrink-0 ${
+                  isDark
+                    ? 'bg-[#16202D] border-[#C5A880]/40 text-[#C5A880]'
+                    : 'bg-[#EFECE5] border-[#C5A880]/60 text-[#7C5E36]'
+                }`}>
                   <CurrentIcon className="w-5 h-5" />
                 </div>
                 <div>
@@ -345,8 +349,12 @@ export default function SmartTechSection() {
                       {current.visualWidget.title}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 px-2 py-0.5 bg-emerald-950/80 border border-emerald-500/40 text-emerald-400 text-[10px] font-mono font-bold rounded-none shrink-0">
-                    <span className="w-1.5 h-1.5 bg-emerald-400 rounded-none animate-pulse"></span>
+                  <div className={`flex items-center gap-1.5 px-2 py-0.5 border text-[10px] font-mono font-bold rounded-none shrink-0 ${
+                    isDark
+                      ? 'bg-emerald-950/80 border-emerald-500/40 text-emerald-400'
+                      : 'bg-emerald-50 border-emerald-600/30 text-emerald-700'
+                  }`}>
+                    <span className={`w-1.5 h-1.5 rounded-none animate-pulse ${isDark ? 'bg-emerald-400' : 'bg-emerald-600'}`}></span>
                     <span>{t('TRỰC TUYẾN', 'ONLINE')}</span>
                   </div>
                 </div>
@@ -378,7 +386,7 @@ export default function SmartTechSection() {
                   isDark ? 'border-white/5 text-gray-400' : 'border-gray-200 text-gray-500'
                 }`}>
                   <span className="flex items-center gap-1">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <ShieldCheck className={`w-3.5 h-3.5 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`} />
                     {t('Đồng bộ dữ liệu thời gian thực', 'Real-time Data Sync')}
                   </span>
                   <span>{t('Skyline Smart Residence', 'Skyline Smart Residence')}</span>

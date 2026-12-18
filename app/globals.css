@@ -500,4 +500,92 @@ html.light .portal-shell ::-webkit-scrollbar-thumb {
   background: #C5BBAE;
 }
 
+/* ------------------------------------------------------------- */
+/* LANDING PAGE LIGHT MODE (Scoped to html.light .landing-shell) */
+/* Unifies the public introduction site with the portal palette: */
+/* Warm Alabaster #F4F1EA · White #FFFFFF · Linen #EFECE5        */
+/* Champagne Stone #D6CFC2 · Obsidian #141920 · Bronze #7C5E36   */
+/* ------------------------------------------------------------- */
+html.light .landing-shell {
+  background-color: #F4F1EA;
+  color: #141920;
+}
+
+html.light .landing-shell :is(
+  [class^="bg-[#F8FAFC]" i], [class*=" bg-[#F8FAFC]" i],
+  [class^="bg-slate-50"], [class*=" bg-slate-50"]
+):not(.absolute) {
+  background-color: #F4F1EA !important;
+}
+
+html.light .landing-shell :is(
+  [class^="bg-slate-100"], [class*=" bg-slate-100"],
+  [class^="bg-amber-50"], [class*=" bg-amber-50"]
+):not(.absolute) {
+  background-color: #EFECE5 !important;
+}
+
+/* Hero warm alabaster vignette (matching canvas instead of cool #F8FAFC) */
+html.light .landing-shell .absolute[class*="from-[#F8FAFC]" i] {
+  background-image: linear-gradient(to right, #F4F1EA 0%, rgba(244, 241, 234, 0.92) 55%, rgba(244, 241, 234, 0.08) 100%) !important;
+}
+
+/* Unified warm stone borders across landing sections & cards */
+html.light .landing-shell :is(
+  .border-gray-100,
+  .border-gray-200,
+  .border-gray-300
+) {
+  border-color: #D6CFC2 !important;
+}
+
+/* Unified WCAG-AA text hierarchy on light backgrounds (skip .absolute overlays & LoginModal) */
+html.light .landing-shell :is(.text-gray-900, [class*="text-[#0D1117]" i]):not(.portal-shell *) {
+  color: #141920 !important;
+}
+html.light .landing-shell .text-gray-700:not(.absolute *):not(.portal-shell *) {
+  color: #2D3748 !important;
+}
+html.light .landing-shell .text-gray-600:not(.absolute *):not(.portal-shell *) {
+  color: #4A5568 !important;
+}
+html.light .landing-shell .text-gray-500:not(.absolute *):not(.portal-shell *) {
+  color: #5F6B7A !important;
+}
+
+/* Gold Accent Text -> Antique Bronze (#7C5E36, contrast ~5.6:1 on white, ~5.0:1 on alabaster)
+   Excludes .absolute photo/video overlays and LoginModal (.portal-shell handles itself). */
+html.light .landing-shell :is(
+  [class*="text-[#C5A880]" i],
+  [class*="text-[#9E8057]" i],
+  [class*="text-[#9A7B4F]" i],
+  [class*="text-[#8C6D46]" i]
+):not(.absolute):not(.absolute *):not(.portal-shell *) {
+  color: #7C5E36 !important;
+}
+
+/* Solid gold buttons keep dark obsidian ink & warm bronze hover */
+html.light .landing-shell :is([class^="bg-[#C5A880]" i], [class*=" bg-[#C5A880]" i]):not([class*="bg-[#C5A880]/" i]):not(.portal-shell *) {
+  color: #0D1117 !important;
+}
+html.light .landing-shell :is([class^="bg-[#C5A880]" i], [class*=" bg-[#C5A880]" i]):not([class*="bg-[#C5A880]/" i])[class*="hover:bg-white"]:not(.portal-shell *):hover {
+  background-color: #B59569 !important;
+  color: #0D1117 !important;
+}
+
+/* Preserve bright champagne & light text on dark photo/3D overlays (.absolute) */
+html.light .landing-shell .absolute[class*="bg-[#0" i][class*="text-[#C5A880]" i],
+html.light .landing-shell .absolute[class*="bg-[#0" i] [class*="text-[#C5A880]" i] {
+  color: #E2C9A5 !important;
+}
+html.light .landing-shell .absolute[class*="bg-[#0" i] :is(.text-gray-200, .text-gray-300, .text-white) {
+  color: #F1F5F9 !important;
+}
+html.light .landing-shell .hendon-btn-gold:hover {
+  background-color: #141920;
+  border-color: #141920;
+  color: #FFFFFF;
+}
+
+
 
