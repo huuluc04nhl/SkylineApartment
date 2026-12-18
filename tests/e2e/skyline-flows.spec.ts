@@ -142,6 +142,8 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
           billId: unpaid.id,
           amount: unpaid.total_amount,
           bankCode: 'NCB',
+          txnRef: vnpayJson.txnRef,
+          otp: '123456',
         },
       });
       expect(signRes.ok(), await signRes.text()).toBeTruthy();
@@ -206,7 +208,7 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
         deadline: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
       },
     });
-    expect(createTopicRes.ok()).toBeTruthy();
+    expect(createTopicRes.ok(), await createTopicRes.text()).toBeTruthy();
     const createdTopicJson = await createTopicRes.json();
     const topic = createdTopicJson.topic;
     expect(topic?.id).toBeTruthy();
@@ -268,7 +270,7 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
   test('8. Đổi ngôn ngữ giao diện VI <-> EN (OWNER)', async ({ page }) => {
     await page.goto('/');
 
-    const enBtn = page.getByRole('button', { name: /Switch to English/i }).first();
+    const enBtn = page.locator('button[aria-label="English"]:visible, button[aria-label="Switch to English"]:visible').first();
     await expect(enBtn).toBeVisible();
     await enBtn.click();
     await expect(page.getByText(/Resident Portal|Sign In|Beverly Solari/i).first()).toBeVisible();
@@ -278,7 +280,7 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
       fullPage: true,
     });
 
-    const viBtn = page.getByRole('button', { name: /Switch to Vietnamese|Chuyển sang Tiếng Việt/i }).first();
+    const viBtn = page.locator('button[aria-label="Vietnamese"]:visible, button[aria-label="Tiếng Việt"]:visible, button[aria-label="Switch to Vietnamese"]:visible, button[aria-label="Chuyển sang Tiếng Việt"]:visible').first();
     if (await viBtn.isVisible()) {
       await viBtn.click();
     }
@@ -327,17 +329,25 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
     // 3. Gắn ảnh nghiệm thu từ tests/fixtures và mock kết quả VERIFY_RESOLUTION_IMAGE
     await adminPage.route('**/api/tickets', async (route) => {
       if (route.request().method() === 'GET') {
-        const response = await route.fetch();
-        const json = await response.json();
-        const tickets = Array.isArray(json.tickets)
-          ? json.tickets.map((t: Record<string, unknown>) =>
-              t.id === ticketId ? { ...t, after_image: fixtureDataUrl } : t
-            )
-          : [];
-        await route.fulfill({ response, json: { ...json, tickets } });
+        try {
+          const response = await route.fetch();
+          const json = await response.json();
+          const tickets = Array.isArray(json.tickets)
+            ? json.tickets.map((t: Record<string, unknown>) =>
+                t.id === ticketId ? { ...t, after_image: fixtureDataUrl } : t
+              )
+            : [];
+          await route.fulfill({ response, json: { ...json, tickets } });
+        } catch {
+          // Ignore disposed context/response when adminPage closes mid-refresh
+        }
         return;
       }
-      await route.continue();
+      try {
+        await route.continue();
+      } catch {
+        // Ignore if page is closing
+      }
     });
 
     await adminPage.route('**/api/ai/ticket-assistant', async (route) => {
@@ -368,6 +378,8 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
     await expect(adminPage.getByText(/Ảnh Đạt Chuẩn|AI Verified/i).first()).toBeVisible();
     await adminPage.locator('textarea').last().fill('Đã kiểm tra ảnh nghiệm thu đạt chuẩn, xác nhận hoàn tất.');
     await adminPage.getByRole('button', { name: /Xác Nhận Nghiệm Thu/i }).click();
+    await adminPage.waitForLoadState('networkidle').catch(() => {});
+    await adminPage.unrouteAll({ behavior: 'ignoreErrors' });
 
     await adminCtx.close();
   });
