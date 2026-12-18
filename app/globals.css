@@ -230,11 +230,11 @@ html.light .portal-shell main {
   color: #141920 !important;
 }
 
-/* Catch-all for dark obsidian/charcoal/slate solid backgrounds (#0.. / #1.. / #2..)
+/* Catch-all for dark obsidian/charcoal/slate solid & high-opacity backgrounds (#0.. / #1.. / #2..)
    Excludes vivid brand blues/greens (#004785, #005BAA, #0068FF, #0084FF, #065F46, #10B981),
-   low-opacity translucent tints (/10../50), and genuine translucent photo/card overlays
-   (inset-0, backface-visibility:hidden, or exact slash-opacity dark bg-* classes).
-   Solid .absolute UI dropdowns/popovers (even with border-[#C5A880]/60) DO convert to light! */
+   low-opacity dark badge pills on gold buttons (/10../50), and genuine .absolute photo/card overlays
+   (inset-0, backface-visibility:hidden, or .absolute slash-opacity dark pills like bg-[#0A0E14]/80).
+   Normal cards/KPI boxes/tooltips with /65../95 AND solid .absolute dropdowns DO convert to light! */
 html.light .portal-shell :is(
   [class^="bg-[#0" i], [class*=" bg-[#0" i],
   [class^="bg-[#1" i], [class*=" bg-[#1" i],
@@ -244,7 +244,7 @@ html.light .portal-shell :is(
   [class^="bg-gray-900"], [class*=" bg-gray-900"],
   [class^="bg-slate-800"], [class*=" bg-slate-800"],
   [class^="bg-slate-900"], [class*=" bg-slate-900"]
-):not([class*="bg-[#005BAA" i]):not([class*="bg-[#004785" i]):not([class*="bg-[#0068FF" i]):not([class*="bg-[#0084FF" i]):not([class*="bg-[#065F46" i]):not([class*="bg-[#10B981" i]):not([class*="bg-[#0A0E14]/" i]):not([class*="bg-[#0D1117]/" i]):not([class*="bg-[#0A101A]/" i]):not([class*="bg-[#0E131B]/" i]):not([class*="bg-black/"]):not(.absolute.inset-0):not([class*="backface-visibility:hidden"]) {
+):not([class*="bg-[#005BAA" i]):not([class*="bg-[#004785" i]):not([class*="bg-[#0068FF" i]):not([class*="bg-[#0084FF" i]):not([class*="bg-[#065F46" i]):not([class*="bg-[#10B981" i]):not([class*="bg-[#0A0E14]/1" i]):not([class*="bg-[#0A0E14]/2" i]):not([class*="bg-[#0A0E14]/3" i]):not([class*="bg-[#0A0E14]/4" i]):not([class*="bg-[#0A0E14]/5" i]):not(.absolute[class*="bg-[#0A0E14]/" i]):not(.absolute[class*="bg-[#0D1117]/" i]):not(.absolute[class*="bg-[#0A101A]/" i]):not(.absolute[class*="bg-[#0E131B]/" i]):not([class*="bg-black/"]):not(.absolute.inset-0):not([class*="backface-visibility:hidden"]) {
   background-color: #FFFFFF !important;
 }
 
@@ -257,11 +257,11 @@ html.light .portal-shell :is(
   [class^="bg-[#05070A]" i], [class*=" bg-[#05070A]" i],
   [class^="bg-[#05080E]" i], [class*=" bg-[#05080E]" i],
   [class^="bg-[#0D1117]" i], [class*=" bg-[#0D1117]" i]
-):not(.fixed.inset-0):not([class*="bg-[#0A0E14]/" i]):not([class*="bg-[#0D1117]/" i]):not(.absolute.inset-0) {
+):not(.fixed.inset-0):not([class*="bg-[#0A0E14]/1" i]):not([class*="bg-[#0A0E14]/2" i]):not([class*="bg-[#0A0E14]/3" i]):not([class*="bg-[#0A0E14]/4" i]):not([class*="bg-[#0A0E14]/5" i]):not(.absolute[class*="bg-[#0A0E14]/" i]):not(.absolute[class*="bg-[#0D1117]/" i]):not(.absolute.inset-0) {
   background-color: #F4F1EA !important;
 }
 
-/* Tier 1: Primary Cards, Topbar, Sidebar, Modals & Dropdowns -> Warm Pure White */
+/* Tier 1: Primary Cards, Topbar, Sidebar, Modals, Tooltips & Dropdowns -> Warm Pure White */
 html.light .portal-shell :is(
   [class^="bg-[#0E131B]" i], [class*=" bg-[#0E131B]" i],
   [class^="bg-[#0E131A]" i], [class*=" bg-[#0E131A]" i],
@@ -272,7 +272,7 @@ html.light .portal-shell :is(
   [class^="bg-[#141B24]" i], [class*=" bg-[#141B24]" i],
   [class^="bg-[#141E2B]" i], [class*=" bg-[#141E2B]" i],
   [class^="bg-[#141E2D]" i], [class*=" bg-[#141E2D]" i]
-):not([class*="bg-[#0E131B]/" i]):not(.absolute.inset-0) {
+):not(.absolute[class*="bg-[#0E131B]/" i]):not(.absolute.inset-0) {
   background-color: #FFFFFF !important;
 }
 
@@ -537,6 +537,11 @@ html.light .portal-shell :is(input, select, textarea) {
 }
 html.light .portal-shell :is(input, select, textarea)::placeholder {
   color: #64748B;
+}
+
+/* Keep solid white border on floating status dot in light mode */
+html.light .portal-shell .fixed [class*="border-[#0A0E14]" i] {
+  border-color: #FFFFFF !important;
 }
 
 /* Light-mode Scrollbar */

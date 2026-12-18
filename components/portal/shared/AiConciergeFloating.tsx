@@ -642,7 +642,7 @@ export default function AiConciergeFloating({
           <button
             type="button"
             onClick={onToggle}
-            className="hidden sm:flex items-center gap-2.5 px-3.5 py-2 bg-[#0E131B]/65 hover:bg-[#141B24]/90 text-[#C5A880] hover:text-white text-xs font-medium shadow-[0_8px_32px_rgba(0,0,0,0.5),0_0_15px_rgba(197,168,128,0.12)] backdrop-blur-xl rounded-none transition-all duration-300 opacity-80 hover:opacity-100 group border border-[#C5A880]/30 hover:border-[#C5A880]/60 active:scale-95 relative overflow-hidden"
+            className="hidden sm:flex items-center gap-2.5 px-3.5 py-2 bg-[#0E131B]/95 hover:bg-[#141B24] text-[#C5A880] hover:text-white text-xs font-medium shadow-[0_8px_28px_rgba(0,0,0,0.22)] backdrop-blur-xl rounded-none transition-all duration-300 opacity-100 group border border-[#C5A880]/40 hover:border-[#C5A880]/70 active:scale-95 relative overflow-hidden"
           >
             {/* Subtle frosted glass ambient glow */}
             <div className="absolute -inset-1 bg-gradient-to-r from-[#C5A880]/10 via-transparent to-[#C5A880]/10 blur-sm pointer-events-none group-hover:opacity-100 opacity-50 transition-opacity" />
@@ -659,7 +659,7 @@ export default function AiConciergeFloating({
             type="button"
             onClick={onToggle}
             aria-label={isEn ? "Open Skyline AI Assistant" : "Mở Trợ Lý Ảo Skyline AI"}
-            className="group relative w-12 h-12 sm:w-13 sm:h-13 bg-gradient-to-br from-[#222C3A]/80 via-[#141B24]/80 to-[#0A0E14]/80 backdrop-blur-xl text-[#C5A880] hover:text-white rounded-none flex items-center justify-center transition-all duration-300 transform hover:scale-105 active:scale-95 shadow-[0_10px_35px_rgba(0,0,0,0.7),0_0_20px_rgba(197,168,128,0.2)] border border-[#C5A880]/40 hover:border-[#C5A880]/70 opacity-90 hover:opacity-100"
+            className="group relative w-12 h-12 sm:w-13 sm:h-13 bg-gradient-to-br from-[#222C3A] via-[#141B24] to-[#0A0E14] backdrop-blur-xl text-[#C5A880] hover:text-white rounded-none flex items-center justify-center transition-all duration-300 transform hover:scale-105 active:scale-95 shadow-[0_10px_28px_rgba(0,0,0,0.28)] border border-[#C5A880]/50 hover:border-[#C5A880] opacity-100"
           >
             <Bot className="w-5 h-5 sm:w-6 sm:h-6 relative z-10 transition-transform group-hover:rotate-12 duration-200" />
             <Sparkles className="w-3 h-3 text-amber-300 absolute top-1.5 right-1.5 animate-bounce" />
