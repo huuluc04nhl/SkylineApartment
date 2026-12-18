@@ -231,8 +231,10 @@ html.light .portal-shell main {
 }
 
 /* Catch-all for dark obsidian/charcoal/slate solid backgrounds (#0.. / #1.. / #2..)
-   Excludes vivid brand blues/greens (#004785, #005BAA, #0068FF, #0084FF, #065F46, #10B981)
-   and low-opacity translucent overlays (/20, /30, /40, /50) or .absolute photo overlays. */
+   Excludes vivid brand blues/greens (#004785, #005BAA, #0068FF, #0084FF, #065F46, #10B981),
+   low-opacity translucent tints (/10../50), and genuine translucent photo/card overlays
+   (inset-0, backface-visibility:hidden, or exact slash-opacity dark bg-* classes).
+   Solid .absolute UI dropdowns/popovers (even with border-[#C5A880]/60) DO convert to light! */
 html.light .portal-shell :is(
   [class^="bg-[#0" i], [class*=" bg-[#0" i],
   [class^="bg-[#1" i], [class*=" bg-[#1" i],
@@ -242,7 +244,7 @@ html.light .portal-shell :is(
   [class^="bg-gray-900"], [class*=" bg-gray-900"],
   [class^="bg-slate-800"], [class*=" bg-slate-800"],
   [class^="bg-slate-900"], [class*=" bg-slate-900"]
-):not(.absolute):not([class*="bg-[#005BAA" i]):not([class*="bg-[#004785" i]):not([class*="bg-[#0068FF" i]):not([class*="bg-[#0084FF" i]):not([class*="bg-[#065F46" i]):not([class*="bg-[#10B981" i]):not([class*="bg-[#0A0E14]/1" i]):not([class*="bg-[#0A0E14]/2" i]):not([class*="bg-[#0A0E14]/3" i]):not([class*="bg-[#0A0E14]/4" i]):not([class*="bg-[#0A0E14]/5" i]) {
+):not([class*="bg-[#005BAA" i]):not([class*="bg-[#004785" i]):not([class*="bg-[#0068FF" i]):not([class*="bg-[#0084FF" i]):not([class*="bg-[#065F46" i]):not([class*="bg-[#10B981" i]):not([class*="bg-[#0A0E14]/" i]):not([class*="bg-[#0D1117]/" i]):not([class*="bg-[#0A101A]/" i]):not([class*="bg-[#0E131B]/" i]):not([class*="bg-black/"]):not(.absolute.inset-0):not([class*="backface-visibility:hidden"]) {
   background-color: #FFFFFF !important;
 }
 
@@ -255,11 +257,11 @@ html.light .portal-shell :is(
   [class^="bg-[#05070A]" i], [class*=" bg-[#05070A]" i],
   [class^="bg-[#05080E]" i], [class*=" bg-[#05080E]" i],
   [class^="bg-[#0D1117]" i], [class*=" bg-[#0D1117]" i]
-):not(.absolute):not(.fixed.inset-0):not([class*="bg-[#0A0E14]/1" i]):not([class*="bg-[#0A0E14]/2" i]):not([class*="bg-[#0A0E14]/3" i]):not([class*="bg-[#0A0E14]/4" i]):not([class*="bg-[#0A0E14]/5" i]) {
+):not(.fixed.inset-0):not([class*="bg-[#0A0E14]/" i]):not([class*="bg-[#0D1117]/" i]):not(.absolute.inset-0) {
   background-color: #F4F1EA !important;
 }
 
-/* Tier 1: Primary Cards, Topbar, Sidebar, Modals -> Warm Pure White */
+/* Tier 1: Primary Cards, Topbar, Sidebar, Modals & Dropdowns -> Warm Pure White */
 html.light .portal-shell :is(
   [class^="bg-[#0E131B]" i], [class*=" bg-[#0E131B]" i],
   [class^="bg-[#0E131A]" i], [class*=" bg-[#0E131A]" i],
@@ -270,7 +272,7 @@ html.light .portal-shell :is(
   [class^="bg-[#141B24]" i], [class*=" bg-[#141B24]" i],
   [class^="bg-[#141E2B]" i], [class*=" bg-[#141E2B]" i],
   [class^="bg-[#141E2D]" i], [class*=" bg-[#141E2D]" i]
-):not(.absolute) {
+):not([class*="bg-[#0E131B]/" i]):not(.absolute.inset-0) {
   background-color: #FFFFFF !important;
 }
 
@@ -290,7 +292,7 @@ html.light .portal-shell :is(
   [class^="bg-gray-900"], [class*=" bg-gray-900"],
   [class^="bg-slate-800"], [class*=" bg-slate-800"],
   [class^="bg-slate-900"], [class*=" bg-slate-900"]
-):not(.absolute) {
+):not(.absolute.inset-0) {
   background-color: #EFECE5 !important;
 }
 
@@ -439,32 +441,77 @@ html.light .portal-shell :is(
   color: #FFFFFF !important;
 }
 
-/* Keep light text readable inside photo/CCTV overlays & metallic dark cards (.absolute) */
-html.light .portal-shell .absolute:is([class*="bg-[#0" i], [class*="bg-[#1" i], [class*="bg-black/"], [class*="from-[#1" i]) {
+/* Keep light text readable ONLY inside translucent photo/CCTV overlays & metallic dark flip cards */
+html.light .portal-shell .absolute:is(
+  [class*="bg-[#0A0E14]/" i], [class*="bg-[#0D1117]/" i], [class*="bg-[#0A101A]/" i],
+  [class*="bg-[#0E131B]/" i], [class*="bg-black/"], [class*="from-[#1" i].inset-0
+) {
   color: #F8FAFC !important;
 }
-html.light .portal-shell .absolute:is([class*="bg-[#0" i], [class*="bg-[#1" i], [class*="bg-black/"], [class*="from-[#1" i]) :is(.text-white, .text-gray-200, .text-gray-300, .text-gray-400) {
+html.light .portal-shell .absolute:is(
+  [class*="bg-[#0A0E14]/" i], [class*="bg-[#0D1117]/" i], [class*="bg-[#0A101A]/" i],
+  [class*="bg-[#0E131B]/" i], [class*="bg-black/"], [class*="from-[#1" i].inset-0
+) :is(.text-white, .text-gray-200, .text-gray-300, .text-gray-400) {
   color: #F1F5F9 !important;
 }
-html.light .portal-shell .absolute:is([class*="bg-[#0" i], [class*="bg-[#1" i], [class*="bg-black/"], [class*="from-[#1" i]) [class*="text-[#C5A880]" i] {
+html.light .portal-shell .absolute:is(
+  [class*="bg-[#0A0E14]/" i], [class*="bg-[#0D1117]/" i], [class*="bg-[#0A101A]/" i],
+  [class*="bg-[#0E131B]/" i], [class*="bg-black/"], [class*="from-[#1" i].inset-0
+) [class*="text-[#C5A880]" i] {
   color: #E2C9A5 !important;
 }
 
-/* Soft pastel semantic badges (replace dark *-950 / *-900 backgrounds) */
-html.light .portal-shell :is([class*="bg-emerald-950"], [class*="bg-emerald-900"], [class*="bg-green-950"]) {
+/* Soft pastel semantic badges (match actual bg-* class only, NEVER hover:bg-*) */
+html.light .portal-shell :is(
+  [class^="bg-emerald-950"], [class*=" bg-emerald-950"],
+  [class^="bg-emerald-900"], [class*=" bg-emerald-900"],
+  [class^="bg-green-950"], [class*=" bg-green-950"]
+) {
   background-color: #ECFDF5 !important;
 }
-html.light .portal-shell :is([class*="bg-amber-950"], [class*="bg-amber-900"], [class*="bg-amber-800"]) {
+html.light .portal-shell :is(
+  [class^="bg-amber-950"], [class*=" bg-amber-950"],
+  [class^="bg-amber-900"], [class*=" bg-amber-900"],
+  [class^="bg-amber-800"], [class*=" bg-amber-800"]
+) {
   background-color: #FFFBEB !important;
 }
-html.light .portal-shell :is([class*="bg-rose-950"], [class*="bg-rose-900"], [class*="bg-red-950"], [class*="bg-red-900"]) {
+html.light .portal-shell :is(
+  [class^="bg-rose-950"], [class*=" bg-rose-950"],
+  [class^="bg-rose-900"], [class*=" bg-rose-900"],
+  [class^="bg-red-950"], [class*=" bg-red-950"],
+  [class^="bg-red-900"], [class*=" bg-red-900"]
+) {
   background-color: #FFF1F2 !important;
 }
-html.light .portal-shell :is([class*="bg-sky-950"], [class*="bg-cyan-950"], [class*="bg-blue-950"], [class*="bg-blue-900"], [class*="bg-teal-950"]) {
+html.light .portal-shell :is(
+  [class^="bg-sky-950"], [class*=" bg-sky-950"],
+  [class^="bg-cyan-950"], [class*=" bg-cyan-950"],
+  [class^="bg-blue-950"], [class*=" bg-blue-950"],
+  [class^="bg-blue-900"], [class*=" bg-blue-900"],
+  [class^="bg-teal-950"], [class*=" bg-teal-950"]
+) {
   background-color: #F0F9FF !important;
 }
-html.light .portal-shell :is([class*="bg-purple-950"], [class*="bg-indigo-950"]) {
+html.light .portal-shell :is(
+  [class^="bg-purple-950"], [class*=" bg-purple-950"],
+  [class^="bg-indigo-950"], [class*=" bg-indigo-950"]
+) {
   background-color: #F5F3FF !important;
+}
+
+/* Pastel semantic hover states (e.g. Đăng Xuất hover:bg-rose-950/50) */
+html.light .portal-shell :is([class*="hover:bg-rose-950"], [class*="hover:bg-rose-900"], [class*="hover:bg-red-950"], [class*="hover:bg-red-900"]):hover {
+  background-color: #FFE4E6 !important;
+}
+html.light .portal-shell :is([class*="hover:bg-emerald-950"], [class*="hover:bg-emerald-900"]):hover {
+  background-color: #D1FAE5 !important;
+}
+html.light .portal-shell :is([class*="hover:bg-amber-950"], [class*="hover:bg-amber-900"]):hover {
+  background-color: #FEF3C7 !important;
+}
+html.light .portal-shell :is([class*="hover:bg-sky-950"], [class*="hover:bg-cyan-950"], [class*="hover:bg-blue-950"]):hover {
+  background-color: #E0F2FE !important;
 }
 
 /* High-contrast semantic status text on light surfaces */
