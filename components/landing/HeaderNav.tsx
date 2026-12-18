@@ -60,16 +60,6 @@ export default function HeaderNav({ onOpenLogin }: HeaderNavProps) {
           ? t('Lễ Tân & An Ninh', 'Reception & Security')
           : `${t('Căn', 'Unit')} ${currentUser.apartment_code || t('Chưa gán', 'Unassigned')} · ${t(currentUser.role)}`;
 
-  const compactIdentityTag = !currentUser
-    ? ''
-    : currentUser.role === 'ADMIN'
-      ? 'BQL'
-      : currentUser.role === 'TECHNICIAN'
-        ? 'KTV'
-        : currentUser.role === 'RECEPTIONIST'
-          ? (isEn ? 'STAFF' : 'LỄ TÂN')
-          : currentUser.apartment_code || 'CƯ DÂN';
-
   return (
     <header
       className={`fixed top-0 left-0 right-0 z-50 backdrop-blur-md border-b transition-colors duration-300 ${
@@ -125,120 +115,103 @@ export default function HeaderNav({ onOpenLogin }: HeaderNavProps) {
           </button>
 
           {isAuthenticated && currentUser ? (
-            <>
-              {/* Compact Primary Portal CTA (constant width, never wraps) */}
-              <Link
-                href={portalHref}
-                className={`h-9 px-3.5 text-[11px] uppercase tracking-[0.14em] font-bold transition-colors inline-flex items-center gap-1.5 rounded-none whitespace-nowrap shrink-0 shadow-sm ${
+            /* Greeting Account Trigger + Dropdown (no separate "Vào Cổng" button cluttering header) */
+            <div className="relative" ref={accountMenuRef}>
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen((prev) => !prev)}
+                aria-expanded={accountMenuOpen}
+                aria-label={currentUser.full_name}
+                className={`h-9 pl-1.5 pr-3 border inline-flex items-center gap-2.5 transition-colors rounded-none cursor-pointer shrink-0 ${
                   isDark
-                    ? 'bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0D1117]'
-                    : 'bg-[#C5A880] hover:bg-[#B59569] text-[#0D1117]'
+                    ? 'bg-[#141B24] border-[#C5A880]/50 hover:border-[#C5A880] text-gray-200'
+                    : 'bg-[#FFFFFF] border-[#D6CFC2] hover:border-[#7C5E36] text-[#141920]'
                 }`}
               >
-                <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
-                <span>{isEn ? 'Open Portal' : 'Vào Cổng'}</span>
-              </Link>
-
-              {/* Bounded Account Pill + Dropdown (safe for arbitrarily long names) */}
-              <div className="relative" ref={accountMenuRef}>
-                <button
-                  type="button"
-                  onClick={() => setAccountMenuOpen((prev) => !prev)}
-                  aria-expanded={accountMenuOpen}
-                  aria-label={currentUser.full_name}
-                  className={`h-9 pl-1.5 pr-2.5 border inline-flex items-center gap-2 transition-colors rounded-none cursor-pointer shrink-0 ${
-                    isDark
-                      ? 'bg-[#141B24] border-[#2D3748] hover:border-[#C5A880] text-gray-200'
-                      : 'bg-[#FFFFFF] border-[#D6CFC2] hover:border-[#7C5E36] text-[#141920]'
-                  }`}
-                >
-                  <div className="w-6 h-6 overflow-hidden border border-[#C5A880]/70 shrink-0 bg-[#0E131A]">
-                    <img
-                      decoding="async"
-                      src={getUserApiAvatar(currentUser)}
-                      alt={currentUser.full_name}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <span className="hidden xl:inline-block text-xs font-semibold truncate max-w-[108px]">
+                <div className="w-6 h-6 overflow-hidden border border-[#C5A880]/80 shrink-0 bg-[#0E131A]">
+                  <img
+                    decoding="async"
+                    src={getUserApiAvatar(currentUser)}
+                    alt={currentUser.full_name}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <span className="inline-flex items-baseline gap-1 text-xs min-w-0">
+                  <span className={`shrink-0 font-normal ${isDark ? 'text-gray-400' : 'text-[#5F6B7A]'}`}>
+                    {isEn ? 'Welcome,' : 'Chào mừng,'}
+                  </span>
+                  <span className="font-semibold truncate max-w-[130px] xl:max-w-[180px]">
                     {currentUser.full_name}
                   </span>
-                  <span
-                    className={`xl:hidden text-[10px] font-mono font-bold uppercase tracking-wider truncate max-w-[68px] ${
-                      isDark ? 'text-[#C5A880]' : 'text-[#7C5E36]'
-                    }`}
-                  >
-                    {compactIdentityTag}
-                  </span>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
-                      accountMenuOpen ? 'rotate-180' : ''
-                    } ${isDark ? 'text-gray-400' : 'text-[#5F6B7A]'}`}
-                  />
-                </button>
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
+                    accountMenuOpen ? 'rotate-180' : ''
+                  } ${isDark ? 'text-[#C5A880]' : 'text-[#7C5E36]'}`}
+                />
+              </button>
 
-                {accountMenuOpen && (
-                  <div
-                    className={`absolute right-0 top-full mt-2 w-64 border p-3.5 shadow-2xl z-50 space-y-3 rounded-none ${
-                      isDark
-                        ? 'bg-[#121820] border-[#C5A880]/70 text-white'
-                        : 'bg-white border-[#C5A880] text-[#141920]'
-                    }`}
-                  >
-                    <div className={`flex items-start gap-2.5 pb-3 border-b ${isDark ? 'border-[#222B35]' : 'border-[#E5E0D5]'}`}>
-                      <div className="w-9 h-9 overflow-hidden border border-[#C5A880] shrink-0 bg-[#0E131A]">
-                        <img
-                          decoding="async"
-                          src={getUserApiAvatar(currentUser)}
-                          alt={currentUser.full_name}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-xs font-bold leading-snug break-words">
-                          {currentUser.full_name}
-                        </div>
-                        <div className={`text-[10px] font-mono uppercase font-semibold mt-0.5 break-words ${isDark ? 'text-[#C5A880]' : 'text-[#7C5E36]'}`}>
-                          {roleBadgeLabel}
-                        </div>
-                        {(currentUser.email || currentUser.username) && (
-                          <div className={`text-[10px] truncate mt-0.5 ${isDark ? 'text-gray-400' : 'text-[#5F6B7A]'}`}>
-                            {currentUser.email || currentUser.username}
-                          </div>
-                        )}
-                      </div>
+              {accountMenuOpen && (
+                <div
+                  className={`absolute right-0 top-full mt-2 w-72 border p-3.5 shadow-2xl z-50 space-y-3 rounded-none ${
+                    isDark
+                      ? 'bg-[#121820] border-[#C5A880]/70 text-white'
+                      : 'bg-white border-[#C5A880] text-[#141920]'
+                  }`}
+                >
+                  <div className={`flex items-start gap-2.5 pb-3 border-b ${isDark ? 'border-[#222B35]' : 'border-[#E5E0D5]'}`}>
+                    <div className="w-9 h-9 overflow-hidden border border-[#C5A880] shrink-0 bg-[#0E131A]">
+                      <img
+                        decoding="async"
+                        src={getUserApiAvatar(currentUser)}
+                        alt={currentUser.full_name}
+                        className="w-full h-full object-cover"
+                      />
                     </div>
-
-                    <div className="space-y-1.5">
-                      <Link
-                        href={portalHref}
-                        onClick={() => setAccountMenuOpen(false)}
-                        className="w-full h-9 px-3 bg-[#C5A880] hover:bg-[#B59569] text-[#0D1117] text-[11px] uppercase tracking-wider font-bold flex items-center justify-center gap-1.5 rounded-none transition-colors"
-                      >
-                        <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
-                        <span>{t('nav.dashboard', 'Vào Bảng Điều Khiển')}</span>
-                      </Link>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAccountMenuOpen(false);
-                          logout();
-                        }}
-                        className={`w-full h-9 px-3 text-xs font-semibold flex items-center justify-center gap-1.5 rounded-none border transition-colors cursor-pointer ${
-                          isDark
-                            ? 'border-[#2D3748] text-rose-400 hover:bg-rose-950/50 hover:border-rose-500/50'
-                            : 'border-[#E5E0D5] text-rose-700 hover:bg-rose-50 hover:border-rose-300'
-                        }`}
-                      >
-                        <LogOut className="w-3.5 h-3.5 shrink-0" />
-                        <span>{t('nav.logout', 'Đăng Xuất')}</span>
-                      </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold leading-snug break-words">
+                        {currentUser.full_name}
+                      </div>
+                      <div className={`text-[10px] font-mono uppercase font-semibold mt-0.5 break-words ${isDark ? 'text-[#C5A880]' : 'text-[#7C5E36]'}`}>
+                        {roleBadgeLabel}
+                      </div>
+                      {(currentUser.email || currentUser.username) && (
+                        <div className={`text-[10px] truncate mt-0.5 ${isDark ? 'text-gray-400' : 'text-[#5F6B7A]'}`}>
+                          {currentUser.email || currentUser.username}
+                        </div>
+                      )}
                     </div>
                   </div>
-                )}
-              </div>
-            </>
+
+                  <div className="space-y-1.5">
+                    <Link
+                      href={portalHref}
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="w-full h-9 px-3 bg-[#C5A880] hover:bg-[#B59569] text-[#0D1117] text-[11px] uppercase tracking-wider font-bold flex items-center justify-center gap-1.5 rounded-none transition-colors"
+                    >
+                      <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t('nav.dashboard', 'Vào Bảng Điều Khiển')}</span>
+                    </Link>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        logout();
+                      }}
+                      className={`w-full h-9 px-3 text-xs font-semibold flex items-center justify-center gap-1.5 rounded-none border transition-colors cursor-pointer ${
+                        isDark
+                          ? 'border-[#2D3748] text-rose-400 hover:bg-rose-950/50 hover:border-rose-500/50'
+                          : 'border-[#E5E0D5] text-rose-700 hover:bg-rose-50 hover:border-rose-300'
+                      }`}
+                    >
+                      <LogOut className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t('nav.logout', 'Đăng Xuất')}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           ) : (
             <button
               onClick={onOpenLogin}
