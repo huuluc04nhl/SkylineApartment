@@ -1,27 +1,11 @@
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
-import { Playfair_Display, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/lib/authContext';
 import { ThemeProvider } from '@/lib/themeContext';
 import { LanguageProvider, type Language } from '@/lib/languageContext';
 import LanguageSwitcher from '@/components/shared/LanguageSwitcher';
 import { ToastProvider } from '@/components/ui/Toast';
-
-const playfair = Playfair_Display({
-  subsets: ['latin', 'vietnamese'],
-  weight: ['400', '500', '600', '700'],
-  style: ['normal', 'italic'],
-  display: 'swap',
-  variable: '--font-serif',
-});
-
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin', 'vietnamese'],
-  weight: ['300', '400', '500', '600', '700'],
-  display: 'swap',
-  variable: '--font-sans',
-});
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -49,7 +33,17 @@ export default function RootLayout({
   const initialLanguage: Language = langCookie === 'en' ? 'en' : 'vi';
 
   return (
-    <html lang={initialLanguage} className={`scroll-smooth dark ${playfair.variable} ${jakarta.variable}`} suppressHydrationWarning>
+    <html lang={initialLanguage} className="scroll-smooth dark" suppressHydrationWarning>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* Load via stylesheet instead of next/font/google to avoid next@14 loader regex crash on extensionless Google Fonts URLs */}
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..700;1,400..700&family=Plus+Jakarta+Sans:wght@300..700&display=swap"
+        />
+      </head>
       <body className="min-h-screen bg-[#0A0E17] dark:bg-[#0A0E17] text-[#FAFAFA] antialiased transition-colors duration-300" suppressHydrationWarning>
         <LanguageProvider initialLanguage={initialLanguage}>
           <ThemeProvider>
