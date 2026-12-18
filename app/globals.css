@@ -461,6 +461,22 @@ html.light .portal-shell .absolute:is(
   color: #E2C9A5 !important;
 }
 
+/* Preserve bright white/champagne titles sitting OVER sibling photo gradient vignettes
+   (SmartFacilityPass, ResidentServices, DeviceHealth, SmartParkingCamera, ApartmentProfilePanel). */
+html.light .portal-shell .absolute.inset-0[class*="bg-gradient-to-t"][class*="from-[#" i] {
+  background-image: linear-gradient(to top, rgba(10, 14, 20, 0.9) 0%, rgba(10, 14, 20, 0.45) 48%, transparent 100%) !important;
+}
+html.light .portal-shell .absolute.inset-0[class*="bg-gradient-to-t"][class*="from-[#" i] ~ .absolute[class*="bottom-"] {
+  color: #F8FAFC !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+}
+html.light .portal-shell .absolute.inset-0[class*="bg-gradient-to-t"][class*="from-[#" i] ~ .absolute[class*="bottom-"] :is(.text-white, .text-gray-200, .text-gray-300, .text-gray-400) {
+  color: #F1F5F9 !important;
+}
+html.light .portal-shell .absolute.inset-0[class*="bg-gradient-to-t"][class*="from-[#" i] ~ .absolute[class*="bottom-"] [class*="text-[#C5A880]" i] {
+  color: #E2C9A5 !important;
+}
+
 /* Soft pastel semantic badges (match actual bg-* class only, NEVER hover:bg-*) */
 html.light .portal-shell :is(
   [class^="bg-emerald-950"], [class*=" bg-emerald-950"],
