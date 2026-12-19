@@ -224,16 +224,6 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
                     <span>{t('FaceID: Chờ Ban Quản Lý Skyline Phê Duyệt')}</span>
                   </div>
                 )}
-                {userFaceStatus === 'NONE' && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('resident-profile')}
-                    className="h-8 flex items-center gap-1.5 px-2.5 bg-[#C5A880] hover:bg-white text-[#0D1117] text-[11px] font-bold shadow-sm transition-all cursor-pointer"
-                  >
-                    <Camera className="w-3.5 h-3.5" />
-                    <span>{t('Quét FaceID Của Bạn')}</span>
-                  </button>
-                )}
               </>
             )}
           </div>

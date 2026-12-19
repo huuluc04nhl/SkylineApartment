@@ -990,24 +990,6 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
             <button
               type="button"
               onClick={() => {
-                setfaceEnrollTarget({
-                  id: currentUser.id || '',
-                  fullName: currentUser.full_name || 'Chủ hộ',
-                  phone: currentUser.phone || '',
-                  email: currentUser.email || '',
-                  role: 'Family',
-                  relationship: 'Chủ Hộ (Chủ Sở Hữu)',
-                });
-              }}
-              className="px-3 py-2 bg-[#161D26] hover:bg-[#1E2631] border border-[#C5A880] text-[#C5A880] hover:text-white text-xs font-bold rounded-none flex items-center gap-1.5 transition-all shadow cursor-pointer active:scale-95"
-              title={isEn ? 'Rescan Primary Resident FaceID' : 'Quét lại FaceID Chủ Hộ'}
-            >
-              <Camera className="w-3.5 h-3.5 text-[#C5A880]" />
-              <span>{t('Quét FaceID')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
                 setShowAddModal(true);
                 setSelectedAccount(null);
                 setSearchResult(null);

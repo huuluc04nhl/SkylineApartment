@@ -162,19 +162,6 @@ export default function ProfileEkyc({ currentUser }: ProfileEkycProps) {
                 <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-400 shrink-0" /> {t('Chờ BQL Duyệt')}
               </span>
             )}
-
-            {!enrolledFaceProfile && (
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('EKYC');
-                  setIsFaceEnrollOpen(true);
-                }}
-                className="px-3 py-1.5 bg-[#C5A880] hover:bg-white text-[#0D1117] text-[11px] sm:text-xs font-bold uppercase tracking-wider rounded-none flex items-center gap-1.5 transition-all shadow"
-              >
-                <Camera className="w-3.5 h-3.5" /> {t('Đăng Ký FaceID')}
-              </button>
-            )}
           </div>
         )}
       </div>
