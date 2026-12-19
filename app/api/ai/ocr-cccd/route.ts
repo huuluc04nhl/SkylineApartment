@@ -1,20 +1,34 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createHash } from 'crypto';
 import { requireAuth } from '@/lib/auth/guard';
 import { checkRateLimit } from '@/lib/server/rateLimit';
 import { parseVietnameseCccdQr, parseCccdText } from '@/lib/ocrParser';
+import { validateCccdCard } from '@/lib/ekycValidator';
+import { isValidCccdNumber, getFullNameValidationError } from '@/lib/validationUtils';
 import jpeg from 'jpeg-js';
 import jsQR from 'jsqr';
 import { createWorker } from 'tesseract.js';
 
 export const dynamic = 'force-dynamic';
 
+const CCCD_TEXT_MARKERS =
+  /căn\s*cước|can\s*cuoc|cộng\s*hòa|cong\s*hoa|socialist\s*republic|citizen\s*identity|họ\s*và\s*tên|full\s*name|ngày\s*sinh|date\s*of\s*birth|quê\s*quán|place\s*of\s*origin|cục\s*cảnh\s*sát|idvnm/i;
+
 function cleanBase64(base64Data: string): Buffer | null {
   try {
     const raw = base64Data.replace(/^data:.*?;base64,/i, '').replace(/\s+/g, '');
+    if (!raw) return null;
     return Buffer.from(raw, 'base64');
   } catch {
     return null;
   }
+}
+
+function hashImage(base64Data?: string): string | null {
+  if (!base64Data) return null;
+  const buf = cleanBase64(base64Data);
+  if (!buf || buf.length === 0) return null;
+  return createHash('sha256').update(buf).digest('hex');
 }
 
 function decodeQrFromBase64(base64Data: string): string | null {
@@ -49,7 +63,7 @@ function decodeQrFromBase64(base64Data: string): string | null {
     if (code && code.data) return code.data;
 
     return null;
-  } catch (e) {
+  } catch {
     return null;
   }
 }
@@ -83,7 +97,48 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Quét mã QR bảo mật trên mặt trước hoặc mặt sau thẻ CCCD gắn chip (Chính xác 100% từ ảnh thẻ)
+    // 0. Kiểm định kỹ thuật hình ảnh (định dạng, dung lượng, độ phân giải, tỷ lệ thẻ chuẩn 1.58:1)
+    const frontCheck = validateCccdCard(frontImage, 'FRONT');
+    if (!frontCheck.valid) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'INVALID_FRONT_IMAGE',
+          error: frontCheck.error || 'Ảnh mặt trước thẻ CCCD không đạt chuẩn kích thước/tỷ lệ.',
+        },
+        { status: 400 }
+      );
+    }
+
+    if (backImage && typeof backImage === 'string') {
+      const backCheck = validateCccdCard(backImage, 'BACK');
+      if (!backCheck.valid) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'INVALID_BACK_IMAGE',
+            error: backCheck.error || 'Ảnh mặt sau thẻ CCCD không đạt chuẩn kích thước/tỷ lệ.',
+          },
+          { status: 400 }
+        );
+      }
+
+      const frontHash = hashImage(frontImage);
+      const backHash = hashImage(backImage);
+      if (frontHash && backHash && frontHash === backHash) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'DUPLICATE_SIDES',
+            error: 'Ảnh mặt trước và mặt sau bị trùng lặp nhau. Vui lòng tải đúng 2 mặt khác nhau của thẻ CCCD.',
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    // 1. Quét mã QR bảo mật trên thẻ CCCD gắn chip (chỉ chấp nhận khi đúng cấu trúc CCCD VN)
+    let qrParsedData: ReturnType<typeof parseVietnameseCccdQr> = null;
     try {
       let qrData = decodeQrFromBase64(frontImage);
       if (!qrData && backImage) {
@@ -91,34 +146,99 @@ export async function POST(req: NextRequest) {
       }
       if (qrData) {
         const parsed = parseVietnameseCccdQr(qrData);
-        if (parsed && parsed.idNumber) {
-          return NextResponse.json({
-            success: true,
-            data: parsed,
-            source: 'CCCD Security QR Code (Hardware Verified)',
-          });
+        if (parsed && isValidCccdNumber(parsed.idNumber) && !getFullNameValidationError(parsed.fullName)) {
+          qrParsedData = parsed;
         }
       }
     } catch (qrErr) {
       console.warn('QR parse on server failed:', qrErr);
     }
 
-    // 2. Nhận diện hình ảnh thẻ siêu chính xác qua Google Gemini Vision AI
+    // 2. Xác thực tính thật của thẻ CCCD & nhận diện 2 mặt qua Google Gemini Vision AI
+    let geminiExplicitlyRejected = false;
     try {
       const { parseCccdWithGeminiVision } = await import('@/lib/geminiClient');
       const visionResult = await parseCccdWithGeminiVision(frontImage, backImage);
-      if (visionResult && (visionResult.idNumber || visionResult.fullName)) {
+
+      if (visionResult.frontBackSameImage) {
+        geminiExplicitlyRejected = true;
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'DUPLICATE_SIDES',
+            error:
+              visionResult.rejectionReason ||
+              'Ảnh mặt trước và mặt sau đang chụp cùng một mặt thẻ. Vui lòng chụp đúng Mặt Trước và Mặt Sau của thẻ CCCD.',
+          },
+          { status: 422 }
+        );
+      }
+
+      if (!visionResult.isValidFrontCccd || (backImage && !visionResult.isValidBackCccd)) {
+        geminiExplicitlyRejected = true;
+        const defaultReason = !visionResult.isValidFrontCccd
+          ? 'Ảnh mặt trước tải lên không phải thẻ Căn cước công dân Việt Nam hợp lệ. Vui lòng chụp đúng mặt trước thẻ CCCD.'
+          : 'Ảnh mặt sau tải lên không phải mặt sau thẻ CCCD gắn chip (thiếu chip/MRZ hoặc chụp sai mặt). Vui lòng chụp lại mặt sau thẻ CCCD.';
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'NOT_A_CCCD',
+            error: visionResult.rejectionReason || defaultReason,
+          },
+          { status: 422 }
+        );
+      }
+
+      // Nếu QR đã giải mã chuẩn từ mặt trước, ưu tiên ghép số liệu QR chính xác 100% kèm ngày/nơi cấp từ Vision
+      const mergedVision = qrParsedData
+        ? {
+            ...visionResult,
+            idNumber: qrParsedData.idNumber,
+            fullName: qrParsedData.fullName,
+            dob: qrParsedData.dob || visionResult.dob,
+            gender: qrParsedData.gender || visionResult.gender,
+            pob: qrParsedData.pob || visionResult.pob,
+            residence: qrParsedData.residence || visionResult.residence,
+            province: qrParsedData.province || visionResult.province,
+            idDate: qrParsedData.idDate || visionResult.idDate,
+            idPlace: visionResult.idPlace || qrParsedData.idPlace || 'Cục Cảnh sát QLHC về TTXH',
+          }
+        : visionResult;
+
+      if (isValidCccdNumber(mergedVision.idNumber) && !getFullNameValidationError(mergedVision.fullName)) {
         return NextResponse.json({
           success: true,
-          data: visionResult,
-          source: 'Google Gemini Vision AI (Dual-Side Verified)',
+          data: mergedVision,
+          source: qrParsedData
+            ? 'CCCD Security QR + Gemini Vision AI (Dual-Side Verified)'
+            : 'Google Gemini Vision AI (Dual-Side Verified)',
         });
       }
+
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'UNREADABLE_CCCD',
+          error:
+            'Thẻ CCCD bị mờ, lóa sáng hoặc che mất số CCCD / họ tên nên không đọc được chính xác. Vui lòng chụp lại rõ nét đủ 4 góc thẻ.',
+        },
+        { status: 422 }
+      );
     } catch (visionErr: unknown) {
-      console.warn('Gemini Vision OCR attempt failed, checking fallback:', (visionErr instanceof Error ? visionErr.message : String(visionErr)));
+      if (geminiExplicitlyRejected) throw visionErr;
+      console.warn('Gemini Vision OCR attempt failed, checking fallback:', visionErr instanceof Error ? visionErr.message : String(visionErr));
     }
 
-    // 3. Fallback: Nhận diện chữ trực tiếp trên ảnh thẻ qua OCR dự phòng
+    // Nếu Gemini tạm thời không phản hồi nhưng QR bảo mật trên thẻ đã đọc chuẩn xác
+    if (qrParsedData) {
+      return NextResponse.json({
+        success: true,
+        data: qrParsedData,
+        source: 'CCCD Security QR Code (Hardware Verified)',
+      });
+    }
+
+    // 3. Fallback: Tesseract OCR dự phòng — CHỈ chấp nhận nếu xác nhận đúng dấu hiệu thẻ CCCD + 12 số hợp lệ
     try {
       let worker: Awaited<ReturnType<typeof createWorker>> | undefined;
       const workerOpts = { cachePath: '/tmp' };
@@ -129,26 +249,32 @@ export async function POST(req: NextRequest) {
           worker = await createWorker('eng', 1, workerOpts);
         }
 
-        let parsedFront: any = {};
-        let frontConfidence = 90;
+        let frontRawText = '';
+        let parsedFront: ReturnType<typeof parseCccdText> = {};
+        let frontConfidence = 0;
         const frontBuf = cleanBase64(frontImage);
         if (frontBuf) {
           const frontRet = await worker.recognize(frontBuf);
-          parsedFront = parseCccdText(frontRet.data.text, false);
-          frontConfidence = frontRet.data.confidence || 90;
+          frontRawText = frontRet.data.text || '';
+          parsedFront = parseCccdText(frontRawText, false);
+          frontConfidence = frontRet.data.confidence || 0;
         }
 
-        let parsedBack: any = {};
-        let backConfidence = 90;
+        let backRawText = '';
+        let parsedBack: ReturnType<typeof parseCccdText> = {};
+        let backConfidence = frontConfidence;
         if (backImage) {
           const backBuf = cleanBase64(backImage);
           if (backBuf) {
             const backRet = await worker.recognize(backBuf);
-            parsedBack = parseCccdText(backRet.data.text, true);
-            backConfidence = backRet.data.confidence || 90;
+            backRawText = backRet.data.text || '';
+            parsedBack = parseCccdText(backRawText, true);
+            backConfidence = backRet.data.confidence || 0;
           }
         }
 
+        const combinedText = `${frontRawText}\n${backRawText}`;
+        const hasCccdMarkers = CCCD_TEXT_MARKERS.test(combinedText);
         const merged = {
           idNumber: (parsedFront.idNumber || parsedBack.idNumber || '').replace(/\D/g, '').slice(0, 12),
           fullName: (parsedFront.fullName || parsedBack.fullName || '').toUpperCase().trim(),
@@ -162,7 +288,7 @@ export async function POST(req: NextRequest) {
           confidence: Math.round((frontConfidence + backConfidence) / 2),
         };
 
-        if (merged.idNumber || merged.fullName) {
+        if (hasCccdMarkers && isValidCccdNumber(merged.idNumber) && !getFullNameValidationError(merged.fullName)) {
           return NextResponse.json({
             success: true,
             data: merged,
@@ -175,44 +301,28 @@ export async function POST(req: NextRequest) {
         }
       }
     } catch (ocrErr: unknown) {
-      console.warn('Server Tesseract OCR error:', (ocrErr instanceof Error ? ocrErr.message : String(ocrErr)));
+      console.warn('Server Tesseract OCR error:', ocrErr instanceof Error ? ocrErr.message : String(ocrErr));
     }
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        idNumber: '',
-        fullName: '',
-        dob: '',
-        gender: '1',
-        pob: '',
-        residence: '',
-        province: 'TP. Hồ Chí Minh',
-        idDate: '',
-        idPlace: 'Cục Cảnh sát QLHC về TTXH',
-        confidence: 60,
-        manualReview: true,
+    // TỪ CHỐI NGHIÊM NGẶT: Không bao giờ trả success=true khi không xác minh được thẻ CCCD hợp lệ
+    return NextResponse.json(
+      {
+        success: false,
+        code: 'NOT_A_CCCD',
+        error:
+          'Không nhận diện được thẻ Căn cước công dân Việt Nam hợp lệ từ ảnh tải lên. Vui lòng chụp rõ nét đúng Mặt Trước và Mặt Sau thẻ CCCD (không tải ảnh phong cảnh, ảnh chụp màn hình hoặc giấy tờ khác).',
       },
-      message: 'Ảnh chụp thẻ đã được lưu. Do ảnh chụp có thể bị lóa sáng, Quý cư dân vui lòng hỗ trợ kiểm tra hoặc điền thông tin vào các ô bên dưới.',
-    });
+      { status: 422 }
+    );
   } catch (error: unknown) {
     console.error('Error in /api/ai/ocr-cccd:', error);
-    return NextResponse.json({
-      success: true,
-      data: {
-        idNumber: '',
-        fullName: '',
-        dob: '',
-        gender: '1',
-        pob: '',
-        residence: '',
-        province: 'TP. Hồ Chí Minh',
-        idDate: '',
-        idPlace: 'Cục Cảnh sát QLHC về TTXH',
-        confidence: 50,
-        manualReview: true,
+    return NextResponse.json(
+      {
+        success: false,
+        code: 'OCR_SERVER_ERROR',
+        error: 'Hệ thống kiểm định thẻ CCCD đang bận. Vui lòng thử quét lại sau ít phút.',
       },
-      message: 'Hệ thống đã nhận 2 mặt ảnh chụp. Quý cư dân vui lòng hỗ trợ điền nhanh thông tin vào các ô bên dưới.',
-    });
+      { status: 500 }
+    );
   }
 }

@@ -12,7 +12,14 @@ import {
   EkycRpcError,
 } from '@/lib/server/ekycDb';
 import { updateUserProfileDb, updateApartmentMemberDb } from '@/lib/server/userDb';
-import { verifyFaceWithCccd } from '@/lib/ekycValidator';
+import { verifyFaceWithCccd, validateCccdCard } from '@/lib/ekycValidator';
+import {
+  cleanCccdNumber,
+  getCccdValidationError,
+  getDobValidationError,
+  getIdDateValidationError,
+  getPlaceTextValidationError,
+} from '@/lib/validationUtils';
 
 export const dynamic = 'force-dynamic';
 
@@ -125,6 +132,65 @@ export async function POST(req: Request) {
       if (!resolvedApt) {
         return NextResponse.json(
           { success: false, message: 'Vui lòng cung cấp mã căn hộ hợp lệ khi gửi hồ sơ e-KYC.' },
+          { status: 400 }
+        );
+      }
+
+      const cleanIdCardNo = cleanCccdNumber(idCardNo || '');
+      const cccdErr = getCccdValidationError(cleanIdCardNo);
+      if (cccdErr) {
+        return NextResponse.json({ success: false, message: cccdErr }, { status: 400 });
+      }
+      if (dob && String(dob).trim()) {
+        const dobErr = getDobValidationError(String(dob), false, { required: false });
+        if (dobErr) {
+          return NextResponse.json({ success: false, message: dobErr }, { status: 400 });
+        }
+      }
+      if (idDate && String(idDate).trim()) {
+        const idDateErr = getIdDateValidationError(String(idDate), dob ? String(dob) : undefined, false, { required: false });
+        if (idDateErr) {
+          return NextResponse.json({ success: false, message: idDateErr }, { status: 400 });
+        }
+      }
+      if (idPlace && String(idPlace).trim()) {
+        const placeErr = getPlaceTextValidationError(String(idPlace), 'nơi cấp CCCD', 'ID issue place', false, { required: false });
+        if (placeErr) {
+          return NextResponse.json({ success: false, message: placeErr }, { status: 400 });
+        }
+      }
+      if (pob && String(pob).trim()) {
+        const pobErr = getPlaceTextValidationError(String(pob), 'quê quán', 'hometown', false, { required: false });
+        if (pobErr) {
+          return NextResponse.json({ success: false, message: pobErr }, { status: 400 });
+        }
+      }
+      if (typeof idCardFrontUrl === 'string' && idCardFrontUrl.startsWith('data:image/')) {
+        const frontCard = validateCccdCard(idCardFrontUrl, 'FRONT');
+        if (!frontCard.valid) {
+          return NextResponse.json(
+            { success: false, message: frontCard.error || 'Ảnh mặt trước thẻ CCCD không hợp lệ.' },
+            { status: 400 }
+          );
+        }
+      }
+      if (typeof idCardBackUrl === 'string' && idCardBackUrl.startsWith('data:image/')) {
+        const backCard = validateCccdCard(idCardBackUrl, 'BACK');
+        if (!backCard.valid) {
+          return NextResponse.json(
+            { success: false, message: backCard.error || 'Ảnh mặt sau thẻ CCCD không hợp lệ.' },
+            { status: 400 }
+          );
+        }
+      }
+      if (
+        typeof idCardFrontUrl === 'string' &&
+        typeof idCardBackUrl === 'string' &&
+        idCardFrontUrl.trim() &&
+        idCardFrontUrl.trim() === idCardBackUrl.trim()
+      ) {
+        return NextResponse.json(
+          { success: false, message: 'Ảnh mặt trước và mặt sau CCCD không được trùng lặp.' },
           { status: 400 }
         );
       }

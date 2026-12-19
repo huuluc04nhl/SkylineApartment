@@ -1,8 +1,18 @@
 import { NextResponse } from 'next/server';
+import { createHash } from 'crypto';
 import { getAuthenticatedUser } from '@/lib/server/auth';
 import { updateUserProfileDb } from '@/lib/server/userDb';
 import { submitEkycRequestDb } from '@/lib/server/ekycDb';
 import { validateSafeImageInput } from '@/lib/server/postgrestSafe';
+import { validateCccdCard } from '@/lib/ekycValidator';
+import {
+  cleanCccdNumber,
+  getCccdValidationError,
+  getDobValidationError,
+  getIdDateValidationError,
+  getFullNameValidationError,
+  getPlaceTextValidationError,
+} from '@/lib/validationUtils';
 
 function normalizeDate(d?: string): string {
   if (!d) return '';
@@ -25,6 +35,13 @@ function normalizeDate(d?: string): string {
   return d;
 }
 
+function hashDataImage(val?: string): string | null {
+  if (!val || !val.startsWith('data:image/')) return null;
+  const raw = val.replace(/^data:.*?;base64,/i, '').replace(/\s+/g, '');
+  if (!raw) return null;
+  return createHash('sha256').update(Buffer.from(raw, 'base64')).digest('hex');
+}
+
 export async function POST(req: Request) {
   try {
     const session = await getAuthenticatedUser();
@@ -43,15 +60,82 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, message: backCheck.message }, { status: 400 });
     }
 
-    const cleanNumber = (number || '').replace(/\D/g, '').slice(0, 12);
-    const cleanDate = normalizeDate(date);
-    const cleanPlace = (place || 'Cục Cảnh sát QLHC về TTXH').trim();
-    const resolvedName = (fullName || fullname || '').toUpperCase().trim();
+    // Kiểm định kích thước/tỷ lệ thẻ CCCD khi client tải ảnh mới (base64 data URL)
+    if (frontCheck.value && frontCheck.value.startsWith('data:image/')) {
+      const cardFront = validateCccdCard(frontCheck.value, 'FRONT');
+      if (!cardFront.valid) {
+        return NextResponse.json(
+          { success: false, message: cardFront.error || 'Ảnh mặt trước thẻ CCCD không đạt tiêu chuẩn.' },
+          { status: 400 }
+        );
+      }
+    }
+    if (backCheck.value && backCheck.value.startsWith('data:image/')) {
+      const cardBack = validateCccdCard(backCheck.value, 'BACK');
+      if (!cardBack.valid) {
+        return NextResponse.json(
+          { success: false, message: cardBack.error || 'Ảnh mặt sau thẻ CCCD không đạt tiêu chuẩn.' },
+          { status: 400 }
+        );
+      }
+    }
+    if (frontCheck.value && backCheck.value) {
+      const h1 = hashDataImage(frontCheck.value);
+      const h2 = hashDataImage(backCheck.value);
+      if (frontCheck.value.trim() === backCheck.value.trim() || (h1 && h2 && h1 === h2)) {
+        return NextResponse.json(
+          { success: false, message: 'Ảnh mặt trước và mặt sau bị trùng lặp. Vui lòng tải đúng 2 mặt thẻ CCCD.' },
+          { status: 400 }
+        );
+      }
+    }
+
+    const cleanNumber = cleanCccdNumber(number || '');
+    const cccdErr = getCccdValidationError(cleanNumber);
+    if (cccdErr) {
+      return NextResponse.json({ success: false, message: cccdErr }, { status: 400 });
+    }
+
     const cleanDob = normalizeDate(dob);
+    if (dob && String(dob).trim()) {
+      const dobErr = getDobValidationError(cleanDob, false, { required: false });
+      if (dobErr) {
+        return NextResponse.json({ success: false, message: dobErr }, { status: 400 });
+      }
+    }
+
+    const cleanDate = normalizeDate(date);
+    if (date && String(date).trim()) {
+      const idDateErr = getIdDateValidationError(cleanDate, cleanDob, false, { required: false });
+      if (idDateErr) {
+        return NextResponse.json({ success: false, message: idDateErr }, { status: 400 });
+      }
+    }
+
+    const resolvedName = (fullName || fullname || '').toUpperCase().trim();
+    if (resolvedName) {
+      const nameErr = getFullNameValidationError(resolvedName, false, { required: false });
+      if (nameErr) {
+        return NextResponse.json({ success: false, message: nameErr }, { status: 400 });
+      }
+    }
+
+    const cleanPlace = (place || 'Cục Cảnh sát QLHC về TTXH').trim();
+    const placeErr = getPlaceTextValidationError(cleanPlace, 'nơi cấp CCCD', 'ID issue place', false, { required: false });
+    if (placeErr) {
+      return NextResponse.json({ success: false, message: placeErr }, { status: 400 });
+    }
+
+    if (pob && String(pob).trim()) {
+      const pobErr = getPlaceTextValidationError(String(pob), 'quê quán', 'hometown', false, { required: false });
+      if (pobErr) {
+        return NextResponse.json({ success: false, message: pobErr }, { status: 400 });
+      }
+    }
 
     const updates: Record<string, unknown> = {
-      id_number: cleanNumber || undefined,
-      id_card_no: cleanNumber || undefined,
+      id_number: cleanNumber,
+      id_card_no: cleanNumber,
       id_date: cleanDate || undefined,
       id_place: cleanPlace,
       cccd_front_url: frontCheck.value || undefined,

@@ -142,18 +142,19 @@ export async function skylineGetUserInfo(accessToken?: string): Promise<SkylineU
 /**
  * 3. Update User Info API (POST /api/user/updateInfo)
  */
-export async function skylineUpdateInfo(info: Partial<SkylineUserInfo>): Promise<{ success: boolean; user?: SkylineUserInfo }> {
+export async function skylineUpdateInfo(info: Partial<SkylineUserInfo>): Promise<{ success: boolean; message?: string; user?: SkylineUserInfo }> {
   const res = await fetch('/api/user/updateInfo', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(info),
   });
 
-  if (!res.ok) {
-    throw new Error('Skyline UpdateInfo API failed');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false) {
+    throw new Error(data.message || 'Không thể cập nhật thông tin hồ sơ.');
   }
 
-  return await res.json();
+  return data;
 }
 
 /**
@@ -226,11 +227,12 @@ export async function skylineUpdateCccd(payload: {
     body: JSON.stringify(payload),
   });
 
-  if (!res.ok) {
-    throw new Error('Skyline UpdateCccd API failed');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false) {
+    throw new Error(data.message || 'Không thể lưu thông tin CCCD.');
   }
 
-  return await res.json();
+  return data;
 }
 
 /**

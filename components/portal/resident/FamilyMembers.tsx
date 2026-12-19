@@ -72,8 +72,12 @@ import {
   getPhoneValidationError,
   cleanCccdNumber,
   isValidCccdNumber,
-  getCccdValidationError
+  getCccdValidationError,
+  getFullNameValidationError,
+  validateCccdClientFile,
+  validateCccdClientDimensions,
 } from '@/lib/validationUtils';
+import { compressImageDataUrl, rotateImageDataUrl } from '@/lib/ocrParser';
 
 import FamilyMemberList from './FamilyMemberList';
 import FamilyEkycModal from './FamilyEkycModal';
@@ -429,15 +433,12 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
     setter: (url: string) => void
   ) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setEkycModalError('Tệp tải lên không phải là ảnh hợp lệ (chấp nhận JPEG, PNG, WEBP).');
-      return;
-    }
-
-    if (file.size < 15000) {
-      setEkycModalError('Ảnh chụp thẻ CCCD quá mờ hoặc dung lượng quá nhỏ (dưới 15KB). Vui lòng tải ảnh rõ nét.');
+    const fileErr = validateCccdClientFile(file, isEn);
+    if (fileErr) {
+      setEkycModalError(fileErr);
       return;
     }
 
@@ -446,22 +447,69 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
       if (typeof reader.result === 'string') {
         const dataUrl = reader.result;
         const img = new Image();
-        img.onload = () => {
-          const ratio = img.width / img.height;
-          if (ratio < 1.22) {
-            setEkycModalError(`Ảnh tải lên là ảnh dọc (tỷ lệ ${ratio.toFixed(2)}:1). Thẻ Căn cước công dân phải là ảnh chụp ngang bao gồm đủ 4 góc thẻ (tỷ lệ chuẩn ~1.58:1). Không được sử dụng ảnh selfie dọc!`);
-            return;
-          }
-          if (ratio > 2.05) {
-            setEkycModalError(`Ảnh bị cắt xén quá dài (tỷ lệ ${ratio.toFixed(2)}:1). Vui lòng chụp trọn vẹn 4 góc thẻ CCCD.`);
-            return;
-          }
-          if (img.width < 380 || img.height < 240) {
-            setEkycModalError(`Độ phân giải ảnh quá thấp (${img.width}x${img.height}px). Yêu cầu tối thiểu 400x250px.`);
+        img.onerror = () => {
+          setEkycModalError(
+            isEn
+              ? 'Unable to read image file. Please choose a valid JPG, PNG, or WEBP photo.'
+              : 'Không thể đọc tệp ảnh này. Vui lòng chọn ảnh hợp lệ (JPG, PNG, WEBP).'
+          );
+        };
+        img.onload = async () => {
+          const dimErr = validateCccdClientDimensions(img.width, img.height, isEn);
+          if (dimErr) {
+            setEkycModalError(dimErr);
             return;
           }
 
-          setter(dataUrl);
+          const normalized =
+            img.height > img.width
+              ? await rotateImageDataUrl(dataUrl, 90, 1200)
+              : await compressImageDataUrl(dataUrl, 1200);
+
+          const otherSide = side === 'FRONT' ? ekycBackImage : ekycFrontImage;
+          if (otherSide && otherSide === normalized) {
+            setEkycModalError(
+              isEn
+                ? 'Front and back ID card photos cannot be identical.'
+                : 'Ảnh mặt trước và mặt sau không được trùng lặp nhau.'
+            );
+            return;
+          }
+
+          // Kiểm định thẻ CCCD thật qua AI trước khi chấp nhận ảnh
+          const nextFront = side === 'FRONT' ? normalized : ekycFrontImage;
+          const nextBack = side === 'BACK' ? normalized : ekycBackImage;
+          if (nextFront) {
+            try {
+              const verifyRes = await fetch('/api/ai/ocr-cccd', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  frontImage: nextFront,
+                  backImage: nextBack || undefined,
+                }),
+              });
+              const verifyData = await verifyRes.json().catch(() => ({}));
+              if (!verifyRes.ok || !verifyData.success) {
+                setEkycModalError(
+                  verifyData?.error ||
+                    (isEn
+                      ? 'Uploaded image is not a valid Vietnamese Citizen ID card.'
+                      : 'Ảnh tải lên không phải thẻ Căn cước công dân Việt Nam hợp lệ.')
+                );
+                return;
+              }
+            } catch {
+              setEkycModalError(
+                isEn
+                  ? 'Could not verify ID card image. Please try again.'
+                  : 'Không thể kiểm định ảnh thẻ CCCD. Vui lòng thử lại.'
+              );
+              return;
+            }
+          }
+
+          setter(normalized);
           setEkycModalError(null);
         };
         img.src = dataUrl;
@@ -520,18 +568,35 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
     e.preventDefault();
     if (!ekycTargetMember) return;
 
-    if (!ekycFullName.trim()) {
-      setEkycModalError('Vui lòng nhập đầy đủ họ và tên người nhà.');
+    const nameErr = getFullNameValidationError(ekycFullName, isEn);
+    if (nameErr) {
+      setEkycModalError(nameErr);
       return;
     }
-    const phoneErr = getPhoneValidationError(ekycPhone);
+    const phoneErr = getPhoneValidationError(ekycPhone, isEn);
     if (phoneErr) {
       setEkycModalError(phoneErr);
       return;
     }
-    const cccdErr = getCccdValidationError(ekycIdCard);
+    const cccdErr = getCccdValidationError(ekycIdCard, isEn);
     if (cccdErr) {
       setEkycModalError(cccdErr);
+      return;
+    }
+    if (!ekycFrontImage || !ekycBackImage) {
+      setEkycModalError(
+        isEn
+          ? 'Please upload both Front and Back photos of the ID card.'
+          : 'Vui lòng tải lên đầy đủ cả Mặt Trước và Mặt Sau thẻ CCCD.'
+      );
+      return;
+    }
+    if (ekycFrontImage === ekycBackImage) {
+      setEkycModalError(
+        isEn
+          ? 'Front and back ID card photos cannot be identical.'
+          : 'Ảnh mặt trước và mặt sau thẻ CCCD không được trùng lặp.'
+      );
       return;
     }
 

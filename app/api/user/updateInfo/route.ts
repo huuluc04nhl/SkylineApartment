@@ -3,6 +3,17 @@ import { getAuthenticatedUser } from '@/lib/server/auth';
 import { updateUserProfileDb } from '@/lib/server/userDb';
 import { normalizePhone, toLocalVnPhone } from '@/lib/server/phone';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import {
+  cleanCccdNumber,
+  cleanLicensePlate,
+  getCccdValidationError,
+  getDobValidationError,
+  getEmailValidationError,
+  getFullNameValidationError,
+  getIdDateValidationError,
+  getLicensePlateValidationError,
+  getPlaceTextValidationError,
+} from '@/lib/validationUtils';
 
 function formatToDateInput(d?: string): string {
   if (!d) return '';
@@ -59,6 +70,13 @@ export async function POST(req: Request) {
     }
 
     const cleanEmail = typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : undefined;
+    if (cleanEmail) {
+      const emailErr = getEmailValidationError(cleanEmail);
+      if (emailErr) {
+        return NextResponse.json({ success: false, message: emailErr }, { status: 400 });
+      }
+    }
+
     const rawPhone = typeof phone === 'string' && phone.trim() ? phone.trim() : undefined;
     let finalPhone = rawPhone;
 
@@ -114,7 +132,60 @@ export async function POST(req: Request) {
       }
     }
 
-    const resolvedFullname = fullname || `${computedLastname} ${computedFirstname}`.trim();
+    const resolvedFullname = (fullname || `${computedLastname} ${computedFirstname}`).trim();
+    if (resolvedFullname) {
+      const nameErr = getFullNameValidationError(resolvedFullname, false, { required: false });
+      if (nameErr) {
+        return NextResponse.json({ success: false, message: nameErr }, { status: 400 });
+      }
+    }
+
+    const normalizedIdNumber = typeof id_number === 'string' && id_number.trim() ? cleanCccdNumber(id_number) : '';
+    if (typeof id_number === 'string' && id_number.trim()) {
+      const cccdErr = getCccdValidationError(normalizedIdNumber);
+      if (cccdErr) {
+        return NextResponse.json({ success: false, message: cccdErr }, { status: 400 });
+      }
+    }
+
+    const normalizedDob = formatToDateInput(dob);
+    if (typeof dob === 'string' && dob.trim()) {
+      const dobErr = getDobValidationError(normalizedDob, false, { required: false });
+      if (dobErr) {
+        return NextResponse.json({ success: false, message: dobErr }, { status: 400 });
+      }
+    }
+
+    const normalizedIdDate = formatToDateInput(id_date);
+    if (typeof id_date === 'string' && id_date.trim()) {
+      const idDateErr = getIdDateValidationError(normalizedIdDate, normalizedDob, false, { required: false });
+      if (idDateErr) {
+        return NextResponse.json({ success: false, message: idDateErr }, { status: 400 });
+      }
+    }
+
+    if (typeof id_place === 'string' && id_place.trim()) {
+      const placeErr = getPlaceTextValidationError(id_place, 'nơi cấp CCCD', 'ID issue place', false, { required: false });
+      if (placeErr) {
+        return NextResponse.json({ success: false, message: placeErr }, { status: 400 });
+      }
+    }
+
+    if (typeof pob === 'string' && pob.trim()) {
+      const pobErr = getPlaceTextValidationError(pob, 'quê quán', 'hometown', false, { required: false });
+      if (pobErr) {
+        return NextResponse.json({ success: false, message: pobErr }, { status: 400 });
+      }
+    }
+
+    const normalizedPlate = typeof license_plate === 'string' ? cleanLicensePlate(license_plate).trim() : '';
+    if (normalizedPlate) {
+      const plateErr = getLicensePlateValidationError(normalizedPlate);
+      if (plateErr) {
+        return NextResponse.json({ success: false, message: plateErr }, { status: 400 });
+      }
+    }
+
     const updatedUser = await updateUserProfileDb(session.authUserId, {
       firstname: computedFirstname,
       lastname: computedLastname,
@@ -125,14 +196,14 @@ export async function POST(req: Request) {
       email: cleanEmail,
       gender: gender !== undefined ? (Number(gender) as 0 | 1) : 1,
       website: website,
-      dob: formatToDateInput(dob),
+      dob: normalizedDob,
       pob: pob || '',
-      id_number: id_number,
-      id_card_no: id_number,
-      id_date: formatToDateInput(id_date),
+      id_number: normalizedIdNumber || id_number,
+      id_card_no: normalizedIdNumber || id_number,
+      id_date: normalizedIdDate,
       id_place: id_place,
       province: province,
-      license_plate: license_plate,
+      license_plate: normalizedPlate,
     });
 
     return NextResponse.json({

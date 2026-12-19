@@ -206,17 +206,20 @@ export async function processSePayWebhookPayload(
   }
 
   if (updated) {
-    await supabaseAdmin.from('payment_transactions').insert({
+    const { error: txInsertError } = await supabaseAdmin.from('payment_transactions').insert({
       id: `ptx-sepay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       bill_id: bill.id,
       txn_ref: txRef,
       amount,
       bank_code: gateway,
-      status: 'PAID',
+      status: 'SUCCESS',
       vnp_response_code: '00',
       vnp_transaction_no: payload.id ? String(payload.id) : txRef,
       raw_payload: payload as unknown as Json,
     });
+    if (txInsertError) {
+      console.error('[sepayService] Failed to record payment_transactions:', txInsertError.message);
+    }
 
     try {
       await supabaseAdmin.from('ai_action_logs').insert({

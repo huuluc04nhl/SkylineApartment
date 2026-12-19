@@ -22,7 +22,14 @@ import {
   Building,
   Users,
 } from 'lucide-react';
-import { cleanPhoneNumber, cleanCccdNumber, isValidPhoneNumber, getPhoneValidationError } from '@/lib/validationUtils';
+import {
+  cleanPhoneNumber,
+  isValidPhoneNumber,
+  getPhoneValidationError,
+  getEmailValidationError,
+  cleanLicensePlate,
+  getLicensePlateValidationError,
+} from '@/lib/validationUtils';
 import { formatToDisplayDate } from '@/lib/ocrParser';
 import type { ProfileEkycContext } from './useProfileEkyc';
 
@@ -227,7 +234,7 @@ export default function ProfileInfoTabView({ ctx }: ProfileInfoTabViewProps) {
                 />
                 {phone && !isValidPhoneNumber(phone) && (
                   <span className="text-[10.5px] text-amber-400 font-mono block">
-                    {getPhoneValidationError(phone)}
+                    {getPhoneValidationError(phone, isEn)}
                   </span>
                 )}
               </div>
@@ -242,23 +249,44 @@ export default function ProfileInfoTabView({ ctx }: ProfileInfoTabViewProps) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={isEn ? 'Enter email address...' : 'Nhập địa chỉ email...'}
-                  className="w-full bg-[#161B22] border border-[#2D3748] p-2.5 sm:p-3 text-white font-mono focus:outline-none focus:border-[#C5A880] transition-colors rounded-none"
+                  className={`w-full bg-[#161B22] border p-2.5 sm:p-3 text-white font-mono focus:outline-none transition-colors rounded-none ${
+                    email && getEmailValidationError(email, isEn)
+                      ? 'border-amber-500/70 focus:border-amber-500'
+                      : 'border-[#2D3748] focus:border-[#C5A880]'
+                  }`}
                   required
                 />
+                {email && getEmailValidationError(email, isEn) && (
+                  <span className="text-[10.5px] text-amber-400 font-mono block">
+                    {getEmailValidationError(email, isEn)}
+                  </span>
+                )}
               </div>
 
               {/* Field: Biển Số Xe */}
               <div className="space-y-1.5">
-                <label className="text-gray-300 flex items-center gap-1.5 font-semibold">
-                  <Car className="w-3.5 h-3.5 text-[#C5A880]" /> {isEn ? 'License Plate:' : 'Biển Số Xe:'}
+                <label className="text-gray-300 flex items-center justify-between font-semibold">
+                  <span className="flex items-center gap-1.5">
+                    <Car className="w-3.5 h-3.5 text-[#C5A880]" /> {isEn ? 'License Plate:' : 'Biển Số Xe:'}
+                  </span>
+                  <span className="text-[10px] text-gray-400 font-mono">{isEn ? 'e.g. 51K-889.99' : 'VD: 51K-889.99'}</span>
                 </label>
                 <input
                   type="text"
                   value={licensePlate}
-                  onChange={(e) => setLicensePlate(e.target.value)}
-                  className="w-full bg-[#161B22] border border-[#2D3748] p-2.5 sm:p-3 text-[#C5A880] font-mono font-bold focus:outline-none focus:border-[#C5A880] transition-colors rounded-none"
+                  onChange={(e) => setLicensePlate(cleanLicensePlate(e.target.value))}
+                  className={`w-full bg-[#161B22] border p-2.5 sm:p-3 text-[#C5A880] font-mono font-bold focus:outline-none transition-colors rounded-none ${
+                    licensePlate && getLicensePlateValidationError(licensePlate, isEn)
+                      ? 'border-amber-500/70 focus:border-amber-500'
+                      : 'border-[#2D3748] focus:border-[#C5A880]'
+                  }`}
                   placeholder="VD: 51K-889.99"
                 />
+                {licensePlate && getLicensePlateValidationError(licensePlate, isEn) && (
+                  <span className="text-[10.5px] text-amber-400 font-mono block">
+                    {getLicensePlateValidationError(licensePlate, isEn)}
+                  </span>
+                )}
               </div>
 
               {/* Field: Ghi Chú Căn Hộ */}

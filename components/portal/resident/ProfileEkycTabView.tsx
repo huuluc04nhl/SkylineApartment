@@ -20,8 +20,14 @@ import {
   Eye,
 } from 'lucide-react';
 import ResidentSmartCard from './ResidentSmartCard';
-import { formatToDisplayDate, formatToApiDate } from '@/lib/ocrParser';
-import { cleanCccdNumber } from '@/lib/validationUtils';
+import { formatToApiDate } from '@/lib/ocrParser';
+import {
+  cleanCccdNumber,
+  isValidCccdNumber,
+  getCccdValidationError,
+  getIdDateValidationError,
+  getPlaceTextValidationError,
+} from '@/lib/validationUtils';
 import type { ProfileEkycContext } from './useProfileEkyc';
 
 interface ProfileEkycTabViewProps {
@@ -65,6 +71,17 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
     setEkycFeedback,
     handleSubmitEkycToBql,
   } = ctx;
+
+  const idNumberErr = idCardNumber ? getCccdValidationError(idCardNumber, isEn) : null;
+  const idDateErr = idDate ? getIdDateValidationError(idDate, birthday, isEn) : null;
+  const idPlaceErr = idPlace ? getPlaceTextValidationError(idPlace, 'Nơi cấp', 'Issue place', isEn) : null;
+  const pobErr = pob ? getPlaceTextValidationError(pob, 'Quê quán', 'Hometown', isEn) : null;
+  const isCccdReady =
+    isValidCccdNumber(idCardNumber) &&
+    Boolean(idDate && !getIdDateValidationError(idDate, birthday, isEn)) &&
+    Boolean(idPlace && !getPlaceTextValidationError(idPlace, 'Nơi cấp', 'Issue place', isEn)) &&
+    Boolean(pob && !getPlaceTextValidationError(pob, 'Quê quán', 'Hometown', isEn)) &&
+    Boolean(cccdImage && cccdBackImage && cccdImage !== cccdBackImage);
 
   return (
         <div className="space-y-6">
@@ -134,8 +151,8 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
 
             {/* Thông tin pháp lý trích xuất chuẩn API */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 text-xs">
-              <div className="p-2 sm:p-2.5 bg-[#161B22] border border-[#263140] space-y-1">
-                <span className="text-gray-400 block text-[10px] sm:text-[11px] font-semibold">{isEn ? '1. ID No. (12 digits):' : '1. Số CCCD (12 số):'}</span>
+              <div className={`p-2 sm:p-2.5 bg-[#161B22] border space-y-1 ${idNumberErr ? 'border-rose-500' : 'border-[#263140]'}`}>
+                <span className="text-gray-400 block text-[10px] sm:text-[11px] font-semibold">{isEn ? '1. ID No. (12 digits):' : '1. Số CCCD (12 số):'} *</span>
                 <input
                   type="text"
                   value={idCardNumber}
@@ -144,20 +161,22 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                   maxLength={12}
                   className="w-full bg-transparent text-emerald-300 font-mono font-bold focus:outline-none text-xs sm:text-sm"
                 />
+                {idNumberErr && <span className="text-[10px] text-rose-400 block leading-tight">{idNumberErr}</span>}
               </div>
 
-              <div className="p-2 sm:p-2.5 bg-[#161B22] border border-[#263140] space-y-1">
-                <span className="text-gray-400 block text-[10px] sm:text-[11px] font-semibold">{isEn ? '2. Issue Date:' : '2. Ngày Cấp:'}</span>
+              <div className={`p-2 sm:p-2.5 bg-[#161B22] border space-y-1 ${idDateErr ? 'border-rose-500' : 'border-[#263140]'}`}>
+                <span className="text-gray-400 block text-[10px] sm:text-[11px] font-semibold">{isEn ? '2. Issue Date:' : '2. Ngày Cấp:'} *</span>
                 <input
                   type="date"
                   value={formatToApiDate(idDate)}
                   onChange={(e) => setIdDate(e.target.value)}
                   className="w-full bg-transparent text-gray-200 font-mono focus:outline-none text-xs"
                 />
+                {idDateErr && <span className="text-[10px] text-rose-400 block leading-tight">{idDateErr}</span>}
               </div>
 
-              <div className="p-2 sm:p-2.5 bg-[#161B22] border border-[#263140] space-y-1">
-                <span className="text-gray-400 block text-[10px] sm:text-[11px] font-semibold">{isEn ? '3. Issue Place:' : '3. Nơi Cấp:'}</span>
+              <div className={`p-2 sm:p-2.5 bg-[#161B22] border space-y-1 ${idPlaceErr ? 'border-rose-500' : 'border-[#263140]'}`}>
+                <span className="text-gray-400 block text-[10px] sm:text-[11px] font-semibold">{isEn ? '3. Issue Place:' : '3. Nơi Cấp:'} *</span>
                 <input
                   type="text"
                   value={idPlace}
@@ -165,10 +184,11 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                   placeholder={isEn ? 'Police Dept for Admin Mgmt' : 'Cục CS QLHC về TTXH'}
                   className="w-full bg-transparent text-gray-200 focus:outline-none text-xs truncate"
                 />
+                {idPlaceErr && <span className="text-[10px] text-rose-400 block leading-tight">{idPlaceErr}</span>}
               </div>
 
-              <div className="p-2 sm:p-2.5 bg-[#161B22] border border-[#263140] space-y-1">
-                <span className="text-gray-400 block text-[10px] sm:text-[11px] font-semibold">{isEn ? '4. Hometown:' : '4. Quê Quán:'}</span>
+              <div className={`p-2 sm:p-2.5 bg-[#161B22] border space-y-1 ${pobErr ? 'border-rose-500' : 'border-[#263140]'}`}>
+                <span className="text-gray-400 block text-[10px] sm:text-[11px] font-semibold">{isEn ? '4. Hometown:' : '4. Quê Quán:'} *</span>
                 <input
                   type="text"
                   value={pob}
@@ -176,6 +196,7 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                   placeholder={isEn ? 'Hometown' : 'Quê quán'}
                   className="w-full bg-transparent text-gray-200 focus:outline-none text-xs truncate"
                 />
+                {pobErr && <span className="text-[10px] text-rose-400 block leading-tight">{pobErr}</span>}
               </div>
             </div>
 
@@ -529,12 +550,12 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 text-xs">
               {/* Check 1: Thẻ CCCD */}
               <div className={`p-2.5 sm:p-3 border flex items-center justify-between gap-2 rounded-none transition-colors ${
-                idCardNumber.trim() && cccdImage && cccdBackImage
+                isCccdReady
                   ? 'bg-emerald-950/30 border-emerald-500/50 text-emerald-200'
                   : 'bg-[#161B22] border-amber-500/50 text-amber-200'
               }`}>
                 <div className="flex items-center gap-2 min-w-0">
-                  {idCardNumber.trim() && cccdImage && cccdBackImage ? (
+                  {isCccdReady ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                   ) : (
                     <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
@@ -542,19 +563,21 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                   <div className="min-w-0">
                     <span className="font-bold block text-white truncate">{isEn ? '1. Citizen Identity Card' : '1. Căn Cước Công Dân'}</span>
                     <span className="text-[10.5px] text-gray-400 truncate block">
-                      {idCardNumber.trim() && cccdImage && cccdBackImage
-                        ? (isEn ? `Saved (${idCardNumber.slice(0, 4)}...${idCardNumber.slice(-3)})` : `Đã lưu riêng (${idCardNumber.slice(0, 4)}...${idCardNumber.slice(-3)})`)
-                        : (isEn ? 'Missing 2 card sides' : 'Chưa đủ 2 mặt thẻ CCCD')}
+                      {isCccdReady
+                        ? (isEn ? `Verified (${idCardNumber.slice(0, 4)}...${idCardNumber.slice(-3)})` : `Đã đủ & hợp lệ (${idCardNumber.slice(0, 4)}...${idCardNumber.slice(-3)})`)
+                        : (!cccdImage || !cccdBackImage)
+                        ? (isEn ? 'Missing 2 card sides' : 'Chưa đủ 2 mặt thẻ CCCD')
+                        : (isEn ? 'Invalid or incomplete ID info' : 'Thông tin CCCD chưa đầy đủ/chưa hợp lệ')}
                     </span>
                   </div>
                 </div>
                 <span className={`text-[10px] font-mono px-2 py-0.5 uppercase font-bold rounded-none shrink-0 ${
-                  idCardNumber.trim() && cccdImage && cccdBackImage
+                  isCccdReady
                     ? 'bg-emerald-900/60 text-emerald-300'
                     : 'bg-amber-900/60 text-amber-300'
                 }`}>
-                  {idCardNumber.trim() && cccdImage && cccdBackImage 
-                    ? (isEn ? 'READY ✓' : 'Sẵn sàng ✓') 
+                  {isCccdReady
+                    ? (isEn ? 'READY ✓' : 'Sẵn sàng ✓')
                     : (isEn ? 'INCOMPLETE' : 'Chưa đủ')}
                 </span>
               </div>

@@ -25,11 +25,16 @@ import { validateCccdCard, verifyFaceWithCccd } from '@/lib/ekycValidator';
 import { getEnrolledFaceProfile, EnrolledFaceProfile } from '@/lib/faceEnrollStore';
 import { useLanguage } from '@/lib/languageContext';
 import {
-  isValidPhoneNumber,
   getPhoneValidationError,
   cleanCccdNumber,
-  isValidCccdNumber,
-  getCccdValidationError
+  getCccdValidationError,
+  getEmailValidationError,
+  getLicensePlateValidationError,
+  getFullNameValidationError,
+  getDobValidationError,
+  getIdDateValidationError,
+  getPlaceTextValidationError,
+  cleanLicensePlate,
 } from '@/lib/validationUtils';
 
 export function useProfileEkyc(currentUser: User) {
@@ -233,10 +238,22 @@ export function useProfileEkyc(currentUser: User) {
     setSaveError(null);
     setSavedSuccess(false);
 
-    // Bẫy dữ liệu số điện thoại & CCCD (Bilingual: VI / EN)
+    // Bẫy dữ liệu số điện thoại, email, biển số xe & thông tin CCCD (Bilingual: VI / EN)
     const phoneErr = getPhoneValidationError(phone, isEn);
     if (phoneErr) {
       setSaveError(phoneErr);
+      return;
+    }
+
+    const emailErr = getEmailValidationError(email, isEn);
+    if (emailErr) {
+      setSaveError(emailErr);
+      return;
+    }
+
+    const plateErr = getLicensePlateValidationError(licensePlate, isEn);
+    if (plateErr) {
+      setSaveError(plateErr);
       return;
     }
 
@@ -244,6 +261,22 @@ export function useProfileEkyc(currentUser: User) {
       const cccdErr = getCccdValidationError(idCardNumber, isEn);
       if (cccdErr) {
         setSaveError(cccdErr);
+        return;
+      }
+    }
+
+    if (birthday && birthday.trim()) {
+      const dobErr = getDobValidationError(birthday, isEn, { required: false });
+      if (dobErr) {
+        setSaveError(dobErr);
+        return;
+      }
+    }
+
+    if (idDate && idDate.trim()) {
+      const idDateErr = getIdDateValidationError(idDate, birthday, isEn, { required: false });
+      if (idDateErr) {
+        setSaveError(idDateErr);
         return;
       }
     }
@@ -265,32 +298,34 @@ export function useProfileEkyc(currentUser: User) {
         gender: gender === '1' ? 1 : 0,
         dob: formatToDateInput(birthday),
         pob: pob || '',
-        id_number: idCardNumber.trim(),
+        id_number: cleanCccdNumber(idCardNumber),
         id_date: formatToDateInput(idDate),
         id_place: idPlace,
         province: province,
         intro: intro,
-        license_plate: licensePlate,
+        license_plate: cleanLicensePlate(licensePlate).trim(),
       });
 
-      // Also synchronize CCCD card images to Skyline Server
-      try {
-        await skylineUpdateCccd({
-          number: idCardNumber.trim(),
-          date: idDate,
-          place: idPlace,
-          front: cccdImage,
-          back: cccdBackImage,
-        });
-      } catch (cccdErr) {
-        console.warn('Sync CCCD on save error:', cccdErr);
+      // Also synchronize CCCD card images to Skyline Server if CCCD number is filled
+      if (idCardNumber.trim()) {
+        try {
+          await skylineUpdateCccd({
+            number: cleanCccdNumber(idCardNumber),
+            date: idDate,
+            place: idPlace,
+            front: cccdImage,
+            back: cccdBackImage,
+          });
+        } catch (cccdErr) {
+          console.warn('Sync CCCD on save error:', cccdErr);
+        }
       }
 
       if (res.success && res.user) {
         // Synchronize state across active session and components immediately
         updateUserInfo({
           ...(res.user as Partial<User>),
-          id_card_no: idCardNumber.trim(),
+          id_card_no: cleanCccdNumber(idCardNumber),
           dob: formatToApiDate(birthday),
           pob: pob || '',
         });
@@ -313,11 +348,12 @@ export function useProfileEkyc(currentUser: User) {
         setOcrFilledNotice(false);
         setTimeout(() => setSavedSuccess(false), 4000);
       } else {
-        setSaveError('Không thể lưu thông tin. Vui lòng thử lại sau.');
+        setSaveError(res.message || (isEn ? 'Unable to save profile info. Please try again.' : 'Không thể lưu thông tin. Vui lòng thử lại sau.'));
       }
     } catch (err: unknown) {
       console.warn('Skyline save info error', err);
-      setSaveError('Lỗi kết nối máy chủ khi cập nhật thông tin.');
+      const errMsg = err instanceof Error ? err.message : '';
+      setSaveError(errMsg || (isEn ? 'Server error while updating profile.' : 'Lỗi kết nối máy chủ khi cập nhật thông tin.'));
     } finally {
       setIsSaving(false);
     }
@@ -456,20 +492,39 @@ export function useProfileEkyc(currentUser: User) {
   const handleSubmitEkycToBql = async () => {
     setEkycFeedback(null);
 
-    // 1. Kiểm tra điều kiện Căn cước công dân (Đã lưu riêng)
-    if (!idCardNumber.trim() || !cccdImage || !cccdBackImage) {
+    // 1. Kiểm tra điều kiện Căn cước công dân (2 mặt ảnh + bẫy định dạng toàn bộ trường nhập tay)
+    if (!cccdImage || !cccdBackImage) {
       setEkycFeedback({
         type: 'warning',
-        message: 'Vui lòng hoàn tất quét thẻ Căn cước công dân (đủ 2 mặt trước/sau và 12 số CCCD) trước khi chốt hồ sơ gửi Ban Quản Lý.'
+        message: isEn
+          ? 'Please upload and verify both Front and Back sides of your Citizen ID card before submitting.'
+          : 'Vui lòng hoàn tất tải & kiểm định đủ 2 mặt Trước/Sau thẻ Căn cước công dân trước khi chốt hồ sơ gửi Ban Quản Lý.'
       });
       return;
     }
 
-    const cccdErr = getCccdValidationError(idCardNumber, isEn);
-    if (cccdErr) {
+    if (cccdImage.trim() === cccdBackImage.trim()) {
       setEkycFeedback({
-        type: 'warning',
-        message: cccdErr
+        type: 'error',
+        message: isEn
+          ? 'Front and back ID card photos cannot be identical. Please upload both distinct sides.'
+          : 'Ảnh mặt trước và mặt sau CCCD đang bị trùng lặp. Vui lòng tải đúng 2 mặt khác nhau của thẻ.'
+      });
+      return;
+    }
+
+    const manualFieldErr =
+      getCccdValidationError(idCardNumber, isEn) ||
+      getFullNameValidationError(fullName || currentUser.full_name, isEn) ||
+      getDobValidationError(birthday, isEn, { required: false }) ||
+      getIdDateValidationError(idDate, birthday, isEn, { required: true }) ||
+      getPlaceTextValidationError(idPlace, 'Nơi cấp CCCD', 'ID issue place', isEn, { required: true }) ||
+      getPlaceTextValidationError(pob, 'Quê quán', 'Hometown', isEn, { required: true });
+
+    if (manualFieldErr) {
+      setEkycFeedback({
+        type: 'error',
+        message: manualFieldErr,
       });
       return;
     }
@@ -478,16 +533,37 @@ export function useProfileEkyc(currentUser: User) {
     if (!enrolledFaceProfile || !enrolledFaceProfile.samples?.front) {
       setEkycFeedback({
         type: 'warning',
-        message: 'Vui lòng chụp đủ 4 góc khuôn mặt trước khi gửi hồ sơ cho Ban Quản Lý.'
+        message: isEn
+          ? 'Please complete 4-angle face capture before submitting to Management.'
+          : 'Vui lòng chụp đủ 4 góc khuôn mặt trước khi gửi hồ sơ cho Ban Quản Lý.'
       });
       return;
     }
 
     const currentAvatar = avatarUrl || currentUser.avatar_url || '';
     const faceSamples = enrolledFaceProfile.samples;
+    const cleanedCccd = cleanCccdNumber(idCardNumber);
 
     setIsScanningOcr(true);
     try {
+      // Đồng bộ lại các trường CCCD vừa chỉnh sửa thủ công lên máy chủ trước khi chốt hồ sơ e-KYC
+      try {
+        await skylineUpdateCccd({
+          number: cleanedCccd,
+          date: formatToDateInput(idDate),
+          place: idPlace.trim(),
+          pob: pob.trim(),
+          dob: formatToDateInput(birthday),
+          fullName: (fullName.trim() || currentUser.full_name || '').toUpperCase(),
+          front: cccdImage,
+          back: cccdBackImage,
+        });
+      } catch (cccdSyncErr: unknown) {
+        const msg = cccdSyncErr instanceof Error ? cccdSyncErr.message : 'Thông tin CCCD không hợp lệ.';
+        setEkycFeedback({ type: 'error', message: msg });
+        return;
+      }
+
       const reqPayload = {
         userId: currentUser.id || currentUser.username || currentUser.phone || 'resident-user',
         fullName: fullName.trim() || currentUser.full_name,
@@ -495,11 +571,11 @@ export function useProfileEkyc(currentUser: User) {
         apartmentCode: aptCode,
         phone: phone.trim() || currentUser.phone || '',
         email: email.trim() || currentUser.email || '',
-        idCardNo: idCardNumber.trim(),
-        idDate: idDate,
-        idPlace: idPlace,
-        dob: birthday,
-        pob: pob,
+        idCardNo: cleanedCccd,
+        idDate: formatToDateInput(idDate),
+        idPlace: idPlace.trim(),
+        dob: formatToDateInput(birthday),
+        pob: pob.trim(),
         avatarUrl: currentAvatar,
         idCardFrontUrl: cccdImage,
         idCardBackUrl: cccdBackImage || '',

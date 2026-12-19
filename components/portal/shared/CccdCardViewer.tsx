@@ -2,6 +2,8 @@
 
 import React, { useState, useRef } from 'react';
 import { useLanguage } from '@/lib/languageContext';
+import { validateCccdClientFile, validateCccdClientDimensions } from '@/lib/validationUtils';
+import { compressImageDataUrl, rotateImageDataUrl } from '@/lib/ocrParser';
 import { 
   X, 
   RotateCw, 
@@ -46,12 +48,14 @@ export default function CccdCardViewer({
   allowUpload = false,
   onUpdateImages,
 }: CccdCardViewerProps) {
-  const { t } = useLanguage();
+  const { t, isEn } = useLanguage();
   const [activeSide, setActiveSide] = useState<'FRONT' | 'BACK'>('FRONT');
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const [rotation, setRotation] = useState<number>(0);
   const [currentFront, setCurrentFront] = useState<string>(frontImage);
   const [currentBack, setCurrentBack] = useState<string>(backImage);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isVerifyingUpload, setIsVerifyingUpload] = useState<boolean>(false);
 
   const frontInputRef = useRef<HTMLInputElement>(null);
   const backInputRef = useRef<HTMLInputElement>(null);
@@ -64,33 +68,101 @@ export default function CccdCardViewer({
 
   if (!isOpen) return null;
 
+  const verifyAndApplyCardSide = (file: File, side: 'FRONT' | 'BACK') => {
+    setUploadError(null);
+    const fileErr = validateCccdClientFile(file, isEn);
+    if (fileErr) {
+      setUploadError(fileErr);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') return;
+      const rawUrl = reader.result;
+      const img = new Image();
+      img.onerror = () => {
+        setUploadError(
+          isEn
+            ? 'Unable to read image file. Please select a valid JPG, PNG, or WEBP photo.'
+            : 'Không thể đọc tệp ảnh này. Vui lòng chọn ảnh hợp lệ (JPG, PNG, WEBP).'
+        );
+      };
+      img.onload = async () => {
+        const dimErr = validateCccdClientDimensions(img.width, img.height, isEn);
+        if (dimErr) {
+          setUploadError(dimErr);
+          return;
+        }
+        const normalized =
+          img.height > img.width
+            ? await rotateImageDataUrl(rawUrl, 90, 1200)
+            : await compressImageDataUrl(rawUrl, 1200);
+
+        const nextFront = side === 'FRONT' ? normalized : currentFront;
+        const nextBack = side === 'BACK' ? normalized : currentBack;
+        if (nextFront && nextBack && nextFront === nextBack) {
+          setUploadError(
+            isEn
+              ? 'Front and back card photos cannot be identical.'
+              : 'Ảnh mặt trước và mặt sau không được trùng lặp.'
+          );
+          return;
+        }
+
+        // Kiểm định tính xác thực thẻ CCCD qua AI trước khi chấp nhận lưu ảnh
+        if (nextFront) {
+          setIsVerifyingUpload(true);
+          try {
+            const res = await fetch('/api/ai/ocr-cccd', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                frontImage: nextFront,
+                backImage: nextBack || undefined,
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success) {
+              setUploadError(
+                data?.error ||
+                  (isEn
+                    ? 'Uploaded photo is not a valid Vietnamese Citizen ID card.'
+                    : 'Ảnh tải lên không phải thẻ Căn cước công dân Việt Nam hợp lệ.')
+              );
+              return;
+            }
+          } catch {
+            setUploadError(
+              isEn
+                ? 'Could not verify ID card image. Please try again.'
+                : 'Không thể xác thực ảnh thẻ CCCD. Vui lòng thử lại.'
+            );
+            return;
+          } finally {
+            setIsVerifyingUpload(false);
+          }
+        }
+
+        if (side === 'FRONT') setCurrentFront(normalized);
+        else setCurrentBack(normalized);
+        onUpdateImages?.(nextFront, nextBack);
+      };
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  };
+
   // Handle resident uploading their actual real photo file
   const handleFrontFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setCurrentFront(reader.result);
-          onUpdateImages?.(reader.result, currentBack);
-        }
-      };
-      reader.readAsDataURL(file);
-    }
+    e.target.value = '';
+    if (file) verifyAndApplyCardSide(file, 'FRONT');
   };
 
   const handleBackFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setCurrentBack(reader.result);
-          onUpdateImages?.(currentFront, reader.result);
-        }
-      };
-      reader.readAsDataURL(file);
-    }
+    e.target.value = '';
+    if (file) verifyAndApplyCardSide(file, 'BACK');
   };
 
   const handleRotate = () => {
@@ -225,14 +297,15 @@ export default function CccdCardViewer({
             {allowUpload && (
               <button
                 type="button"
+                disabled={isVerifyingUpload}
                 onClick={() => {
                   if (activeSide === 'FRONT') frontInputRef.current?.click();
                   else backInputRef.current?.click();
                 }}
-                className="px-3 py-2 bg-[#1C2533] hover:bg-[#C5A880] hover:text-[#0D1117] text-[#C5A880] border border-[#C5A880] rounded-none font-bold flex items-center gap-1.5 transition-all shadow text-xs"
+                className="px-3 py-2 bg-[#1C2533] hover:bg-[#C5A880] hover:text-[#0D1117] text-[#C5A880] border border-[#C5A880] rounded-none font-bold flex items-center gap-1.5 transition-all shadow text-xs disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Upload className="w-3.5 h-3.5" />
-                <span>{t('Tải Ảnh Thật', 'Upload Photo')}</span>
+                <span>{isVerifyingUpload ? t('Đang Kiểm Định...', 'Verifying...') : t('Tải Ảnh Thật', 'Upload Photo')}</span>
               </button>
             )}
 
@@ -253,6 +326,14 @@ export default function CccdCardViewer({
             />
           </div>
         </div>
+
+        {/* Upload Validation Error Banner */}
+        {uploadError && (
+          <div className="p-2.5 bg-rose-950/85 border border-rose-500 text-rose-200 text-xs flex items-center gap-2 rounded-none" role="alert">
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <span>{uploadError}</span>
+          </div>
+        )}
 
         {/* Viewport Area: Exact Card Proportions (85.6mm x 54mm) */}
         <div className="relative w-full aspect-[85.6/54] max-h-[50vh] sm:max-h-none sm:h-96 bg-[#070A0E] border border-[#222B35] rounded-none flex items-center justify-center overflow-hidden shadow-inner mx-auto">

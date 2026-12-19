@@ -22,19 +22,24 @@ import {
   Check
 } from 'lucide-react';
 import { 
-  runDualSideCccdOcr, 
-  parseCccdText, 
   OcrCccdResult, 
   formatToDateInput, 
-  formatToDisplayDate, 
   formatToApiDate,
   compressImageDataUrl,
   rotateImageDataUrl,
-  extractCccdFromClientQr 
 } from '@/lib/ocrParser';
 import { skylineUpdateCccd } from '@/lib/skylineApiClient';
 import { useLanguage } from '@/lib/languageContext';
-import { cleanCccdNumber, isValidCccdNumber, getCccdValidationError } from '@/lib/validationUtils';
+import {
+  cleanCccdNumber,
+  getCccdValidationError,
+  getFullNameValidationError,
+  getDobValidationError,
+  getIdDateValidationError,
+  getPlaceTextValidationError,
+  validateCccdClientFile,
+  validateCccdClientDimensions,
+} from '@/lib/validationUtils';
 
 interface CccdOcrScannerModalProps {
   isOpen: boolean;
@@ -89,15 +94,12 @@ export default function CccdOcrScannerModal({
 
   const handleFrontUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setErrorMessage('Tệp tải lên chưa đúng định dạng. Quý cư dân vui lòng chọn tệp hình ảnh (JPG, PNG).');
-      return;
-    }
-
-    if (file.size < 5000) {
-      setErrorMessage('Ảnh chụp chưa đủ rõ nét. Quý cư dân vui lòng tải ảnh chụp rõ các góc của thẻ.');
+    const fileErr = validateCccdClientFile(file, isEn);
+    if (fileErr) {
+      setErrorMessage(fileErr);
       return;
     }
 
@@ -106,15 +108,36 @@ export default function CccdOcrScannerModal({
       if (typeof reader.result === 'string') {
         const dataUrl = reader.result;
         const img = new Image();
+        img.onerror = () => {
+          setErrorMessage(
+            isEn
+              ? 'Unable to read image file. Please select a valid JPG, PNG, or WEBP photo.'
+              : 'Không thể đọc tệp ảnh này. Vui lòng chọn ảnh chụp hợp lệ (JPG, PNG, WEBP).'
+          );
+        };
         img.onload = async () => {
+          const dimErr = validateCccdClientDimensions(img.width, img.height, isEn);
+          if (dimErr) {
+            setErrorMessage(dimErr);
+            return;
+          }
           let finalDataUrl = dataUrl;
           if (img.height > img.width) {
             finalDataUrl = await rotateImageDataUrl(dataUrl, 90, 1200);
           } else {
             finalDataUrl = await compressImageDataUrl(dataUrl, 1200);
           }
+          if (backImage && finalDataUrl === backImage) {
+            setErrorMessage(
+              isEn
+                ? 'Front and back photos cannot be identical. Please upload the front side of your ID card.'
+                : 'Ảnh mặt trước bị trùng với ảnh mặt sau đã tải lên. Vui lòng chụp đúng 2 mặt khác nhau của thẻ CCCD.'
+            );
+            return;
+          }
           setFrontImage(finalDataUrl);
           setOcrResult(null);
+          setScanStage('IDLE');
           setErrorMessage(null);
           if (!backImage) {
             setTimeout(() => {
@@ -130,15 +153,12 @@ export default function CccdOcrScannerModal({
 
   const handleBackUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setErrorMessage('Tệp tải lên chưa đúng định dạng. Quý cư dân vui lòng chọn tệp hình ảnh (JPG, PNG).');
-      return;
-    }
-
-    if (file.size < 5000) {
-      setErrorMessage('Ảnh chụp chưa đủ rõ nét. Quý cư dân vui lòng tải ảnh chụp rõ các góc của thẻ.');
+    const fileErr = validateCccdClientFile(file, isEn);
+    if (fileErr) {
+      setErrorMessage(fileErr);
       return;
     }
 
@@ -147,15 +167,36 @@ export default function CccdOcrScannerModal({
       if (typeof reader.result === 'string') {
         const dataUrl = reader.result;
         const img = new Image();
+        img.onerror = () => {
+          setErrorMessage(
+            isEn
+              ? 'Unable to read image file. Please select a valid JPG, PNG, or WEBP photo.'
+              : 'Không thể đọc tệp ảnh này. Vui lòng chọn ảnh chụp hợp lệ (JPG, PNG, WEBP).'
+          );
+        };
         img.onload = async () => {
+          const dimErr = validateCccdClientDimensions(img.width, img.height, isEn);
+          if (dimErr) {
+            setErrorMessage(dimErr);
+            return;
+          }
           let finalDataUrl = dataUrl;
           if (img.height > img.width) {
             finalDataUrl = await rotateImageDataUrl(dataUrl, 90, 1200);
           } else {
             finalDataUrl = await compressImageDataUrl(dataUrl, 1200);
           }
+          if (frontImage && finalDataUrl === frontImage) {
+            setErrorMessage(
+              isEn
+                ? 'Back and front photos cannot be identical. Please upload the back side (chip & MRZ) of your ID card.'
+                : 'Ảnh mặt sau bị trùng với ảnh mặt trước đã tải lên. Vui lòng chụp đúng Mặt Sau (có chip & mã MRZ) của thẻ CCCD.'
+            );
+            return;
+          }
           setBackImage(finalDataUrl);
           setOcrResult(null);
+          setScanStage('IDLE');
           setErrorMessage(null);
         };
         img.src = dataUrl;
@@ -165,14 +206,25 @@ export default function CccdOcrScannerModal({
   };
 
   /**
-   * 2-Stage Auto-Flip Scanning Workflow
-   * 1. Turn to Front Side -> Scan Front (0 -> 50%)
-   * 2. Auto 3D-Flip to Back Side -> Scan Back (50 -> 100%)
-   * 3. Consolidate Real Data
+   * 2-Stage Auto-Flip Scanning & Authenticity Verification Workflow
+   * Always verifies BOTH sides on /api/ai/ocr-cccd (rejects non-CCCD, wrong side, duplicate sides)
    */
   const handleStartAutoFlipOcr = async () => {
     if (!frontImage || !backImage) {
-      setErrorMessage('Vui lòng tải lên đầy đủ cả Mặt Trước và Mặt Sau của CCCD trước khi quét.');
+      setErrorMessage(
+        isEn
+          ? 'Please upload both Front and Back sides of your Citizen ID card before scanning.'
+          : 'Vui lòng tải lên đầy đủ cả Mặt Trước và Mặt Sau của CCCD trước khi quét.'
+      );
+      return;
+    }
+
+    if (frontImage === backImage) {
+      setErrorMessage(
+        isEn
+          ? 'Front and back photos are identical. Please upload two different sides of the ID card.'
+          : 'Ảnh mặt trước và mặt sau đang bị trùng nhau. Vui lòng tải đúng 2 mặt khác nhau của thẻ CCCD.'
+      );
       return;
     }
 
@@ -181,191 +233,130 @@ export default function CccdOcrScannerModal({
     setErrorMessage(null);
 
     try {
-      // 1. Force flip to FRONT SIDE
       setIsFlipped(false);
       setScanStage('SCANNING_FRONT');
-      setScanStatusText('Đang kiểm tra thông tin mặt trước của thẻ...');
-      setScanProgress(25);
+      setScanStatusText('Đang kiểm định tính xác thực và đọc thông tin 2 mặt thẻ CCCD...');
+      setScanProgress(35);
 
-      let ocrSucceeded = false;
+      const [compFront, compBack] = await Promise.all([
+        compressImageDataUrl(frontImage),
+        compressImageDataUrl(backImage),
+      ]);
 
-      // 1. ƯU TIÊN: Quét mã QR bảo mật trực tiếp trên ảnh mặt trước hoặc mặt sau
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
+
       try {
-        let clientQrResult = await extractCccdFromClientQr(frontImage);
-        if (!clientQrResult && backImage) {
-          clientQrResult = await extractCccdFromClientQr(backImage);
-        }
+        const aiRes = await fetch('/api/ai/ocr-cccd', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ frontImage: compFront, backImage: compBack }),
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
 
-        if (clientQrResult && clientQrResult.idNumber) {
-          setScanProgress(60);
-          setScanStatusText('✨ Đã tìm thấy thông tin trên thẻ! Đang kiểm tra mặt sau...');
-          setIsFlipped(true);
-          await new Promise((r) => setTimeout(r, 400));
-
-          setScanProgress(100);
-          setScanStatusText('✨ Hoàn tất nhận diện! Đang tự động điền vào hồ sơ...');
-          setScanStage('COMPLETE');
-
-          const finalResult: OcrCccdResult = {
-            ...clientQrResult,
-            idNumber: clientQrResult.idNumber.replace(/\D/g, '').slice(0, 12),
-            fullName: clientQrResult.fullName.toUpperCase().trim(),
-            dob: formatToDateInput(clientQrResult.dob),
-            gender: clientQrResult.gender,
-            pob: clientQrResult.pob,
-            province: clientQrResult.province || 'TP. Hồ Chí Minh',
-            idDate: formatToDateInput(clientQrResult.idDate),
-            idPlace: clientQrResult.idPlace || 'Cục Cảnh sát QLHC về TTXH',
-          };
-
-          setOcrResult(finalResult);
-          setEditIdNumber(finalResult.idNumber);
-          setEditFullName(finalResult.fullName);
-          setEditDob(finalResult.dob);
-          setEditGender(finalResult.gender);
-          setEditPob(finalResult.pob || '');
-          setEditIdDate(finalResult.idDate);
-          setEditIdPlace(finalResult.idPlace);
-          ocrSucceeded = true;
-
-          // Tự động điền thẳng thông tin vào hồ sơ và đóng modal
-          onApplyOcrData(finalResult, frontImage, backImage);
-          setTimeout(() => {
-            onClose();
-          }, 500);
+        const aiData = await aiRes.json().catch(() => ({}));
+        if (!aiRes.ok || !aiData.success || !aiData.data?.idNumber) {
+          setScanStage('IDLE');
+          setScanProgress(0);
+          setOcrResult(null);
+          setIsFlipped(false);
+          setErrorMessage(
+            aiData?.error ||
+              (isEn
+                ? 'Uploaded photos are not a valid Vietnamese Citizen ID card (or are too blurry to verify). Please upload clear Front & Back photos of your ID card.'
+                : 'Ảnh tải lên không phải thẻ Căn cước công dân Việt Nam hợp lệ (hoặc chụp sai mặt/quá mờ). Vui lòng tải đúng ảnh chụp rõ nét 2 mặt thẻ CCCD.')
+          );
           return;
         }
-      } catch (qrErr) {
-        console.warn('Client QR scan attempt:', qrErr);
+
+        setScanProgress(70);
+        setScanStatusText('Đã xác thực Mặt Trước hợp lệ! Đang kiểm tra Mặt Sau...');
+        setIsFlipped(true);
+        await new Promise((r) => setTimeout(r, 400));
+
+        setScanProgress(100);
+        setScanStatusText('Xác thực thẻ CCCD thành công! Vui lòng kiểm tra thông tin bên dưới.');
+        setScanStage('COMPLETE');
+        setIsFlipped(false);
+
+        const d = aiData.data;
+        const finalResult: OcrCccdResult = {
+          idNumber: cleanCccdNumber(d.idNumber || ''),
+          fullName: (d.fullName || '').toUpperCase().trim(),
+          dob: formatToDateInput(d.dob || ''),
+          gender: (d.gender === '0' || d.gender === 0 ? '0' : '1') as '1' | '0',
+          pob: d.pob || '',
+          residence: d.residence || d.pob || '',
+          province: d.province || 'TP. Hồ Chí Minh',
+          idDate: formatToDateInput(d.idDate || ''),
+          idPlace: d.idPlace || 'Cục Cảnh sát QLHC về TTXH',
+          confidence: d.confidence || 98,
+          rawText: `[THÔNG TIN THẺ CĂN CƯỚC]:\nSố CCCD: ${d.idNumber}\nHọ tên: ${d.fullName}`,
+        };
+
+        setOcrResult(finalResult);
+        setEditIdNumber(finalResult.idNumber);
+        setEditFullName(finalResult.fullName);
+        setEditDob(finalResult.dob);
+        setEditGender(finalResult.gender);
+        setEditPob(finalResult.pob || '');
+        setEditIdDate(finalResult.idDate);
+        setEditIdPlace(finalResult.idPlace);
+      } catch (fetchErr: unknown) {
+        clearTimeout(timeoutId);
+        setScanStage('IDLE');
+        setScanProgress(0);
+        setOcrResult(null);
+        const isAbort = fetchErr instanceof Error && fetchErr.name === 'AbortError';
+        setErrorMessage(
+          isAbort
+            ? isEn
+              ? 'ID card verification timed out. Please try scanning again with clearer photos.'
+              : 'Quá thời gian kiểm định ảnh CCCD. Vui lòng thử quét lại với ảnh rõ nét hơn.'
+            : isEn
+              ? 'Could not connect to ID verification service. Please try again.'
+              : 'Không thể kết nối máy chủ kiểm định thẻ CCCD. Vui lòng thử lại sau.'
+        );
       }
-
-      // 2. Nếu QR không có hoặc bị mờ, gửi ảnh lên hệ thống để đọc chữ và đối chiếu
-      if (!ocrSucceeded) {
-        setScanStatusText('Đang đối chiếu thông tin từ hình ảnh thẻ...');
-        setScanProgress(40);
-
-        const [compFront, compBack] = await Promise.all([
-          compressImageDataUrl(frontImage),
-          compressImageDataUrl(backImage),
-        ]);
-
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 25000);
-
-        try {
-          const aiRes = await fetch('/api/ai/ocr-cccd', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ frontImage: compFront, backImage: compBack }),
-            signal: controller.signal,
-          });
-          clearTimeout(timeoutId);
-
-          const aiData = await aiRes.json();
-          if (aiRes.ok && aiData.success && (aiData.data?.idNumber || aiData.data?.fullName)) {
-            setScanProgress(60);
-            setScanStatusText('✨ Đã nhận diện thông tin mặt trước! Đang kiểm tra mặt sau...');
-            setIsFlipped(true);
-            await new Promise((r) => setTimeout(r, 400));
-
-            setScanProgress(100);
-            setScanStatusText('✨ Hoàn tất nhận diện! Đang tự động điền vào hồ sơ...');
-            setScanStage('COMPLETE');
-
-            const d = aiData.data;
-            const finalResult: OcrCccdResult = {
-              idNumber: (d.idNumber || '').replace(/\D/g, '').slice(0, 12),
-              fullName: (d.fullName || '').toUpperCase().trim(),
-              dob: formatToDateInput(d.dob || ''),
-              gender: (d.gender === '0' || d.gender === 0 ? '0' : '1') as '1' | '0',
-              pob: d.pob || '',
-              residence: d.residence || d.pob || '',
-              province: d.province || 'TP. Hồ Chí Minh',
-              idDate: formatToDateInput(d.idDate || ''),
-              idPlace: d.idPlace || 'Cục Cảnh sát QLHC về TTXH',
-              confidence: d.confidence || 98,
-              rawText: `[THÔNG TIN THẺ CĂN CƯỚC]:\nSố CCCD: ${d.idNumber}\nHọ tên: ${d.fullName}`,
-            };
-
-            setOcrResult(finalResult);
-            setEditIdNumber(finalResult.idNumber);
-            setEditFullName(finalResult.fullName);
-            setEditDob(finalResult.dob);
-            setEditGender(finalResult.gender);
-            setEditPob(finalResult.pob || '');
-            setEditIdDate(finalResult.idDate);
-            setEditIdPlace(finalResult.idPlace);
-            ocrSucceeded = true;
-
-            // Tự động điền thẳng thông tin vào hồ sơ và đóng modal
-            onApplyOcrData(finalResult, frontImage, backImage);
-            setTimeout(() => {
-              onClose();
-            }, 500);
-            return;
-          } else {
-            // Khi ảnh chụp bị mờ/lóa không nhận dạng được chữ: Lưu lại ảnh chụp vào hồ sơ và mở bảng nhập nhanh
-            const blankFallback: OcrCccdResult = {
-              idNumber: editIdNumber,
-              fullName: editFullName,
-              dob: editDob,
-              gender: editGender,
-              pob: editPob,
-              residence: editPob,
-              province: 'TP. Hồ Chí Minh',
-              idDate: editIdDate,
-              idPlace: editIdPlace || 'Cục Cảnh sát QLHC về TTXH',
-              confidence: 0,
-              rawText: '',
-            };
-            setOcrResult(blankFallback);
-            setScanProgress(100);
-            setScanStatusText('✨ Đã lưu ảnh chụp 2 mặt! Quý cư dân vui lòng hỗ trợ điền nhanh thông tin:');
-            setScanStage('COMPLETE');
-            setIsFlipped(false);
-            setErrorMessage('Ảnh chụp có thể bị lóa sáng hoặc nghiêng góc. Hệ thống đã lưu ảnh 2 mặt, Quý cư dân vui lòng hỗ trợ điền nhanh các ô bên dưới.');
-            ocrSucceeded = true;
-          }
-        } catch (fetchErr: any) {
-          const blankFallback: OcrCccdResult = {
-            idNumber: editIdNumber,
-            fullName: editFullName,
-            dob: editDob,
-            gender: editGender,
-            pob: editPob,
-            residence: editPob,
-            province: 'TP. Hồ Chí Minh',
-            idDate: editIdDate,
-            idPlace: editIdPlace || 'Cục Cảnh sát QLHC về TTXH',
-            confidence: 0,
-            rawText: '',
-          };
-          setOcrResult(blankFallback);
-          setScanProgress(100);
-          setScanStatusText('✨ Đã lưu ảnh chụp 2 mặt! Quý cư dân vui lòng hỗ trợ điền nhanh thông tin:');
-          setScanStage('COMPLETE');
-          setIsFlipped(false);
-          setErrorMessage('Hệ thống đã nhận 2 mặt ảnh chụp. Quý cư dân vui lòng hỗ trợ điền nhanh thông tin vào các ô bên dưới.');
-          ocrSucceeded = true;
-        }
-      }
-    } catch (err: any) {
+    } catch (err) {
       console.error('Scan Error:', err);
-      setErrorMessage('Quý cư dân vui lòng kiểm tra lại ảnh chụp hoặc tự điền thông tin vào các ô bên dưới.');
+      setScanStage('IDLE');
+      setOcrResult(null);
+      setErrorMessage(
+        isEn
+          ? 'Failed to verify ID card photos. Please check your images and try again.'
+          : 'Không thể kiểm định ảnh thẻ CCCD. Vui lòng kiểm tra lại 2 mặt ảnh chụp và thử lại.'
+      );
     } finally {
       setIsScanning(false);
     }
   };
 
+  const cccdFieldError = editIdNumber ? getCccdValidationError(editIdNumber, isEn) : null;
+  const fullNameFieldError = editFullName ? getFullNameValidationError(editFullName, isEn) : null;
+  const dobFieldError = editDob ? getDobValidationError(editDob, isEn) : null;
+  const pobFieldError = editPob ? getPlaceTextValidationError(editPob, 'Quê quán', 'Hometown', isEn) : null;
+  const idDateFieldError = editIdDate ? getIdDateValidationError(editIdDate, editDob, isEn) : null;
+  const idPlaceFieldError = editIdPlace ? getPlaceTextValidationError(editIdPlace, 'Nơi cấp', 'Issue place', isEn) : null;
+
   const handleApply = async () => {
     if (!ocrResult) return;
 
-    const cccdErr = getCccdValidationError(editIdNumber);
-    if (cccdErr) {
-      setErrorMessage(cccdErr);
+    const firstError =
+      getCccdValidationError(editIdNumber, isEn) ||
+      getFullNameValidationError(editFullName, isEn) ||
+      getDobValidationError(editDob, isEn) ||
+      getPlaceTextValidationError(editPob, 'Quê quán / Nơi sinh', 'Hometown', isEn) ||
+      getIdDateValidationError(editIdDate, editDob, isEn) ||
+      getPlaceTextValidationError(editIdPlace, 'Nơi cấp thẻ CCCD', 'ID issue place', isEn);
+
+    if (firstError) {
+      setErrorMessage(firstError);
       return;
     }
 
+    setErrorMessage(null);
     setIsSyncingApi(true);
     const finalResult: OcrCccdResult = {
       ...ocrResult,
@@ -379,7 +370,6 @@ export default function CccdOcrScannerModal({
       idPlace: editIdPlace.trim(),
     };
 
-    // Tự động đồng bộ ngay lên API
     try {
       await skylineUpdateCccd({
         number: finalResult.idNumber,
@@ -392,8 +382,11 @@ export default function CccdOcrScannerModal({
         pob: finalResult.pob,
         gender: finalResult.gender === '1' ? 1 : 0,
       });
-    } catch (apiErr) {
-      console.warn('API sync in modal warning:', apiErr);
+    } catch (apiErr: unknown) {
+      const msg = apiErr instanceof Error ? apiErr.message : 'Không thể lưu thông tin CCCD lên máy chủ.';
+      setErrorMessage(msg);
+      setIsSyncingApi(false);
+      return;
     } finally {
       setIsSyncingApi(false);
     }
@@ -431,10 +424,10 @@ export default function CccdOcrScannerModal({
           </button>
         </div>
 
-        {/* Notice / Guidance Alert */}
+        {/* Notice / Rejection Alert */}
         {errorMessage && (
-          <div className="p-3 bg-amber-950/80 border border-amber-500/60 text-amber-300 text-xs flex items-center gap-2 rounded-none">
-            <AlertCircle className="w-4 h-4 flex-shrink-0 text-amber-400" />
+          <div className="p-3 bg-rose-950/85 border border-rose-500/80 text-rose-200 text-xs flex items-center gap-2 rounded-none" role="alert">
+            <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
             <span>{errorMessage}</span>
           </div>
         )}
@@ -697,36 +690,45 @@ export default function CccdOcrScannerModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
               <div className="space-y-1">
-                <label className="text-[10px] text-gray-400 font-mono font-semibold">{t('1. Số Căn cước công dân:')}</label>
+                <label className="text-[10px] text-gray-400 font-mono font-semibold">{t('1. Số Căn cước công dân:')} *</label>
                 <input
                   type="text"
                   maxLength={12}
                   value={editIdNumber}
                   onChange={(e) => setEditIdNumber(cleanCccdNumber(e.target.value))}
-                  className="w-full bg-[#0D1117] border border-gray-700 p-2 text-[#C5A880] font-mono font-bold rounded-none focus:border-[#C5A880] outline-none"
+                  className={`w-full bg-[#0D1117] border p-2 text-[#C5A880] font-mono font-bold rounded-none outline-none ${
+                    cccdFieldError ? 'border-rose-500 focus:border-rose-400' : 'border-gray-700 focus:border-[#C5A880]'
+                  }`}
                   placeholder={isEn ? '12-digit ID number...' : '12 số định danh...'}
                 />
+                {cccdFieldError && <span className="text-[10px] text-rose-400 block">{cccdFieldError}</span>}
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] text-gray-400 font-mono font-semibold">{t('2. Họ và Tên:')}</label>
+                <label className="text-[10px] text-gray-400 font-mono font-semibold">{t('2. Họ và Tên:')} *</label>
                 <input
                   type="text"
                   value={editFullName}
                   onChange={(e) => setEditFullName(e.target.value)}
-                  className="w-full bg-[#0D1117] border border-gray-700 p-2 text-white font-bold rounded-none focus:border-[#C5A880] outline-none uppercase"
+                  className={`w-full bg-[#0D1117] border p-2 text-white font-bold rounded-none outline-none uppercase ${
+                    fullNameFieldError ? 'border-rose-500 focus:border-rose-400' : 'border-gray-700 focus:border-[#C5A880]'
+                  }`}
                   placeholder={isEn ? 'Full name...' : 'Họ và tên...'}
                 />
+                {fullNameFieldError && <span className="text-[10px] text-rose-400 block">{fullNameFieldError}</span>}
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] text-gray-400 font-mono font-semibold">{t('3. Ngày sinh:')}</label>
+                <label className="text-[10px] text-gray-400 font-mono font-semibold">{t('3. Ngày sinh:')} *</label>
                 <input
                   type="date"
                   value={formatToApiDate(editDob)}
                   onChange={(e) => setEditDob(e.target.value)}
-                  className="w-full bg-[#0D1117] border border-gray-700 p-2 text-white font-mono rounded-none focus:border-[#C5A880] outline-none"
+                  className={`w-full bg-[#0D1117] border p-2 text-white font-mono rounded-none outline-none ${
+                    dobFieldError ? 'border-rose-500 focus:border-rose-400' : 'border-gray-700 focus:border-[#C5A880]'
+                  }`}
                 />
+                {dobFieldError && <span className="text-[10px] text-rose-400 block">{dobFieldError}</span>}
               </div>
 
               <div className="space-y-1">
@@ -742,35 +744,44 @@ export default function CccdOcrScannerModal({
               </div>
 
               <div className="space-y-1 sm:col-span-2">
-                <label className="text-[10px] text-gray-400 font-mono font-semibold">{t('5. Quê quán / Nơi sinh:')}</label>
+                <label className="text-[10px] text-gray-400 font-mono font-semibold">{t('5. Quê quán / Nơi sinh:')} *</label>
                 <input
                   type="text"
                   value={editPob}
                   onChange={(e) => setEditPob(e.target.value)}
-                  className="w-full bg-[#0D1117] border border-gray-700 p-2 text-white rounded-none focus:border-[#C5A880] outline-none"
+                  className={`w-full bg-[#0D1117] border p-2 text-white rounded-none outline-none ${
+                    pobFieldError ? 'border-rose-500 focus:border-rose-400' : 'border-gray-700 focus:border-[#C5A880]'
+                  }`}
                   placeholder={isEn ? 'Ward, District, City/Province...' : 'Xã/Phường, Quận/Huyện, Tỉnh/Thành phố...'}
                 />
+                {pobFieldError && <span className="text-[10px] text-rose-400 block">{pobFieldError}</span>}
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] text-gray-400 font-mono font-semibold">{t('6. Ngày Cấp (Mặt Sau):')}</label>
+                <label className="text-[10px] text-gray-400 font-mono font-semibold">{t('6. Ngày Cấp (Mặt Sau):')} *</label>
                 <input
                   type="date"
                   value={formatToApiDate(editIdDate)}
                   onChange={(e) => setEditIdDate(e.target.value)}
-                  className="w-full bg-[#0D1117] border border-gray-700 p-2 text-cyan-400 font-mono rounded-none focus:border-[#C5A880] outline-none"
+                  className={`w-full bg-[#0D1117] border p-2 text-cyan-400 font-mono rounded-none outline-none ${
+                    idDateFieldError ? 'border-rose-500 focus:border-rose-400' : 'border-gray-700 focus:border-[#C5A880]'
+                  }`}
                 />
+                {idDateFieldError && <span className="text-[10px] text-rose-400 block">{idDateFieldError}</span>}
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] text-gray-400 font-mono font-semibold">{t('7. Nơi Cấp (Mặt Sau):')}</label>
+                <label className="text-[10px] text-gray-400 font-mono font-semibold">{t('7. Nơi Cấp (Mặt Sau):')} *</label>
                 <input
                   type="text"
                   value={editIdPlace}
                   onChange={(e) => setEditIdPlace(e.target.value)}
-                  className="w-full bg-[#0D1117] border border-gray-700 p-2 text-cyan-400 rounded-none focus:border-[#C5A880] outline-none"
+                  className={`w-full bg-[#0D1117] border p-2 text-cyan-400 rounded-none outline-none ${
+                    idPlaceFieldError ? 'border-rose-500 focus:border-rose-400' : 'border-gray-700 focus:border-[#C5A880]'
+                  }`}
                   placeholder={isEn ? 'Police Dept of Administrative Management...' : 'Cục Cảnh sát QLHC về TTXH...'}
                 />
+                {idPlaceFieldError && <span className="text-[10px] text-rose-400 block">{idPlaceFieldError}</span>}
               </div>
             </div>
 

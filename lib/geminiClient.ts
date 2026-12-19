@@ -1033,6 +1033,10 @@ export async function askGeminiConcierge(
 }
 
 export interface GeminiOcrCccdResult {
+  isValidFrontCccd: boolean;
+  isValidBackCccd: boolean;
+  frontBackSameImage: boolean;
+  rejectionReason: string;
   idNumber: string;
   fullName: string;
   dob: string;
@@ -1046,6 +1050,10 @@ export interface GeminiOcrCccdResult {
 }
 
 const CccdOcrRawSchema = z.object({
+  isValidFrontCccd: z.boolean().optional().default(false),
+  isValidBackCccd: z.boolean().optional().default(false),
+  frontBackSameImage: z.boolean().optional().default(false),
+  rejectionReason: z.string().optional().default(''),
   idNumber: z.string().optional().default(''),
   fullName: z.string().optional().default(''),
   dob: z.string().optional().default(''),
@@ -1058,7 +1066,8 @@ const CccdOcrRawSchema = z.object({
 });
 
 /**
- * Use Gemini Vision to perform high-accuracy OCR on Vietnamese CCCD chip card
+ * Use Gemini Vision to verify authenticity AND extract fields from Vietnamese CCCD chip card.
+ * Explicitly rejects non-CCCD photos (selfies, bills, screenshots, landscapes, wrong side, duplicate sides).
  */
 export async function parseCccdWithGeminiVision(
   frontImage: string,
@@ -1069,20 +1078,33 @@ export async function parseCccdWithGeminiVision(
     ...(backImage ? [{ base64: backImage }] : []),
   ];
 
-  const system = 'Bạn là hệ thống trích xuất thông tin Căn Cước Công Dân (CCCD gắn chip) Việt Nam chính xác cấp chuyên gia.';
-  const user = `Phân tích ảnh chụp thẻ CCCD (mặt trước và mặt sau nếu có) và trả về JSON theo cấu trúc:
+  const system =
+    'Bạn là chuyên gia kiểm định tính xác thực và trích xuất dữ liệu thẻ Căn Cước Công Dân / Căn Cước Việt Nam (e-KYC). Bạn PHẢI từ chối nghiêm ngặt mọi hình ảnh không phải thẻ CCCD Việt Nam thật hoặc chụp sai mặt.';
+  const user = `Kiểm tra tính xác thực và trích xuất thông tin từ ${backImage ? '2 ảnh (Ảnh 1 = Mặt trước CCCD, Ảnh 2 = Mặt sau CCCD)' : '1 ảnh (Mặt trước CCCD)'}.
+
+QUY TẮC KIỂM ĐỊNH NGHIÊM NGẶT:
+1. "isValidFrontCccd": chỉ đặt true nếu Ảnh 1 THẬT SỰ là MẶT TRƯỚC thẻ Căn cước công dân / Căn cước Việt Nam (có Quốc huy, dòng "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", "CĂN CƯỚC CÔNG DÂN" hoặc "CĂN CƯỚC", ảnh chân dung trên thẻ, số định danh 12 chữ số, họ và tên). Nếu là ảnh selfie, phong cảnh, hóa đơn, đồ vật, ảnh chụp màn hình, bằng lái xe, hộ chiếu hoặc là MẶT SAU thẻ -> PHẢI đặt false.
+2. "isValidBackCccd": ${backImage ? 'chỉ đặt true nếu Ảnh 2 THẬT SỰ là MẶT SAU thẻ CCCD/Căn cước Việt Nam (có chip điện tử / 3 dòng mã MRZ IDVNM / vân tay / đặc điểm nhân dạng / ngày cấp & nơi cấp). Nếu Ảnh 2 không phải mặt sau CCCD hoặc lại là mặt trước CCCD -> PHẢI đặt false.' : 'đặt true vì không gửi ảnh mặt sau.'}
+3. "frontBackSameImage": đặt true nếu Ảnh 1 và Ảnh 2 chụp cùng một mặt thẻ hoặc trùng nhau.
+4. "rejectionReason": nếu isValidFrontCccd=false hoặc isValidBackCccd=false hoặc frontBackSameImage=true, giải thích ngắn gọn bằng tiếng Việt lý do từ chối (VD: "Ảnh mặt trước không phải thẻ CCCD Việt Nam.", "Ảnh mặt sau không phải mặt sau thẻ CCCD gắn chip.", "Hai mặt ảnh bị chụp trùng nhau."). Nếu cả 2 hợp lệ để chuỗi rỗng "".
+
+Trả về JSON theo đúng cấu trúc:
 {
-  "idNumber": "Số CCCD gồm đúng 12 chữ số",
-  "fullName": "Họ và tên tiếng Việt viết hoa đầy đủ dấu",
-  "dob": "Ngày tháng năm sinh YYYY-MM-DD hoặc DD/MM/YYYY",
+  "isValidFrontCccd": true/false,
+  "isValidBackCccd": true/false,
+  "frontBackSameImage": true/false,
+  "rejectionReason": "",
+  "idNumber": "Số CCCD gồm đúng 12 chữ số (để rỗng nếu không phải thẻ CCCD)",
+  "fullName": "Họ và tên tiếng Việt viết hoa đầy đủ dấu (để rỗng nếu không phải thẻ CCCD)",
+  "dob": "YYYY-MM-DD hoặc DD/MM/YYYY",
   "gender": "1" cho Nam hoặc "0" cho Nữ,
   "pob": "Quê quán đầy đủ",
   "residence": "Nơi thường trú đầy đủ",
-  "province": "Tỉnh hoặc Thành phố nơi thường trú",
+  "province": "Tỉnh hoặc Thành phố",
   "idDate": "Ngày cấp thẻ YYYY-MM-DD hoặc DD/MM/YYYY",
   "idPlace": "Nơi cấp"
 }
-Lưu ý: Không lấy nhãn tiêu đề vào giá trị. Trường không thấy để chuỗi rỗng "".`;
+Lưu ý: TUYỆT ĐỐI KHÔNG tự bịa số CCCD hoặc họ tên nếu ảnh không phải thẻ CCCD hoặc không đọc rõ.`;
 
   const res = await generateJson({
     system,
@@ -1101,6 +1123,10 @@ Lưu ý: Không lấy nhãn tiêu đề vào giá trị. Trường không thấy
 
   const parsed = res.data;
   return {
+    isValidFrontCccd: Boolean(parsed.isValidFrontCccd),
+    isValidBackCccd: backImage ? Boolean(parsed.isValidBackCccd) : true,
+    frontBackSameImage: Boolean(parsed.frontBackSameImage),
+    rejectionReason: (parsed.rejectionReason || '').trim(),
     idNumber: (parsed.idNumber || '').replace(/\D/g, '').slice(0, 12),
     fullName: (parsed.fullName || '').toUpperCase().trim(),
     dob: parsed.dob || '',
@@ -1110,6 +1136,6 @@ Lưu ý: Không lấy nhãn tiêu đề vào giá trị. Trường không thấy
     province: parsed.province || '',
     idDate: parsed.idDate || '',
     idPlace: parsed.idPlace || 'Cục Cảnh sát QLHC về TTXH',
-    confidence: 99,
+    confidence: parsed.isValidFrontCccd ? 99 : 0,
   };
 }
