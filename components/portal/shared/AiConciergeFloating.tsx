@@ -630,6 +630,19 @@ export default function AiConciergeFloating({
     }
   };
 
+  const [overlayDrawerOpen, setOverlayDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    const handleOverlay = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ open?: boolean }>).detail;
+      const open = Boolean(detail?.open);
+      setOverlayDrawerOpen(open);
+    };
+    window.addEventListener('skyline_overlay_drawer', handleOverlay);
+    return () => window.removeEventListener('skyline_overlay_drawer', handleOverlay);
+  }, []);
+
+  if (overlayDrawerOpen) return null;
   if (isOpen && missingApartment && (currentUser.role === 'OWNER' || currentUser.role === 'TENANT')) return <MissingApartmentNotice className="fixed bottom-4 right-4 z-50 max-w-sm shadow-2xl" />;
   return (
     <div className="pointer-events-none fixed inset-0 z-50 select-none">

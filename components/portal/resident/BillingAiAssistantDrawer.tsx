@@ -81,6 +81,17 @@ export default function BillingAiAssistantDrawer({
     }
   }, [isOpen, messages]);
 
+  // Thông báo ẩn nút chatbot nổi khi ngăn kéo Trợ lý hóa đơn AI đang mở
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(new CustomEvent('skyline_overlay_drawer', { detail: { open: isOpen } }));
+    return () => {
+      if (isOpen) {
+        window.dispatchEvent(new CustomEvent('skyline_overlay_drawer', { detail: { open: false } }));
+      }
+    };
+  }, [isOpen]);
+
   const handleSendMessage = async (userPrompt?: string) => {
     const textToSend = (userPrompt || inputValue).trim();
     if (!textToSend || isLoading) return;

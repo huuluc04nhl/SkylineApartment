@@ -793,17 +793,18 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
 
                   {/* Body Thông số chi tiết */}
                   <div className="p-4 space-y-3.5 flex-1 flex flex-col justify-between">
-                    <div className="space-y-2">
-                      <div className="grid grid-cols-2 gap-2 text-[11px] bg-[#0D1117] p-2.5 rounded-none border border-[#1F2937]">
-                        <div>
-                          <div className="text-[9.5px] text-gray-400 uppercase">{t('Mật độ hiện tại:')}</div>
-                          <div className="font-semibold text-emerald-400 mt-0.5 flex items-center gap-1">
-                            <Users className="w-3 h-3" /> {t(fac.density)}
+                    <div className="space-y-2.5 flex-1 flex flex-col justify-between">
+                      <div className="grid grid-cols-2 gap-3 text-[11px] bg-[#0D1117] p-3 rounded-none border border-[#1F2937] min-h-[64px] items-start">
+                        <div className="pr-2.5 border-r border-[#1F2937] h-full flex flex-col justify-between gap-1 min-w-0">
+                          <div className="text-[9.5px] text-gray-400 uppercase tracking-wide">{t('Mật độ hiện tại:')}</div>
+                          <div className="font-semibold text-emerald-400 flex items-start gap-1.5 leading-snug">
+                            <Users className="w-3 h-3 shrink-0 mt-0.5" />
+                            <span className="break-words">{t(fac.density)}</span>
                           </div>
                         </div>
-                        <div>
-                          <div className="text-[9.5px] text-gray-400 uppercase">{t('Môi trường:')}</div>
-                          <div className="font-semibold text-gray-200 mt-0.5">{t(fac.temp)}</div>
+                        <div className="h-full flex flex-col justify-between gap-1 min-w-0">
+                          <div className="text-[9.5px] text-gray-400 uppercase tracking-wide">{t('Môi trường:')}</div>
+                          <div className="font-semibold text-gray-200 leading-snug break-words">{t(fac.temp)}</div>
                         </div>
                       </div>
 
