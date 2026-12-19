@@ -167,7 +167,7 @@ test.describe('SKYLINE Smart Residence E2E (Supabase Local)', () => {
     const createPassRes = await page.request.post('/api/visitor', {
       data: {
         action: 'CREATE',
-        visitorName: 'Khách E2E Test',
+        visitorName: 'Khách Kiểm Thử Tự Động',
         phoneNumber: '0900000099',
         entryType: 'MULTI',
         note: 'Kiểm thử luồng check-in',

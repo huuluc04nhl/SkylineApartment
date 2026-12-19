@@ -75,20 +75,100 @@ export async function POST(req: Request) {
     }
 
     if (Array.isArray(body.devices) && body.devices.length > 0) {
-      const { error } = await supabaseAdmin.from('smart_devices').upsert(
-        body.devices.map((d: any) => {
-          const numVal = Number(d.set_value ?? 0);
-          return {
-            id: d.id,
-            apartment_code: aptCode,
-            name: d.name,
-            device_type: d.device_type,
-            status: String(d.status),
-            set_value: Number.isFinite(numVal) ? numVal : 0,
-            last_active: new Date().toISOString(),
-          };
-        })
-      );
+      if (body.devices.length > 30) {
+        return NextResponse.json(
+          { success: false, message: 'Số lượng thiết bị đồng bộ trong một lần vượt quá giới hạn (tối đa 30).' },
+          { status: 400 }
+        );
+      }
+
+      const ALLOWED_TYPES = new Set(['light', 'ac', 'curtain', 'door', 'sensor']);
+      const aptSlug = aptCode.toLowerCase();
+      const validatedDevices: Array<{
+        id: string;
+        apartment_code: string;
+        name: string;
+        device_type: string;
+        status: string;
+        set_value: number;
+        last_active: string;
+      }> = [];
+
+      for (const d of body.devices) {
+        const id = String(d?.id || '').trim();
+        const name = String(d?.name || '').trim();
+        const devType = String(d?.device_type || '').trim().toLowerCase();
+        const status = String(d?.status || '').trim();
+        const numVal = Number(d?.set_value ?? 0);
+
+        if (!id || !name || !ALLOWED_TYPES.has(devType)) {
+          return NextResponse.json(
+            { success: false, message: `Thông số công tắc/thiết bị không hợp lệ (${id || 'thiếu mã thiết bị'}).` },
+            { status: 400 }
+          );
+        }
+        // Chặn IDOR: nếu thiết bị theo chuẩn dev-...-<apt> thì phải đúng căn hộ của phiên
+        if (guard.session.role !== 'ADMIN' && id.toLowerCase().startsWith('dev-') && !id.toLowerCase().endsWith(`-${aptSlug}`)) {
+          return NextResponse.json(
+            { success: false, message: 'Không có quyền điều khiển thiết bị thuộc căn hộ khác.' },
+            { status: 403 }
+          );
+        }
+        if (!Number.isFinite(numVal)) {
+          return NextResponse.json(
+            { success: false, message: `Giá trị điều khiển của ${name} không hợp lệ.` },
+            { status: 400 }
+          );
+        }
+        if (devType === 'light') {
+          if (!['on', 'off'].includes(status.toLowerCase()) || numVal < 0 || numVal > 100) {
+            return NextResponse.json(
+              { success: false, message: `Trạng thái đèn "${name}" không hợp lệ (chỉ nhận bật/tắt, độ sáng 0–100%).` },
+              { status: 400 }
+            );
+          }
+        } else if (devType === 'ac') {
+          if (!['on', 'off'].includes(status.toLowerCase()) || (numVal !== 0 && (numVal < 16 || numVal > 30))) {
+            return NextResponse.json(
+              { success: false, message: `Nhiệt độ điều hòa "${name}" phải nằm trong ngưỡng an toàn 16°C – 30°C.` },
+              { status: 400 }
+            );
+          }
+        } else if (devType === 'curtain') {
+          if (!['open', 'closed'].includes(status.toLowerCase()) || numVal < 0 || numVal > 100) {
+            return NextResponse.json(
+              { success: false, message: `Trạng thái rèm "${name}" không hợp lệ (chỉ nhận open/closed).` },
+              { status: 400 }
+            );
+          }
+        } else if (devType === 'door') {
+          if (!['locked', 'unlocked'].includes(status.toLowerCase())) {
+            return NextResponse.json(
+              { success: false, message: `Lệnh khóa cửa "${name}" không hợp lệ (chỉ nhận locked/unlocked).` },
+              { status: 400 }
+            );
+          }
+        } else if (devType === 'sensor') {
+          if (!status || status.length > 40) {
+            return NextResponse.json(
+              { success: false, message: `Trạng thái cảm biến/ngữ cảnh "${name}" không hợp lệ.` },
+              { status: 400 }
+            );
+          }
+        }
+
+        validatedDevices.push({
+          id,
+          apartment_code: aptCode,
+          name: name.slice(0, 120),
+          device_type: devType,
+          status: devType === 'sensor' ? status : status.toLowerCase(),
+          set_value: numVal,
+          last_active: new Date().toISOString(),
+        });
+      }
+
+      const { error } = await supabaseAdmin.from('smart_devices').upsert(validatedDevices);
       if (error) throw new Error(error.message);
     }
 
@@ -124,16 +204,39 @@ export async function POST(req: Request) {
 
     if (body.guestPin) {
       const p = body.guestPin;
+      const cleanPin = String(p.pin || p.pin_code || '').replace(/\D/g, '');
+      if (!/^\d{6}$/.test(cleanPin)) {
+        return NextResponse.json(
+          { success: false, message: 'Mã PIN cửa tạm thời phải gồm đúng 6 chữ số.' },
+          { status: 400 }
+        );
+      }
+      const expiresIso = toSafeIsoTimestamp(p.expiresAt, 60 * 60 * 1000);
+      const expMs = Date.parse(expiresIso);
+      const nowMs = Date.now();
+      if (expMs <= nowMs || expMs - nowMs > 7 * 24 * 60 * 60 * 1000) {
+        return NextResponse.json(
+          { success: false, message: 'Thời hạn mã PIN cửa phải lớn hơn hiện tại và tối đa 7 ngày.' },
+          { status: 400 }
+        );
+      }
+      const maxUses = Number.isFinite(Number(p.maxUses)) ? Math.floor(Number(p.maxUses)) : 1;
+      if (maxUses < 1 || maxUses > 20) {
+        return NextResponse.json(
+          { success: false, message: 'Số lần sử dụng mã PIN phải từ 1 đến 20.' },
+          { status: 400 }
+        );
+      }
       const { error } = await supabaseAdmin.from('smart_guest_pins').upsert({
-        id: p.id,
+        id: String(p.id || `pin_${Date.now()}`),
         apartment_code: aptCode,
-        pin_code: String(p.pin || p.pin_code || '').replace(/\s+/g, ''),
-        label: String(p.label || 'Khách thăm'),
-        created_by: p.createdBy ? String(p.createdBy) : 'Chủ Hộ',
+        pin_code: cleanPin,
+        label: String(p.label || 'Khách thăm').slice(0, 80),
+        created_by: p.createdBy ? String(p.createdBy).slice(0, 80) : 'Chủ Hộ',
         status: ['ACTIVE', 'EXPIRED', 'REVOKED'].includes(String(p.status)) ? p.status : 'ACTIVE',
-        max_uses: Number.isFinite(Number(p.maxUses)) ? Number(p.maxUses) : 1,
-        used_count: Number.isFinite(Number(p.usedCount)) ? Number(p.usedCount) : 0,
-        expires_at: toSafeIsoTimestamp(p.expiresAt, 60 * 60 * 1000),
+        max_uses: maxUses,
+        used_count: Number.isFinite(Number(p.usedCount)) ? Math.max(0, Math.floor(Number(p.usedCount))) : 0,
+        expires_at: expiresIso,
       });
       if (error) throw new Error(error.message);
     }

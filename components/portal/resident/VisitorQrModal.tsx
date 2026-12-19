@@ -34,7 +34,8 @@ import {
   Link,
   MessageSquare,
   ExternalLink,
-  Phone
+  Phone,
+  Trash2
 } from 'lucide-react';
 import {
   GeneratedVisitorPass,
@@ -46,7 +47,16 @@ import {
 import { useAsyncResource } from '@/lib/hooks/useAsyncResource';
 import { User as UserType } from '@/lib/dataStore';
 import { useLanguage } from '@/lib/languageContext';
-import { cleanPhoneNumber, isValidPhoneNumber, getPhoneValidationError } from '@/lib/validationUtils';
+import {
+  cleanPhoneNumber,
+  isValidPhoneNumber,
+  getPhoneValidationError,
+  getFullNameValidationError,
+  cleanLicensePlate,
+  getLicensePlateValidationError,
+  getEffectiveVisitorPassStatus,
+  isVisitorPassOverstay,
+} from '@/lib/validationUtils';
 
 // Custom Zalo Brand Icon
 const ZaloIcon = ({ className = "w-4 h-4" }: { className?: string }) => (
@@ -107,7 +117,11 @@ export default function VisitorQrModal({
   // Interaction states
   const [isGenerating, setIsGenerating] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [submittedAttempt, setSubmittedAttempt] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [showScannedContent, setShowScannedContent] = useState(false);
 
@@ -142,7 +156,11 @@ export default function VisitorQrModal({
     setQrDataUrl('');
     setIsGenerating(false);
     setIsDownloading(false);
-    setToastMessage(null);
+    setCancellingId(null);
+    setSubmittedAttempt(false);
+    setFormError(null);
+    setToast(null);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setCopiedLink(false);
     setShowScannedContent(false);
   };
@@ -158,10 +176,11 @@ export default function VisitorQrModal({
 
   useEscapeKey(isOpen, handleModalClose);
 
-  // Helper toast notification
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3200);
+  // Helper toast notification (phân biệt rõ thành công / cảnh báo lỗi)
+  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ message: msg, type });
+    toastTimerRef.current = setTimeout(() => setToast(null), 3600);
   };
 
   // Generate QR Code data URL whenever activePass changes
@@ -194,17 +213,119 @@ export default function VisitorQrModal({
 
   if (!isOpen) return null;
 
+  const apartmentPasses = visitorPassesResource.data ?? [];
+  const livePasses = apartmentPasses.filter((p) => {
+    const st = getEffectiveVisitorPassStatus(p);
+    return st === 'ACTIVE' || st === 'CHECKED_IN';
+  });
+  const livePassesCount = livePasses.length;
+
+  const normInputName = visitorName.trim().replace(/\s+/g, ' ').toLowerCase();
+  const normInputPhone = visitorPhone.trim() ? cleanPhoneNumber(visitorPhone) : '';
+  const normInputPlate = licensePlate.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const duplicateLivePass = livePasses.find((p) => {
+    const pPhone = p.phoneNumber ? cleanPhoneNumber(p.phoneNumber) : '';
+    const pPlate = (p.licensePlate || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const pName = (p.visitorName || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    if (normInputPhone.length === 10 && pPhone === normInputPhone) return true;
+    if (normInputPlate.length >= 6 && pPlate === normInputPlate) return true;
+    if (normInputName.length >= 4 && pName === normInputName) {
+      return !normInputPhone || !pPhone || pPhone === normInputPhone;
+    }
+    return false;
+  });
+
+  const nameError = submittedAttempt || visitorName.trim().length > 0
+    ? getFullNameValidationError(visitorName, isEn)
+    : null;
+  const phoneError = visitorPhone.trim().length > 0
+    ? getPhoneValidationError(visitorPhone, isEn)
+    : null;
+  const plateError = licensePlate.trim().length > 0
+    ? getLicensePlateValidationError(licensePlate, isEn)
+    : null;
+
+  // Handle Resident cancel own ACTIVE/EXPIRED visitor pass
+  const handleCancelOwnPass = async (pass: GeneratedVisitorPass) => {
+    const st = getEffectiveVisitorPassStatus(pass);
+    if (st === 'CHECKED_IN') {
+      showToast(
+        isEn
+          ? 'Guest is already checked in. Please contact Reception.'
+          : 'Khách đã check-in vào tòa nhà, không thể tự hủy thẻ. Vui lòng liên hệ Lễ tân.',
+        'error'
+      );
+      return;
+    }
+    setCancellingId(pass.id);
+    try {
+      const res = await fetch('/api/visitor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ action: 'CANCEL', passId: pass.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data?.message || t('Không thể hủy thẻ mời khách.', 'Unable to cancel visitor pass.'), 'error');
+        return;
+      }
+      if (activePass?.id === pass.id) {
+        setActivePass(null);
+      }
+      visitorPassesResource.retry();
+      showToast(t('Đã hủy thẻ mời khách thành công.', 'Visitor pass cancelled successfully.'), 'success');
+    } catch {
+      showToast(t('Lỗi kết nối khi hủy thẻ khách.', 'Connection error while cancelling pass.'), 'error');
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
   // Handle Resident create/regenerate pass via /api/visitor
   const handleGeneratePass = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!visitorName.trim()) {
-      showToast(t('Vui lòng nhập họ tên khách thăm!', 'Please enter visitor full name!'));
+    setSubmittedAttempt(true);
+    setFormError(null);
+
+    const errName = getFullNameValidationError(visitorName, isEn);
+    if (errName) {
+      setFormError(errName);
+      showToast(errName, 'error');
       return;
     }
-    if (visitorPhone.trim() && !isValidPhoneNumber(visitorPhone)) {
-      showToast(getPhoneValidationError(visitorPhone) || t('Số điện thoại khách không hợp lệ!', 'Invalid visitor phone number!'));
+    if (visitorPhone.trim()) {
+      const errPhone = getPhoneValidationError(visitorPhone, isEn);
+      if (errPhone) {
+        setFormError(errPhone);
+        showToast(errPhone, 'error');
+        return;
+      }
+    }
+    if (licensePlate.trim()) {
+      const errPlate = getLicensePlateValidationError(licensePlate, isEn);
+      if (errPlate) {
+        setFormError(errPlate);
+        showToast(errPlate, 'error');
+        return;
+      }
+    }
+    const parsedHours = parseInt(validHours, 10);
+    if (!Number.isFinite(parsedHours) || parsedHours < 1 || parsedHours > 24) {
+      const msg = isEn ? 'Validity duration must be between 1 and 24 hours.' : 'Thời hạn thẻ phải từ 1 đến 24 giờ.';
+      setFormError(msg);
+      showToast(msg, 'error');
       return;
     }
+    if (livePassesCount >= 10) {
+      const msg = isEn
+        ? 'Maximum 10 active visitor passes reached for this apartment. Please cancel an unused pass first.'
+        : 'Căn hộ đã đạt giới hạn tối đa 10 thẻ khách đang hoạt động. Vui lòng hủy bớt thẻ chưa dùng trước khi tạo mới.';
+      setFormError(msg);
+      showToast(msg, 'error');
+      return;
+    }
+
     setIsGenerating(true);
 
     try {
@@ -215,23 +336,28 @@ export default function VisitorQrModal({
         body: JSON.stringify({
           action: 'GENERATE',
           apartmentCode,
-          visitorName: visitorName.trim(),
-          phoneNumber: visitorPhone.trim(),
-          licensePlate: licensePlate.trim().toUpperCase(),
+          visitorName: visitorName.trim().replace(/\s+/g, ' '),
+          phoneNumber: visitorPhone.trim() ? cleanPhoneNumber(visitorPhone) : '',
+          licensePlate: cleanLicensePlate(licensePlate).trim(),
           entryType: 'MULTI',
-          validHours: parseInt(validHours, 10) || 4,
+          validHours: parsedHours,
         }),
       });
       const data = await res.json();
       if (!res.ok || !data?.pass) {
-        showToast(data?.message || t('Không thể tạo mã QR đón khách.', 'Unable to create visitor QR pass.'));
+        const errMsg = data?.message || t('Không thể tạo mã QR đón khách.', 'Unable to create visitor QR pass.');
+        setFormError(errMsg);
+        showToast(errMsg, 'error');
         return;
       }
+      setFormError(null);
       setActivePass(data.pass);
       visitorPassesResource.retry();
-      showToast(t('Đã tạo mã QR đón khách thành công!', 'Visitor QR pass created successfully!'));
+      showToast(t('Đã tạo mã QR đón khách thành công!', 'Visitor QR pass created successfully!'), 'success');
     } catch {
-      showToast(t('Lỗi kết nối khi tạo mã QR đón khách.', 'Connection error while creating visitor QR pass.'));
+      const msg = t('Lỗi kết nối khi tạo mã QR đón khách.', 'Connection error while creating visitor QR pass.');
+      setFormError(msg);
+      showToast(msg, 'error');
     } finally {
       setIsGenerating(false);
     }
@@ -520,10 +646,10 @@ export default function VisitorQrModal({
       a.download = `Skyline_The_Moi_Khach_${activePass.apartmentCode}_${(activePass.visitorName || 'VIP').replace(/\s+/g, '_')}.png`;
       a.href = dataUrl;
       a.click();
-      showToast(t('Đã lưu ảnh Thẻ Mời Khách vào máy thành công!', 'Visitor pass PNG saved successfully!'));
+      showToast(t('Đã lưu ảnh Thẻ Mời Khách vào máy thành công!', 'Visitor pass PNG saved successfully!'), 'success');
     } catch (err) {
       console.error('Download card error:', err);
-      showToast(t('Không thể lưu ảnh, vui lòng thử lại.', 'Unable to save image, please try again.'));
+      showToast(t('Không thể lưu ảnh, vui lòng thử lại.', 'Unable to save image, please try again.'), 'error');
     } finally {
       setIsDownloading(false);
     }
@@ -534,10 +660,21 @@ export default function VisitorQrModal({
       <div className={`bg-[#0D1117] border-t sm:border border-[#C5A880]/80 ${activePass ? 'sm:max-w-4xl lg:max-w-5xl' : 'sm:max-w-3xl'} w-full p-4 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 text-white space-y-4 shadow-2xl rounded-none h-[100dvh] sm:h-auto sm:max-h-[94dvh] overflow-y-auto relative transition-[max-width] duration-200`}>
         
         {/* Toast Notification */}
-        {toastMessage && (
-          <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 bg-[#161D26] border border-[#C5A880] text-[#C5A880] text-xs font-bold rounded-none shadow-2xl flex items-center gap-2 animate-fadeIn">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>{toastMessage}</span>
+        {toast && (
+          <div
+            role="status"
+            className={`fixed top-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 bg-[#161D26] border text-xs font-bold rounded-none shadow-2xl flex items-center gap-2 animate-fadeIn max-w-[92vw] ${
+              toast.type === 'error'
+                ? 'border-rose-500/80 text-rose-200'
+                : 'border-[#C5A880] text-[#C5A880]'
+            }`}
+          >
+            {toast.type === 'error' ? (
+              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            )}
+            <span>{toast.message}</span>
           </div>
         )}
 
@@ -575,10 +712,42 @@ export default function VisitorQrModal({
             <div className={`grid grid-cols-1 md:grid-cols-2 ${activePass ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]' : ''} gap-4 sm:gap-5 items-start`}>
               
               {/* Form tạo mã thông tin khách */}
-              <form onSubmit={handleGeneratePass} className="space-y-3.5 bg-[#121820] border border-[#222B35] p-3.5 sm:p-5 rounded-none text-xs min-w-0">
-                <div className="text-xs font-bold uppercase tracking-wider text-[#C5A880] flex items-center gap-1.5 pb-2 border-b border-[#222B35]">
-                  <UserCheck className="w-3.5 h-3.5" /> {isEn ? 'Visitor Information' : 'Thông Tin Khách Thăm'}
+              <form onSubmit={handleGeneratePass} noValidate className="space-y-3.5 bg-[#121820] border border-[#222B35] p-3.5 sm:p-5 rounded-none text-xs min-w-0">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#C5A880] flex items-center justify-between gap-1.5 pb-2 border-b border-[#222B35]">
+                  <span className="flex items-center gap-1.5">
+                    <UserCheck className="w-3.5 h-3.5" /> {isEn ? 'Visitor Information' : 'Thông Tin Khách Thăm'}
+                  </span>
+                  <span className={`font-mono text-[10px] px-1.5 py-0.5 border rounded-none ${livePassesCount >= 10 ? 'border-rose-500/60 bg-rose-950/50 text-rose-300' : 'border-[#2D3748] bg-[#161B22] text-gray-300'}`}>
+                    {livePassesCount}/10
+                  </span>
                 </div>
+
+                {formError && (
+                  <div className="p-2.5 bg-rose-950/40 border border-rose-500/60 text-rose-200 text-[11px] flex items-start gap-2 rounded-none">
+                    <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
+                    <span className="leading-snug">{formError}</span>
+                  </div>
+                )}
+
+                {!formError && duplicateLivePass && (
+                  <div className="p-2.5 bg-amber-950/40 border border-amber-500/60 text-amber-200 text-[11px] flex items-center justify-between gap-2 rounded-none">
+                    <div className="flex items-start gap-2 min-w-0">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                      <span className="leading-snug">
+                        {isEn
+                          ? `Guest "${duplicateLivePass.visitorName}" already has an active pass (#${duplicateLivePass.pinCode}).`
+                          : `Khách "${duplicateLivePass.visitorName}" đang có thẻ còn hiệu lực (PIN #${duplicateLivePass.pinCode}).`}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActivePass(duplicateLivePass)}
+                      className="px-2 py-1 bg-[#C5A880] hover:bg-white text-[#0A0E14] font-bold text-[10px] shrink-0 cursor-pointer rounded-none"
+                    >
+                      {isEn ? 'Open QR' : 'Mở QR cũ'}
+                    </button>
+                  </div>
+                )}
 
                 {/* 1. Họ tên khách */}
                 <div>
@@ -587,12 +756,23 @@ export default function VisitorQrModal({
                   </label>
                   <input
                     type="text"
+                    maxLength={80}
                     value={visitorName}
-                    onChange={(e) => setVisitorName(e.target.value)}
-                    placeholder={isEn ? 'e.g. John Doe, Sarah...' : 'VD: Anh Minh, Chị Lan...'}
-                    className="w-full bg-[#161B22] border border-[#2D3748] p-2.5 text-white rounded-none focus:border-[#C5A880] outline-none font-sans"
+                    onChange={(e) => {
+                      setVisitorName(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
+                    placeholder={isEn ? 'e.g. John Doe, Nguyen Van An...' : 'VD: Nguyễn Văn An, Anh Minh...'}
+                    className={`w-full bg-[#161B22] border p-2.5 text-white rounded-none focus:border-[#C5A880] outline-none font-sans ${
+                      nameError ? 'border-rose-500/80' : 'border-[#2D3748]'
+                    }`}
                     required
                   />
+                  {nameError && (
+                    <span className="text-[10.5px] text-rose-400 mt-1 block leading-snug">
+                      {nameError}
+                    </span>
+                  )}
                 </div>
 
                 {/* 2. Số điện thoại khách */}
@@ -605,15 +785,20 @@ export default function VisitorQrModal({
                       type="tel"
                       maxLength={10}
                       value={visitorPhone}
-                      onChange={(e) => setVisitorPhone(cleanPhoneNumber(e.target.value))}
+                      onChange={(e) => {
+                        setVisitorPhone(cleanPhoneNumber(e.target.value));
+                        if (formError) setFormError(null);
+                      }}
                       placeholder={isEn ? 'e.g. 0912345678 (Used for contact if needed)' : 'VD: 0912345678 (Dùng liên hệ khi cần)'}
-                      className="w-full bg-[#161B22] border border-[#2D3748] p-2.5 pl-8 text-white rounded-none focus:border-[#C5A880] outline-none font-mono"
+                      className={`w-full bg-[#161B22] border p-2.5 pl-8 text-white rounded-none focus:border-[#C5A880] outline-none font-mono ${
+                        phoneError ? 'border-rose-500/80' : 'border-[#2D3748]'
+                      }`}
                     />
                     <Phone className="w-3.5 h-3.5 text-gray-500 absolute left-2.5 top-3" />
                   </div>
-                  {visitorPhone && !isValidPhoneNumber(visitorPhone) && (
-                    <span className="text-[10px] text-amber-400 font-mono mt-1 block">
-                      {getPhoneValidationError(visitorPhone)}
+                  {phoneError && (
+                    <span className="text-[10.5px] text-rose-400 font-mono mt-1 block">
+                      {phoneError}
                     </span>
                   )}
                 </div>
@@ -627,13 +812,24 @@ export default function VisitorQrModal({
                     <div className="relative">
                       <input
                         type="text"
+                        maxLength={15}
                         value={licensePlate}
-                        onChange={(e) => setLicensePlate(e.target.value)}
-                        placeholder="51F-123.45"
-                        className="w-full bg-[#161B22] border border-[#2D3748] p-2.5 pl-8 text-white font-mono uppercase rounded-none focus:border-[#C5A880] outline-none"
+                        onChange={(e) => {
+                          setLicensePlate(cleanLicensePlate(e.target.value));
+                          if (formError) setFormError(null);
+                        }}
+                        placeholder="51K-889.99"
+                        className={`w-full bg-[#161B22] border p-2.5 pl-8 text-white font-mono uppercase rounded-none focus:border-[#C5A880] outline-none ${
+                          plateError ? 'border-rose-500/80' : 'border-[#2D3748]'
+                        }`}
                       />
                       <Car className="w-3.5 h-3.5 text-gray-500 absolute left-2.5 top-3" />
                     </div>
+                    {plateError && (
+                      <span className="text-[10px] text-rose-400 mt-1 block leading-snug">
+                        {plateError}
+                      </span>
+                    )}
                   </div>
 
                   <div>
@@ -887,6 +1083,88 @@ export default function VisitorQrModal({
                 </div>
               )}
             </div>
+
+            {/* Danh sách thẻ mời gần đây của căn hộ (xem lại QR / hủy thẻ chưa check-in) */}
+            {apartmentPasses.length > 0 && (
+              <div className="bg-[#121820] border border-[#222B35] p-3.5 sm:p-4 rounded-none space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222B35] pb-2">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#C5A880] flex items-center gap-1.5">
+                    <KeyRound className="w-3.5 h-3.5" />
+                    {isEn
+                      ? `Your Apartment Visitor Passes (${livePassesCount}/10 active)`
+                      : `Thẻ Mời Khách Của Căn Hộ (${livePassesCount}/10 đang hoạt động)`}
+                  </div>
+                  <span className="text-[10px] text-gray-400">
+                    {isEn ? 'Click a pass to re-open QR or cancel unused passes' : 'Chọn thẻ để mở lại QR hoặc hủy thẻ chưa sử dụng'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-0.5">
+                  {apartmentPasses.slice(0, 6).map((p) => {
+                    const st = getEffectiveVisitorPassStatus(p);
+                    const overstay = isVisitorPassOverstay(p);
+                    const isSelected = activePass?.id === p.id;
+                    return (
+                      <div
+                        key={p.id}
+                        className={`p-2.5 bg-[#0D1117] border rounded-none flex items-center justify-between gap-2 transition-colors ${
+                          isSelected ? 'border-[#C5A880]' : 'border-[#222B35] hover:border-[#2D3748]'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setActivePass(p)}
+                          className="text-left min-w-0 flex-1 cursor-pointer"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold text-white truncate">{p.visitorName}</span>
+                            <span className="font-mono text-[10px] text-[#C5A880] shrink-0">#{p.pinCode}</span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[10px]">
+                            {st === 'ACTIVE' && (
+                              <span className="text-emerald-400 font-semibold">{isEn ? 'Waiting' : 'Chờ đến'}</span>
+                            )}
+                            {st === 'CHECKED_IN' && !overstay && (
+                              <span className="text-cyan-400 font-semibold">{isEn ? 'Checked In' : 'Trong tòa'}</span>
+                            )}
+                            {overstay && (
+                              <span className="text-rose-400 font-semibold">{isEn ? 'Overstay' : 'Quá giờ'}</span>
+                            )}
+                            {st === 'COMPLETED' && (
+                              <span className="text-gray-400">{isEn ? 'Checked Out' : 'Đã ra về'}</span>
+                            )}
+                            {st === 'EXPIRED' && (
+                              <span className="text-rose-400">{isEn ? 'Expired' : 'Hết hạn'}</span>
+                            )}
+                            <span className="text-gray-500">
+                              • {new Date(p.validUntil).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                            {p.licensePlate && <span className="text-gray-400 font-mono">• {p.licensePlate}</span>}
+                          </div>
+                        </button>
+
+                        {st !== 'CHECKED_IN' && (
+                          <button
+                            type="button"
+                            disabled={cancellingId === p.id}
+                            onClick={() => handleCancelOwnPass(p)}
+                            title={isEn ? 'Cancel this visitor pass' : 'Hủy thẻ mời này'}
+                            aria-label={isEn ? `Cancel pass for ${p.visitorName}` : `Hủy thẻ mời của ${p.visitorName}`}
+                            className="p-1.5 bg-rose-950/30 hover:bg-rose-600 text-rose-400 hover:text-white border border-rose-500/40 rounded-none transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                          >
+                            {cancellingId === p.id ? (
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
       </div>

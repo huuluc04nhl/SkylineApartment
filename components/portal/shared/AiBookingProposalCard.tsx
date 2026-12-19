@@ -210,14 +210,41 @@ export default function AiBookingProposalCard({
     );
   }
 
+  const goToFacilityPasses = () => {
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('subtab', 'BOOKING');
+      window.history.replaceState(null, '', url.pathname + url.search);
+      window.dispatchEvent(new CustomEvent('skyline_focus_subtab', { detail: { moduleId: 'resident-facilities', subtab: 'BOOKING' } }));
+    }
+    onNavigateModule?.('resident-facilities');
+  };
+
+  const goToServiceHistory = () => {
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('subtab', 'HISTORY');
+      window.history.replaceState(null, '', url.pathname + url.search);
+      window.dispatchEvent(new CustomEvent('skyline_focus_subtab', { detail: { moduleId: 'resident-services', subtab: 'HISTORY' } }));
+    }
+    onNavigateModule?.('resident-services');
+  };
+
   // Trạng thái ĐÃ ĐẶT THÀNH CÔNG — TIỆN ÍCH (hiện Vé QR thật)
   if (confirmedFacility) {
     return (
-      <div className="mt-2.5 p-3 bg-[#0D1117] border border-emerald-500/50 rounded-none space-y-2.5 shadow-lg">
+      <div className="mt-2.5 p-3 bg-[#0D1117] border border-emerald-500/50 hover:border-emerald-400 rounded-none space-y-2.5 shadow-lg transition-colors">
+        <div
+          role={onNavigateModule ? 'button' : undefined}
+          tabIndex={onNavigateModule ? 0 : undefined}
+          onClick={() => onNavigateModule && goToFacilityPasses()}
+          onKeyDown={(e) => { if (e.key === 'Enter' && onNavigateModule) goToFacilityPasses(); }}
+          className={onNavigateModule ? 'cursor-pointer space-y-2.5' : 'space-y-2.5'}
+        >
         <div className="flex items-center justify-between border-b border-[#222B35] pb-2 gap-2">
           <div className="flex items-center gap-1.5 text-emerald-400 font-bold text-[11px] uppercase tracking-wider">
             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            <span>{isEn ? 'AI Booked • QR Pass Ready' : 'AI Đã Đặt Hộ • Vé QR Sẵn Sàng'}</span>
+            <span>{isEn ? 'Booked • QR Pass Ready' : 'Đã Đặt Hộ • Vé QR Sẵn Sàng'}</span>
           </div>
           <span className="font-mono text-[10px] text-[#C5A880] font-bold">{confirmedFacility.ticketCode}</span>
         </div>
@@ -237,6 +264,7 @@ export default function AiBookingProposalCard({
             <QrImage value={confirmedFacility.ticketCode} size={56} alt="Ticket QR" className="w-12 h-12 object-contain" />
           </div>
         </div>
+        </div>
 
         <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#222B35]">
           <button
@@ -249,11 +277,11 @@ export default function AiBookingProposalCard({
           {onNavigateModule && (
             <button
               type="button"
-              onClick={() => onNavigateModule('resident-facilities')}
+              onClick={goToFacilityPasses}
               className="px-2.5 py-1 bg-[#161D26] hover:bg-[#C5A880] text-[#C5A880] hover:text-[#0D1117] border border-[#C5A880]/50 text-[10px] font-bold uppercase tracking-wider rounded-none transition-colors flex items-center gap-1"
             >
               <QrCode className="w-3 h-3" />
-              <span>{isEn ? 'Open Passes' : 'Xem Ví Vé'}</span>
+              <span>{isEn ? 'Open Passes' : 'Xem Vé Vào Cổng'}</span>
               <ArrowRight className="w-3 h-3" />
             </button>
           )}
@@ -265,11 +293,18 @@ export default function AiBookingProposalCard({
   // Trạng thái ĐÃ ĐẶT THÀNH CÔNG — DỊCH VỤ
   if (confirmedService) {
     return (
-      <div className="mt-2.5 p-3 bg-[#0D1117] border border-emerald-500/50 rounded-none space-y-2.5 shadow-lg">
+      <div className="mt-2.5 p-3 bg-[#0D1117] border border-emerald-500/50 hover:border-emerald-400 rounded-none space-y-2.5 shadow-lg transition-colors">
+        <div
+          role={onNavigateModule ? 'button' : undefined}
+          tabIndex={onNavigateModule ? 0 : undefined}
+          onClick={() => onNavigateModule && goToServiceHistory()}
+          onKeyDown={(e) => { if (e.key === 'Enter' && onNavigateModule) goToServiceHistory(); }}
+          className={onNavigateModule ? 'cursor-pointer space-y-2.5' : 'space-y-2.5'}
+        >
         <div className="flex items-center justify-between border-b border-[#222B35] pb-2 gap-2">
           <div className="flex items-center gap-1.5 text-emerald-400 font-bold text-[11px] uppercase tracking-wider">
             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            <span>{isEn ? 'AI Booked Service' : 'AI Đã Đặt Dịch Vụ Hộ'}</span>
+            <span>{isEn ? 'Service Booked' : 'Đã Đặt Dịch Vụ Hộ'}</span>
           </div>
           <span className="font-mono text-[10px] text-[#C5A880] font-bold">#{confirmedService.bookingCode}</span>
         </div>
@@ -292,6 +327,7 @@ export default function AiBookingProposalCard({
             </strong>
           </div>
         </div>
+        </div>
 
         <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#222B35]">
           <button
@@ -304,10 +340,10 @@ export default function AiBookingProposalCard({
           {onNavigateModule && (
             <button
               type="button"
-              onClick={() => onNavigateModule('resident-services')}
+              onClick={goToServiceHistory}
               className="px-2.5 py-1 bg-[#161D26] hover:bg-[#C5A880] text-[#C5A880] hover:text-[#0D1117] border border-[#C5A880]/50 text-[10px] font-bold uppercase tracking-wider rounded-none transition-colors flex items-center gap-1"
             >
-              <span>{isEn ? 'My Orders' : 'Xem Lịch Sử Đơn'}</span>
+              <span>{isEn ? 'My Orders' : 'Xem Đơn Dịch Vụ'}</span>
               <ArrowRight className="w-3 h-3" />
             </button>
           )}
@@ -637,7 +673,7 @@ export default function AiBookingProposalCard({
           <span>
             {isSelectedFacilitySlotBlocked
               ? isEn ? 'Pick another slot' : 'Chọn giờ khác'
-              : isEn ? 'Book for Me' : 'AI Đặt Hộ Ngay'}
+              : isEn ? 'Book for Me' : 'Đặt Hộ Ngay'}
           </span>
         </button>
       </div>

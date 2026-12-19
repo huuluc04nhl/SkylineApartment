@@ -62,9 +62,21 @@ export async function POST(req: Request) {
     const floorNumber = Number(body.floor_number ?? body.floor ?? 0);
     const aptType = String(body.apt_type || body.type || '1PN').trim();
 
-    if (!aptCode || !floorNumber) {
+    if (!aptCode || !/^[A-Z0-9-]{2,20}$/.test(aptCode)) {
       return NextResponse.json(
-        { success: false, message: 'Thiếu mã căn hộ (code) hoặc số tầng (floor).' },
+        { success: false, message: 'Mã căn hộ không hợp lệ (chỉ gồm chữ cái, chữ số và dấu gạch ngang, 2–20 ký tự).' },
+        { status: 400 }
+      );
+    }
+    if (!BLOCK_ID_MAP[towerCode]) {
+      return NextResponse.json(
+        { success: false, message: `Mã tòa nhà "${towerCode}" không hợp lệ (chỉ chấp nhận BS-07, BS-08, BS-09, BS-10).` },
+        { status: 400 }
+      );
+    }
+    if (!Number.isFinite(floorNumber) || floorNumber < 1 || floorNumber > 45) {
+      return NextResponse.json(
+        { success: false, message: 'Số tầng căn hộ phải nằm trong khoảng từ 1 đến 45.' },
         { status: 400 }
       );
     }
@@ -79,26 +91,47 @@ export async function POST(req: Request) {
 
     const blockId = Number(body.block_id) || BLOCK_ID_MAP[towerCode] || 880;
     const clearArea = Number(body.clear_area ?? body.area ?? 45);
+    const wallArea = Number(body.wall_area ?? body.wallArea ?? clearArea);
     const priceBillion = Number(body.price_billion ?? body.priceBillion ?? 3.0);
+    const bedrooms = Number(body.bedrooms ?? 1);
+    const bathrooms = Number(body.bathrooms ?? 1);
+    const aptStatus = String(body.status || 'VACANT').toUpperCase();
+    const ALLOWED_APT_STATUS = new Set(['OCCUPIED', 'VACANT', 'MAINTENANCE', 'HANDOVER_PENDING']);
+
+    if (!Number.isFinite(clearArea) || clearArea < 15 || clearArea > 500) {
+      return NextResponse.json({ success: false, message: 'Diện tích thông thủy căn hộ phải từ 15 đến 500 m².' }, { status: 400 });
+    }
+    if (!Number.isFinite(wallArea) || wallArea < clearArea || wallArea > 600) {
+      return NextResponse.json({ success: false, message: 'Diện tích tim tường phải lớn hơn hoặc bằng diện tích thông thủy (tối đa 600 m²).' }, { status: 400 });
+    }
+    if (!Number.isFinite(priceBillion) || priceBillion <= 0 || priceBillion > 200) {
+      return NextResponse.json({ success: false, message: 'Giá trị căn hộ phải lớn hơn 0 và không vượt quá 200 tỷ.' }, { status: 400 });
+    }
+    if (!Number.isFinite(bedrooms) || bedrooms < 0 || bedrooms > 10 || !Number.isFinite(bathrooms) || bathrooms < 1 || bathrooms > 10) {
+      return NextResponse.json({ success: false, message: 'Số phòng ngủ (0–10) hoặc phòng tắm (1–10) không hợp lệ.' }, { status: 400 });
+    }
+    if (!ALLOWED_APT_STATUS.has(aptStatus)) {
+      return NextResponse.json({ success: false, message: 'Trạng thái căn hộ không hợp lệ.' }, { status: 400 });
+    }
 
     const apartment = await createApartmentDb({
       id: body.id || `apt-${towerCode.toLowerCase()}-${aptCode.toLowerCase()}`,
       apt_code: aptCode,
       block_id: blockId,
       tower_code: towerCode,
-      floor_number: floorNumber,
+      floor_number: Math.floor(floorNumber),
       wing: String(body.wing || 'NORTH').toUpperCase(),
       apt_type: aptType,
       type_label: String(body.type_label || body.typeLabel || aptType),
-      wall_area: Number(body.wall_area ?? body.wallArea ?? clearArea),
+      wall_area: wallArea,
       clear_area: clearArea,
-      bedrooms: Number(body.bedrooms ?? 1),
-      bathrooms: Number(body.bathrooms ?? 1),
+      bedrooms: Math.floor(bedrooms),
+      bathrooms: Math.floor(bathrooms),
       balcony_direction: body.balcony_direction || body.direction || 'Đông Nam',
       main_door_direction: body.main_door_direction || body.mainDoorDirection || 'Tây Bắc',
       price_billion: priceBillion,
       price_vnd: Number(body.price_vnd ?? body.priceVnd ?? priceBillion * 1_000_000_000),
-      status: String(body.status || 'VACANT').toUpperCase(),
+      status: aptStatus,
       owner_id: body.owner_id ?? null,
       handover_date: body.handover_date || body.handoverDate || null,
       handover_protocol: body.handover_protocol || null,
@@ -129,19 +162,42 @@ export async function PATCH(req: Request) {
       );
     }
 
+    const ALLOWED_APT_STATUS = new Set(['OCCUPIED', 'VACANT', 'MAINTENANCE', 'HANDOVER_PENDING']);
     const patch: Record<string, unknown> = {};
-    if (body.status !== undefined) patch.status = body.status;
+    if (body.status !== undefined) {
+      const nextSt = String(body.status).trim().toUpperCase();
+      if (!ALLOWED_APT_STATUS.has(nextSt)) {
+        return NextResponse.json({ success: false, message: 'Trạng thái căn hộ không hợp lệ.' }, { status: 400 });
+      }
+      patch.status = nextSt;
+    }
     if (body.price_billion !== undefined || body.priceBillion !== undefined) {
-      patch.price_billion = Number(body.price_billion ?? body.priceBillion);
+      const pb = Number(body.price_billion ?? body.priceBillion);
+      if (!Number.isFinite(pb) || pb <= 0 || pb > 200) {
+        return NextResponse.json({ success: false, message: 'Giá trị căn hộ phải từ > 0 đến 200 tỷ.' }, { status: 400 });
+      }
+      patch.price_billion = pb;
     }
     if (body.price_vnd !== undefined || body.priceVnd !== undefined) {
-      patch.price_vnd = Number(body.price_vnd ?? body.priceVnd);
+      const pv = Number(body.price_vnd ?? body.priceVnd);
+      if (!Number.isFinite(pv) || pv < 0) {
+        return NextResponse.json({ success: false, message: 'Giá trị VNĐ không được âm.' }, { status: 400 });
+      }
+      patch.price_vnd = pv;
     }
     if (body.clear_area !== undefined || body.area !== undefined) {
-      patch.clear_area = Number(body.clear_area ?? body.area);
+      const ca = Number(body.clear_area ?? body.area);
+      if (!Number.isFinite(ca) || ca < 15 || ca > 500) {
+        return NextResponse.json({ success: false, message: 'Diện tích thông thủy phải từ 15 đến 500 m².' }, { status: 400 });
+      }
+      patch.clear_area = ca;
     }
     if (body.wall_area !== undefined || body.wallArea !== undefined) {
-      patch.wall_area = Number(body.wall_area ?? body.wallArea);
+      const wa = Number(body.wall_area ?? body.wallArea);
+      if (!Number.isFinite(wa) || wa < 15 || wa > 600) {
+        return NextResponse.json({ success: false, message: 'Diện tích tim tường phải từ 15 đến 600 m².' }, { status: 400 });
+      }
+      patch.wall_area = wa;
     }
     if (body.description !== undefined) patch.description = body.description;
     if (body.handover_date !== undefined || body.handoverDate !== undefined) {
@@ -183,6 +239,23 @@ export async function DELETE(req: Request) {
       return NextResponse.json(
         { success: false, message: 'Thiếu mã căn hộ cần xóa.' },
         { status: 400 }
+      );
+    }
+
+    const existingApt = await getApartmentByCodeDb(aptCode);
+    if (!existingApt) {
+      return NextResponse.json(
+        { success: false, message: `Không tìm thấy căn hộ ${aptCode}.` },
+        { status: 404 }
+      );
+    }
+    if (String(existingApt.status || '').toUpperCase() === 'OCCUPIED' || existingApt.owner_id) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Không thể xóa căn hộ ${aptCode} đang có cư dân sinh sống (OCCUPIED). Vui lòng hoàn tất thu hồi bàn giao trước khi xóa.`,
+        },
+        { status: 409 }
       );
     }
 

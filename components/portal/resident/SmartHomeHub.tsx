@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useResidentApartment } from '@/lib/hooks/useResidentApartment';
 import MissingApartmentNotice from '@/components/portal/resident/MissingApartmentNotice';
 import { 
@@ -148,12 +148,14 @@ function LuxurySwitch({
   checked,
   onChange,
   activeColor = 'bg-[#C5A880]',
-  ariaLabel
+  ariaLabel,
+  disabled = false,
 }: {
   checked: boolean;
   onChange: () => void;
   activeColor?: string;
   ariaLabel?: string;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -161,8 +163,11 @@ function LuxurySwitch({
       role="switch"
       aria-checked={checked}
       aria-label={ariaLabel}
+      disabled={disabled}
       onClick={onChange}
-      className={`relative inline-flex items-center h-[26px] w-[46px] border cursor-pointer select-none transition-colors duration-200 rounded-none shrink-0 p-[1px] leading-none ${
+      className={`relative inline-flex items-center h-[26px] w-[46px] border select-none transition-colors duration-200 rounded-none shrink-0 p-[1px] leading-none ${
+        disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+      } ${
         checked ? `${activeColor} border-[#C5A880]` : 'bg-[#161D26] border-[#2D3748]'
       }`}
     >
@@ -219,7 +224,10 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
   // State chính từ SmartHomeStore
   const [smartState, setSmartState] = useState<SmartHomeState>(() => getSmartHomeState(aptCode));
   const [automationRules, setAutomationRules] = useState<AutomationRule[]>(() => getAutomationRules(aptCode));
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastState, setToastState] = useState<{ msg: string; type: 'info' | 'warning' | 'error' } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const switchCooldownRef = useRef<Record<string, number>>({});
+  const [coolingControl, setCoolingControl] = useState<string | null>(null);
 
   // App Navigation Segment Tab
   const [activeTab, setActiveTab] = useState<AppTab>('DEVICES');
@@ -288,9 +296,36 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
     };
   }, [currentUser, aptCode, isOwner]);
 
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3500);
+  const showToast = (msg: string, type: 'info' | 'warning' | 'error' = 'info') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToastState({ msg, type });
+    toastTimerRef.current = setTimeout(() => setToastState(null), 3800);
+  };
+
+  // Bẫy chống bấm spam công tắc liên tục (< 400ms) gây xung đột relay IoT
+  const guardSwitchCooldown = (controlKey: string): boolean => {
+    const now = Date.now();
+    const last = switchCooldownRef.current[controlKey] || 0;
+    if (now - last < 400) {
+      showToast(
+        isEn
+          ? 'Please wait a moment before toggling this switch again.'
+          : 'Thao tác quá nhanh — vui lòng đợi thiết bị phản hồi ổn định trước khi bấm tiếp.',
+        'warning'
+      );
+      return false;
+    }
+    switchCooldownRef.current[controlKey] = now;
+    setCoolingControl(controlKey);
+    setTimeout(() => {
+      setCoolingControl((cur) => (cur === controlKey ? null : cur));
+    }, 400);
+    return true;
+  };
+
+  const handleSyncRevert = (reverted: SmartHomeState, errorMsg: string) => {
+    setSmartState(reverted);
+    showToast(errorMsg, 'error');
   };
 
   const {
@@ -302,6 +337,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
     curtainsOpen,
     doorLocked: masterDoorLocked,
     doorAjar,
+    doorNightLatch,
     waterLeakSensorActive,
     activeScene,
     doorBatteryLevel = 96,
@@ -310,8 +346,18 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
   } = smartState;
   const guestPins = allGuestPins.filter((p) => p.status === 'ACTIVE' && !(new Date(p.expiresAt).getTime() < Date.now()));
 
-  // Kích hoạt Ngữ Cảnh Nhanh
+  // Kích hoạt Ngữ Cảnh Nhanh (bẫy cửa đang mở hé khi chọn Đi Ngủ / Đi Vắng)
   const handleTriggerScene = (scene: SceneType) => {
+    if (!guardSwitchCooldown(`scene:${scene}`)) return;
+    if ((scene === 'AWAY' || scene === 'SLEEP') && doorAjar) {
+      showToast(
+        isEn
+          ? 'Cannot activate secure lock scene while the main door is ajar. Please close the door first.'
+          : 'Không thể kích hoạt kịch bản khóa an ninh vì cửa chính đang mở hé! Vui lòng đóng kín cửa trước.',
+        'error'
+      );
+      return;
+    }
     const { state: nextState, message } = applyScene(aptCode, scene);
     setSmartState(nextState);
     showToast(message);
@@ -319,9 +365,10 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
 
   // Toggle Đèn phòng
   const handleToggleLight = (roomKey: keyof typeof smartState.lights) => {
+    if (!guardSwitchCooldown(`light:${roomKey}`)) return;
     const nextVal = !lights[roomKey];
     const nextLights = { ...lights, [roomKey]: nextVal };
-    const updated = saveSmartHomeState(aptCode, { lights: nextLights });
+    const updated = saveSmartHomeState(aptCode, { lights: nextLights }, true, handleSyncRevert);
     setSmartState(updated);
     showToast(isEn
       ? `💡 ${t(LIGHT_NAMES[roomKey])}: ${nextVal ? 'ON' : 'OFF'}`
@@ -329,20 +376,39 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
   };
 
   const handleToggleBedroomAC = () => {
-    setSmartState(saveSmartHomeState(aptCode, { bedroomAcPower: !bedroomAcPower }));
-    showToast(`❄️ Điều hòa phòng ngủ: ${!bedroomAcPower ? `BẬT (${bedroomAcTemp}°C)` : 'TẮT'}`);
+    if (!guardSwitchCooldown('ac:bedroom')) return;
+    const next = !bedroomAcPower;
+    setSmartState(saveSmartHomeState(aptCode, { bedroomAcPower: next }, true, handleSyncRevert));
+    showToast(`❄️ Điều hòa phòng ngủ: ${next ? `BẬT (${bedroomAcTemp}°C)` : 'TẮT'}`);
   };
 
   const handleChangeBedroomTemp = (delta: number) => {
+    if (delta < 0 && bedroomAcTemp <= 18) {
+      showToast(isEn ? 'Bedroom AC is already at minimum safe temperature (18°C).' : 'Điều hòa phòng ngủ đã ở mức tối thiểu an toàn 18°C.', 'warning');
+      return;
+    }
+    if (delta > 0 && bedroomAcTemp >= 30) {
+      showToast(isEn ? 'Bedroom AC is already at maximum temperature (30°C).' : 'Điều hòa phòng ngủ đã ở mức tối đa 30°C.', 'warning');
+      return;
+    }
     const nextTemp = Math.min(Math.max(bedroomAcTemp + delta, 18), 30);
-    setSmartState(saveSmartHomeState(aptCode, { bedroomAcTemp: nextTemp, bedroomAcPower: true }));
+    setSmartState(saveSmartHomeState(aptCode, { bedroomAcTemp: nextTemp, bedroomAcPower: true }, true, handleSyncRevert));
+    showToast(`🌡️ Điều hòa phòng ngủ: ${nextTemp}°C`);
   };
 
   const handleTestPin = () => {
-    const res = verifyAndUseGuestPin(aptCode, testPin);
+    const clean = testPin.replace(/\D/g, '');
+    if (clean.length !== 6) {
+      showToast(
+        isEn ? 'Please enter a valid 6-digit guest PIN to test.' : 'Vui lòng nhập đủ 6 chữ số mã PIN cửa trước khi kiểm tra.',
+        'warning'
+      );
+      return;
+    }
+    const res = verifyAndUseGuestPin(aptCode, clean);
     if (res.state) setSmartState(res.state);
     else setSmartState(getSmartHomeState(aptCode));
-    showToast(res.message);
+    showToast(res.message, res.success ? 'info' : 'error');
     if (res.success) setTestPin('');
   };
 
@@ -352,32 +418,61 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
 
   // Toggle Điều Hòa
   const handleToggleAC = () => {
+    if (!guardSwitchCooldown('ac:main')) return;
     const nextAC = !acPower;
-    const updated = saveSmartHomeState(aptCode, { acPower: nextAC });
+    const updated = saveSmartHomeState(aptCode, { acPower: nextAC }, true, handleSyncRevert);
     setSmartState(updated);
     showToast(`❄️ Điều hòa Daikin VRV: ${nextAC ? `BẬT (${acTemp}°C)` : 'TẮT'}`);
   };
 
-  // Tăng giảm nhiệt độ AC
+  // Tăng giảm nhiệt độ AC (bẫy ngưỡng Min/Max 18°C - 30°C)
   const handleChangeTemp = (delta: number) => {
+    if (delta < 0 && acTemp <= 18) {
+      showToast(isEn ? 'AC is already at minimum safe temperature (18°C).' : 'Điều hòa đã đạt ngưỡng tối thiểu an toàn 18°C.', 'warning');
+      return;
+    }
+    if (delta > 0 && acTemp >= 30) {
+      showToast(isEn ? 'AC is already at maximum temperature (30°C).' : 'Điều hòa đã đạt ngưỡng tối đa 30°C.', 'warning');
+      return;
+    }
     const nextTemp = Math.min(Math.max(acTemp + delta, 18), 30);
-    const updated = saveSmartHomeState(aptCode, { acTemp: nextTemp, acPower: true });
+    const updated = saveSmartHomeState(aptCode, { acTemp: nextTemp, acPower: true }, true, handleSyncRevert);
     setSmartState(updated);
     showToast(`🌡️ Nhiệt độ điều hòa: ${nextTemp}°C`);
   };
 
   // Toggle Rèm
   const handleToggleCurtains = () => {
+    if (!guardSwitchCooldown('curtain')) return;
     const nextCurtains = !curtainsOpen;
-    const updated = saveSmartHomeState(aptCode, { curtainsOpen: nextCurtains });
+    const updated = saveSmartHomeState(aptCode, { curtainsOpen: nextCurtains }, true, handleSyncRevert);
     setSmartState(updated);
     showToast(`🪟 Rèm cửa tự động: ${nextCurtains ? 'ĐANG MỞ ĐÓN SÁNG' : 'ĐANG ĐÓNG KÍN'}`);
   };
 
-  // Toggle Khóa Cửa
+  // Toggle Khóa Cửa (bẫy cửa đang mở hé, chốt đêm & chống spam relay khóa)
   const handleToggleDoor = () => {
+    if (!guardSwitchCooldown('door')) return;
     const nextLocked = !masterDoorLocked;
-    const updated = saveSmartHomeState(aptCode, { doorLocked: nextLocked });
+    if (nextLocked && doorAjar) {
+      showToast(
+        isEn
+          ? 'Cannot lock main door while it is ajar! Please close the door completely first.'
+          : 'Không thể khóa chốt vì cửa chính đang mở hé! Vui lòng khép kín cửa trước khi khóa.',
+        'error'
+      );
+      return;
+    }
+    if (!nextLocked && doorNightLatch) {
+      showToast(
+        isEn
+          ? 'Night privacy latch is engaged from inside — remote unlock is blocked for safety.'
+          : 'Chốt riêng tư ban đêm đang gài từ bên trong — không thể mở khóa cửa từ xa!',
+        'error'
+      );
+      return;
+    }
+    const updated = saveSmartHomeState(aptCode, { doorLocked: nextLocked }, true, handleSyncRevert);
     setSmartState(updated);
 
     addDoorAccessLog(aptCode, {
@@ -393,8 +488,17 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
     showToast(nextLocked ? '🔒 Cửa chính: ĐÃ KHÓA CHỐT AN TOÀN' : '🔓 Cửa chính: ĐÃ MỞ CHỐT TỪ XA');
   };
 
-  // Tạo mã PIN khách 1-chạm (OTP)
+  // Tạo mã PIN khách 1-chạm (OTP) — giới hạn tối đa 5 mã PIN đang hoạt động
   const handleQuickCreatePin = (durationMinutes: number, label: string) => {
+    if (guestPins.length >= 5) {
+      showToast(
+        isEn
+          ? 'Maximum 5 active door PINs reached. Please revoke an unused PIN first.'
+          : 'Đã đạt giới hạn tối đa 5 mã PIN cửa đang hoạt động. Vui lòng thu hồi bớt mã cũ trước khi tạo mới.',
+        'warning'
+      );
+      return;
+    }
     const { state: updated, newPin } = createGuestPin(
       aptCode, 
       label, 
@@ -626,11 +730,24 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
         </div>
       </div>
 
-      {/* Toast Notification */}
-      {toastMsg && (
-        <div className="p-3 bg-[#121E2A] border border-[#C5A880] text-[#C5A880] text-xs font-medium flex items-center gap-2 animate-fadeIn shadow-lg">
-          <Sparkles className="w-4 h-4 text-[#C5A880] flex-shrink-0" />
-          <span>{toastMsg}</span>
+      {/* Toast Notification (phân biệt rõ lỗi / cảnh báo / thành công) */}
+      {toastState && (
+        <div
+          role="status"
+          className={`p-3 border text-xs font-medium flex items-center gap-2 animate-fadeIn shadow-lg rounded-none ${
+            toastState.type === 'error'
+              ? 'bg-rose-950/60 border-rose-500 text-rose-200'
+              : toastState.type === 'warning'
+              ? 'bg-amber-950/60 border-amber-500 text-amber-200'
+              : 'bg-[#121E2A] border-[#C5A880] text-[#C5A880]'
+          }`}
+        >
+          {toastState.type === 'error' || toastState.type === 'warning' ? (
+            <AlertTriangle className={`w-4 h-4 flex-shrink-0 ${toastState.type === 'error' ? 'text-rose-400' : 'text-amber-400'}`} />
+          ) : (
+            <Sparkles className="w-4 h-4 text-[#C5A880] flex-shrink-0" />
+          )}
+          <span>{toastState.msg}</span>
         </div>
       )}
 
@@ -796,7 +913,12 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
                           <div className="text-xs font-bold text-white">{t(item.label)}</div>
                           <div className="text-[10px] text-gray-400 font-mono">{t(item.sub)}</div>
                         </div>
-                        <LuxurySwitch checked={!!lights[item.key]} onChange={() => handleToggleLight(item.key)} ariaLabel={`Bật tắt ${item.label}`} />
+                        <LuxurySwitch
+                          checked={!!lights[item.key]}
+                          disabled={coolingControl === `light:${item.key}`}
+                          onChange={() => handleToggleLight(item.key)}
+                          ariaLabel={`Bật tắt ${item.label}`}
+                        />
                       </div>
                     );
                   }
@@ -807,7 +929,13 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
                           <div className="text-xs font-bold text-white">{isEn ? 'Panorama Glass Curtains' : 'Rèm Cửa Kính Panorama'}</div>
                           <div className="text-[10px] text-gray-400 font-mono">{curtainsOpen ? t('Đang Mở 100%') : t('Đang Đóng Kín')}</div>
                         </div>
-                        <LuxurySwitch checked={curtainsOpen} onChange={handleToggleCurtains} activeColor="bg-amber-500" ariaLabel="Đóng mở rèm cửa" />
+                        <LuxurySwitch
+                          checked={curtainsOpen}
+                          disabled={coolingControl === 'curtain'}
+                          onChange={handleToggleCurtains}
+                          activeColor="bg-amber-500"
+                          ariaLabel="Đóng mở rèm cửa"
+                        />
                       </div>
                     );
                   }

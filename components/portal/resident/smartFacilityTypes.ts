@@ -93,12 +93,15 @@ export interface FacilityContext {
   setRefundResultAlert: React.Dispatch<React.SetStateAction<RefundResultAlert | null>>;
   amenitiesList: FacilityAmenityItem[];
   todayStr: string;
+  maxBookingDateStr: string;
+  isSubmittingBooking: boolean;
   facilityTimeSlots: string[];
+  getLiveSlotStatus: (slot: string) => ReturnType<typeof getFacilitySlotStatus>;
   currentSlotStatus: ReturnType<typeof getFacilitySlotStatus>;
   currentLimitRule: (typeof FACILITY_LIMIT_RULES)[keyof typeof FACILITY_LIMIT_RULES];
   handleExecuteTurnstileCheckin: () => void;
   handleCheckinTicket: (ticketCode: string) => Promise<void> | void;
-  handleCreateBooking: (e: React.FormEvent) => void;
+  handleCreateBooking: (e: React.FormEvent) => Promise<void> | void;
   handleOpenRefundModal: (booking: FacilityBooking) => void;
   handleConfirmRefund: () => void;
   filteredAmenities: FacilityAmenityItem[];

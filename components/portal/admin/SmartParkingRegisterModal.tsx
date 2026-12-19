@@ -3,6 +3,7 @@
 import React from 'react';
 import { Car, Bike, Check, X } from 'lucide-react';
 import type { SmartParkingContext } from './useSmartParking';
+import { cleanLicensePlate, getLicensePlateValidationError } from '@/lib/validationUtils';
 
 export default function SmartParkingRegisterModal({ ctx }: { ctx: SmartParkingContext }) {
   const {
@@ -144,11 +145,21 @@ export default function SmartParkingRegisterModal({ ctx }: { ctx: SmartParkingCo
               <input
                 type="text"
                 required
+                maxLength={15}
                 placeholder="51K-889.99"
                 value={regPlate}
-                onChange={(e) => setRegPlate(e.target.value.toUpperCase())}
-                className="w-full px-3 py-2 bg-[#161B22] border border-[#2D3748] focus:border-[#C5A880] text-[#C5A880] font-mono font-bold outline-none"
+                onChange={(e) => setRegPlate(cleanLicensePlate(e.target.value))}
+                className={`w-full px-3 py-2 bg-[#161B22] border focus:border-[#C5A880] text-[#C5A880] font-mono font-bold outline-none rounded-none ${
+                  regPlate.trim() && getLicensePlateValidationError(regPlate, isEn)
+                    ? 'border-rose-500/80'
+                    : 'border-[#2D3748]'
+                }`}
               />
+              {regPlate.trim() && getLicensePlateValidationError(regPlate, isEn) && (
+                <div className="mt-1 text-[10px] text-rose-400 leading-snug">
+                  {getLicensePlateValidationError(regPlate, isEn)}
+                </div>
+              )}
             </div>
 
             <div>
@@ -185,8 +196,8 @@ export default function SmartParkingRegisterModal({ ctx }: { ctx: SmartParkingCo
             </button>
             <button
               type="submit"
-              disabled={!hasResident}
-              className="px-5 py-2 bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0A0E14] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              disabled={!hasResident || Boolean(regPlate.trim() && getLicensePlateValidationError(regPlate, isEn))}
+              className="px-5 py-2 bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0A0E14] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed rounded-none"
             >
               <Check className="w-4 h-4" />
               <span>{t('Lưu & Cấp Thẻ Xe', 'Save & Issue Card')}</span>

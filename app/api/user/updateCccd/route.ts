@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 import { getAuthenticatedUser } from '@/lib/server/auth';
 import { updateUserProfileDb } from '@/lib/server/userDb';
 import { submitEkycRequestDb } from '@/lib/server/ekycDb';
+import { checkDuplicateCccdDb } from '@/lib/server/cccdGuard';
 import { validateSafeImageInput } from '@/lib/server/postgrestSafe';
 import { validateCccdCard } from '@/lib/ekycValidator';
 import {
@@ -94,6 +95,21 @@ export async function POST(req: Request) {
     const cccdErr = getCccdValidationError(cleanNumber);
     if (cccdErr) {
       return NextResponse.json({ success: false, message: cccdErr }, { status: 400 });
+    }
+
+    // Bẫy lỗi trùng số CCCD với tài khoản/thành viên cư dân khác trên hệ thống
+    const dupCccd = await checkDuplicateCccdDb(cleanNumber, [
+      session.authUserId,
+      session.profile?.id,
+      session.email,
+      session.profile?.email,
+      session.profile?.phone,
+    ]);
+    if (dupCccd.conflict) {
+      return NextResponse.json(
+        { success: false, code: 'DUPLICATE_CCCD', message: dupCccd.message },
+        { status: 409 }
+      );
     }
 
     const cleanDob = normalizeDate(dob);

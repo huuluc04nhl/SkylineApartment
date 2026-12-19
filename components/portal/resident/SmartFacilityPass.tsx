@@ -59,9 +59,16 @@ import {
   getFacilityMonthlyQuota,
   getFacilitySlotStatus,
   FACILITY_LIMIT_RULES,
+  isTimeSlotOverlap,
   FacilityCheckinLog,
   FacilityBooking
 } from '@/lib/facilityStore';
+import {
+  FACILITY_OPERATING_HOURS,
+  getMaxBookingDateISO,
+  validateBookingDateAndSlot,
+} from '@/lib/bookingValidation';
+import { getVietnamNow } from '@/lib/realtimeClock';
 
 interface SmartFacilityPassProps {
   currentUser: User;
@@ -77,8 +84,25 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
   const isOwner = currentUser.role === 'OWNER';
   const userName = currentUser?.full_name || 'Cư Dân';
 
-  // 3 Chức năng rõ ràng
-  const [activeTab, setActiveTab] = useState<'DISCOVER' | 'BOOKING' | 'LOGS'>('DISCOVER');
+  // 3 Chức năng rõ ràng (hỗ trợ trỏ thẳng từ chatbot AI qua ?subtab=BOOKING)
+  const [activeTab, setActiveTab] = useState<'DISCOVER' | 'BOOKING' | 'LOGS'>(() => {
+    if (typeof window !== 'undefined') {
+      const sub = new URLSearchParams(window.location.search).get('subtab');
+      if (sub === 'BOOKING' || sub === 'LOGS' || sub === 'DISCOVER') return sub;
+    }
+    return 'DISCOVER';
+  });
+
+  useEffect(() => {
+    const handleSubtab = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ moduleId?: string; subtab?: string }>).detail;
+      if (detail?.moduleId === 'resident-facilities' && (detail.subtab === 'BOOKING' || detail.subtab === 'LOGS' || detail.subtab === 'DISCOVER')) {
+        setActiveTab(detail.subtab);
+      }
+    };
+    window.addEventListener('skyline_focus_subtab', handleSubtab);
+    return () => window.removeEventListener('skyline_focus_subtab', handleSubtab);
+  }, []);
   const [filterCategory, setFilterCategory] = useState<'ALL' | 'SPORTS' | 'WELLNESS' | 'PARTY' | 'PARK'>('ALL');
   const [logFilter, setLogFilter] = useState<string>('ALL');
 
@@ -325,19 +349,22 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
   const [bookings, setBookings] = useState<FacilityBooking[]>(() => getFacilityBookings(aptCode));
   const [quota, setQuota] = useState(() => getFacilityMonthlyQuota(aptCode));
 
-  // State Form đặt chỗ
-  const todayStr = new Date().toISOString().split('T')[0];
+  // State Form đặt chỗ (dùng giờ Việt Nam chuẩn)
+  const todayStr = getVietnamNow().dateIso;
+  const maxBookingDateStr = getMaxBookingDateISO(30);
   const [bookingFacilityId, setBookingFacilityId] = useState('fac-sauna');
   const [bookingDate, setBookingDate] = useState(todayStr);
-  const [bookingTimeSlot, setBookingTimeSlot] = useState('18:00 - 20:00 (Buổi tối - Giờ đẹp)');
+  const [bookingTimeSlot, setBookingTimeSlot] = useState('18:00 - 20:00 (Buổi tối VIP - Giờ đẹp)');
   const [bookingGuestCount, setBookingGuestCount] = useState(2);
   const [bookingDurationHours, setBookingDurationHours] = useState(2);
   const [bookingPaymentMethod, setBookingPaymentMethod] = useState('Trừ vào hóa đơn sinh hoạt tháng tới');
   const [bookingNotes, setBookingNotes] = useState('');
   const [bookingSuccessMsg, setBookingSuccessMsg] = useState<string | null>(null);
   const [bookingErrorMsg, setBookingErrorMsg] = useState<string | null>(null);
+  const [isSubmittingBooking, setIsSubmittingBooking] = useState(false);
+  const [serverDaySlots, setServerDaySlots] = useState<Array<{ id: string; timeSlot: string; isOwnApartment: boolean }>>([]);
 
-  // Danh sách khung giờ tối ưu theo từng loại tiện ích (Hỗ trợ chuyển ngữ VI / EN)
+  // Danh sách khung giờ chuẩn khớp 100% giờ hoạt động từng tiện ích (Hỗ trợ VI / EN)
   const facilityTimeSlots = useMemo(() => {
     if (bookingFacilityId === 'fac-bbq') {
       return isEn ? [
@@ -355,14 +382,46 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
         '14:00 - 16:00 (Early Afternoon)',
         '16:00 - 18:00 (Sunset Recovery)',
         '18:00 - 20:00 (Evening VIP - Prime Time)',
-        '20:00 - 21:30 (Night Serenity)',
+        '20:00 - 21:00 (Night Serenity)',
       ] : [
         '09:00 - 11:00 (Buổi sáng thanh lọc)',
         '11:00 - 13:00 (Trưa thư giãn)',
         '14:00 - 16:00 (Đầu giờ chiều)',
         '16:00 - 18:00 (Hoàng hôn phục hồi)',
         '18:00 - 20:00 (Buổi tối VIP - Giờ đẹp)',
-        '20:00 - 21:30 (Đêm thư thái)',
+        '20:00 - 21:00 (Đêm thư thái)',
+      ];
+    }
+    if (bookingFacilityId === 'fac-yoga') {
+      return isEn ? [
+        '06:00 - 08:00 (Sunrise Dawn)',
+        '08:00 - 10:00 (Morning Refresh)',
+        '14:00 - 16:00 (Early Afternoon)',
+        '16:00 - 18:00 (Golden Sunset)',
+        '18:00 - 20:00 (Evening Meditation)',
+      ] : [
+        '06:00 - 08:00 (Sáng sớm bình minh)',
+        '08:00 - 10:00 (Buổi sáng thư giãn)',
+        '14:00 - 16:00 (Đầu giờ chiều)',
+        '16:00 - 18:00 (Hoàng hôn)',
+        '18:00 - 20:00 (Thiền tĩnh buổi tối)',
+      ];
+    }
+    if (bookingFacilityId === 'fac-cabana') {
+      return isEn ? [
+        '08:00 - 10:00 (Morning Refresh)',
+        '10:00 - 12:00 (Noon Serenity)',
+        '14:00 - 16:00 (Early Afternoon)',
+        '16:00 - 18:00 (Golden Sunset)',
+        '18:00 - 20:00 (Evening Poolside)',
+        '20:00 - 21:00 (Late Chill)',
+      ] : [
+        '08:00 - 10:00 (Buổi sáng thư giãn)',
+        '10:00 - 12:00 (Trưa thanh tịnh)',
+        '14:00 - 16:00 (Đầu giờ chiều)',
+        '16:00 - 18:00 (Hoàng hôn ven hồ)',
+        '18:00 - 20:00 (Buổi tối - Giờ đẹp)',
+        '20:00 - 21:00 (Thư giãn đêm)',
       ];
     }
     return isEn ? [
@@ -372,7 +431,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       '14:00 - 16:00 (Early Afternoon)',
       '16:00 - 18:00 (Golden Sunset)',
       '18:00 - 20:00 (Evening Prime Time)',
-      '20:00 - 22:00 (Night Workout & Recovery)',
+      '20:00 - 21:30 (Night Workout)',
     ] : [
       '06:00 - 08:00 (Sáng sớm bình minh)',
       '08:00 - 10:00 (Buổi sáng thư giãn)',
@@ -380,19 +439,31 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       '14:00 - 16:00 (Đầu giờ chiều)',
       '16:00 - 18:00 (Hoàng hôn)',
       '18:00 - 20:00 (Buổi tối - Giờ đẹp)',
-      '20:00 - 22:00 (Phục hồi thể lực đêm)',
+      '20:00 - 21:30 (Thể thao buổi tối)',
     ];
   }, [bookingFacilityId, isEn]);
 
-  // Tự động chuyển khung giờ hợp lệ khi đổi tiện ích
-  useEffect(() => {
-    if (!facilityTimeSlots.includes(bookingTimeSlot)) {
-      setBookingTimeSlot(facilityTimeSlots[0] || '18:00 - 20:00');
+  // Đồng bộ khung giờ ĐÃ KHÓA từ toàn tòa nhà theo DB thật (ẩn PII căn khác)
+  const refreshServerDaySlots = React.useCallback(async () => {
+    if (!bookingFacilityId || !bookingDate) return;
+    try {
+      const res = await fetch(
+        `/api/facilities/bookings?scope=slots&facilityId=${encodeURIComponent(bookingFacilityId)}&date=${encodeURIComponent(bookingDate)}`,
+        { credentials: 'include' }
+      );
+      if (!res.ok) return;
+      const json = await res.json().catch(() => null);
+      if (Array.isArray(json?.slots)) {
+        setServerDaySlots(json.slots);
+      }
+    } catch {
+      // ignore transient network error
     }
-  }, [facilityTimeSlots, bookingTimeSlot]);
+  }, [bookingFacilityId, bookingDate]);
 
-  // Tra cứu trạng thái số chỗ khả dụng trong thời gian thực (Bilingual)
-  const currentSlotStatus = getFacilitySlotStatus(bookingFacilityId, bookingDate, bookingTimeSlot, aptCode, isEn);
+  useEffect(() => {
+    void refreshServerDaySlots();
+  }, [refreshServerDaySlots]);
 
   const currentLimitRule = FACILITY_LIMIT_RULES[bookingFacilityId] || {
     facilityId: bookingFacilityId,
@@ -404,6 +475,61 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
     description: 'Tiện ích chung cư (Tối đa 2 lượt / khung giờ)',
     descriptionEn: 'Apartment facility (Max 2 slots / time slot)'
   };
+
+  // Tính trạng thái LOCK giờ kết hợp giờ VN + dữ liệu thật toàn tòa từ Supabase
+  const getLiveSlotStatus = React.useCallback((slot: string) => {
+    const base = getFacilitySlotStatus(bookingFacilityId, bookingDate, slot, aptCode, isEn);
+    const check = validateBookingDateAndSlot({
+      bookingDate,
+      timeSlot: slot,
+      operatingHours: FACILITY_OPERATING_HOURS[bookingFacilityId] || null,
+      maxAdvanceDays: 30,
+      isEn,
+    });
+    const isPastOrInvalid = !check.ok && (check.reason === 'PAST_SLOT' || check.reason === 'PAST_DATE' || check.reason === 'OUTSIDE_HOURS');
+    const overlapping = serverDaySlots.filter((s) => isTimeSlotOverlap(s.timeSlot, slot));
+    const bookedCount = Math.max(base.bookedCount, overlapping.length);
+    const maxSlots = currentLimitRule.maxSlotsPerTime;
+    const isUserBooked = base.isUserBooked || overlapping.some((s) => s.isOwnApartment);
+    const isFull = bookedCount >= maxSlots;
+    const remaining = Math.max(0, maxSlots - bookedCount);
+
+    let statusBadge = isEn ? `${remaining}/${maxSlots} left` : `Còn ${remaining}/${maxSlots} chỗ`;
+    if (check.reason === 'OUTSIDE_HOURS') {
+      statusBadge = isEn ? 'CLOSED' : 'NGOÀI GIỜ';
+    } else if (isPastOrInvalid) {
+      statusBadge = isEn ? 'PASSED' : 'ĐÃ QUA GIỜ';
+    } else if (isUserBooked) {
+      statusBadge = isEn ? 'LOCKED • BOOKED' : 'ĐÃ KHÓA • ĐÃ ĐẶT';
+    } else if (isFull) {
+      statusBadge = isEn ? 'LOCKED • FULL' : 'ĐÃ KHÓA • HẾT CHỖ';
+    }
+
+    return {
+      ...base,
+      bookedCount,
+      maxSlots,
+      remaining,
+      isFull,
+      isUserBooked,
+      isPast: isPastOrInvalid,
+      statusBadge,
+    };
+  }, [bookingFacilityId, bookingDate, aptCode, isEn, serverDaySlots, currentLimitRule.maxSlotsPerTime]);
+
+  // Tự động chọn khung giờ khả dụng đầu tiên khi đổi tiện ích / ngày
+  useEffect(() => {
+    if (!facilityTimeSlots.includes(bookingTimeSlot)) {
+      const firstOpen = facilityTimeSlots.find((s) => {
+        const st = getLiveSlotStatus(s);
+        return !st.isPast && !st.isFull && !st.isUserBooked;
+      });
+      setBookingTimeSlot(firstOpen || facilityTimeSlots[0] || '18:00 - 20:00');
+    }
+  }, [facilityTimeSlots, bookingTimeSlot, getLiveSlotStatus]);
+
+  // Tra cứu trạng thái số chỗ khả dụng trong thời gian thực (Bilingual)
+  const currentSlotStatus = getLiveSlotStatus(bookingTimeSlot);
 
   // State Modal Hoàn Tiền Khi Bận Đột Xuất
   const [refundModalBooking, setRefundModalBooking] = useState<FacilityBooking | null>(null);
@@ -545,50 +671,94 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
     }
   };
 
-  // Tạo đặt chỗ mới - Đã tích hợp bẫy lỗi trùng giờ, duplicate và giới hạn sức chứa
-  const handleCreateBooking = (e: React.FormEvent) => {
+  // Tạo đặt chỗ mới — xác thực thật qua API /api/facilities/bookings (khóa slot chống đúp & kiểm tra giờ)
+  const handleCreateBooking = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingBooking) return;
     setBookingErrorMsg(null);
     setBookingSuccessMsg(null);
+
+    const slotCheck = validateBookingDateAndSlot({
+      bookingDate,
+      timeSlot: bookingTimeSlot,
+      operatingHours: FACILITY_OPERATING_HOURS[bookingFacilityId] || null,
+      maxAdvanceDays: 30,
+      isEn,
+    });
+    if (!slotCheck.ok) {
+      setBookingErrorMsg(slotCheck.error || (isEn ? 'Invalid booking time.' : 'Khung giờ đặt không hợp lệ.'));
+      return;
+    }
+
+    const maxGuests = currentLimitRule.maxGuests ?? 20;
+    if (!Number.isFinite(bookingGuestCount) || bookingGuestCount < 1 || bookingGuestCount > maxGuests) {
+      setBookingErrorMsg(
+        isEn
+          ? `Number of guests must be between 1 and ${maxGuests}.`
+          : `Số người tham gia phải từ 1 đến ${maxGuests} người.`
+      );
+      return;
+    }
+
+    if (currentSlotStatus.isUserBooked || currentSlotStatus.isFull || currentSlotStatus.isPast) {
+      setBookingErrorMsg(
+        currentSlotStatus.isPast
+          ? (isEn ? 'Selected slot has passed. Please pick a later slot.' : 'Khung giờ đã qua. Vui lòng chọn khung giờ khác.')
+          : currentSlotStatus.isUserBooked
+          ? (isEn ? `Unit ${aptCode} already booked this slot.` : `Căn hộ ${aptCode} đã đặt khung giờ này rồi.`)
+          : (isEn ? 'This slot is full and locked. Please choose another time.' : 'Khung giờ này đã kín chỗ và bị khóa. Vui lòng chọn giờ khác.')
+      );
+      return;
+    }
 
     const fac = amenitiesList.find(f => f.id === bookingFacilityId) || amenitiesList[0];
     const isPrivate = fac.id === 'fac-sauna';
     const isBbq = fac.id === 'fac-bbq';
     const depositAmount = isPrivate ? bookingDurationHours * 500000 : (isBbq ? 600000 : 0);
-    const pricingText = isPrivate
-      ? `${(bookingDurationHours * 500000).toLocaleString('vi-VN')} đ (${bookingDurationHours} tiếng phòng VIP)`
-      : (isBbq ? '600.000 đ / ca tiệc BBQ' : 'Miễn phí theo Thẻ Cư Dân');
 
-    const result = createFacilityBooking(
-      aptCode,
-      fac.id,
-      fac.name,
-      bookingDate,
-      bookingTimeSlot,
-      userName,
-      pricingText,
-      bookingGuestCount,
-      bookingNotes,
-      bookingDurationHours,
-      depositAmount,
-      isPrivate,
-      bookingPaymentMethod
-    );
+    setIsSubmittingBooking(true);
+    try {
+      const res = await fetch('/api/facilities/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          aptCode,
+          facilityId: fac.id,
+          bookingDate,
+          timeSlot: bookingTimeSlot,
+          guestCount: bookingGuestCount,
+          durationHours: isPrivate ? bookingDurationHours : 1,
+          paymentMethod: bookingPaymentMethod,
+          notes: bookingNotes.trim(),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success || !json?.booking) {
+        setBookingErrorMsg(
+          json?.message || (isEn ? 'Could not complete booking. Slot may have just been locked.' : 'Không thể hoàn tất đặt chỗ. Khung giờ có thể vừa bị khóa hoặc hết hạn mức.')
+        );
+        await refreshServerDaySlots();
+        return;
+      }
 
-    if (!result.success || !result.newBooking) {
-      setBookingErrorMsg(result.error || 'Đặt chỗ không thành công. Vui lòng kiểm tra lại khung giờ và giới hạn sức chứa.');
-      return;
+      const ticketCode = json.booking.ticketCode || json.booking.ticket_code || '';
+      const synced = await syncFacilityBookingsFromDb(aptCode).catch(() => bookings);
+      setBookings(synced);
+      setQuota(getFacilityMonthlyQuota(aptCode));
+      await Promise.all([refreshAccessState(), refreshServerDaySlots()]);
+      setBookingNotes('');
+      setBookingSuccessMsg(
+        isEn
+          ? `Booked! Your QR pass [${ticketCode}] is ready.${depositAmount > 0 ? ` Fee: ${depositAmount.toLocaleString('en-US')} VND.` : ''} Show it at the gate or cancel anytime if plans change.`
+          : `Đặt chỗ thành công! Mã vé QR [${ticketCode}] đã sẵn sàng.${depositAmount > 0 ? ` Chi phí: ${depositAmount.toLocaleString('vi-VN')} đ.` : ''} Bạn có thể quét vé tại cổng hoặc hủy hoàn tiền nếu bận.`
+      );
+      setTimeout(() => setBookingSuccessMsg(null), 8000);
+    } catch {
+      setBookingErrorMsg(isEn ? 'Server connection error while booking.' : 'Lỗi kết nối máy chủ khi đặt chỗ. Vui lòng thử lại.');
+    } finally {
+      setIsSubmittingBooking(false);
     }
-
-    setBookings(result.bookings);
-    setQuota(getFacilityMonthlyQuota(aptCode));
-    setBookingNotes('');
-    setBookingSuccessMsg(
-      isEn
-        ? `Booked! Your QR pass [${result.newBooking.ticketCode}] is ready.${depositAmount > 0 ? ` Fee: ${depositAmount.toLocaleString('en-US')} VND.` : ''} Show it at the gate or cancel anytime if plans change.`
-        : `Đặt chỗ thành công! Mã vé QR [${result.newBooking.ticketCode}] đã sẵn sàng.${depositAmount > 0 ? ` Chi phí: ${depositAmount.toLocaleString('vi-VN')} đ.` : ''} Bạn có thể quét vé tại cổng hoặc hủy hoàn tiền nếu bận.`
-    );
-    setTimeout(() => setBookingSuccessMsg(null), 8000);
   };
 
   // Mở modal hoàn tiền khi bận đột xuất
@@ -642,7 +812,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
     bookingSuccessMsg, setBookingSuccessMsg, bookingErrorMsg, setBookingErrorMsg,
     refundModalBooking, setRefundModalBooking, refundReason, setRefundReason,
     isProcessingRefund, setIsProcessingRefund, refundResultAlert, setRefundResultAlert,
-    amenitiesList, todayStr, facilityTimeSlots, currentSlotStatus, currentLimitRule,
+    amenitiesList, todayStr, maxBookingDateStr, isSubmittingBooking, facilityTimeSlots, getLiveSlotStatus, currentSlotStatus, currentLimitRule,
     handleExecuteTurnstileCheckin, handleCheckinTicket, handleCreateBooking,
     handleOpenRefundModal, handleConfirmRefund, filteredAmenities, filteredLogs,
   };

@@ -204,6 +204,58 @@ export function getLicensePlateValidationError(value: string, isEn: boolean = fa
 }
 
 /**
+ * Validates optional visitor note (max 250 chars, blocks angle brackets).
+ */
+export function getVisitorNoteValidationError(value: string, isEn: boolean = false): string | null {
+  const trimmed = (value || '').trim();
+  if (!trimmed) return null;
+  if (trimmed.length > 250) {
+    return isEn
+      ? `Note is too long (${trimmed.length}/250 characters).`
+      : `Ghi chú quá dài (${trimmed.length}/250 ký tự).`;
+  }
+  if (/[<>]/.test(trimmed)) {
+    return isEn
+      ? 'Note must not contain < or > characters.'
+      : 'Ghi chú không được chứa ký tự đặc biệt < hoặc >.';
+  }
+  return null;
+}
+
+export type VisitorPassStatusLike = 'ACTIVE' | 'CHECKED_IN' | 'COMPLETED' | 'EXPIRED';
+
+/**
+ * Computes effective visitor pass status using realtime clock:
+ * - An ACTIVE pass whose validUntil is in the past becomes EXPIRED.
+ * - A CHECKED_IN pass stays CHECKED_IN (so reception sees overstaying guests).
+ */
+export function getEffectiveVisitorPassStatus(
+  pass: { status: string; validUntil: string },
+  nowMs: number = Date.now()
+): VisitorPassStatusLike {
+  const raw = (pass.status || 'ACTIVE') as VisitorPassStatusLike;
+  if (raw === 'ACTIVE') {
+    const expiryMs = new Date(pass.validUntil).getTime();
+    if (Number.isFinite(expiryMs) && expiryMs < nowMs) {
+      return 'EXPIRED';
+    }
+  }
+  return raw;
+}
+
+/**
+ * True when a guest is currently CHECKED_IN inside the building past their pass expiry time.
+ */
+export function isVisitorPassOverstay(
+  pass: { status: string; validUntil: string },
+  nowMs: number = Date.now()
+): boolean {
+  if (pass.status !== 'CHECKED_IN') return false;
+  const expiryMs = new Date(pass.validUntil).getTime();
+  return Number.isFinite(expiryMs) && expiryMs < nowMs;
+}
+
+/**
  * Parses YYYY-MM-DD or DD/MM/YYYY into a validated Date (rejects impossible calendar dates like 31/02).
  */
 export function parseStrictDate(value?: string): Date | null {

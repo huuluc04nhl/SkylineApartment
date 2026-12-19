@@ -3,6 +3,13 @@ import { requireAuth } from '@/lib/auth/guard';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { RESIDENT_SERVICES_CATALOG } from '@/lib/residentServiceStore';
 import { appendServiceChargeToBillDb } from '@/lib/server/billingDb';
+import {
+  isTimeSlotOverlapping,
+  parseOperatingHoursRange,
+  validateBookingDateAndSlot,
+  withSlotLock,
+} from '@/lib/bookingValidation';
+import { getVietnamNow } from '@/lib/realtimeClock';
 
 export const dynamic = 'force-dynamic';
 
@@ -82,7 +89,28 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, message: 'Danh mục dịch vụ không tồn tại.' }, { status: 400 });
     }
 
-    const quantity = Math.min(50, Math.max(1, Math.floor(Number(body.quantity) || 1)));
+    const rawQty = body.quantity !== undefined ? Number(body.quantity) : 1;
+    if (!Number.isFinite(rawQty) || rawQty < 1 || rawQty > 50) {
+      return NextResponse.json(
+        { success: false, message: 'Số lượng dịch vụ phải từ 1 đến 50.' },
+        { status: 400 }
+      );
+    }
+    const quantity = Math.floor(rawQty);
+
+    const scheduledDate = String(body.scheduledDate || getVietnamNow().dateIso).slice(0, 10);
+    const scheduledTimeSlot = String(body.scheduledTimeSlot || '').trim();
+    const operatingHours = parseOperatingHoursRange(catalogItem.operatingHours);
+    const slotCheck = validateBookingDateAndSlot({
+      bookingDate: scheduledDate,
+      timeSlot: scheduledTimeSlot,
+      operatingHours,
+      maxAdvanceDays: 30,
+    });
+    if (!slotCheck.ok) {
+      return NextResponse.json({ success: false, message: slotCheck.error }, { status: 400 });
+    }
+
     const matchedPkg =
       catalogItem.packages.find(
         (p) => p.id === body.packageId || p.name === body.packageName
@@ -92,76 +120,105 @@ export async function POST(req: Request) {
     const serverTotalPrice = unitPrice * quantity;
     const residentName = guard.session.profile.fullname || guard.session.profile.full_name || 'Cư Dân Skyline';
 
-    // Chặn IDOR ghi đè đơn dịch vụ của căn hộ khác
-    const { data: existingOrder } = await supabaseAdmin
-      .from('resident_service_bookings')
-      .select('id, apt_code, status')
-      .eq('id', bookingId)
-      .maybeSingle();
-    if (existingOrder) {
-      if (
-        guard.session.role !== 'ADMIN' &&
-        String(existingOrder.apt_code || '').trim().toUpperCase() !== aptCode
-      ) {
-        return NextResponse.json(
-          { success: false, message: 'Không có quyền chỉnh sửa đơn dịch vụ của căn hộ khác.' },
-          { status: 403 }
-        );
+    return await withSlotLock(`srv:${aptCode}:${catalogItem.id}:${scheduledDate}`, async () => {
+      // Chặn IDOR ghi đè đơn dịch vụ của căn hộ khác
+      const { data: existingOrder } = await supabaseAdmin
+        .from('resident_service_bookings')
+        .select('id, apt_code, status')
+        .eq('id', bookingId)
+        .maybeSingle();
+      if (existingOrder) {
+        if (
+          guard.session.role !== 'ADMIN' &&
+          String(existingOrder.apt_code || '').trim().toUpperCase() !== aptCode
+        ) {
+          return NextResponse.json(
+            { success: false, message: 'Không có quyền chỉnh sửa đơn dịch vụ của căn hộ khác.' },
+            { status: 403 }
+          );
+        }
+        if (
+          guard.session.role !== 'ADMIN' &&
+          (existingOrder.status === 'IN_PROGRESS' || existingOrder.status === 'COMPLETED')
+        ) {
+          return NextResponse.json(
+            { success: false, message: 'Đơn dịch vụ đang thực hiện hoặc đã hoàn tất, không thể ghi đè.' },
+            { status: 409 }
+          );
+        }
       }
-      if (
-        guard.session.role !== 'ADMIN' &&
-        (existingOrder.status === 'IN_PROGRESS' || existingOrder.status === 'COMPLETED')
-      ) {
+
+      // Chặn đặt trùng lịch cùng dịch vụ + ngày + khung giờ chồng chéo trong cùng căn hộ
+      const { data: sameDayOrders, error: dupErr } = await supabaseAdmin
+        .from('resident_service_bookings')
+        .select('id, booking_code, scheduled_time, status')
+        .ilike('apt_code', aptCode)
+        .eq('service_id', catalogItem.id)
+        .in('status', ['PENDING', 'CONFIRMED', 'IN_PROGRESS']);
+      if (dupErr) throw new Error(`Supabase service slot check error: ${dupErr.message}`);
+
+      const conflict = (sameDayOrders || []).find((row: any) => {
+        if (row.id === bookingId) return false;
+        const rawSched = String(row.scheduled_time || '').trim();
+        const rowDate = rawSched.slice(0, 10);
+        if (rowDate !== scheduledDate) return false;
+        const rowSlot = rawSched.slice(10).trim();
+        return isTimeSlotOverlapping(rowSlot, scheduledTimeSlot);
+      });
+      if (conflict) {
         return NextResponse.json(
-          { success: false, message: 'Đơn dịch vụ đang thực hiện hoặc đã hoàn tất, không thể ghi đè.' },
+          {
+            success: false,
+            message: `Căn hộ ${aptCode} đã có lịch hẹn ${catalogItem.name} trùng khung giờ (${conflict.scheduled_time} • Mã #${conflict.booking_code}). Vui lòng chọn khung giờ khác hoặc hủy đơn cũ.`,
+          },
           { status: 409 }
         );
       }
-    }
 
-    const { data, error } = await supabaseAdmin
-      .from('resident_service_bookings')
-      .upsert({
-        id: bookingId,
-        booking_code: bookingCode,
-        apt_code: aptCode,
-        service_id: catalogItem.id,
-        service_name: matchedPkg ? `${catalogItem.name} - ${matchedPkg.name}` : catalogItem.name,
-        category: catalogItem.category,
-        resident_name: residentName,
-        resident_phone: guard.session.profile.phone || '',
-        scheduled_time: `${body.scheduledDate || ''} ${body.scheduledTimeSlot || ''}`.trim() || 'Theo lịch hẹn',
-        notes: typeof body.notes === 'string' ? body.notes.slice(0, 500) : null,
-        total_price: serverTotalPrice,
-        status: guard.session.role === 'ADMIN' && body.status ? String(body.status) : 'CONFIRMED',
-        assigned_staff: guard.session.role === 'ADMIN' ? body.assignedStaff || null : null,
-        staff_phone: guard.session.role === 'ADMIN' ? body.staffPhone || null : null,
-      })
-      .select('*')
-      .single();
+      const { data, error } = await supabaseAdmin
+        .from('resident_service_bookings')
+        .upsert({
+          id: bookingId,
+          booking_code: bookingCode,
+          apt_code: aptCode,
+          service_id: catalogItem.id,
+          service_name: matchedPkg ? `${catalogItem.name} - ${matchedPkg.name}` : catalogItem.name,
+          category: catalogItem.category,
+          resident_name: residentName,
+          resident_phone: guard.session.profile.phone || '',
+          scheduled_time: `${scheduledDate} ${scheduledTimeSlot}`.trim(),
+          notes: typeof body.notes === 'string' ? body.notes.slice(0, 500) : null,
+          total_price: serverTotalPrice,
+          status: guard.session.role === 'ADMIN' && body.status ? String(body.status) : 'CONFIRMED',
+          assigned_staff: guard.session.role === 'ADMIN' ? body.assignedStaff || null : null,
+          staff_phone: guard.session.role === 'ADMIN' ? body.staffPhone || null : null,
+        })
+        .select('*')
+        .single();
 
-    if (error) throw new Error(`Supabase resident_service_bookings upsert error: ${error.message}`);
+      if (error) throw new Error(`Supabase resident_service_bookings upsert error: ${error.message}`);
 
-    let billedId: string | null = null;
-    const paymentChoice = String(body.paymentChoice || body.paymentMethod || '').toUpperCase();
-    if (paymentChoice === 'ADD_TO_BILL' && serverTotalPrice > 0) {
-      try {
-        billedId = await appendServiceChargeToBillDb({
-          aptCode,
-          ownerName: residentName,
-          serviceName: matchedPkg ? `${catalogItem.name} (${matchedPkg.name})` : catalogItem.name,
-          quantity,
-          unit: matchedPkg?.unit || 'lần',
-          unitPrice,
-          totalAmount: serverTotalPrice,
-          bookingCode,
-        });
-      } catch (billErr) {
-        console.warn('Append service charge to bill error:', billErr);
+      let billedId: string | null = null;
+      const paymentChoice = String(body.paymentChoice || body.paymentMethod || '').toUpperCase();
+      if (paymentChoice === 'ADD_TO_BILL' && serverTotalPrice > 0) {
+        try {
+          billedId = await appendServiceChargeToBillDb({
+            aptCode,
+            ownerName: residentName,
+            serviceName: matchedPkg ? `${catalogItem.name} (${matchedPkg.name})` : catalogItem.name,
+            quantity,
+            unit: matchedPkg?.unit || 'lần',
+            unitPrice,
+            totalAmount: serverTotalPrice,
+            bookingCode,
+          });
+        } catch (billErr) {
+          console.warn('Append service charge to bill error:', billErr);
+        }
       }
-    }
 
-    return NextResponse.json({ success: true, booking: data, billedToBillId: billedId });
+      return NextResponse.json({ success: true, booking: data, billedToBillId: billedId });
+    });
   } catch (error: unknown) {
     return NextResponse.json({ success: false, message: (error instanceof Error ? error.message : String(error)) }, { status: 500 });
   }

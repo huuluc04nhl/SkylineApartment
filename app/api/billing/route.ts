@@ -9,6 +9,7 @@ import {
   ensureCurrentBillingPeriodDb,
 } from '@/lib/server/billingDb';
 import { reconcileAllPendingBillsWithRealAi } from '@/lib/server/aiBillingReconcile';
+import { withSlotLock } from '@/lib/bookingValidation';
 
 export async function GET(req: Request) {
   try {
@@ -101,15 +102,17 @@ export async function POST(req: Request) {
     }
 
     if (action === 'PUBLISH_ALL') {
-      const createdCount = await ensureCurrentBillingPeriodDb();
-      const publishedCount = await publishAllDraftBillsDb();
-      return NextResponse.json({
-        success: true,
-        createdCount,
-        publishedCount,
-        message: createdCount || publishedCount
-          ? `Đã tạo ${createdCount} và phát hành ${publishedCount} hóa đơn cho kỳ hiện tại.`
-          : 'Kỳ hiện tại đã được phát hành trước đó, không có hóa đơn mới.',
+      return await withSlotLock('billing:publish_all', async () => {
+        const createdCount = await ensureCurrentBillingPeriodDb();
+        const publishedCount = await publishAllDraftBillsDb();
+        return NextResponse.json({
+          success: true,
+          createdCount,
+          publishedCount,
+          message: createdCount || publishedCount
+            ? `Đã tạo ${createdCount} và phát hành ${publishedCount} hóa đơn cho kỳ hiện tại.`
+            : 'Kỳ hiện tại đã được phát hành trước đó, không có hóa đơn mới.',
+        });
       });
     }
 

@@ -70,7 +70,10 @@ import {
   getPhoneValidationError, 
   cleanCccdNumber, 
   isValidCccdNumber, 
-  getCccdValidationError 
+  getCccdValidationError,
+  getFullNameValidationError,
+  cleanLicensePlate,
+  getLicensePlateValidationError,
 } from '@/lib/validationUtils';
 
 
@@ -305,11 +308,21 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                     <input
                       type="text"
                       required
+                      maxLength={80}
                       value={directFullName}
                       onChange={(e) => setDirectFullName(e.target.value)}
                       placeholder={isEn ? 'Enter full name...' : 'Nhập họ và tên...'}
-                      className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white rounded-none focus:border-[#C5A880] outline-none"
+                      className={`w-full bg-[#161B22] border p-2 text-white rounded-none focus:border-[#C5A880] outline-none ${
+                        directFullName.trim() && getFullNameValidationError(directFullName, isEn)
+                          ? 'border-rose-500/80'
+                          : 'border-[#2D3748]'
+                      }`}
                     />
+                    {directFullName.trim() && getFullNameValidationError(directFullName, isEn) && (
+                      <span className="text-[10px] text-rose-400 mt-1 block">
+                        {getFullNameValidationError(directFullName, isEn)}
+                      </span>
+                    )}
                   </div>
 
                   <div>
@@ -323,11 +336,13 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                       value={directPhone}
                       onChange={(e) => setDirectPhone(cleanPhoneNumber(e.target.value))}
                       placeholder={isEn ? 'Enter 10-digit phone...' : 'Nhập 10 số điện thoại...'}
-                      className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white font-mono rounded-none focus:border-[#C5A880] outline-none"
+                      className={`w-full bg-[#161B22] border p-2 text-white font-mono rounded-none focus:border-[#C5A880] outline-none ${
+                        directPhone && !isValidPhoneNumber(directPhone) ? 'border-rose-500/80' : 'border-[#2D3748]'
+                      }`}
                     />
                     {directPhone && !isValidPhoneNumber(directPhone) && (
-                      <span className="text-[10px] text-amber-400 font-mono mt-1 block">
-                        {getPhoneValidationError(directPhone)}
+                      <span className="text-[10px] text-rose-400 font-mono mt-1 block">
+                        {getPhoneValidationError(directPhone, isEn)}
                       </span>
                     )}
                   </div>
@@ -360,11 +375,13 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                       value={directIdCard}
                       onChange={(e) => setDirectIdCard(cleanCccdNumber(e.target.value))}
                       placeholder={isEn ? '12-digit ID...' : 'Nhập 12 số CCCD...'}
-                      className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white font-mono rounded-none focus:border-[#C5A880] outline-none"
+                      className={`w-full bg-[#161B22] border p-2 text-white font-mono rounded-none focus:border-[#C5A880] outline-none ${
+                        directIdCard && !isValidCccdNumber(directIdCard) ? 'border-rose-500/80' : 'border-[#2D3748]'
+                      }`}
                     />
                     {directIdCard && !isValidCccdNumber(directIdCard) && (
-                      <span className="text-[10px] text-amber-400 font-mono mt-1 block">
-                        {getCccdValidationError(directIdCard)}
+                      <span className="text-[10px] text-rose-400 font-mono mt-1 block">
+                        {getCccdValidationError(directIdCard, isEn)}
                       </span>
                     )}
                   </div>
@@ -373,11 +390,21 @@ export default function FamilyAddMemberModal({ ctx }: { ctx: FamilyModalContext 
                     <label className="text-gray-300 font-medium block mb-1">{t('Biển Số Xe (tùy chọn):', 'License Plate (optional):')}</label>
                     <input
                       type="text"
+                      maxLength={15}
                       value={directLicensePlate}
-                      onChange={(e) => setDirectLicensePlate(e.target.value)}
+                      onChange={(e) => setDirectLicensePlate(cleanLicensePlate(e.target.value))}
                       placeholder="VD: 59P1-123.45"
-                      className="w-full bg-[#161B22] border border-[#2D3748] p-2 text-white font-mono rounded-none focus:border-[#C5A880] outline-none uppercase"
+                      className={`w-full bg-[#161B22] border p-2 text-white font-mono rounded-none focus:border-[#C5A880] outline-none uppercase ${
+                        directLicensePlate && getLicensePlateValidationError(directLicensePlate, isEn)
+                          ? 'border-rose-500/80'
+                          : 'border-[#2D3748]'
+                      }`}
                     />
+                    {directLicensePlate && getLicensePlateValidationError(directLicensePlate, isEn) && (
+                      <span className="text-[10px] text-rose-400 mt-1 block">
+                        {getLicensePlateValidationError(directLicensePlate, isEn)}
+                      </span>
+                    )}
                   </div>
                 </div>
 

@@ -17,14 +17,26 @@ import {
   Clock,
   X,
   CheckCircle2,
+  AlertTriangle,
+  Scan,
 } from 'lucide-react';
 import {
   buildVisitorPassQrUrl,
   type GeneratedVisitorPass,
   type GateAuditLog,
+  type VerificationScanResult,
 } from '@/lib/visitorStore';
 import { getApartmentUnits, syncApartmentsFromApi, type ApartmentUnit } from '@/lib/apartmentStore';
-import { cleanPhoneNumber, isValidPhoneNumber, getPhoneValidationError } from '@/lib/validationUtils';
+import {
+  cleanPhoneNumber,
+  getPhoneValidationError,
+  getFullNameValidationError,
+  cleanLicensePlate,
+  getLicensePlateValidationError,
+  getVisitorNoteValidationError,
+  getEffectiveVisitorPassStatus,
+  isVisitorPassOverstay,
+} from '@/lib/validationUtils';
 import { useLanguage } from '@/lib/languageContext';
 import ConfirmDeleteModal from '@/components/portal/shared/ConfirmDeleteModal';
 
@@ -64,7 +76,16 @@ export default function AdminVisitorControl() {
   const [newPassPlate, setNewPassPlate] = useState('');
   const [newPassHours, setNewPassHours] = useState('4');
   const [newPassNote, setNewPassNote] = useState('');
+  const [confirmVacantApt, setConfirmVacantApt] = useState(false);
+  const [quickPassSubmitted, setQuickPassSubmitted] = useState(false);
+  const [quickPassError, setQuickPassError] = useState<string | null>(null);
+  const [isSubmittingQuickPass, setIsSubmittingQuickPass] = useState(false);
   const [createdQuickPass, setCreatedQuickPass] = useState<GeneratedVisitorPass | null>(null);
+
+  // Action & Verification Guards
+  const [busyPassId, setBusyPassId] = useState<string | null>(null);
+  const [isVerifyingPin, setIsVerifyingPin] = useState(false);
+  const [verifyBanner, setVerifyBanner] = useState<VerificationScanResult | null>(null);
 
   const [apartments, setApartments] = useState<ApartmentUnit[]>(() => {
     try {
@@ -104,7 +125,59 @@ export default function AdminVisitorControl() {
 
   const refreshData = () => visitorResource.retry();
 
+  const handleVerifySearchCode = async () => {
+    const code = tableSearch.trim();
+    if (!code) {
+      toast.warning(t('Vui lòng nhập mã PIN 6 số hoặc mã thẻ QR cần kiểm tra.', 'Please enter a 6-digit PIN or QR pass ID to verify.'));
+      return;
+    }
+    if (isVerifyingPin) return;
+    setIsVerifyingPin(true);
+    try {
+      const res = await fetch('/api/visitor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'VERIFY',
+          qrCode: code,
+          checkpoint: 'Quầy Lễ Tân Sảnh Chính',
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(json?.message || t('Không thể xác thực mã thẻ.', 'Unable to verify visitor pass.'));
+        return;
+      }
+      setVerifyBanner(json as VerificationScanResult);
+      if (json.scanResult === 'VALID') {
+        toast.success(json.title || t('Thẻ khách hợp lệ.', 'Valid visitor pass.'));
+      } else {
+        toast.warning(json.title || t('Thẻ khách không hợp lệ hoặc đã hết hạn.', 'Invalid or expired pass.'));
+      }
+      refreshData();
+    } catch {
+      toast.error(t('Lỗi kết nối máy chủ.', 'Server connection error.'));
+    } finally {
+      setIsVerifyingPin(false);
+    }
+  };
+
   const handleCheckIn = async (passId: string) => {
+    if (busyPassId) return;
+    const targetPass = passesList.find((p) => p.id === passId);
+    if (targetPass) {
+      const st = getEffectiveVisitorPassStatus(targetPass);
+      if (st === 'EXPIRED') {
+        toast.error(t('Thẻ khách đã quá hạn hiệu lực, không thể check-in.', 'Visitor pass has expired and cannot be checked in.'));
+        return;
+      }
+      if (st === 'CHECKED_IN') {
+        toast.warning(t('Khách này đã check-in và đang ở trong tòa nhà.', 'Visitor is already checked in.'));
+        return;
+      }
+    }
+    setBusyPassId(passId);
     try {
       const res = await fetch('/api/visitor', {
         method: 'POST',
@@ -128,13 +201,23 @@ export default function AdminVisitorControl() {
           : `Đã xác nhận khách ${updated.visitorName} vào Căn ${updated.apartmentCode}`
       );
       if (selectedPassForDetail?.id === passId) setSelectedPassForDetail(updated);
+      if (verifyBanner?.visitor?.passId === passId) setVerifyBanner(null);
       refreshData();
     } catch {
       toast.error(t('Lỗi kết nối máy chủ.', 'Server connection error.'));
+    } finally {
+      setBusyPassId(null);
     }
   };
 
   const handleCheckOut = async (passId: string) => {
+    if (busyPassId) return;
+    const targetPass = passesList.find((p) => p.id === passId);
+    if (targetPass && getEffectiveVisitorPassStatus(targetPass) !== 'CHECKED_IN') {
+      toast.error(t('Không thể check-out: khách chưa được xác nhận vào tòa nhà.', 'Cannot check out: visitor has not checked in yet.'));
+      return;
+    }
+    setBusyPassId(passId);
     try {
       const res = await fetch('/api/visitor', {
         method: 'POST',
@@ -158,13 +241,25 @@ export default function AdminVisitorControl() {
           : `Đã ghi nhận khách ${updated.visitorName} ra về`
       );
       if (selectedPassForDetail?.id === passId) setSelectedPassForDetail(updated);
+      if (verifyBanner?.visitor?.passId === passId) setVerifyBanner(null);
       refreshData();
     } catch {
       toast.error(t('Lỗi kết nối máy chủ.', 'Server connection error.'));
+    } finally {
+      setBusyPassId(null);
     }
   };
 
   const handleDeletePass = (pass: GeneratedVisitorPass) => {
+    if (getEffectiveVisitorPassStatus(pass) === 'CHECKED_IN') {
+      toast.warning(
+        t(
+          'Khách hiện đang ở trong tòa nhà. Vui lòng xác nhận "Khách Ra Về" (Check-Out) trước khi xóa thẻ.',
+          'Guest is currently inside the building. Please Check Out before deleting this pass.'
+        )
+      );
+      return;
+    }
     setDeleteModalConfig({
       isOpen: true,
       title: t('Hủy Lượt Mời Khách', 'Cancel Visitor Pass'),
@@ -182,8 +277,9 @@ export default function AdminVisitorControl() {
             credentials: 'include',
             body: JSON.stringify({ action: 'DELETE', passId: pass.id }),
           });
+          const json = await res.json().catch(() => ({}));
           if (!res.ok) {
-            toast.error(t('Không thể xóa thẻ khách.', 'Failed to delete visitor pass.'));
+            toast.error(json?.message || t('Không thể xóa thẻ khách.', 'Failed to delete visitor pass.'));
             return;
           }
           toast.info(t('Đã xóa thẻ mời khách.', 'Visitor pass deleted.'));
@@ -245,25 +341,79 @@ export default function AdminVisitorControl() {
     setNewPassPlate('');
     setNewPassHours('4');
     setNewPassNote('');
+    setConfirmVacantApt(false);
+    setQuickPassSubmitted(false);
+    setQuickPassError(null);
+    setIsSubmittingQuickPass(false);
     setCreatedQuickPass(null);
     setIsQuickPassModalOpen(false);
   };
 
+  const selectedQuickPassUnit = apartments.find((u) => u.code === newPassApt);
+  const isSelectedUnitVacant = Boolean(
+    selectedQuickPassUnit && selectedQuickPassUnit.status && selectedQuickPassUnit.status !== 'OCCUPIED'
+  );
+  const quickNameError = quickPassSubmitted || newPassVisitorName.trim().length > 0
+    ? getFullNameValidationError(newPassVisitorName, isEn)
+    : null;
+  const quickPhoneError = newPassVisitorPhone.trim().length > 0
+    ? getPhoneValidationError(newPassVisitorPhone, isEn)
+    : null;
+  const quickPlateError = newPassPlate.trim().length > 0
+    ? getLicensePlateValidationError(newPassPlate, isEn)
+    : null;
+  const quickNoteError = newPassNote.trim().length > 0
+    ? getVisitorNoteValidationError(newPassNote, isEn)
+    : null;
+
   const handleCreateQuickPass = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newPassVisitorName.trim()) {
-      toast.warning(t('Vui lòng nhập họ tên khách.', 'Please enter visitor name.'));
+    if (isSubmittingQuickPass) return;
+    setQuickPassSubmitted(true);
+    setQuickPassError(null);
+
+    const errName = getFullNameValidationError(newPassVisitorName, isEn);
+    if (errName) {
+      setQuickPassError(errName);
+      toast.warning(errName);
       return;
     }
-    if (newPassVisitorPhone.trim() && !isValidPhoneNumber(newPassVisitorPhone)) {
-      toast.warning(getPhoneValidationError(newPassVisitorPhone, isEn) || t('Số điện thoại không hợp lệ.', 'Invalid phone number.'));
+    if (newPassVisitorPhone.trim()) {
+      const errPhone = getPhoneValidationError(newPassVisitorPhone, isEn);
+      if (errPhone) {
+        setQuickPassError(errPhone);
+        toast.warning(errPhone);
+        return;
+      }
+    }
+    if (newPassPlate.trim()) {
+      const errPlate = getLicensePlateValidationError(newPassPlate, isEn);
+      if (errPlate) {
+        setQuickPassError(errPlate);
+        toast.warning(errPlate);
+        return;
+      }
+    }
+    const errNote = getVisitorNoteValidationError(newPassNote, isEn);
+    if (errNote) {
+      setQuickPassError(errNote);
+      toast.warning(errNote);
+      return;
+    }
+    if (isSelectedUnitVacant && !confirmVacantApt) {
+      const msg = t(
+        `Căn hộ ${newPassApt} hiện đang trống / bảo trì. Vui lòng tích xác nhận trước khi cấp thẻ.`,
+        `Unit ${newPassApt} is currently vacant/under maintenance. Please confirm before issuing a pass.`
+      );
+      setQuickPassError(msg);
+      toast.warning(msg);
       return;
     }
 
-    const selectedUnit = apartments.find((u) => u.code === newPassApt);
-    const hostName = selectedUnit?.owner?.name || `Chủ hộ Căn ${newPassApt}`;
-    const hostPhone = selectedUnit?.owner?.phone || '';
+    const hostName = selectedQuickPassUnit?.owner?.name || `Chủ hộ Căn ${newPassApt}`;
+    const hostPhone = selectedQuickPassUnit?.owner?.phone || '';
 
+    setIsSubmittingQuickPass(true);
     try {
       const res = await fetch('/api/visitor', {
         method: 'POST',
@@ -274,34 +424,49 @@ export default function AdminVisitorControl() {
           apartmentCode: newPassApt,
           hostName,
           hostPhone,
-          visitorName: newPassVisitorName.trim(),
-          phoneNumber: newPassVisitorPhone.trim(),
-          licensePlate: newPassPlate.trim().toUpperCase(),
+          visitorName: newPassVisitorName.trim().replace(/\s+/g, ' '),
+          phoneNumber: newPassVisitorPhone.trim() ? cleanPhoneNumber(newPassVisitorPhone) : '',
+          licensePlate: cleanLicensePlate(newPassPlate).trim(),
           validHours: parseInt(newPassHours, 10) || 4,
           note: newPassNote.trim() || 'Đăng ký trực tiếp tại quầy lễ tân',
         }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.pass) {
-        toast.error(json?.message || t('Không thể tạo thẻ khách.', 'Failed to create visitor pass.'));
+        const errMsg = json?.message || t('Không thể tạo thẻ khách.', 'Failed to create visitor pass.');
+        setQuickPassError(errMsg);
+        toast.error(errMsg);
         return;
       }
+      setQuickPassError(null);
       setCreatedQuickPass(json.pass);
       refreshData();
       toast.success(`${t('Đã đăng ký khách! Mã PIN:', 'Visitor registered! PIN:')} ${json.pass.pinCode}`);
     } catch {
-      toast.error(t('Lỗi kết nối máy chủ.', 'Server connection error.'));
+      const msg = t('Lỗi kết nối máy chủ.', 'Server connection error.');
+      setQuickPassError(msg);
+      toast.error(msg);
+    } finally {
+      setIsSubmittingQuickPass(false);
     }
   };
 
-  const totalPasses = passesList.length;
-  const inBuildingCount = passesList.filter((p) => p.status === 'CHECKED_IN').length;
-  const pendingCount = passesList.filter((p) => p.status === 'ACTIVE').length;
-  const completedCount = passesList.filter((p) => p.status === 'COMPLETED').length;
-  const expiredCount = passesList.filter((p) => p.status === 'EXPIRED').length;
+  const nowMs = Date.now();
+  const passesWithEffectiveStatus = passesList.map((p) => ({
+    pass: p,
+    effectiveStatus: getEffectiveVisitorPassStatus(p, nowMs),
+    overstay: isVisitorPassOverstay(p, nowMs),
+  }));
 
-  const filteredPasses = passesList.filter((p) => {
-    if (filterStatus !== 'ALL' && p.status !== filterStatus) return false;
+  const totalPasses = passesWithEffectiveStatus.length;
+  const inBuildingCount = passesWithEffectiveStatus.filter((x) => x.effectiveStatus === 'CHECKED_IN').length;
+  const overstayCount = passesWithEffectiveStatus.filter((x) => x.overstay).length;
+  const pendingCount = passesWithEffectiveStatus.filter((x) => x.effectiveStatus === 'ACTIVE').length;
+  const completedCount = passesWithEffectiveStatus.filter((x) => x.effectiveStatus === 'COMPLETED').length;
+  const expiredCount = passesWithEffectiveStatus.filter((x) => x.effectiveStatus === 'EXPIRED').length;
+
+  const filteredPasses = passesWithEffectiveStatus.filter(({ pass: p, effectiveStatus }) => {
+    if (filterStatus !== 'ALL' && effectiveStatus !== filterStatus) return false;
     if (tableSearch.trim()) {
       const q = tableSearch.toLowerCase().trim();
       return (
@@ -462,10 +627,34 @@ export default function AdminVisitorControl() {
         <ResourceError message={visitorResource.error} onRetry={visitorResource.retry} />
       )}
 
+      {/* Cảnh báo khách lưu trú quá giờ */}
+      {overstayCount > 0 && (
+        <div className="p-3 bg-rose-950/40 border border-rose-500/70 text-rose-200 text-xs flex flex-wrap items-center justify-between gap-2 rounded-none">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+            <span>
+              {isEn
+                ? `Alert: ${overstayCount} checked-in visitor(s) have exceeded their pass validity time.`
+                : `Cảnh báo an ninh: Hiện có ${overstayCount} khách đang ở trong tòa nhà đã quá thời hạn lưu trú.`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setFilterStatus('CHECKED_IN');
+              setActiveTab('LIST');
+            }}
+            className="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer rounded-none"
+          >
+            {t('Kiểm Tra Ngay', 'Inspect Now')}
+          </button>
+        </div>
+      )}
+
       {/* TAB 1: BẢNG DANH SÁCH KHÁCH MỜI */}
       {activeTab === 'LIST' && (
         <div className="bg-[#121820] border border-[#222B35] p-4 space-y-3">
-          {/* Thanh tìm kiếm PIN / Tên / Căn hộ */}
+          {/* Thanh tìm kiếm & xác thực PIN / QR */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               {[
@@ -490,26 +679,104 @@ export default function AdminVisitorControl() {
               ))}
             </div>
 
-            <div className="relative w-full sm:w-80">
-              <Search className="w-3.5 h-3.5 text-[#C5A880] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={tableSearch}
-                onChange={(e) => setTableSearch(e.target.value)}
-                placeholder={t('Nhập mã PIN 6 số, tên khách, căn hộ, biển số...', 'Search 6-digit PIN, guest name, unit, plate...')}
-                className="w-full bg-[#161B22] border border-[#2D3748] focus:border-[#C5A880] pl-9 pr-8 py-1.5 text-xs text-white placeholder-gray-500 outline-none"
-              />
-              {tableSearch && (
+            <div className="flex items-center gap-1.5 w-full sm:w-auto">
+              <div className="relative flex-1 sm:w-72">
+                <Search className="w-3.5 h-3.5 text-[#C5A880] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={tableSearch}
+                  onChange={(e) => setTableSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && tableSearch.trim()) {
+                      e.preventDefault();
+                      handleVerifySearchCode();
+                    }
+                  }}
+                  placeholder={t('Nhập mã PIN 6 số, mã QR, tên khách, căn hộ...', 'Search 6-digit PIN, QR ID, guest, unit...')}
+                  className="w-full bg-[#161B22] border border-[#2D3748] focus:border-[#C5A880] pl-9 pr-8 py-1.5 text-xs text-white placeholder-gray-500 outline-none rounded-none"
+                />
+                {tableSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTableSearch('');
+                      setVerifyBanner(null);
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={isVerifyingPin}
+                onClick={handleVerifySearchCode}
+                className="px-3 py-1.5 bg-[#161D26] hover:bg-[#C5A880] text-[#C5A880] hover:text-[#0A0E14] border border-[#C5A880]/60 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap rounded-none disabled:opacity-50"
+                title={t('Xác thực trực tiếp mã PIN 6 số hoặc mã QR với máy chủ', 'Verify 6-digit PIN or QR code against server')}
+              >
+                {isVerifyingPin ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Scan className="w-3.5 h-3.5" />}
+                <span>{t('Xác Thực PIN', 'Verify PIN')}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Banner kết quả xác thực mã PIN/QR */}
+          {verifyBanner && (
+            <div
+              className={`p-3 border text-xs flex flex-wrap items-center justify-between gap-2 rounded-none ${
+                verifyBanner.scanResult === 'VALID'
+                  ? 'bg-emerald-950/40 border-emerald-500/70 text-emerald-200'
+                  : 'bg-rose-950/40 border-rose-500/70 text-rose-200'
+              }`}
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                {verifyBanner.scanResult === 'VALID' ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                )}
+                <div className="min-w-0">
+                  <div className="font-bold">
+                    {verifyBanner.title}
+                    {verifyBanner.host?.apartmentCode ? ` • ${t('Căn', 'Unit')} ${verifyBanner.host.apartmentCode}` : ''}
+                  </div>
+                  <div className="text-[11px] opacity-90">{verifyBanner.message}</div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {verifyBanner.canEnter && verifyBanner.visitor?.passId && verifyBanner.visitor.status === 'ACTIVE' && (
+                  <button
+                    type="button"
+                    disabled={busyPassId === verifyBanner.visitor.passId}
+                    onClick={() => handleCheckIn(verifyBanner.visitor!.passId)}
+                    className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer rounded-none disabled:opacity-50"
+                  >
+                    <LogIn className="w-3.5 h-3.5" /> {t('Xác Nhận Vào', 'Check In')}
+                  </button>
+                )}
+                {verifyBanner.visitor?.passId && verifyBanner.visitor.status === 'CHECKED_IN' && (
+                  <button
+                    type="button"
+                    disabled={busyPassId === verifyBanner.visitor.passId}
+                    onClick={() => handleCheckOut(verifyBanner.visitor!.passId)}
+                    className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer rounded-none disabled:opacity-50"
+                  >
+                    <LogOut className="w-3.5 h-3.5" /> {t('Khách Ra Về', 'Check Out')}
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => setTableSearch('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
+                  onClick={() => setVerifyBanner(null)}
+                  className="p-1 text-gray-300 hover:text-white cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
-              )}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-gray-300">
@@ -532,7 +799,7 @@ export default function AdminVisitorControl() {
                     </td>
                   </tr>
                 ) : (
-                  filteredPasses.map((pass) => (
+                  filteredPasses.map(({ pass, effectiveStatus, overstay }) => (
                     <tr key={pass.id} className="hover:bg-[#161D26]/70 transition-colors">
                       <td className="py-3 px-3">
                         <span className="px-2 py-0.5 bg-[#0E131B] border border-[#C5A880]/50 text-[#C5A880] font-mono font-bold tracking-widest inline-flex items-center whitespace-nowrap">
@@ -556,18 +823,26 @@ export default function AdminVisitorControl() {
                       </td>
 
                       <td className="py-3 px-3 text-[11px]">
-                        {pass.status === 'CHECKED_IN' && pass.checkedInAt ? (
-                          <span className="text-emerald-300">
-                            {t('Vào lúc', 'In at')}{' '}
-                            {new Date(pass.checkedInAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
-                          </span>
-                        ) : pass.status === 'COMPLETED' && pass.checkedOutAt ? (
+                        {effectiveStatus === 'CHECKED_IN' && pass.checkedInAt ? (
+                          <div className="space-y-0.5">
+                            <span className={overstay ? 'text-rose-300 font-semibold' : 'text-emerald-300'}>
+                              {t('Vào lúc', 'In at')}{' '}
+                              {new Date(pass.checkedInAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                            {overstay && (
+                              <div className="text-[10px] text-rose-400">
+                                {t('Quá hạn từ', 'Overdue since')}{' '}
+                                {new Date(pass.validUntil).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                              </div>
+                            )}
+                          </div>
+                        ) : effectiveStatus === 'COMPLETED' && pass.checkedOutAt ? (
                           <span className="text-gray-400">
                             {t('Về lúc', 'Out at')}{' '}
                             {new Date(pass.checkedOutAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         ) : (
-                          <span>
+                          <span className={effectiveStatus === 'EXPIRED' ? 'text-rose-300/90' : ''}>
                             {t('Hạn đến', 'Until')}{' '}
                             {new Date(pass.validUntil).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}{' '}
                             ({new Date(pass.validUntil).toLocaleDateString('vi-VN')})
@@ -576,15 +851,22 @@ export default function AdminVisitorControl() {
                       </td>
 
                       <td className="py-3 px-3">
-                        {pass.status === 'CHECKED_IN' ? (
-                          <span className="px-2 py-0.5 bg-emerald-950 text-emerald-300 border border-emerald-500/60 text-[10.5px] font-bold inline-flex items-center whitespace-nowrap">
-                            {t('Đang ở trong', 'Inside')}
-                          </span>
-                        ) : pass.status === 'ACTIVE' ? (
+                        {effectiveStatus === 'CHECKED_IN' ? (
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="px-2 py-0.5 bg-emerald-950 text-emerald-300 border border-emerald-500/60 text-[10.5px] font-bold inline-flex items-center whitespace-nowrap">
+                              {t('Đang ở trong', 'Inside')}
+                            </span>
+                            {overstay && (
+                              <span className="px-1.5 py-0.5 bg-rose-950 text-rose-300 border border-rose-500/70 text-[10px] font-bold inline-flex items-center gap-0.5 whitespace-nowrap">
+                                <AlertTriangle className="w-2.5 h-2.5" /> {t('Quá giờ', 'Overstay')}
+                              </span>
+                            )}
+                          </div>
+                        ) : effectiveStatus === 'ACTIVE' ? (
                           <span className="px-2 py-0.5 bg-amber-950 text-amber-300 border border-amber-500/60 text-[10.5px] font-bold inline-flex items-center gap-1 whitespace-nowrap">
                             <Clock className="w-3 h-3" /> {t('Chờ đến', 'Expected')}
                           </span>
-                        ) : pass.status === 'COMPLETED' ? (
+                        ) : effectiveStatus === 'COMPLETED' ? (
                           <span className="px-2 py-0.5 bg-gray-800 text-gray-300 border border-gray-600 text-[10.5px] inline-flex items-center whitespace-nowrap">
                             {t('Đã ra về', 'Departed')}
                           </span>
@@ -597,23 +879,35 @@ export default function AdminVisitorControl() {
 
                       <td className="py-3 px-3 text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          {pass.status === 'ACTIVE' && (
+                          {effectiveStatus === 'ACTIVE' && (
                             <button
                               type="button"
+                              disabled={busyPassId === pass.id}
                               onClick={() => handleCheckIn(pass.id)}
-                              className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
+                              className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer disabled:opacity-50"
                             >
-                              <LogIn className="w-3.5 h-3.5" /> {t('Xác Nhận Vào', 'Check In')}
+                              {busyPassId === pass.id ? (
+                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <LogIn className="w-3.5 h-3.5" />
+                              )}{' '}
+                              {t('Xác Nhận Vào', 'Check In')}
                             </button>
                           )}
 
-                          {pass.status === 'CHECKED_IN' && (
+                          {effectiveStatus === 'CHECKED_IN' && (
                             <button
                               type="button"
+                              disabled={busyPassId === pass.id}
                               onClick={() => handleCheckOut(pass.id)}
-                              className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
+                              className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer disabled:opacity-50"
                             >
-                              <LogOut className="w-3.5 h-3.5" /> {t('Khách Ra Về', 'Check Out')}
+                              {busyPassId === pass.id ? (
+                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <LogOut className="w-3.5 h-3.5" />
+                              )}{' '}
+                              {t('Khách Ra Về', 'Check Out')}
                             </button>
                           )}
 
@@ -628,8 +922,16 @@ export default function AdminVisitorControl() {
                           <button
                             type="button"
                             onClick={() => handleDeletePass(pass)}
-                            className="p-1 text-gray-500 hover:text-rose-400 cursor-pointer"
-                            title={t('Xóa', 'Delete')}
+                            className={`p-1 cursor-pointer ${
+                              effectiveStatus === 'CHECKED_IN'
+                                ? 'text-gray-700 hover:text-amber-400'
+                                : 'text-gray-500 hover:text-rose-400'
+                            }`}
+                            title={
+                              effectiveStatus === 'CHECKED_IN'
+                                ? t('Cần xác nhận Khách Ra Về trước khi xóa', 'Check out guest before deleting')
+                                : t('Xóa', 'Delete')
+                            }
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -732,25 +1034,63 @@ export default function AdminVisitorControl() {
             </div>
 
             {!createdQuickPass ? (
-              <form onSubmit={handleCreateQuickPass} className="space-y-3.5 text-xs">
+              <form onSubmit={handleCreateQuickPass} noValidate className="space-y-3.5 text-xs">
+                {quickPassError && (
+                  <div className="p-2.5 bg-rose-950/40 border border-rose-500/60 text-rose-200 text-[11px] flex items-start gap-2 rounded-none">
+                    <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
+                    <span className="leading-snug">{quickPassError}</span>
+                  </div>
+                )}
+
                 <div>
                   <label className="text-gray-300 font-medium block mb-1">{t('Căn Hộ Khách Đến Thăm:', 'Destination Unit:')}</label>
                   <select
                     value={newPassApt}
-                    onChange={(e) => setNewPassApt(e.target.value)}
-                    className="w-full bg-[#161B22] border border-[#2D3748] focus:border-[#C5A880] text-[#C5A880] font-bold p-2.5 outline-none font-mono"
+                    onChange={(e) => {
+                      setNewPassApt(e.target.value);
+                      setConfirmVacantApt(false);
+                      if (quickPassError) setQuickPassError(null);
+                    }}
+                    className="w-full bg-[#161B22] border border-[#2D3748] focus:border-[#C5A880] text-[#C5A880] font-bold p-2.5 outline-none font-mono rounded-none"
                   >
                     {apartments.length > 0 ? (
                       apartments.map((u) => (
                         <option key={u.code} value={u.code}>
                           {t('Căn', 'Unit')} {u.code} — {u.towerName} ({t('Tầng', 'Fl')} {u.floor})
                           {u.owner?.name ? ` • ${u.owner.name}` : ''}
+                          {u.status && u.status !== 'OCCUPIED' ? ` [${u.status}]` : ''}
                         </option>
                       ))
                     ) : (
                       <option value="CH-06">{t('Căn', 'Unit')} CH-06 — The Tropical BS-07</option>
                     )}
                   </select>
+
+                  {isSelectedUnitVacant && (
+                    <div className="mt-2 p-2.5 bg-amber-950/40 border border-amber-500/60 text-amber-200 text-[11px] space-y-2 rounded-none">
+                      <div className="flex items-start gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                        <span>
+                          {t(
+                            `Căn hộ ${newPassApt} hiện đang ở trạng thái ${selectedQuickPassUnit?.status} (chưa có cư dân ở). Vui lòng xác minh mục đích vào tòa nhà.`,
+                            `Unit ${newPassApt} is currently ${selectedQuickPassUnit?.status}. Please verify visitor purpose.`
+                          )}
+                        </span>
+                      </div>
+                      <label className="flex items-center gap-2 cursor-pointer text-white font-medium">
+                        <input
+                          type="checkbox"
+                          checked={confirmVacantApt}
+                          onChange={(e) => {
+                            setConfirmVacantApt(e.target.checked);
+                            if (quickPassError) setQuickPassError(null);
+                          }}
+                          className="accent-[#C5A880]"
+                        />
+                        <span>{t('Xác nhận cấp thẻ cho khách xem nhà / bảo trì căn hộ này', 'Confirm issuing pass for viewing / maintenance')}</span>
+                      </label>
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -760,11 +1100,20 @@ export default function AdminVisitorControl() {
                   <input
                     type="text"
                     required
+                    maxLength={80}
                     value={newPassVisitorName}
-                    onChange={(e) => setNewPassVisitorName(e.target.value)}
+                    onChange={(e) => {
+                      setNewPassVisitorName(e.target.value);
+                      if (quickPassError) setQuickPassError(null);
+                    }}
                     placeholder={t('VD: Nguyễn Văn An', 'e.g. Nguyen Van An')}
-                    className="w-full bg-[#161B22] border border-[#2D3748] focus:border-[#C5A880] text-white p-2.5 outline-none"
+                    className={`w-full bg-[#161B22] border focus:border-[#C5A880] text-white p-2.5 outline-none rounded-none ${
+                      quickNameError ? 'border-rose-500/80' : 'border-[#2D3748]'
+                    }`}
                   />
+                  {quickNameError && (
+                    <span className="text-[10.5px] text-rose-400 mt-1 block">{quickNameError}</span>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
@@ -774,20 +1123,37 @@ export default function AdminVisitorControl() {
                       type="tel"
                       maxLength={10}
                       value={newPassVisitorPhone}
-                      onChange={(e) => setNewPassVisitorPhone(cleanPhoneNumber(e.target.value))}
+                      onChange={(e) => {
+                        setNewPassVisitorPhone(cleanPhoneNumber(e.target.value));
+                        if (quickPassError) setQuickPassError(null);
+                      }}
                       placeholder="0912345678"
-                      className="w-full bg-[#161B22] border border-[#2D3748] focus:border-[#C5A880] text-white p-2.5 outline-none font-mono"
+                      className={`w-full bg-[#161B22] border focus:border-[#C5A880] text-white p-2.5 outline-none font-mono rounded-none ${
+                        quickPhoneError ? 'border-rose-500/80' : 'border-[#2D3748]'
+                      }`}
                     />
+                    {quickPhoneError && (
+                      <span className="text-[10px] text-rose-400 mt-1 block leading-snug">{quickPhoneError}</span>
+                    )}
                   </div>
                   <div>
                     <label className="text-gray-300 font-medium block mb-1">{t('Biển Số Xe (nếu có):', 'License Plate:')}</label>
                     <input
                       type="text"
+                      maxLength={15}
                       value={newPassPlate}
-                      onChange={(e) => setNewPassPlate(e.target.value)}
-                      placeholder="51G-123.45"
-                      className="w-full bg-[#161B22] border border-[#2D3748] focus:border-[#C5A880] text-[#C5A880] font-mono uppercase p-2.5 outline-none"
+                      onChange={(e) => {
+                        setNewPassPlate(cleanLicensePlate(e.target.value));
+                        if (quickPassError) setQuickPassError(null);
+                      }}
+                      placeholder="51K-889.99"
+                      className={`w-full bg-[#161B22] border focus:border-[#C5A880] text-[#C5A880] font-mono uppercase p-2.5 outline-none rounded-none ${
+                        quickPlateError ? 'border-rose-500/80' : 'border-[#2D3748]'
+                      }`}
                     />
+                    {quickPlateError && (
+                      <span className="text-[10px] text-rose-400 mt-1 block leading-snug">{quickPlateError}</span>
+                    )}
                   </div>
                 </div>
 
@@ -797,7 +1163,7 @@ export default function AdminVisitorControl() {
                     <select
                       value={newPassHours}
                       onChange={(e) => setNewPassHours(e.target.value)}
-                      className="w-full bg-[#161B22] border border-[#2D3748] text-white p-2.5 outline-none"
+                      className="w-full bg-[#161B22] border border-[#2D3748] text-white p-2.5 outline-none rounded-none"
                     >
                       <option value="2">2 {t('giờ', 'hours')}</option>
                       <option value="4">4 {t('giờ', 'hours')}</option>
@@ -809,11 +1175,20 @@ export default function AdminVisitorControl() {
                     <label className="text-gray-300 font-medium block mb-1">{t('Ghi Chú:', 'Note:')}</label>
                     <input
                       type="text"
+                      maxLength={250}
                       value={newPassNote}
-                      onChange={(e) => setNewPassNote(e.target.value)}
+                      onChange={(e) => {
+                        setNewPassNote(e.target.value);
+                        if (quickPassError) setQuickPassError(null);
+                      }}
                       placeholder={t('Thăm người thân...', 'Visiting host...')}
-                      className="w-full bg-[#161B22] border border-[#2D3748] focus:border-[#C5A880] text-white p-2.5 outline-none"
+                      className={`w-full bg-[#161B22] border focus:border-[#C5A880] text-white p-2.5 outline-none rounded-none ${
+                        quickNoteError ? 'border-rose-500/80' : 'border-[#2D3748]'
+                      }`}
                     />
+                    {quickNoteError && (
+                      <span className="text-[10px] text-rose-400 mt-1 block leading-snug">{quickNoteError}</span>
+                    )}
                   </div>
                 </div>
 
@@ -821,15 +1196,17 @@ export default function AdminVisitorControl() {
                   <button
                     type="button"
                     onClick={resetQuickPassForm}
-                    className="px-4 py-2 bg-[#161B22] text-gray-300 border border-[#2D3748] cursor-pointer"
+                    className="px-4 py-2 bg-[#161B22] text-gray-300 border border-[#2D3748] cursor-pointer rounded-none"
                   >
                     {t('Hủy', 'Cancel')}
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0A0E14] font-bold cursor-pointer"
+                    disabled={isSubmittingQuickPass}
+                    className="px-5 py-2 bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0A0E14] font-bold cursor-pointer rounded-none disabled:opacity-60 flex items-center gap-1.5"
                   >
-                    {t('Cấp Mã Khách', 'Issue Pass')}
+                    {isSubmittingQuickPass && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                    <span>{t('Cấp Mã Khách', 'Issue Pass')}</span>
                   </button>
                 </div>
               </form>
@@ -853,11 +1230,12 @@ export default function AdminVisitorControl() {
                 <div className="flex justify-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      handleCheckIn(createdQuickPass.id);
+                    disabled={busyPassId === createdQuickPass.id}
+                    onClick={async () => {
+                      await handleCheckIn(createdQuickPass.id);
                       resetQuickPassForm();
                     }}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     <LogIn className="w-3.5 h-3.5" /> {t('Xác Nhận Khách Vào Luôn', 'Check In Now')}
                   </button>
@@ -931,20 +1309,22 @@ export default function AdminVisitorControl() {
             </div>
 
             <div className="flex justify-end gap-2 pt-1">
-              {selectedPassForDetail.status === 'ACTIVE' && (
+              {getEffectiveVisitorPassStatus(selectedPassForDetail) === 'ACTIVE' && (
                 <button
                   type="button"
+                  disabled={busyPassId === selectedPassForDetail.id}
                   onClick={() => handleCheckIn(selectedPassForDetail.id)}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                 >
                   {t('Xác Nhận Vào', 'Check In')}
                 </button>
               )}
-              {selectedPassForDetail.status === 'CHECKED_IN' && (
+              {getEffectiveVisitorPassStatus(selectedPassForDetail) === 'CHECKED_IN' && (
                 <button
                   type="button"
+                  disabled={busyPassId === selectedPassForDetail.id}
                   onClick={() => handleCheckOut(selectedPassForDetail.id)}
-                  className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold cursor-pointer"
+                  className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                 >
                   {t('Khách Ra Về', 'Check Out')}
                 </button>

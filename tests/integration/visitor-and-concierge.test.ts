@@ -321,7 +321,20 @@ describe('Visitor list isolation & Concierge real DB billing context', () => {
     expect(visitorState.logs).toHaveLength(3);
     expect(visitorState.logs.map((l) => l.action)).toEqual(['SCAN', 'CHECK_IN', 'CHECK_OUT']);
 
-    // 4. Expired pass is rejected
+    // 4. Negative validHours is rejected (400), and naturally expired pass is rejected on VERIFY & CHECK_IN
+    mockRequireAuth.mockResolvedValueOnce({
+      ok: true,
+      session: { authUserId: 'u-owner-6', role: 'OWNER', apartment_code: 'CH-06', profile: {} },
+    });
+    const negRes = await visitorPost(
+      new Request('http://localhost/api/visitor', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'GENERATE', visitorName: 'Khách Hết Hạn', validHours: -2 }),
+      })
+    );
+    expect(negRes.status).toBe(400);
+
     mockRequireAuth.mockResolvedValueOnce({
       ok: true,
       session: { authUserId: 'u-owner-6', role: 'OWNER', apartment_code: 'CH-06', profile: {} },
@@ -330,10 +343,16 @@ describe('Visitor list isolation & Concierge real DB billing context', () => {
       new Request('http://localhost/api/visitor', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'GENERATE', visitorName: 'Khách Hết Hạn', validHours: -2 }),
+        body: JSON.stringify({ action: 'GENERATE', visitorName: 'Khách Hết Hạn', validHours: 2 }),
       })
     );
+    expect(expCreateRes.status).toBe(200);
     const { pass: expPass } = await expCreateRes.json();
+    // Simulate time passing beyond validUntil
+    const storedExp = visitorState.passes.get(expPass.id);
+    if (storedExp) {
+      storedExp.validUntil = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
+    }
 
     mockRequireAuth.mockResolvedValueOnce(receptionSession);
     const expVerifyRes = await visitorPost(

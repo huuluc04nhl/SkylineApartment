@@ -85,16 +85,55 @@ export async function POST(req: Request) {
     const description = String(body.description || '').trim();
     const legalType = String(body.legalType || body.legal_type || 'Quy Chế Chung Cư').trim();
     const deadline = String(body.deadline || '').trim();
-    const options = Array.isArray(body.options)
-      ? body.options.map((o: any) => (typeof o === 'string' ? o : String(o?.text || ''))).filter(Boolean)
+    const rawOptions: string[] = Array.isArray(body.options)
+      ? body.options
+          .map((o: any) => (typeof o === 'string' ? o : String(o?.text || '')).trim())
+          .filter(Boolean)
       : [];
 
-    if (!title || !description || !deadline || options.length < 2) {
+    if (!title || !description || !deadline || rawOptions.length < 2) {
       return NextResponse.json(
         { success: false, message: 'Vui lòng cung cấp tiêu đề, mô tả, hạn chót và ít nhất 2 phương án.' },
         { status: 400 }
       );
     }
+    if (title.length < 5 || title.length > 200) {
+      return NextResponse.json(
+        { success: false, message: 'Tiêu đề biểu quyết phải từ 5 đến 200 ký tự.' },
+        { status: 400 }
+      );
+    }
+    if (description.length < 10 || description.length > 2000) {
+      return NextResponse.json(
+        { success: false, message: 'Mô tả biểu quyết phải từ 10 đến 2000 ký tự.' },
+        { status: 400 }
+      );
+    }
+    if (rawOptions.length > 10) {
+      return NextResponse.json(
+        { success: false, message: 'Mỗi chủ đề biểu quyết tối đa 10 phương án lựa chọn.' },
+        { status: 400 }
+      );
+    }
+    const lowerSet = new Set<string>();
+    for (const opt of rawOptions) {
+      const key = opt.replace(/\s+/g, ' ').toLowerCase();
+      if (lowerSet.has(key)) {
+        return NextResponse.json(
+          { success: false, message: `Các phương án biểu quyết bị trùng lặp ("${opt}"). Vui lòng nhập các phương án khác nhau.` },
+          { status: 400 }
+        );
+      }
+      lowerSet.add(key);
+    }
+    const deadlineMs = Date.parse(deadline);
+    if (Number.isNaN(deadlineMs) || deadlineMs <= Date.now()) {
+      return NextResponse.json(
+        { success: false, message: 'Hạn chót biểu quyết không hợp lệ hoặc đã ở trong quá khứ. Vui lòng chọn thời điểm trong tương lai.' },
+        { status: 400 }
+      );
+    }
+    const options = rawOptions;
 
     const requestedEligible = Number(body.totalEligibleApartments);
     const totalEligibleApartments =

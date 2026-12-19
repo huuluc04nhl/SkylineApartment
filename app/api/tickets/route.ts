@@ -307,6 +307,19 @@ export async function POST(req: Request) {
     if (action === 'DELETE' && ticketId) {
       const adminGuard = await requireAuth(['ADMIN']);
       if (!adminGuard.ok) return adminGuard.response;
+      const existingTicket = await getTicketByIdDb(ticketId);
+      if (!existingTicket) {
+        return NextResponse.json({ success: false, message: 'Không tìm thấy phiếu cần xóa.' }, { status: 404 });
+      }
+      if (existingTicket.status === 'In_Progress') {
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'Không thể xóa phiếu đang có Kỹ thuật viên xử lý ngoài hiện trường (In Progress).',
+          },
+          { status: 409 }
+        );
+      }
       await deleteTicketDb(ticketId);
       return NextResponse.json({ success: true, message: 'Đã xóa phiếu' });
     }
@@ -608,6 +621,20 @@ export async function DELETE(req: Request) {
 
     if (!id) {
       return NextResponse.json({ success: false, message: 'Thiếu ID phiếu' }, { status: 400 });
+    }
+
+    const existingTicket = await getTicketByIdDb(id);
+    if (!existingTicket) {
+      return NextResponse.json({ success: false, message: 'Không tìm thấy phiếu cần hủy.' }, { status: 404 });
+    }
+    if (existingTicket.status === 'In_Progress') {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Không thể hủy phiếu đang có Kỹ thuật viên xử lý ngoài hiện trường (In Progress).',
+        },
+        { status: 409 }
+      );
     }
 
     await deleteTicketDb(id);

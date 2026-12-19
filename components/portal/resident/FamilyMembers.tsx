@@ -74,6 +74,7 @@ import {
   isValidCccdNumber,
   getCccdValidationError,
   getFullNameValidationError,
+  getLicensePlateValidationError,
   validateCccdClientFile,
   validateCccdClientDimensions,
 } from '@/lib/validationUtils';
@@ -772,6 +773,13 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
       setActionError(isEn ? 'Please select or search a valid account from the API system.' : 'Vui lòng chọn hoặc tra cứu một tài khoản hợp lệ từ hệ thống API.');
       return;
     }
+    if (newLicensePlate.trim()) {
+      const plateErr = getLicensePlateValidationError(newLicensePlate, isEn);
+      if (plateErr) {
+        setActionError(plateErr);
+        return;
+      }
+    }
 
     setIsSubmitting(true);
     setActionError(null);
@@ -855,8 +863,9 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
   // Submit Add Member directly (Mode 3: Direct Input)
   const handleDirectAddMember = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!directFullName.trim()) {
-      setActionError(isEn ? 'Please enter member full name.' : 'Vui lòng nhập đầy đủ họ và tên người thân.');
+    const nameErr = getFullNameValidationError(directFullName, isEn);
+    if (nameErr) {
+      setActionError(nameErr);
       return;
     }
     const phoneErr = getPhoneValidationError(directPhone, isEn);
@@ -870,6 +879,43 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
         setActionError(cccdErr);
         return;
       }
+    }
+    if (directLicensePlate && directLicensePlate.trim()) {
+      const plateErr = getLicensePlateValidationError(directLicensePlate, isEn);
+      if (plateErr) {
+        setActionError(plateErr);
+        return;
+      }
+    }
+
+    const cleanedPhone = cleanPhoneNumber(directPhone);
+    const cleanedCccd = directIdCard.trim() ? cleanCccdNumber(directIdCard) : '';
+    const ownerPhoneClean = cleanPhoneNumber(ownerData?.phone || currentUser.phone || '');
+    const ownerCccdClean = cleanCccdNumber(ownerData?.id_number || currentUser.id_number || '');
+    if (ownerPhoneClean && cleanedPhone === ownerPhoneClean) {
+      setActionError(isEn ? 'Cannot use the primary owner\'s phone number for a family member.' : 'Không thể dùng số điện thoại của Chủ Hộ cho thành viên người nhà.');
+      return;
+    }
+    if (ownerCccdClean && cleanedCccd && cleanedCccd === ownerCccdClean) {
+      setActionError(isEn ? 'Cannot use the primary owner\'s Citizen ID for a family member.' : 'Không thể dùng số CCCD của Chủ Hộ cho thành viên người nhà.');
+      return;
+    }
+    const dupInUnit = members.find(
+      (m) =>
+        (m.phone && cleanPhoneNumber(m.phone) === cleanedPhone) ||
+        (cleanedCccd && m.idCard && cleanCccdNumber(m.idCard) === cleanedCccd)
+    );
+    if (dupInUnit) {
+      setActionError(
+        isEn
+          ? `Phone or Citizen ID already belongs to member "${dupInUnit.fullName}" in Unit ${aptCode}.`
+          : `Số điện thoại hoặc CCCD này đã trùng với thành viên "${dupInUnit.fullName}" trong Căn hộ ${aptCode}.`
+      );
+      return;
+    }
+    if (members.length >= 10) {
+      setActionError(isEn ? 'Maximum 10 family members reached for this apartment.' : 'Căn hộ đã đạt giới hạn tối đa 10 thành viên người nhà.');
+      return;
     }
 
     setIsSubmitting(true);

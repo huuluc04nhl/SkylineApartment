@@ -9,12 +9,17 @@ import {
   extractPassLookupKey,
   buildVisitorPassQrUrl,
 } from '@/lib/visitorStore';
+import { getEffectiveVisitorPassStatus } from '@/lib/validationUtils';
 
 type VisitorPassRow = Database['public']['Tables']['visitor_passes']['Row'];
 
 const DEFAULT_CHECKPOINT = 'Sảnh Chính Lobby BS-07';
 
 function rowToVisitorPass(r: VisitorPassRow): GeneratedVisitorPass {
+  const effectiveStatus = getEffectiveVisitorPassStatus({
+    status: r.status || 'ACTIVE',
+    validUntil: r.valid_until,
+  });
   return {
     id: r.id,
     apartmentCode: r.apartment_code,
@@ -33,7 +38,7 @@ function rowToVisitorPass(r: VisitorPassRow): GeneratedVisitorPass {
     qrData: r.qr_data,
     pinCode: r.pin_code,
     note: r.note ?? undefined,
-    status: (r.status as GeneratedVisitorPass['status']) || 'ACTIVE',
+    status: effectiveStatus,
     checkedInAt: r.checked_in_at ?? undefined,
     checkedOutAt: r.checked_out_at ?? undefined,
   };
@@ -177,6 +182,9 @@ export async function verifyVisitorQrDb(
   }
 
   const expired = new Date(dbPass.validUntil).getTime() < Date.now() || dbPass.status === 'EXPIRED';
+  if (expired && dbPass.status !== 'EXPIRED' && dbPass.status !== 'CHECKED_IN' && dbPass.status !== 'COMPLETED') {
+    await supabaseAdmin.from('visitor_passes').update({ status: 'EXPIRED' }).eq('id', dbPass.id);
+  }
   const singleUsed = dbPass.entryType === 'SINGLE' && dbPass.status === 'COMPLETED';
   await insertGateLogDb({
     pass: dbPass,
@@ -255,8 +263,21 @@ export async function checkInVisitorPassDb(
   if (!pass) return null;
 
   const now = new Date().toISOString();
+  if (pass.status === 'CHECKED_IN') {
+    await insertGateLogDb({
+      pass,
+      action: 'CHECK_IN',
+      result: 'INVALID',
+      checkpoint,
+      actorName,
+      scannedAt: now,
+    });
+    throw new Error('Khách này hiện đã check-in và đang ở trong tòa nhà.');
+  }
+
   const expired = new Date(pass.validUntil).getTime() < Date.now() || pass.status === 'EXPIRED';
   if (expired) {
+    await supabaseAdmin.from('visitor_passes').update({ status: 'EXPIRED' }).eq('id', pass.id);
     await insertGateLogDb({
       pass,
       action: 'CHECK_IN',
@@ -310,6 +331,13 @@ export async function checkOutVisitorPassDb(
   if (!pass) return null;
   const now = new Date().toISOString();
 
+  if (pass.status === 'COMPLETED') {
+    throw new Error('Khách này đã hoàn tất check-out rời tòa nhà trước đó.');
+  }
+  if (pass.status !== 'CHECKED_IN') {
+    throw new Error('Không thể check-out: khách chưa được xác nhận vào tòa nhà (chưa check-in).');
+  }
+
   const { data, error } = await supabaseAdmin
     .from('visitor_passes')
     .update({ status: 'COMPLETED', checked_out_at: now })
@@ -346,9 +374,11 @@ export async function deleteVisitorPassDb(passId: string): Promise<boolean> {
 
 export async function purgeExpiredVisitorPassesDb(): Promise<number> {
   const now = new Date().toISOString();
+  // Tuyệt đối không tự động xóa khách đang ở trong tòa nhà (CHECKED_IN) dù quá giờ lưu trú
   const { data: expiredRows, error: selectErr } = await supabaseAdmin
     .from('visitor_passes')
     .select('id')
+    .neq('status', 'CHECKED_IN')
     .or(`status.eq.EXPIRED,valid_until.lt.${now}`);
   if (selectErr) throw new Error(`Supabase visitor_passes expired query error: ${selectErr.message}`);
 

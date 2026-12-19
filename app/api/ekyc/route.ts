@@ -12,6 +12,7 @@ import {
   EkycRpcError,
 } from '@/lib/server/ekycDb';
 import { updateUserProfileDb, updateApartmentMemberDb } from '@/lib/server/userDb';
+import { checkDuplicateCccdDb } from '@/lib/server/cccdGuard';
 import { verifyFaceWithCccd, validateCccdCard } from '@/lib/ekycValidator';
 import { verifyFaceLivenessAndCccdWithGemini } from '@/lib/geminiClient';
 import { supabaseAdmin } from '@/lib/supabase/admin';
@@ -147,6 +148,18 @@ export async function POST(req: Request) {
       const cccdErr = getCccdValidationError(cleanIdCardNo);
       if (cccdErr) {
         return NextResponse.json({ success: false, message: cccdErr }, { status: 400 });
+      }
+      const dupCheck = await checkDuplicateCccdDb(cleanIdCardNo, [
+        userId,
+        sessionProfileId,
+        email,
+        phone,
+      ]);
+      if (dupCheck.conflict) {
+        return NextResponse.json(
+          { success: false, code: 'DUPLICATE_CCCD', message: dupCheck.message },
+          { status: 409 }
+        );
       }
       if (dob && String(dob).trim()) {
         const dobErr = getDobValidationError(String(dob), false, { required: false });
@@ -437,7 +450,10 @@ export async function POST(req: Request) {
     // 2. BQL Approves e-KYC (cập nhật đồng thời ekyc_submissions + face_enrollments trong 1 RPC transaction)
     if (action === 'APPROVE') {
       const { id, approverName } = body;
-      const approved = await approveEkycRequestDb(id, approverName || 'Ban Quản Lý Skyline');
+      if (typeof id !== 'string' || !id.trim()) {
+        return NextResponse.json({ success: false, message: 'Thiếu mã hồ sơ e-KYC cần phê duyệt.' }, { status: 400 });
+      }
+      const approved = await approveEkycRequestDb(id.trim(), approverName || 'Ban Quản Lý Skyline');
       if (!approved) {
         return NextResponse.json({ success: false, message: 'Không tìm thấy hồ sơ e-KYC' }, { status: 404 });
       }
@@ -473,7 +489,17 @@ export async function POST(req: Request) {
     // 3. BQL Rejects e-KYC
     if (action === 'REJECT') {
       const { id, reason, approverName } = body;
-      const rejected = await rejectEkycRequestDb(id, reason, approverName);
+      if (typeof id !== 'string' || !id.trim()) {
+        return NextResponse.json({ success: false, message: 'Thiếu mã hồ sơ e-KYC cần từ chối.' }, { status: 400 });
+      }
+      const cleanReason = typeof reason === 'string' ? reason.trim() : '';
+      if (!cleanReason || cleanReason.length < 5) {
+        return NextResponse.json(
+          { success: false, message: 'Vui lòng nhập lý do từ chối rõ ràng (tối thiểu 5 ký tự) để cư dân biết cách bổ sung.' },
+          { status: 400 }
+        );
+      }
+      const rejected = await rejectEkycRequestDb(id.trim(), cleanReason, approverName);
       if (!rejected) {
         return NextResponse.json({ success: false, message: 'Không tìm thấy hồ sơ e-KYC' }, { status: 404 });
       }
@@ -498,8 +524,11 @@ export async function POST(req: Request) {
     // 4. BQL Revokes e-KYC (Tạm khóa / Thu hồi quyền sau khi đã duyệt - Chỉ ADMIN)
     if (action === 'REVOKE') {
       const { id, reason, approverName } = body;
+      if (typeof id !== 'string' || !id.trim()) {
+        return NextResponse.json({ success: false, message: 'Thiếu mã hồ sơ e-KYC cần thu hồi.' }, { status: 400 });
+      }
       const revoked = await revokeEkycRequestDb(
-        id,
+        id.trim(),
         reason || 'Ban Quản Lý đã tạm khóa / thu hồi quyền ra vào FaceID theo quy định vận hành.',
         approverName || 'Ban Quản Lý Skyline'
       );

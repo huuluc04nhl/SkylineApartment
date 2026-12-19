@@ -12,6 +12,18 @@ import {
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { submitEkycRequestDb } from '@/lib/server/ekycDb';
 import { sanitizePostgrestValue } from '@/lib/server/postgrestSafe';
+import { checkDuplicateCccdDb } from '@/lib/server/cccdGuard';
+import {
+  cleanCccdNumber,
+  cleanLicensePlate,
+  cleanPhoneNumber,
+  getCccdValidationError,
+  getFullNameValidationError,
+  getLicensePlateValidationError,
+  getPhoneValidationError,
+} from '@/lib/validationUtils';
+
+const MAX_FAMILY_MEMBERS_PER_APARTMENT = 10;
 
 function resolveTowerFromAptCode(aptCode: string): string {
   const upper = (aptCode || '').toUpperCase();
@@ -308,18 +320,92 @@ export async function POST(req: Request) {
       );
     }
 
-    // 2. Build verified member object from Database record
-    const finalFullName = (resolvedUser?.full_name || fullName || '').trim();
-    const finalPhone = (resolvedUser?.phone || phone || '').trim();
-    const finalIdCard = (resolvedUser?.id_card_no || idCard || '').trim();
+    // 2. Build & strictly validate member object
+    const finalFullName = (resolvedUser?.full_name || fullName || '').trim().replace(/\s+/g, ' ');
+    const rawFinalPhone = (resolvedUser?.phone || phone || '').trim();
+    const finalPhone = rawFinalPhone ? cleanPhoneNumber(rawFinalPhone) : '';
+    const rawFinalIdCard = (resolvedUser?.id_card_no || idCard || '').trim();
+    const finalIdCard = rawFinalIdCard ? cleanCccdNumber(rawFinalIdCard) : '';
     const finalAvatar = resolvedUser?.avatar_url || avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(finalFullName)}&background=1C2533&color=C5A880`;
-    const finalLicense = (licensePlate || resolvedUser?.license_plate || '').trim();
+    const finalLicense = cleanLicensePlate(licensePlate || resolvedUser?.license_plate || '').trim();
 
-    if (!finalFullName || !finalPhone) {
+    const nameErr = getFullNameValidationError(finalFullName, false);
+    if (nameErr) {
+      return NextResponse.json({ success: false, message: `Họ tên thành viên không hợp lệ: ${nameErr}` }, { status: 400 });
+    }
+    const phoneErr = getPhoneValidationError(finalPhone, false);
+    if (phoneErr) {
+      return NextResponse.json({ success: false, message: phoneErr }, { status: 400 });
+    }
+    if (finalIdCard) {
+      const cccdErr = getCccdValidationError(finalIdCard, false);
+      if (cccdErr) {
+        return NextResponse.json({ success: false, message: cccdErr }, { status: 400 });
+      }
+    }
+    if (finalLicense) {
+      const plateErr = getLicensePlateValidationError(finalLicense, false);
+      if (plateErr) {
+        return NextResponse.json({ success: false, message: plateErr }, { status: 400 });
+      }
+    }
+
+    // Bẫy trùng thông tin Chủ Hộ (SĐT / CCCD)
+    const cleanOwnerPhone = ownerPhone ? cleanPhoneNumber(ownerPhone) : '';
+    const cleanOwnerCccd = cleanCccdNumber(currentUser?.id_card_no || currentUser?.id_number || '');
+    if (cleanOwnerPhone && finalPhone === cleanOwnerPhone) {
       return NextResponse.json(
-        { success: false, message: 'Dữ liệu tài khoản không hợp lệ (thiếu họ tên hoặc số điện thoại).' },
-        { status: 400 }
+        { success: false, message: 'Số điện thoại này trùng với số của Chủ Hộ. Vui lòng nhập số điện thoại riêng của người nhà.' },
+        { status: 409 }
       );
+    }
+    if (cleanOwnerCccd && finalIdCard && finalIdCard === cleanOwnerCccd) {
+      return NextResponse.json(
+        { success: false, message: 'Số CCCD này trùng với CCCD của Chủ Hộ. Vui lòng nhập đúng CCCD của thành viên.' },
+        { status: 409 }
+      );
+    }
+
+    // Bẫy giới hạn tối đa thành viên & trùng thành viên trong cùng căn hộ
+    const existingMembers = await listApartmentMembersDb(aptCode);
+    const duplicateInUnit = existingMembers.find((m) => {
+      const mPhone = m.phone ? cleanPhoneNumber(m.phone) : '';
+      const mCccd = m.idCard ? cleanCccdNumber(m.idCard) : '';
+      return (
+        (resolvedUser?.id && (m.id === resolvedUser.id || m.userId === resolvedUser.id)) ||
+        (mPhone && mPhone === finalPhone) ||
+        (finalIdCard && mCccd && mCccd === finalIdCard)
+      );
+    });
+    if (duplicateInUnit) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Thành viên "${duplicateInUnit.fullName}" (SĐT/CCCD trùng lặp) đã có trong danh sách Căn hộ ${aptCode}.`,
+        },
+        { status: 409 }
+      );
+    }
+    if (existingMembers.length >= MAX_FAMILY_MEMBERS_PER_APARTMENT) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Căn hộ ${aptCode} đã đạt giới hạn tối đa ${MAX_FAMILY_MEMBERS_PER_APARTMENT} thành viên người nhà.`,
+        },
+        { status: 409 }
+      );
+    }
+
+    // Bẫy trùng số CCCD trên toàn hệ thống
+    if (finalIdCard) {
+      const cccdDup = await checkDuplicateCccdDb(finalIdCard, [
+        resolvedUser?.id,
+        resolvedUser?.email,
+        finalPhone,
+      ]);
+      if (cccdDup.conflict) {
+        return NextResponse.json({ success: false, message: cccdDup.message }, { status: 409 });
+      }
     }
 
     // 3. Update User Record in Database
@@ -433,7 +519,34 @@ export async function DELETE(req: Request) {
       );
     }
 
-    const updated = await removeApartmentMemberDb(aptCode, memberId);
+    if (
+      String(memberId).trim() === String(session.profile?.id || '').trim() ||
+      String(memberId).trim() === String(session.authUserId || '').trim()
+    ) {
+      return NextResponse.json(
+        { success: false, message: 'Không thể tự xóa tài khoản Chủ Hộ khỏi căn hộ.' },
+        { status: 403 }
+      );
+    }
+
+    const currentMembers = await listApartmentMembersDb(aptCode);
+    const targetToDelete = currentMembers.find(
+      (m) => m.id === memberId || m.userId === memberId
+    );
+    if (!targetToDelete) {
+      return NextResponse.json(
+        { success: false, message: 'Không tìm thấy thành viên này trong căn hộ.' },
+        { status: 404 }
+      );
+    }
+    if (String(targetToDelete.role || '').toUpperCase() === 'OWNER') {
+      return NextResponse.json(
+        { success: false, message: 'Không thể xóa tài khoản Chủ Hộ (chủ sở hữu) khỏi căn hộ.' },
+        { status: 403 }
+      );
+    }
+
+    const updated = await removeApartmentMemberDb(aptCode, targetToDelete.id);
 
     return NextResponse.json({
       success: true,
@@ -483,13 +596,6 @@ export async function PUT(req: Request) {
       );
     }
 
-    const updates: Partial<ApartmentMember> = {};
-    if (relationship !== undefined) updates.relationship = relationship;
-    if (licensePlate !== undefined) updates.licensePlate = licensePlate.trim();
-    if (fullName !== undefined && fullName.trim()) updates.fullName = fullName.trim();
-    if (phone !== undefined && phone.trim()) updates.phone = phone.trim();
-    if (idCard !== undefined && idCard.trim()) updates.idCard = idCard.trim();
-
     // 0. Verify target member belongs to this apartment before updating anything (prevent IDOR!)
     const currentMembers = await listApartmentMembersDb(aptCode);
     const targetMember = currentMembers.find(
@@ -500,6 +606,60 @@ export async function PUT(req: Request) {
         { success: false, message: 'Không tìm thấy thành viên thuộc căn hộ của bạn.' },
         { status: 404 }
       );
+    }
+
+    const updates: Partial<ApartmentMember> = {};
+    if (relationship !== undefined) updates.relationship = String(relationship).trim();
+    if (licensePlate !== undefined) {
+      const cleanedPlate = cleanLicensePlate(String(licensePlate)).trim();
+      if (cleanedPlate) {
+        const plateErr = getLicensePlateValidationError(cleanedPlate, false);
+        if (plateErr) return NextResponse.json({ success: false, message: plateErr }, { status: 400 });
+      }
+      updates.licensePlate = cleanedPlate;
+    }
+    if (fullName !== undefined && String(fullName).trim()) {
+      const cleanName = String(fullName).trim().replace(/\s+/g, ' ');
+      const nameErr = getFullNameValidationError(cleanName, false);
+      if (nameErr) return NextResponse.json({ success: false, message: nameErr }, { status: 400 });
+      updates.fullName = cleanName;
+    }
+    if (phone !== undefined && String(phone).trim()) {
+      const cleanPh = cleanPhoneNumber(String(phone));
+      const phoneErr = getPhoneValidationError(cleanPh, false);
+      if (phoneErr) return NextResponse.json({ success: false, message: phoneErr }, { status: 400 });
+      const ownerPh = session.profile?.phone ? cleanPhoneNumber(session.profile.phone) : '';
+      if (ownerPh && cleanPh === ownerPh) {
+        return NextResponse.json({ success: false, message: 'Số điện thoại thành viên không được trùng số Chủ Hộ.' }, { status: 409 });
+      }
+      const dupPh = currentMembers.find((m) => m.id !== targetMember.id && cleanPhoneNumber(m.phone || '') === cleanPh);
+      if (dupPh) {
+        return NextResponse.json({ success: false, message: `Số điện thoại này đã thuộc về thành viên "${dupPh.fullName}".` }, { status: 409 });
+      }
+      updates.phone = cleanPh;
+    }
+    if (idCard !== undefined && String(idCard).trim()) {
+      const cleanId = cleanCccdNumber(String(idCard));
+      const cccdErr = getCccdValidationError(cleanId, false);
+      if (cccdErr) return NextResponse.json({ success: false, message: cccdErr }, { status: 400 });
+      const ownerId = cleanCccdNumber(session.profile?.id_card_no || session.profile?.id_number || '');
+      if (ownerId && cleanId === ownerId) {
+        return NextResponse.json({ success: false, message: 'Số CCCD thành viên không được trùng số CCCD của Chủ Hộ.' }, { status: 409 });
+      }
+      const dupUnitId = currentMembers.find((m) => m.id !== targetMember.id && cleanCccdNumber(m.idCard || '') === cleanId);
+      if (dupUnitId) {
+        return NextResponse.json({ success: false, message: `Số CCCD này đã thuộc về thành viên "${dupUnitId.fullName}".` }, { status: 409 });
+      }
+      const cccdDup = await checkDuplicateCccdDb(cleanId, [
+        targetMember.id,
+        targetMember.userId,
+        targetMember.email,
+        targetMember.phone,
+      ]);
+      if (cccdDup.conflict) {
+        return NextResponse.json({ success: false, message: cccdDup.message }, { status: 409 });
+      }
+      updates.idCard = cleanId;
     }
 
     // 1. Update apartment member in Supabase

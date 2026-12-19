@@ -47,6 +47,20 @@ export async function assignParkingSlotDb(params: {
     throw new ParkingConflictError(`Vị trí đỗ ${cleanSlot} đã được gán cho căn hộ ${existing.apartment_code}.`);
   }
 
+  const { data: samePlateRows } = await supabaseAdmin
+    .from('parking_slots')
+    .select('slot_code, apartment_code, status')
+    .eq('status', 'OCCUPIED')
+    .ilike('assigned_license_plate', cleanPlate);
+  const dupPlate = (samePlateRows || []).find(
+    (r) => String(r.slot_code || '').toUpperCase() !== cleanSlot
+  );
+  if (dupPlate) {
+    throw new ParkingConflictError(
+      `Biển số xe ${cleanPlate} đã được đăng ký tại vị trí đỗ ${dupPlate.slot_code} (Căn ${dupPlate.apartment_code}).`
+    );
+  }
+
   const { data, error } = await supabaseAdmin
     .from('parking_slots')
     .upsert(

@@ -22,10 +22,10 @@ const SaveInputSchema = z.object({
   action: z.literal('save'),
   apartment_code: z.string().trim().min(1, 'Vui lòng cung cấp mã căn hộ'),
   meter_type: z.enum(['ELECTRIC', 'WATER']),
-  reading: z.number().positive(),
+  reading: z.number().positive('Chỉ số đồng hồ phải lớn hơn 0').max(999999, 'Chỉ số đồng hồ vượt quá giới hạn tối đa 999.999'),
   confidence: z.number().min(0).max(1),
   source: z.enum(['manual', 'ocr']).default('manual'),
-  period: z.string().default(() => getVietnamNow().billingPeriodKey),
+  period: z.string().regex(/^\d{4}-\d{2}$/, 'Kỳ ghi chỉ số phải có định dạng YYYY-MM').default(() => getVietnamNow().billingPeriodKey),
   image_url: z.string().optional(),
   is_confirmed: z.boolean(),
 });
@@ -105,11 +105,43 @@ export async function POST(req: Request) {
         );
       }
 
-      // Find previous reading for consumption calculation
+      // Find previous reading for consumption calculation & validate anomalies
       const history = await listMeterReadingsDb(apartment_code, meter_type);
+      const duplicateInPeriod = history.find((h) => h.period === period && h.reading === reading);
+      if (duplicateInPeriod) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `Chỉ số ${meter_type === 'ELECTRIC' ? 'điện' : 'nước'} (${reading}) cho căn hộ ${apartment_code} kỳ ${period} đã được ghi nhận trước đó.`,
+          },
+          { status: 409 }
+        );
+      }
+
       const prev = history.length > 0 ? history[history.length - 1] : undefined;
       const prevVal = prev ? prev.reading : undefined;
-      const consumption = prevVal !== undefined ? Math.max(0, reading - prevVal) : undefined;
+      if (prevVal !== undefined && reading < prevVal) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `Chỉ số mới (${reading}) không thể nhỏ hơn chỉ số kỳ trước (${prevVal}). Vui lòng kiểm tra lại đồng hồ.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const consumption = prevVal !== undefined ? reading - prevVal : undefined;
+      const anomalyThreshold = meter_type === 'ELECTRIC' ? 5000 : 500;
+      if (consumption !== undefined && consumption > anomalyThreshold && !is_confirmed) {
+        const unitLabel = meter_type === 'ELECTRIC' ? 'kWh' : 'm³';
+        return NextResponse.json(
+          {
+            success: false,
+            message: `Mức tiêu thụ tăng đột biến (+${consumption} ${unitLabel} > ${anomalyThreshold} ${unitLabel}). Bắt buộc tích xác nhận thủ công trước khi lưu!`,
+          },
+          { status: 422 }
+        );
+      }
 
       const newRecord: MeterReadingRecord = {
         id: `MTR-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`,

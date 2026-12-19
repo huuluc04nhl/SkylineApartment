@@ -6,6 +6,7 @@ import {
   releaseParkingSlotDb,
   ParkingConflictError,
 } from '@/lib/server/parkingDb';
+import { cleanLicensePlate, getLicensePlateValidationError } from '@/lib/validationUtils';
 
 export async function GET(req: Request) {
   try {
@@ -35,7 +36,7 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => ({}));
     const slotCode = String(body.slotCode || body.slot_code || '').trim().toUpperCase();
     const apartmentCode = String(body.apartmentCode || body.apartment_code || '').trim().toUpperCase();
-    const licensePlate = String(body.licensePlate || body.assigned_license_plate || '').trim().toUpperCase();
+    const licensePlate = cleanLicensePlate(String(body.licensePlate || body.assigned_license_plate || '')).trim();
     const rawType = String(body.vehicleType || body.vehicle_type || 'CAR').toUpperCase();
     const vehicleType: 'CAR' | 'MOTORCYCLE' = rawType === 'MOTORBIKE' || rawType === 'MOTORCYCLE' ? 'MOTORCYCLE' : 'CAR';
     const floorNumber = Number(body.floorNumber ?? body.floor_number ?? (vehicleType === 'CAR' ? -2 : -1));
@@ -45,6 +46,41 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { success: false, message: 'Thiếu mã vị trí đỗ (slotCode), mã căn hộ hoặc biển số xe.' },
         { status: 400 }
+      );
+    }
+    if (!/^[A-Z0-9-]{2,20}$/.test(slotCode) || !/^[A-Z0-9-]{2,20}$/.test(apartmentCode)) {
+      return NextResponse.json(
+        { success: false, message: 'Mã vị trí đỗ hoặc mã căn hộ không đúng định dạng.' },
+        { status: 400 }
+      );
+    }
+    const plateErr = getLicensePlateValidationError(licensePlate, false);
+    if (plateErr) {
+      return NextResponse.json({ success: false, message: plateErr }, { status: 400 });
+    }
+    if (!Number.isFinite(floorNumber) || floorNumber < -5 || floorNumber > 5) {
+      return NextResponse.json({ success: false, message: 'Tầng hầm đỗ xe không hợp lệ.' }, { status: 400 });
+    }
+    if (!Number.isFinite(monthlyFee) || monthlyFee < 0 || monthlyFee > 20_000_000) {
+      return NextResponse.json({ success: false, message: 'Phí gửi xe tháng không hợp lệ (không được âm).' }, { status: 400 });
+    }
+
+    // Bẫy trùng biển số xe đã gán ở vị trí đỗ khác
+    const normPlate = licensePlate.replace(/[^A-Z0-9]/g, '');
+    const allSlots = await listParkingSlotsDb();
+    const dupPlateSlot = allSlots.find(
+      (s) =>
+        s.status === 'OCCUPIED' &&
+        String(s.slot_code || '').toUpperCase() !== slotCode &&
+        String(s.assigned_license_plate || '').toUpperCase().replace(/[^A-Z0-9]/g, '') === normPlate
+    );
+    if (dupPlateSlot) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Biển số xe ${licensePlate} đã được cấp thẻ tại vị trí đỗ ${dupPlateSlot.slot_code} (Căn ${dupPlateSlot.apartment_code}). Không thể gán trùng biển số cho 2 ô đỗ.`,
+        },
+        { status: 409 }
       );
     }
 

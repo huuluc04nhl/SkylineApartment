@@ -51,6 +51,22 @@ import {
 import { useLanguage } from '@/lib/languageContext';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 import ConfirmDeleteModal from '@/components/portal/shared/ConfirmDeleteModal';
+import {
+  getMaxBookingDateISO,
+  isTimeSlotOverlapping,
+  parseOperatingHoursRange,
+  validateBookingDateAndSlot,
+} from '@/lib/bookingValidation';
+import { getVietnamNow } from '@/lib/realtimeClock';
+
+const SERVICE_TIME_SLOTS = [
+  '08:00 - 09:30',
+  '09:30 - 11:00',
+  '14:00 - 15:30',
+  '16:00 - 17:30',
+  '17:30 - 19:00',
+  '19:00 - 20:30',
+];
 
 interface ResidentServicesProps {
   currentUser: User;
@@ -63,24 +79,43 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
   const userName = currentUser.full_name || (currentUser as any)?.fullname || 'Cư Dân';
   const userPhone = currentUser.phone || '0901234567';
 
-  const [activeTab, setActiveTab] = useState<'CATALOG' | 'HISTORY'>('CATALOG');
+  const [activeTab, setActiveTab] = useState<'CATALOG' | 'HISTORY'>(() => {
+    if (typeof window !== 'undefined') {
+      const sub = new URLSearchParams(window.location.search).get('subtab');
+      if (sub === 'HISTORY' || sub === 'CATALOG') return sub;
+    }
+    return 'CATALOG';
+  });
+
+  useEffect(() => {
+    const handleSubtab = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ moduleId?: string; subtab?: string }>).detail;
+      if (detail?.moduleId === 'resident-services' && (detail.subtab === 'HISTORY' || detail.subtab === 'CATALOG')) {
+        setActiveTab(detail.subtab);
+      }
+    };
+    window.addEventListener('skyline_focus_subtab', handleSubtab);
+    return () => window.removeEventListener('skyline_focus_subtab', handleSubtab);
+  }, []);
   const [selectedCategory, setSelectedCategory] = useState<'ALL' | ServiceCategory>('ALL');
   const [bookings, setBookings] = useState<ServiceBooking[]>([]);
   const [servicesCatalog, setServicesCatalog] = useState<ResidentServiceItem[]>(RESIDENT_SERVICES_CATALOG);
 
-  // Booking Modal State
+  // Booking Modal State (dùng đồng hồ Việt Nam chuẩn)
+  const todayStr = getVietnamNow().dateIso;
+  const maxBookingDateStr = getMaxBookingDateISO(30);
   const [selectedService, setSelectedService] = useState<ResidentServiceItem | null>(null);
   const [selectedPackage, setSelectedPackage] = useState<ServicePackageOption | null>(null);
   const [quantity, setQuantity] = useState<number>(1);
   const [scheduledDate, setScheduledDate] = useState<string>(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return d.toISOString().split('T')[0];
+    return getVietnamNow(new Date(Date.now() + 24 * 60 * 60 * 1000)).dateIso;
   });
   const [scheduledTimeSlot, setScheduledTimeSlot] = useState<string>('08:00 - 09:30');
   const [notes, setNotes] = useState<string>('');
   const [paymentChoice, setPaymentChoice] = useState<'ADD_TO_BILL' | 'PAY_NOW'>('ADD_TO_BILL');
   const [bookingSuccessMsg, setBookingSuccessMsg] = useState<string | null>(null);
+  const [bookingErrorMsg, setBookingErrorMsg] = useState<string | null>(null);
+  const [isSubmittingBooking, setIsSubmittingBooking] = useState<boolean>(false);
   const [cancelBookingTargetId, setCancelBookingTargetId] = useState<string | null>(null);
 
   const refreshBookings = useCallback(() => {
@@ -141,45 +176,122 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
     ? servicesCatalog
     : servicesCatalog.filter(s => s.category === selectedCategory);
 
+  const getServiceSlotLockState = useCallback(
+    (service: ResidentServiceItem | null, dateStr: string, slot: string) => {
+      if (!service) return { locked: false, label: '' };
+      const opRange = parseOperatingHoursRange(service.operatingHours);
+      const check = validateBookingDateAndSlot({
+        bookingDate: dateStr,
+        timeSlot: slot,
+        operatingHours: opRange,
+        maxAdvanceDays: 30,
+        isEn,
+      });
+      if (!check.ok) {
+        if (check.reason === 'OUTSIDE_HOURS') {
+          return { locked: true, label: isEn ? 'Closed' : 'Ngoài giờ', error: check.error };
+        }
+        return { locked: true, label: isEn ? 'Passed' : 'Đã qua', error: check.error };
+      }
+      const alreadyBooked = bookings.some((b) => {
+        if (b.serviceId !== service.id) return false;
+        if (b.status === 'CANCELLED' || b.status === 'COMPLETED') return false;
+        const bDate = (b.scheduledDate || '').slice(0, 10);
+        if (bDate !== dateStr) return false;
+        const bSlot = (b.scheduledTimeSlot || '').replace(bDate, '').trim();
+        return isTimeSlotOverlapping(bSlot, slot);
+      });
+      if (alreadyBooked) {
+        return {
+          locked: true,
+          label: isEn ? 'Booked' : 'Đã đặt',
+          error: isEn
+            ? 'You already have a booking for this service at this time slot.'
+            : 'Căn hộ đã có lịch đặt dịch vụ này ở khung giờ trùng lặp.',
+        };
+      }
+      return { locked: false, label: '' };
+    },
+    [bookings, isEn]
+  );
+
   const handleOpenBooking = (service: ResidentServiceItem, pkg?: ServicePackageOption) => {
     setSelectedService(service);
     setSelectedPackage(pkg || service.packages[0]);
     setQuantity(1);
     setNotes('');
     setPaymentChoice('ADD_TO_BILL');
+    setBookingErrorMsg(null);
+    const firstUnlocked = SERVICE_TIME_SLOTS.find((s) => !getServiceSlotLockState(service, scheduledDate, s).locked);
+    if (firstUnlocked) setScheduledTimeSlot(firstUnlocked);
   };
 
-  const handleConfirmBooking = () => {
-    if (!selectedService || !selectedPackage) return;
+  const handleConfirmBooking = async () => {
+    if (!selectedService || !selectedPackage || isSubmittingBooking) return;
+    setBookingErrorMsg(null);
 
-    const newBooking = createResidentBooking({
-      aptCode,
-      residentName: userName,
-      residentPhone: userPhone,
-      serviceId: selectedService.id,
-      packageId: selectedPackage.id,
-      quantity,
-      scheduledDate,
-      scheduledTimeSlot,
-      notes,
-      paymentChoice,
-    });
+    if (!Number.isFinite(quantity) || quantity < 1 || quantity > 50) {
+      setBookingErrorMsg(isEn ? 'Quantity must be between 1 and 50.' : 'Số lượng dịch vụ phải từ 1 đến 50.');
+      return;
+    }
 
-    if (newBooking) {
+    const slotLock = getServiceSlotLockState(selectedService, scheduledDate, scheduledTimeSlot);
+    if (slotLock.locked) {
+      setBookingErrorMsg(
+        slotLock.error || (isEn ? 'Selected time slot is unavailable or locked.' : 'Khung giờ đã chọn không hợp lệ hoặc đã bị khóa.')
+      );
+      return;
+    }
+
+    setIsSubmittingBooking(true);
+    try {
+      const bookingCode = `SKY-SRV-${String(Date.now()).slice(-6)}`;
+      const res = await fetch('/api/resident-services', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          bookingCode,
+          aptCode,
+          serviceId: selectedService.id,
+          packageId: selectedPackage.id,
+          packageName: selectedPackage.name,
+          quantity,
+          scheduledDate,
+          scheduledTimeSlot,
+          notes: notes.trim(),
+          paymentChoice,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        setBookingErrorMsg(
+          json?.message || (isEn ? 'Unable to confirm service booking.' : 'Không thể xác nhận đặt dịch vụ. Vui lòng kiểm tra lại giờ hẹn.')
+        );
+        return;
+      }
+
+      const syncedList = await syncResidentBookingsFromDb(aptCode).catch(() => bookings);
+      setBookings(syncedList);
+      const totalAmount = selectedPackage.unitPrice * quantity;
+      const finalCode = json.booking?.booking_code || bookingCode;
       setSelectedService(null);
       setSelectedPackage(null);
-      refreshBookings();
       setActiveTab('HISTORY');
       setBookingSuccessMsg(
         isEn
           ? paymentChoice === 'ADD_TO_BILL'
-            ? `Booked #${newBooking.bookingCode}! ${newBooking.totalPrice.toLocaleString('en-US')} VND will be added to Unit ${aptCode}'s monthly bill.`
-            : `Booked #${newBooking.bookingCode}! Our staff will contact you to confirm the visit.`
+            ? `Booked #${finalCode}! ${totalAmount.toLocaleString('en-US')} VND will be added to Unit ${aptCode}'s monthly bill.`
+            : `Booked #${finalCode}! Our staff will contact you to confirm the visit.`
           : paymentChoice === 'ADD_TO_BILL'
-            ? `Đặt thành công mã #${newBooking.bookingCode}! Phí ${newBooking.totalPrice.toLocaleString('vi-VN')} đ sẽ được gộp vào hóa đơn tháng của căn ${aptCode}.`
-            : `Đặt thành công mã #${newBooking.bookingCode}! Nhân viên sẽ liên hệ xác nhận giờ hẹn với bạn.`
+            ? `Đặt thành công mã #${finalCode}! Phí ${totalAmount.toLocaleString('vi-VN')} đ sẽ được gộp vào hóa đơn tháng của căn ${aptCode}.`
+            : `Đặt thành công mã #${finalCode}! Nhân viên sẽ liên hệ xác nhận giờ hẹn với bạn.`
       );
       setTimeout(() => setBookingSuccessMsg(null), 8000);
+    } catch {
+      setBookingErrorMsg(isEn ? 'Server connection error while booking.' : 'Lỗi kết nối máy chủ khi đặt dịch vụ.');
+    } finally {
+      setIsSubmittingBooking(false);
     }
   };
 
@@ -631,6 +743,13 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
 
             {/* Form Fields */}
             <div className="space-y-4 text-xs">
+              {bookingErrorMsg && (
+                <div className="p-3 bg-rose-950/60 border border-rose-500/80 text-rose-200 text-xs flex items-start gap-2 rounded-none">
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                  <span>{bookingErrorMsg}</span>
+                </div>
+              )}
+
               {/* Step 1: Package Selector */}
               <div className="space-y-1.5">
                 <label className="text-gray-300 font-semibold block">{isEn ? '1. Choose a package' : '1. Chọn gói dịch vụ'}</label>
@@ -683,14 +802,14 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                     <input
                       type="number"
                       min="1"
-                      max="100"
+                      max="50"
                       value={quantity}
-                      onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                      onChange={(e) => setQuantity(Math.min(50, Math.max(1, parseInt(e.target.value) || 1)))}
                       className="w-full text-center bg-transparent text-white font-mono font-bold focus:outline-none"
                     />
                     <button
                       type="button"
-                      onClick={() => setQuantity(quantity + 1)}
+                      onClick={() => setQuantity(Math.min(50, quantity + 1))}
                       className="px-3 py-2 text-gray-400 hover:text-white border-l border-[#2D3748]"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -703,38 +822,60 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                   <label className="text-gray-300 font-semibold block">{isEn ? '2. Date' : '2. Ngày hẹn'}</label>
                   <input
                     type="date"
+                    min={todayStr}
+                    max={maxBookingDateStr}
                     value={scheduledDate}
-                    onChange={(e) => setScheduledDate(e.target.value)}
-                    className="w-full p-2 bg-[#0D1117] border border-[#2D3748] text-white focus:outline-none focus:border-[#C5A880] font-mono text-xs"
+                    onChange={(e) => {
+                      const nextDate = e.target.value;
+                      setScheduledDate(nextDate);
+                      setBookingErrorMsg(null);
+                      const firstOpen = SERVICE_TIME_SLOTS.find(
+                        (s) => !getServiceSlotLockState(selectedService, nextDate, s).locked
+                      );
+                      if (firstOpen) setScheduledTimeSlot(firstOpen);
+                    }}
+                    className="w-full p-2 bg-[#0D1117] border border-[#2D3748] text-white focus:outline-none focus:border-[#C5A880] font-mono text-xs rounded-none"
                   />
                 </div>
               </div>
 
               {/* Time Slot Picker */}
               <div className="space-y-1.5">
-                <label className="text-gray-300 font-semibold block">{isEn ? 'Time slot' : 'Khung giờ'}</label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-gray-300 font-semibold block">{isEn ? 'Time slot' : 'Khung giờ'}</label>
+                  <span className="text-[10px] text-[#C5A880] font-mono">
+                    {selectedService.operatingHours}
+                  </span>
+                </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {[
-                    '08:00 - 09:30',
-                    '09:30 - 11:00',
-                    '14:00 - 15:30',
-                    '16:00 - 17:30',
-                    '17:30 - 19:00',
-                    '19:00 - 20:30',
-                  ].map((slot) => (
-                    <button
-                      key={slot}
-                      type="button"
-                      onClick={() => setScheduledTimeSlot(slot)}
-                      className={`p-2 border text-center text-xs font-mono transition-all ${
-                        scheduledTimeSlot === slot
-                          ? 'bg-[#C5A880] text-[#0D1117] font-bold border-[#C5A880]'
-                          : 'bg-[#0D1117] border-[#2D3748] text-gray-300 hover:text-white'
-                      }`}
-                    >
-                      {slot}
-                    </button>
-                  ))}
+                  {SERVICE_TIME_SLOTS.map((slot) => {
+                    const lockInfo = getServiceSlotLockState(selectedService, scheduledDate, slot);
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        disabled={lockInfo.locked}
+                        onClick={() => {
+                          setScheduledTimeSlot(slot);
+                          setBookingErrorMsg(null);
+                        }}
+                        className={`p-2 border text-center text-xs font-mono transition-all rounded-none ${
+                          lockInfo.locked
+                            ? 'bg-[#0A0E14] border-[#1F2937] text-gray-600 cursor-not-allowed line-through'
+                            : scheduledTimeSlot === slot
+                            ? 'bg-[#C5A880] text-[#0D1117] font-bold border-[#C5A880] cursor-pointer'
+                            : 'bg-[#0D1117] border-[#2D3748] text-gray-300 hover:text-white cursor-pointer'
+                        }`}
+                      >
+                        <div>{slot}</div>
+                        {lockInfo.locked && lockInfo.label && (
+                          <div className="text-[9px] not-italic no-underline text-rose-400/90 mt-0.5">
+                            {lockInfo.label}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -827,11 +968,16 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
 
               <button
                 type="button"
+                disabled={isSubmittingBooking || getServiceSlotLockState(selectedService, scheduledDate, scheduledTimeSlot).locked}
                 onClick={handleConfirmBooking}
-                className="h-10 sm:h-9 px-5 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider transition-colors shadow-lg flex items-center justify-center gap-1.5 active:scale-95 truncate"
+                className="h-10 sm:h-9 px-5 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider transition-colors shadow-lg flex items-center justify-center gap-1.5 active:scale-95 truncate disabled:opacity-50 disabled:cursor-not-allowed rounded-none"
               >
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span className="truncate">{isEn ? 'Confirm Booking' : 'Xác Nhận Đặt'}</span>
+                <span className="truncate">
+                  {isSubmittingBooking
+                    ? (isEn ? 'Locking & Booking...' : 'Đang Xác Nhận...')
+                    : (isEn ? 'Confirm Booking' : 'Xác Nhận Đặt')}
+                </span>
               </button>
             </div>
           </div>

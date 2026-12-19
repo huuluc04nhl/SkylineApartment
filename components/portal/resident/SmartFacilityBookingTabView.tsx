@@ -65,7 +65,7 @@ import {
 import type { FacilityContext } from './smartFacilityTypes';
 
 export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityContext }) {
-  const { t, isEn, currentUser, onNavigateModule, aptCode, missingApartment, isOwner, userName, activeTab, setActiveTab, filterCategory, setFilterCategory, logFilter, setLogFilter, showSmartCardModal, setShowSmartCardModal, turnstileModalFac, setTurnstileModalFac, turnstileMethod, setTurnstileMethod, isTurnstileScanning, setIsTurnstileScanning, turnstileSuccessMsg, setTurnstileSuccessMsg, accessLogs, setAccessLogs, bookings, setBookings, quota, setQuota, bookingFacilityId, setBookingFacilityId, bookingDate, setBookingDate, bookingTimeSlot, setBookingTimeSlot, bookingGuestCount, setBookingGuestCount, bookingDurationHours, setBookingDurationHours, bookingPaymentMethod, setBookingPaymentMethod, bookingNotes, setBookingNotes, bookingSuccessMsg, setBookingSuccessMsg, bookingErrorMsg, setBookingErrorMsg, refundModalBooking, setRefundModalBooking, refundReason, setRefundReason, isProcessingRefund, setIsProcessingRefund, refundResultAlert, setRefundResultAlert, amenitiesList, todayStr, facilityTimeSlots, currentSlotStatus, currentLimitRule, handleExecuteTurnstileCheckin, handleCheckinTicket, handleCreateBooking, handleOpenRefundModal, handleConfirmRefund, filteredAmenities, filteredLogs } = ctx;
+  const { t, isEn, currentUser, onNavigateModule, aptCode, missingApartment, isOwner, userName, activeTab, setActiveTab, filterCategory, setFilterCategory, logFilter, setLogFilter, showSmartCardModal, setShowSmartCardModal, turnstileModalFac, setTurnstileModalFac, turnstileMethod, setTurnstileMethod, isTurnstileScanning, setIsTurnstileScanning, turnstileSuccessMsg, setTurnstileSuccessMsg, accessLogs, setAccessLogs, bookings, setBookings, quota, setQuota, bookingFacilityId, setBookingFacilityId, bookingDate, setBookingDate, bookingTimeSlot, setBookingTimeSlot, bookingGuestCount, setBookingGuestCount, bookingDurationHours, setBookingDurationHours, bookingPaymentMethod, setBookingPaymentMethod, bookingNotes, setBookingNotes, bookingSuccessMsg, setBookingSuccessMsg, bookingErrorMsg, setBookingErrorMsg, refundModalBooking, setRefundModalBooking, refundReason, setRefundReason, isProcessingRefund, setIsProcessingRefund, refundResultAlert, setRefundResultAlert, amenitiesList, todayStr, maxBookingDateStr, isSubmittingBooking, facilityTimeSlots, getLiveSlotStatus, currentSlotStatus, currentLimitRule, handleExecuteTurnstileCheckin, handleCheckinTicket, handleCreateBooking, handleOpenRefundModal, handleConfirmRefund, filteredAmenities, filteredLogs } = ctx;
   return (
     <>
       {activeTab === 'BOOKING' && (
@@ -181,6 +181,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                   <input
                     type="date"
                     min={todayStr}
+                    max={maxBookingDateStr}
                     value={bookingDate}
                     onChange={(e) => setBookingDate(e.target.value)}
                     className="w-full bg-[#161D26] border border-[#2A374A] p-2 text-white text-xs rounded-none focus:outline-none focus:border-[#C5A880]"
@@ -198,7 +199,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                     className="w-full bg-[#161D26] border border-[#2A374A] p-2 text-white text-xs rounded-none focus:outline-none focus:border-[#C5A880]"
                   >
                     {facilityTimeSlots.map((slot: string) => {
-                      const st = getFacilitySlotStatus(bookingFacilityId, bookingDate, slot, aptCode, isEn);
+                      const st = getLiveSlotStatus(slot);
                       return (
                         <option
                           key={slot}
@@ -278,7 +279,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                   <input
                     type="number"
                     min={1}
-                    max={bookingFacilityId === 'fac-sauna' ? 6 : 20}
+                    max={currentLimitRule.maxGuests || 20}
                     value={bookingGuestCount}
                     onChange={(e) => setBookingGuestCount(Number(e.target.value))}
                     className="w-full bg-[#161D26] border border-[#2A374A] p-2 text-white text-xs rounded-none focus:outline-none focus:border-[#C5A880]"
@@ -350,16 +351,18 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
 
               <button
                 type="submit"
-                disabled={currentSlotStatus.isFull || currentSlotStatus.isUserBooked || currentSlotStatus.isPast}
+                disabled={isSubmittingBooking || currentSlotStatus.isFull || currentSlotStatus.isUserBooked || currentSlotStatus.isPast}
                 className={`w-full h-11 px-3 text-xs font-bold uppercase rounded-none transition-all flex items-center justify-center gap-2 shadow-lg truncate ${
-                  currentSlotStatus.isFull || currentSlotStatus.isUserBooked || currentSlotStatus.isPast
+                  isSubmittingBooking || currentSlotStatus.isFull || currentSlotStatus.isUserBooked || currentSlotStatus.isPast
                     ? 'bg-gray-800 text-gray-500 border border-gray-700 cursor-not-allowed opacity-80'
                     : 'bg-[#C5A880] hover:bg-[#d5b991] text-[#0D1117] cursor-pointer active:scale-95'
                 }`}
               >
                 <Check className="w-4 h-4 shrink-0" />
                 <span className="truncate">
-                  {currentSlotStatus.isPast
+                  {isSubmittingBooking
+                    ? (isEn ? 'Locking Slot & Booking...' : 'Đang Khóa Giờ & Đặt Chỗ...')
+                    : currentSlotStatus.isPast
                     ? (isEn ? 'Slot Passed' : 'Khung Giờ Đã Qua')
                     : currentSlotStatus.isUserBooked
                     ? (isEn ? 'Already Booked' : 'Bạn Đã Đặt Giờ Này')

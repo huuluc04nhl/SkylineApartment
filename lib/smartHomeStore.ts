@@ -316,11 +316,29 @@ export async function syncSmartHomeFromDb(aptCode: string = ''): Promise<SmartHo
   return next;
 }
 
-export function saveSmartHomeState(aptCode: string, patch: Partial<SmartHomeState>, persistDevices = true): SmartHomeState {
+export function saveSmartHomeState(
+  aptCode: string,
+  patch: Partial<SmartHomeState>,
+  persistDevices = true,
+  onSyncError?: (revertedState: SmartHomeState, errorMessage: string) => void
+): SmartHomeState {
   const current = getSmartHomeState(aptCode);
+  const previousSnapshot: SmartHomeState = {
+    ...current,
+    lights: { ...current.lights },
+  };
+  const clampedAcTemp = patch.acTemp !== undefined
+    ? Math.min(30, Math.max(16, Math.round(patch.acTemp)))
+    : current.acTemp;
+  const clampedBedAcTemp = patch.bedroomAcTemp !== undefined
+    ? Math.min(30, Math.max(16, Math.round(patch.bedroomAcTemp)))
+    : current.bedroomAcTemp;
+
   const updated: SmartHomeState = {
     ...current,
     ...patch,
+    acTemp: clampedAcTemp,
+    bedroomAcTemp: clampedBedAcTemp,
     lights: {
       ...current.lights,
       ...(patch.lights || {}),
@@ -355,7 +373,22 @@ export function saveSmartHomeState(aptCode: string, patch: Partial<SmartHomeStat
             { id: `dev-scene-${slug}`, name: 'Ngữ Cảnh Hoạt Động', device_type: 'sensor', status: updated.activeScene, set_value: 0 },
           ],
         }),
-      }).catch((err) => console.error('Lỗi lưu SmartHome lên Supabase:', err));
+      })
+        .then(async (res) => {
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            const msg = errJson?.message || `Không thể đồng bộ lệnh công tắc lên hệ thống (HTTP ${res.status}).`;
+            inMemorySmartHomeMap.set(aptCode, previousSnapshot);
+            window.dispatchEvent(new CustomEvent('skyline_smarthome_update', { detail: previousSnapshot }));
+            onSyncError?.(previousSnapshot, msg);
+          }
+        })
+        .catch(() => {
+          const msg = 'Mất kết nối máy chủ điều khiển nhà thông minh. Đã khôi phục trạng thái công tắc trước đó.';
+          inMemorySmartHomeMap.set(aptCode, previousSnapshot);
+          window.dispatchEvent(new CustomEvent('skyline_smarthome_update', { detail: previousSnapshot }));
+          onSyncError?.(previousSnapshot, msg);
+        });
     }
   }
 

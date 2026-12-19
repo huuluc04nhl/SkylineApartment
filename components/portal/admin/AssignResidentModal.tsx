@@ -43,7 +43,9 @@ import {
   getPhoneValidationError, 
   cleanCccdNumber, 
   isValidCccdNumber, 
-  getCccdValidationError 
+  getCccdValidationError,
+  getFullNameValidationError,
+  getEmailValidationError,
 } from '@/lib/validationUtils';
 
 interface AssignResidentModalProps {
@@ -146,23 +148,43 @@ export default function AssignResidentModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setError(null);
 
-    if (!name.trim()) {
-      setError('Vui lòng nhập họ tên chủ hộ.');
+    const nameErr = getFullNameValidationError(name, isEn);
+    if (nameErr) {
+      setError(nameErr);
       setActiveFormTab('RESIDENT');
       return;
     }
-    const phoneErr = getPhoneValidationError(phone);
+    const phoneErr = getPhoneValidationError(phone, isEn);
     if (phoneErr) {
       setError(phoneErr);
       setActiveFormTab('RESIDENT');
       return;
     }
-    const cccdErr = getCccdValidationError(cccd);
+    const cccdErr = getCccdValidationError(cccd, isEn);
     if (cccdErr) {
       setError(cccdErr);
       setActiveFormTab('RESIDENT');
+      return;
+    }
+    if (email.trim()) {
+      const emailErr = getEmailValidationError(email, isEn);
+      if (emailErr) {
+        setError(emailErr);
+        setActiveFormTab('RESIDENT');
+        return;
+      }
+    }
+    if (keysCount < 0 || keysCount > 20 || cardsCount < 0 || cardsCount > 20) {
+      setError('Số lượng chìa khóa và thẻ từ bàn giao phải từ 0 đến 20.');
+      setActiveFormTab('PROTOCOL');
+      return;
+    }
+    if (initialElectricMeter < 0 || initialWaterMeter < 0) {
+      setError('Chỉ số công tơ điện và đồng hồ nước bàn giao không được âm.');
+      setActiveFormTab('PROTOCOL');
       return;
     }
 
@@ -170,8 +192,8 @@ export default function AssignResidentModal({
       protocolCode: generatedProtocolCode,
       handoverDate: handoverDate.trim() || todayStr,
       handoverOfficer: handoverOfficer.trim() || 'Ban Quản Lý Skyline',
-      keysCount: Number(keysCount) || 3,
-      cardsCount: Number(cardsCount) || 2,
+      keysCount: Number(keysCount) || 0,
+      cardsCount: Number(cardsCount) || 0,
       initialElectricMeter: Number(initialElectricMeter) || 0,
       initialWaterMeter: Number(initialWaterMeter) || 0,
       notes: handoverNotes.trim()
@@ -179,25 +201,30 @@ export default function AssignResidentModal({
 
     setIsSubmitting(true);
     try {
-      // 1. GỌI API CẤP TÀI KHOẢN CƯ DÂN & LƯU THÔNG TIN
+      // 1. GỌI API CẤP TÀI KHOẢN CƯ DÂN & LƯU THÔNG TIN (KHÔNG giả thành công khi server báo lỗi 400/409!)
       const apiRes = await skylineHandoverProvisionAccount({
         apartmentCode: unit.code,
-        fullName: name.trim(),
-        phone: phone.trim(),
-        email: email.trim() || `${phone.trim()}@skyline.residence.vn`,
-        idCard: cccd.trim(),
+        fullName: name.trim().replace(/\s+/g, ' '),
+        phone: cleanPhoneNumber(phone),
+        email: email.trim() || `${cleanPhoneNumber(phone)}@skyline.residence.vn`,
+        idCard: cleanCccdNumber(cccd),
         dob: dob.trim(),
         pob: pob.trim(),
         avatarUrl: avatar,
         handoverProtocol: protocol
       });
+      if (!apiRes?.success) {
+        setError(apiRes?.message || 'Không thể hoàn tất cấp tài khoản bàn giao. Vui lòng kiểm tra lại dữ liệu.');
+        setActiveFormTab('RESIDENT');
+        return;
+      }
 
       const blockCodeMatch = unit.towerName?.match(/BS-\d+/)?.[0] || 'BS-07';
       const newOwner: ApartmentResidentOwner = {
-        name: name.trim(),
-        phone: phone.trim(),
-        email: email.trim() || `${phone.trim()}@skyline.residence.vn`,
-        cccd: cccd.trim(),
+        name: name.trim().replace(/\s+/g, ' '),
+        phone: cleanPhoneNumber(phone),
+        email: email.trim() || `${cleanPhoneNumber(phone)}@skyline.residence.vn`,
+        cccd: cleanCccdNumber(cccd),
         avatar,
         eKycApproved: true,
         handoverDate: handoverDate.trim() || todayStr,
@@ -212,29 +239,8 @@ export default function AssignResidentModal({
       setCurrentStep('CERTIFICATE');
       onSuccess();
     } catch (err: any) {
-      console.warn('API từ xa gặp sự cố, tự động lưu hồ sơ vào bộ nhớ hệ thống:', err);
-      // Fallback lưu dữ liệu nội bộ
-      const blockCodeMatch = unit.towerName?.match(/BS-\d+/)?.[0] || 'BS-07';
-      const newOwner: ApartmentResidentOwner = {
-        name: name.trim(),
-        phone: phone.trim(),
-        email: email.trim() || `${phone.trim()}@skyline.residence.vn`,
-        cccd: cccd.trim(),
-        avatar,
-        eKycApproved: true,
-        handoverDate: handoverDate.trim() || todayStr,
-        dob: dob.trim(),
-        pob: pob.trim(),
-        handoverProtocol: protocol
-      };
-      const ok = assignApartmentResident(unit.code, newOwner, protocol, blockCodeMatch);
-      if (ok) {
-        setCreatedProtocol(protocol);
-        setCurrentStep('CERTIFICATE');
-        onSuccess();
-      } else {
-        setError(err?.message || 'Không thể lưu thông tin. Vui lòng thử lại sau.');
-      }
+      setError(err?.message || 'Không thể cấp tài khoản bàn giao từ máy chủ. Vui lòng kiểm tra lại thông tin.');
+      setActiveFormTab('RESIDENT');
     } finally {
       setIsSubmitting(false);
     }
