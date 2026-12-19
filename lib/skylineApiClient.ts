@@ -355,6 +355,8 @@ export async function skylineFaceLogin(payload: {
   };
 }): Promise<{
   success: boolean;
+  code?: string;
+  requireIdentifier?: boolean;
   user?: SkylineUserInfo;
   matchScore?: number;
   minDistance?: number;
@@ -379,7 +381,13 @@ export async function skylineFaceLogin(payload: {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.message || 'Xác thực khuôn mặt không thành công.');
+    return {
+      success: false,
+      code: data.code,
+      requireIdentifier: Boolean(data.requireIdentifier),
+      matchScore: data.matchScore,
+      message: data.message || 'Xác thực khuôn mặt không thành công.',
+    };
   }
 
   return data;

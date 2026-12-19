@@ -9,6 +9,7 @@ import { consumeFaceChallengeDb } from '@/lib/server/faceChallenge';
 import {
   DESCRIPTOR_MODEL,
   euclideanDistance,
+  getAmbiguityMinMargin,
   matchEnrollment,
   validateDescriptor,
 } from '@/lib/server/faceMatch';
@@ -218,6 +219,10 @@ export async function POST(req: Request) {
 
       let winningEnrollment: NonNullable<typeof enrollments>[number] | null = null;
       let winningMatch: ReturnType<typeof matchEnrollment> | null = null;
+      let secondBestMatch: ReturnType<typeof matchEnrollment> | null = null;
+
+      const getRowIdentityKey = (r: NonNullable<typeof enrollments>[number]) =>
+        (r.auth_user_id || r.user_id || r.email || r.phone || '').toString().trim().toLowerCase();
 
       for (const row of enrollments ?? []) {
         const metadataObj = (row.metadata ?? null) as {
@@ -227,9 +232,24 @@ export async function POST(req: Request) {
           descriptor: row.descriptor,
           descriptorsByAngle: metadataObj?.descriptorsByAngle ?? null,
         });
-        if (m.passed && (!winningMatch || m.minDistance < winningMatch.minDistance)) {
-          winningMatch = m;
-          winningEnrollment = row;
+        if (m.passed) {
+          if (!winningMatch || m.minDistance < winningMatch.minDistance) {
+            if (
+              winningEnrollment &&
+              winningMatch &&
+              getRowIdentityKey(winningEnrollment) !== getRowIdentityKey(row)
+            ) {
+              secondBestMatch = winningMatch;
+            }
+            winningMatch = m;
+            winningEnrollment = row;
+          } else if (
+            winningEnrollment &&
+            getRowIdentityKey(winningEnrollment) !== getRowIdentityKey(row) &&
+            (!secondBestMatch || m.minDistance < secondBestMatch.minDistance)
+          ) {
+            secondBestMatch = m;
+          }
         }
       }
 
@@ -238,6 +258,30 @@ export async function POST(req: Request) {
         return NextResponse.json(
           { success: false, message: GENERIC_AUTH_FAILURE_MESSAGE },
           { status: 401 }
+        );
+      }
+
+      // Chặn xung đột danh tính (Ambiguity Guard): nếu >= 2 tài khoản khác nhau khớp sát nhau (< 0.08),
+      // không tự đoán bừa mà yêu cầu xác thực 1:1 (nhập Email/SĐT) hoặc Mật khẩu/OTP.
+      const ambiguityMargin = getAmbiguityMinMargin();
+      if (
+        secondBestMatch &&
+        secondBestMatch.minDistance - winningMatch.minDistance < ambiguityMargin
+      ) {
+        logFailedAttempt(ip, 'FACE_1N_AMBIGUOUS_MATCH', {
+          bestDistance: winningMatch.minDistance,
+          secondBestDistance: secondBestMatch.minDistance,
+          margin: secondBestMatch.minDistance - winningMatch.minDistance,
+        });
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'AMBIGUOUS_FACE_MATCH',
+            requireIdentifier: true,
+            message:
+              'Phát hiện nhiều tài khoản có khuôn mặt tương đồng gần nhau. Vui lòng nhập Email hoặc SĐT để xác thực 1:1, hoặc đăng nhập bằng Mật khẩu/OTP.',
+          },
+          { status: 409 }
         );
       }
 

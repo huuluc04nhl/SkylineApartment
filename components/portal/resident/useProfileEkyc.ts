@@ -604,19 +604,34 @@ export function useProfileEkyc(currentUser: User) {
         return;
       }
 
-      setCurrentEkyc(resJson?.ekyc || req);
-      setEkycStatus(resJson?.ekyc?.status === 'PENDING_OWNER' ? 'PENDING_OWNER' : 'PENDING');
+      const serverEkyc = resJson?.ekyc || req;
+      const isAutoApproved = Boolean(resJson?.autoApproved || serverEkyc?.status === 'APPROVED');
+      setCurrentEkyc(serverEkyc);
+      setEkycStatus(
+        isAutoApproved
+          ? 'VERIFIED'
+          : serverEkyc?.status === 'PENDING_OWNER'
+            ? 'PENDING_OWNER'
+            : 'PENDING'
+      );
+      if (isAutoApproved && enrolledFaceProfile) {
+        setEnrolledFaceProfile({ ...enrolledFaceProfile, status: 'ACTIVE' });
+      }
       setIsEditingLegal(false);
 
       // Phát sự kiện đồng bộ thời gian thực cho BQL
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('skyline_ekyc_updated', { detail: resJson?.ekyc || req }));
+        window.dispatchEvent(new CustomEvent('skyline_ekyc_updated', { detail: serverEkyc }));
         window.dispatchEvent(new CustomEvent('skyline_faceid_enrolled', { detail: enrolledFaceProfile }));
       }
 
       setEkycFeedback({
         type: 'success',
-        message: 'Đã gửi toàn bộ hồ sơ (CCCD 2 mặt & 4 góc khuôn mặt) tới Ban Quản Lý Skyline thành công! Ban Quản Lý sẽ tiến hành đối soát và phê duyệt kích hoạt quyền ra vào chung cư.'
+        message:
+          resJson?.message ||
+          (isAutoApproved
+            ? '✨ Skyline AI đã thẩm định đạt chuẩn và tự động kích hoạt FaceID ngay lập tức!'
+            : 'Đã gửi toàn bộ hồ sơ (CCCD 2 mặt & 4 góc khuôn mặt) tới Ban Quản Lý Skyline thành công! Ban Quản Lý sẽ tiến hành đối soát và phê duyệt kích hoạt quyền ra vào chung cư.')
       });
     } finally {
       setIsScanningOcr(false);

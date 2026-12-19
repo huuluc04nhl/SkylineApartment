@@ -16,7 +16,14 @@ interface AuthContextType {
       front: number[];
       turn: number[];
     };
-  }) => Promise<{ success: boolean; user?: User; matchScore?: number; message?: string }>;
+  }) => Promise<{
+    success: boolean;
+    code?: string;
+    requireIdentifier?: boolean;
+    user?: User;
+    matchScore?: number;
+    message?: string;
+  }>;
   logout: () => Promise<void>;
   canAccess: (feature: 'FINANCE' | 'VOTING' | 'MANAGE_MEMBERS' | 'ADMIN_CORE' | 'SMART_HOME_WRITE' | 'CREATE_TICKET' | 'BOOK_FACILITY') => boolean;
   refreshUser: () => Promise<void>;
@@ -120,6 +127,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       return {
         success: false,
+        code: res?.code,
+        requireIdentifier: res?.requireIdentifier,
         message: res.message || 'Nhận diện khuôn mặt không thành công',
         matchScore: res?.matchScore,
         bestAngle: res?.bestAngle,

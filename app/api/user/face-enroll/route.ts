@@ -8,6 +8,7 @@ import { consumeFaceChallengeDb } from '@/lib/server/faceChallenge';
 import {
   DESCRIPTOR_MODEL,
   computeAverageDescriptor,
+  findDuplicateFaceEnrollment,
   validateDescriptor,
 } from '@/lib/server/faceMatch';
 
@@ -443,6 +444,45 @@ export async function POST(req: Request) {
       }
     } catch {
       // Bỏ qua trong môi trường mock test không giả lập bảng users
+    }
+
+    // Chặn trùng khuôn mặt 1:N (Biometric Deduplication): 1 khuôn mặt chỉ gắn với 1 tài khoản định danh duy nhất
+    try {
+      const dupQuery = supabaseAdmin
+        .from('face_enrollments')
+        .select('user_id, auth_user_id, phone, email, full_name, apartment_code, descriptor, metadata, status, descriptor_model');
+      if (typeof (dupQuery as { in?: unknown }).in === 'function') {
+        const { data: existingFaces } = await dupQuery
+          .in('status', ['APPROVED', 'PENDING', 'PENDING_OWNER'])
+          .eq('descriptor_model', DESCRIPTOR_MODEL);
+
+        if (Array.isArray(existingFaces) && existingFaces.length > 0) {
+          const dupCheck = findDuplicateFaceEnrollment(
+            [frontVec.vector, finalDescriptor],
+            existingFaces,
+            {
+              userId,
+              authUserId: resolvedTargetAuthId,
+              phone: finalPhone,
+              email: finalEmail,
+            }
+          );
+
+          if (dupCheck.duplicate) {
+            return NextResponse.json(
+              {
+                success: false,
+                code: 'DUPLICATE_FACE_ENROLLMENT',
+                message:
+                  'Khuôn mặt này đã được đăng ký cho một tài khoản cư dân khác trong hệ thống. Mỗi khuôn mặt chỉ được gắn với 1 tài khoản định danh duy nhất.',
+              },
+              { status: 409 }
+            );
+          }
+        }
+      }
+    } catch (dupErr) {
+      console.warn('Face deduplication check skipped/fallback:', dupErr);
     }
 
     const { error: upsertErr } = await supabaseAdmin.from('face_enrollments').upsert({

@@ -57,6 +57,90 @@ export function getFaceMatchMaxDistance(): number {
   return Number.isFinite(raw) && raw > 0 ? raw : 0.5;
 }
 
+export function getDuplicateFaceMaxDistance(): number {
+  const raw = Number.parseFloat(process.env.FACE_DUPLICATE_MAX_DISTANCE || '0.45');
+  return Number.isFinite(raw) && raw > 0 ? raw : 0.45;
+}
+
+export function getAmbiguityMinMargin(): number {
+  const raw = Number.parseFloat(process.env.FACE_AMBIGUITY_MIN_MARGIN || '0.08');
+  return Number.isFinite(raw) && raw >= 0 ? raw : 0.08;
+}
+
+export interface DuplicateCandidateRow {
+  user_id?: string | null;
+  auth_user_id?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  full_name?: string | null;
+  apartment_code?: string | null;
+  descriptor?: unknown;
+  metadata?: unknown;
+}
+
+/**
+ * Checks whether the candidate face vectors already belong to a DIFFERENT user account.
+ * Prevents the same physical person from enrolling identical biometrics under multiple resident accounts.
+ */
+export function findDuplicateFaceEnrollment(
+  candidateVecs: number[][],
+  existingRows: DuplicateCandidateRow[],
+  excludeSelf: {
+    userId?: string | null;
+    authUserId?: string | null;
+    phone?: string | null;
+    email?: string | null;
+  }
+): {
+  duplicate: boolean;
+  matchedRow?: DuplicateCandidateRow;
+  minDistance: number;
+} {
+  const dupThreshold = getDuplicateFaceMaxDistance();
+  const selfUserId = (excludeSelf.userId || '').trim();
+  const selfAuthId = (excludeSelf.authUserId || '').trim();
+  const selfPhone = (excludeSelf.phone || '').trim();
+  const selfEmail = (excludeSelf.email || '').trim().toLowerCase();
+
+  let bestRow: DuplicateCandidateRow | undefined;
+  let bestDist = Number.POSITIVE_INFINITY;
+
+  for (const row of existingRows) {
+    const rUser = (row.user_id || '').trim();
+    const rAuth = (row.auth_user_id || '').trim();
+    const rPhone = (row.phone || '').trim();
+    const rEmail = (row.email || '').trim().toLowerCase();
+
+    const isSameAccount =
+      (Boolean(selfUserId) && rUser === selfUserId) ||
+      (Boolean(selfAuthId) && rAuth === selfAuthId) ||
+      (Boolean(selfPhone) && rPhone === selfPhone) ||
+      (Boolean(selfEmail) && rEmail === selfEmail);
+
+    if (isSameAccount) continue;
+
+    const meta = (row.metadata ?? null) as {
+      descriptorsByAngle?: Partial<Record<'front' | 'left' | 'right' | 'smile', unknown>>;
+    } | null;
+
+    const m = matchEnrollment(candidateVecs, {
+      descriptor: row.descriptor,
+      descriptorsByAngle: meta?.descriptorsByAngle ?? null,
+    });
+
+    if (m.minDistance <= dupThreshold && m.minDistance < bestDist) {
+      bestDist = m.minDistance;
+      bestRow = row;
+    }
+  }
+
+  return {
+    duplicate: Boolean(bestRow),
+    matchedRow: bestRow,
+    minDistance: bestDist,
+  };
+}
+
 /**
  * Điểm phần trăm CHỈ dùng để hiển thị giao diện: clamp((1 - d / 0.6) * 100, 0, 100)
  */

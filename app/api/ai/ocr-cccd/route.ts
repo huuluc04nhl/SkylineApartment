@@ -4,15 +4,22 @@ import { requireAuth } from '@/lib/auth/guard';
 import { checkRateLimit } from '@/lib/server/rateLimit';
 import { parseVietnameseCccdQr, parseCccdText } from '@/lib/ocrParser';
 import { validateCccdCard } from '@/lib/ekycValidator';
-import { isValidCccdNumber, getFullNameValidationError } from '@/lib/validationUtils';
+import {
+  isValidCccdNumber,
+  getFullNameValidationError,
+  getDobValidationError,
+  getIdDateValidationError,
+} from '@/lib/validationUtils';
 import jpeg from 'jpeg-js';
 import jsQR from 'jsqr';
 import { createWorker } from 'tesseract.js';
 
 export const dynamic = 'force-dynamic';
 
-const CCCD_TEXT_MARKERS =
-  /căn\s*cước|can\s*cuoc|cộng\s*hòa|cong\s*hoa|socialist\s*republic|citizen\s*identity|họ\s*và\s*tên|full\s*name|ngày\s*sinh|date\s*of\s*birth|quê\s*quán|place\s*of\s*origin|cục\s*cảnh\s*sát|idvnm/i;
+const FRONT_CCCD_MARKERS =
+  /căn\s*cước|can\s*cuoc|cộng\s*hòa|cong\s*hoa|socialist\s*republic|citizen\s*identity|họ\s*và\s*tên|full\s*name|ngày\s*sinh|date\s*of\s*birth|quê\s*quán|place\s*of\s*origin/i;
+const BACK_CCCD_MARKERS =
+  /đặc\s*điểm\s*nhận\s*dạng|dac\s*diem\s*nhan\s*dang|personal\s*identification|cục\s*cảnh\s*sát|cuc\s*canh\s*sat|giám\s*đốc|director\s*general|idvnm|ngón\s*trỏ|left\s*index|right\s*index|ngày.*tháng.*năm/i;
 
 function cleanBase64(base64Data: string): Buffer | null {
   try {
@@ -174,16 +181,101 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      // Bẫy đổi nhầm vị trí 2 mặt (Mặt Sau úp vào ô Mặt Trước hoặc Mặt Trước úp vào ô Mặt Sau)
+      if (visionResult.detectedFrontSide === 'BACK' && backImage && visionResult.detectedBackSide === 'FRONT') {
+        geminiExplicitlyRejected = true;
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'SWAPPED_SIDES',
+            error:
+              'Bạn đang tải ngược vị trí 2 mặt thẻ (Mặt Sau ở ô Mặt Trước và Mặt Trước ở ô Mặt Sau). Vui lòng đổi lại đúng vị trí.',
+          },
+          { status: 422 }
+        );
+      }
+      if (visionResult.detectedFrontSide === 'BACK') {
+        geminiExplicitlyRejected = true;
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'WRONG_FRONT_SIDE',
+            error:
+              visionResult.frontIssue ||
+              'Ô Mặt Trước đang chứa ảnh Mặt Sau thẻ CCCD. Vui lòng tải đúng Mặt Trước (mặt có ảnh chân dung & 12 số CCCD).',
+          },
+          { status: 422 }
+        );
+      }
+      if (backImage && visionResult.detectedBackSide === 'FRONT') {
+        geminiExplicitlyRejected = true;
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'WRONG_BACK_SIDE',
+            error:
+              visionResult.backIssue ||
+              'Ô Mặt Sau đang chứa ảnh Mặt Trước thẻ CCCD. Vui lòng tải đúng Mặt Sau (mặt có chip điện tử, ngày cấp & mã MRZ).',
+          },
+          { status: 422 }
+        );
+      }
+
       if (!visionResult.isValidFrontCccd || (backImage && !visionResult.isValidBackCccd)) {
         geminiExplicitlyRejected = true;
         const defaultReason = !visionResult.isValidFrontCccd
-          ? 'Ảnh mặt trước tải lên không phải thẻ Căn cước công dân Việt Nam hợp lệ. Vui lòng chụp đúng mặt trước thẻ CCCD.'
-          : 'Ảnh mặt sau tải lên không phải mặt sau thẻ CCCD gắn chip (thiếu chip/MRZ hoặc chụp sai mặt). Vui lòng chụp lại mặt sau thẻ CCCD.';
+          ? visionResult.frontIssue ||
+            'Ảnh mặt trước tải lên không phải thẻ Căn cước công dân Việt Nam hợp lệ. Vui lòng chụp đúng mặt trước thẻ CCCD.'
+          : visionResult.backIssue ||
+            'Ảnh mặt sau tải lên không phải mặt sau thẻ CCCD gắn chip (thiếu chip/MRZ hoặc chụp sai mặt). Vui lòng chụp lại mặt sau thẻ CCCD.';
         return NextResponse.json(
           {
             success: false,
             code: 'NOT_A_CCCD',
             error: visionResult.rejectionReason || defaultReason,
+          },
+          { status: 422 }
+        );
+      }
+
+      // Bẫy ghép 2 mặt của 2 thẻ CCCD khác nhau (MRZ mặt sau không khớp mặt trước)
+      if (backImage && visionResult.frontBackConsistent === false) {
+        geminiExplicitlyRejected = true;
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'SIDES_MISMATCH',
+            error:
+              visionResult.rejectionReason ||
+              'Thông tin Mặt Trước và Mặt Sau không khớp nhau (mã MRZ/ngày sinh trên Mặt Sau không trùng Mặt Trước). Vui lòng chụp đúng 2 mặt của cùng một thẻ CCCD.',
+          },
+          { status: 422 }
+        );
+      }
+
+      // Bẫy độ rõ nét riêng cho từng mặt (kể cả khi đúng thẻ nhưng bị mờ/lóa/che chữ)
+      if (!visionResult.frontReadable) {
+        geminiExplicitlyRejected = true;
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'BLURRY_FRONT',
+            error:
+              visionResult.frontIssue ||
+              'Ảnh Mặt Trước bị mờ, lóa sáng hoặc bị che khuất nên không đọc rõ chữ. Vui lòng chụp lại Mặt Trước rõ nét đủ 4 góc thẻ.',
+          },
+          { status: 422 }
+        );
+      }
+      if (backImage && !visionResult.backReadable) {
+        geminiExplicitlyRejected = true;
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'BLURRY_BACK',
+            error:
+              visionResult.backIssue ||
+              'Ảnh Mặt Sau bị mờ, lóa sáng hoặc không nhìn rõ chip/ngày cấp/mã MRZ. Vui lòng chụp lại Mặt Sau rõ nét đủ 4 góc thẻ.',
           },
           { status: 422 }
         );
@@ -200,30 +292,53 @@ export async function POST(req: NextRequest) {
             pob: qrParsedData.pob || visionResult.pob,
             residence: qrParsedData.residence || visionResult.residence,
             province: qrParsedData.province || visionResult.province,
-            idDate: qrParsedData.idDate || visionResult.idDate,
+            idDate: visionResult.idDate || qrParsedData.idDate,
             idPlace: visionResult.idPlace || qrParsedData.idPlace || 'Cục Cảnh sát QLHC về TTXH',
           }
-        : visionResult;
+        : {
+            ...visionResult,
+            idPlace: visionResult.idPlace || 'Cục Cảnh sát QLHC về TTXH',
+          };
 
-      if (isValidCccdNumber(mergedVision.idNumber) && !getFullNameValidationError(mergedVision.fullName)) {
-        return NextResponse.json({
-          success: true,
-          data: mergedVision,
-          source: qrParsedData
-            ? 'CCCD Security QR + Gemini Vision AI (Dual-Side Verified)'
-            : 'Google Gemini Vision AI (Dual-Side Verified)',
-        });
+      const frontFieldsOk =
+        isValidCccdNumber(mergedVision.idNumber) &&
+        !getFullNameValidationError(mergedVision.fullName) &&
+        !getDobValidationError(mergedVision.dob);
+      if (!frontFieldsOk) {
+        geminiExplicitlyRejected = true;
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'BLURRY_FRONT',
+            error:
+              visionResult.frontIssue ||
+              'Ảnh Mặt Trước chưa đọc rõ đầy đủ Số CCCD (12 số), Họ tên và Ngày sinh. Vui lòng chụp lại Mặt Trước rõ nét hơn.',
+          },
+          { status: 422 }
+        );
       }
 
-      return NextResponse.json(
-        {
-          success: false,
-          code: 'UNREADABLE_CCCD',
-          error:
-            'Thẻ CCCD bị mờ, lóa sáng hoặc che mất số CCCD / họ tên nên không đọc được chính xác. Vui lòng chụp lại rõ nét đủ 4 góc thẻ.',
-        },
-        { status: 422 }
-      );
+      if (backImage && getIdDateValidationError(mergedVision.idDate, mergedVision.dob)) {
+        geminiExplicitlyRejected = true;
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'BLURRY_BACK',
+            error:
+              visionResult.backIssue ||
+              'Ảnh Mặt Sau chưa đọc rõ Ngày cấp thẻ hợp lệ (có thể bị mờ, lóa hoặc chụp sai góc). Vui lòng chụp lại Mặt Sau rõ nét hơn.',
+          },
+          { status: 422 }
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        data: mergedVision,
+        source: qrParsedData
+          ? 'CCCD Security QR + Gemini Vision AI (Dual-Side Verified)'
+          : 'Google Gemini Vision AI (Dual-Side Verified)',
+      });
     } catch (visionErr: unknown) {
       if (geminiExplicitlyRejected) throw visionErr;
       console.warn('Gemini Vision OCR attempt failed, checking fallback:', visionErr instanceof Error ? visionErr.message : String(visionErr));
@@ -273,22 +388,63 @@ export async function POST(req: NextRequest) {
           }
         }
 
-        const combinedText = `${frontRawText}\n${backRawText}`;
-        const hasCccdMarkers = CCCD_TEXT_MARKERS.test(combinedText);
+        const hasFrontMarkers = FRONT_CCCD_MARKERS.test(frontRawText);
+        const frontLooksLikeBack = BACK_CCCD_MARKERS.test(frontRawText) && !hasFrontMarkers;
+        const hasBackMarkers = backImage ? BACK_CCCD_MARKERS.test(backRawText) : true;
+        const backLooksLikeFront = backImage ? FRONT_CCCD_MARKERS.test(backRawText) && !hasBackMarkers : false;
+
+        if (frontLooksLikeBack && backLooksLikeFront) {
+          return NextResponse.json(
+            {
+              success: false,
+              code: 'SWAPPED_SIDES',
+              error: 'Bạn đang tải ngược vị trí Mặt Trước và Mặt Sau thẻ CCCD. Vui lòng đổi lại đúng vị trí 2 mặt.',
+            },
+            { status: 422 }
+          );
+        }
+        if (frontLooksLikeBack) {
+          return NextResponse.json(
+            {
+              success: false,
+              code: 'WRONG_FRONT_SIDE',
+              error: 'Ô Mặt Trước đang chứa ảnh Mặt Sau thẻ CCCD. Vui lòng tải đúng Mặt Trước.',
+            },
+            { status: 422 }
+          );
+        }
+        if (backLooksLikeFront) {
+          return NextResponse.json(
+            {
+              success: false,
+              code: 'WRONG_BACK_SIDE',
+              error: 'Ô Mặt Sau đang chứa ảnh Mặt Trước thẻ CCCD. Vui lòng tải đúng Mặt Sau.',
+            },
+            { status: 422 }
+          );
+        }
+
         const merged = {
-          idNumber: (parsedFront.idNumber || parsedBack.idNumber || '').replace(/\D/g, '').slice(0, 12),
-          fullName: (parsedFront.fullName || parsedBack.fullName || '').toUpperCase().trim(),
-          dob: parsedFront.dob || parsedBack.dob || '',
-          gender: (parsedFront.gender || parsedBack.gender || '1') as '1' | '0',
+          idNumber: (parsedFront.idNumber || '').replace(/\D/g, '').slice(0, 12),
+          fullName: (parsedFront.fullName || '').toUpperCase().trim(),
+          dob: parsedFront.dob || '',
+          gender: (parsedFront.gender || '1') as '1' | '0',
           pob: parsedFront.pob || '',
           residence: parsedFront.residence || parsedFront.pob || '',
           province: parsedFront.province || 'TP. Hồ Chí Minh',
-          idDate: parsedBack.idDate || parsedFront.idDate || '',
-          idPlace: parsedBack.idPlace || parsedFront.idPlace || 'Cục Cảnh sát QLHC về TTXH',
+          idDate: parsedBack.idDate || '',
+          idPlace: parsedBack.idPlace || 'Cục Cảnh sát QLHC về TTXH',
           confidence: Math.round((frontConfidence + backConfidence) / 2),
         };
 
-        if (hasCccdMarkers && isValidCccdNumber(merged.idNumber) && !getFullNameValidationError(merged.fullName)) {
+        const backReady = !backImage || (hasBackMarkers && !getIdDateValidationError(merged.idDate, merged.dob));
+        if (
+          hasFrontMarkers &&
+          isValidCccdNumber(merged.idNumber) &&
+          !getFullNameValidationError(merged.fullName) &&
+          !getDobValidationError(merged.dob) &&
+          backReady
+        ) {
           return NextResponse.json({
             success: true,
             data: merged,

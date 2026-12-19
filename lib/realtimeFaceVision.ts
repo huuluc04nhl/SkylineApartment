@@ -24,6 +24,8 @@ export interface RealFacePoseResult {
   pitchDegrees: number;  // Góc cúi/ngửa
   rollDegrees: number;   // Góc nghiêng mặt phẳng 2D
   faceCoverage: number;  // % khuôn mặt so với khung hình webcam
+  isFullFaceFramed?: boolean; // Đã nhận đủ toàn bộ gương mặt cân đối trong khung hình
+  framingHint?: string;       // Hướng dẫn căn chỉnh nếu bị cắt mép / lệch tâm / thiếu rõ nét
   box: { x: number; y: number; width: number; height: number };
   descriptor?: Float32Array;
   landmarks?: any;
@@ -196,10 +198,31 @@ export async function scanRealtimeFace(
           const pitchRatio = eyeToNose > 0 ? (noseToMouth - eyeToNose) / (noseToMouth + eyeToNose) : 0;
           const pitchDegrees = Math.round(pitchRatio * 35);
 
-          // 4. Độ sâu khoảng cách (Coverage / Box Height Ratio)
+          // 4. Độ sâu khoảng cách (Coverage / Box Height Ratio) & kiểm tra căn chỉnh trọn gương mặt
+          const inputW = inputElement instanceof HTMLVideoElement ? (inputElement.videoWidth || 640) : 320;
           const inputH = inputElement instanceof HTMLVideoElement ? (inputElement.videoHeight || 480) : 240;
           const boxCoverage = (box.height / inputH) * 100;
           const faceCoverage = Math.min(100, Math.round(boxCoverage));
+
+          const normX = box.x / inputW;
+          const normY = box.y / inputH;
+          const normRight = (box.x + box.width) / inputW;
+          const normBottom = (box.y + box.height) / inputH;
+          const centerX = (box.x + box.width / 2) / inputW;
+          const centerY = (box.y + box.height / 2) / inputH;
+
+          let isFullFaceFramed = true;
+          let framingHint: string | undefined;
+          if (confidence < 68) {
+            isFullFaceFramed = false;
+            framingHint = 'Chưa nhận rõ đủ gương mặt, hãy giữ ổn định ở nơi đủ ánh sáng';
+          } else if (normX < 0.03 || normRight > 0.97 || normY < 0.03 || normBottom > 0.97) {
+            isFullFaceFramed = false;
+            framingHint = 'Gương mặt đang bị cắt mép, vui lòng đưa trọn khuôn mặt vào khung';
+          } else if (centerX < 0.24 || centerX > 0.76 || centerY < 0.18 || centerY > 0.82) {
+            isFullFaceFramed = false;
+            framingHint = 'Vui lòng căn chỉnh gương mặt vào chính giữa khung oval';
+          }
 
           let distanceState: 'OPTIMAL' | 'TOO_FAR' | 'TOO_CLOSE' = 'OPTIMAL';
           if (faceCoverage < 24) {
@@ -227,6 +250,8 @@ export async function scanRealtimeFace(
             pitchDegrees,
             rollDegrees,
             faceCoverage,
+            isFullFaceFramed,
+            framingHint,
             box: {
               x: Math.round(box.x * scaleX),
               y: Math.round(box.y * scaleY),

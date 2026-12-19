@@ -141,7 +141,14 @@ describe('POST /api/ai/ocr-cccd strict authenticity guards', () => {
     mockParseCccdWithGeminiVision.mockResolvedValueOnce({
       isValidFrontCccd: false,
       isValidBackCccd: false,
+      detectedFrontSide: 'OTHER',
+      detectedBackSide: 'OTHER',
+      frontReadable: false,
+      backReadable: false,
       frontBackSameImage: false,
+      frontBackConsistent: false,
+      frontIssue: 'Ảnh mặt trước không phải thẻ CCCD Việt Nam.',
+      backIssue: '',
       rejectionReason: 'Ảnh mặt trước không phải thẻ CCCD Việt Nam.',
       idNumber: '',
       fullName: '',
@@ -168,13 +175,140 @@ describe('POST /api/ai/ocr-cccd strict authenticity guards', () => {
     expect(json.code).toBe('NOT_A_CCCD');
   });
 
+  it('rejects swapped front and back sides with 422 SWAPPED_SIDES', async () => {
+    const backUploadedAsFront = makePngDataUrl(800, 500, 14);
+    const frontUploadedAsBack = makePngDataUrl(800, 500, 15);
+    mockParseCccdWithGeminiVision.mockResolvedValueOnce({
+      isValidFrontCccd: false,
+      isValidBackCccd: false,
+      detectedFrontSide: 'BACK',
+      detectedBackSide: 'FRONT',
+      frontReadable: true,
+      backReadable: true,
+      frontBackSameImage: false,
+      frontBackConsistent: true,
+      frontIssue: 'Ô Mặt Trước đang chứa ảnh Mặt Sau.',
+      backIssue: 'Ô Mặt Sau đang chứa ảnh Mặt Trước.',
+      rejectionReason: 'Tải ngược vị trí 2 mặt thẻ.',
+      idNumber: '067204000961',
+      fullName: 'TRẦN HỮU LỰC',
+      dob: '2004-08-18',
+      gender: '1',
+      pob: 'Quảng Trị',
+      residence: 'TP. Hồ Chí Minh',
+      province: 'TP. Hồ Chí Minh',
+      idDate: '2022-08-15',
+      idPlace: 'Cục Cảnh sát QLHC về TTXH',
+      confidence: 0,
+    });
+
+    const res = await ocrCccdPost(
+      new Request('http://localhost/api/ai/ocr-cccd', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ frontImage: backUploadedAsFront, backImage: frontUploadedAsBack }),
+      }) as any
+    );
+    expect(res.status).toBe(422);
+    const json = await res.json();
+    expect(json.success).toBe(false);
+    expect(json.code).toBe('SWAPPED_SIDES');
+  });
+
+  it('rejects blurry/glare back side even when front is valid with 422 BLURRY_BACK', async () => {
+    const front = makePngDataUrl(800, 500, 16);
+    const blurryBack = makePngDataUrl(800, 500, 17);
+    mockParseCccdWithGeminiVision.mockResolvedValueOnce({
+      isValidFrontCccd: true,
+      isValidBackCccd: true,
+      detectedFrontSide: 'FRONT',
+      detectedBackSide: 'BACK',
+      frontReadable: true,
+      backReadable: false,
+      frontBackSameImage: false,
+      frontBackConsistent: true,
+      frontIssue: '',
+      backIssue: 'Ảnh Mặt Sau bị lóa sáng không đọc rõ ngày cấp.',
+      rejectionReason: '',
+      idNumber: '067204000961',
+      fullName: 'TRẦN HỮU LỰC',
+      dob: '2004-08-18',
+      gender: '1',
+      pob: 'Quảng Trị',
+      residence: 'TP. Hồ Chí Minh',
+      province: 'TP. Hồ Chí Minh',
+      idDate: '',
+      idPlace: '',
+      confidence: 0,
+    });
+
+    const res = await ocrCccdPost(
+      new Request('http://localhost/api/ai/ocr-cccd', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ frontImage: front, backImage: blurryBack }),
+      }) as any
+    );
+    expect(res.status).toBe(422);
+    const json = await res.json();
+    expect(json.success).toBe(false);
+    expect(json.code).toBe('BLURRY_BACK');
+  });
+
+  it('rejects mismatched front & back cards (MRZ mismatch) with 422 SIDES_MISMATCH', async () => {
+    const frontA = makePngDataUrl(800, 500, 18);
+    const backB = makePngDataUrl(800, 500, 19);
+    mockParseCccdWithGeminiVision.mockResolvedValueOnce({
+      isValidFrontCccd: true,
+      isValidBackCccd: true,
+      detectedFrontSide: 'FRONT',
+      detectedBackSide: 'BACK',
+      frontReadable: true,
+      backReadable: true,
+      frontBackSameImage: false,
+      frontBackConsistent: false,
+      frontIssue: '',
+      backIssue: '',
+      rejectionReason: 'Mã MRZ trên Mặt Sau không khớp số CCCD ở Mặt Trước.',
+      idNumber: '067204000961',
+      fullName: 'TRẦN HỮU LỰC',
+      dob: '2004-08-18',
+      gender: '1',
+      pob: 'Quảng Trị',
+      residence: 'TP. Hồ Chí Minh',
+      province: 'TP. Hồ Chí Minh',
+      idDate: '2022-08-15',
+      idPlace: 'Cục Cảnh sát QLHC về TTXH',
+      confidence: 0,
+    });
+
+    const res = await ocrCccdPost(
+      new Request('http://localhost/api/ai/ocr-cccd', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ frontImage: frontA, backImage: backB }),
+      }) as any
+    );
+    expect(res.status).toBe(422);
+    const json = await res.json();
+    expect(json.success).toBe(false);
+    expect(json.code).toBe('SIDES_MISMATCH');
+  });
+
   it('rejects valid front + invalid back side with 422 NOT_A_CCCD', async () => {
     const front = makePngDataUrl(800, 500, 4);
     const fakeBack = makePngDataUrl(800, 500, 5);
     mockParseCccdWithGeminiVision.mockResolvedValueOnce({
       isValidFrontCccd: true,
       isValidBackCccd: false,
+      detectedFrontSide: 'FRONT',
+      detectedBackSide: 'OTHER',
+      frontReadable: true,
+      backReadable: false,
       frontBackSameImage: false,
+      frontBackConsistent: true,
+      frontIssue: '',
+      backIssue: 'Ảnh mặt sau không phải mặt sau thẻ CCCD gắn chip.',
       rejectionReason: 'Ảnh mặt sau không phải mặt sau thẻ CCCD gắn chip.',
       idNumber: '067204000961',
       fullName: 'TRẦN HỮU LỰC',
@@ -185,7 +319,7 @@ describe('POST /api/ai/ocr-cccd strict authenticity guards', () => {
       province: 'TP. Hồ Chí Minh',
       idDate: '',
       idPlace: '',
-      confidence: 99,
+      confidence: 0,
     });
 
     const res = await ocrCccdPost(
@@ -207,7 +341,14 @@ describe('POST /api/ai/ocr-cccd strict authenticity guards', () => {
     mockParseCccdWithGeminiVision.mockResolvedValueOnce({
       isValidFrontCccd: true,
       isValidBackCccd: true,
+      detectedFrontSide: 'FRONT',
+      detectedBackSide: 'BACK',
+      frontReadable: true,
+      backReadable: true,
       frontBackSameImage: false,
+      frontBackConsistent: true,
+      frontIssue: '',
+      backIssue: '',
       rejectionReason: '',
       idNumber: '067204000961',
       fullName: 'TRẦN HỮU LỰC',

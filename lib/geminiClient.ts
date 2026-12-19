@@ -1035,7 +1035,14 @@ export async function askGeminiConcierge(
 export interface GeminiOcrCccdResult {
   isValidFrontCccd: boolean;
   isValidBackCccd: boolean;
+  detectedFrontSide: 'FRONT' | 'BACK' | 'OTHER';
+  detectedBackSide: 'FRONT' | 'BACK' | 'OTHER';
+  frontReadable: boolean;
+  backReadable: boolean;
   frontBackSameImage: boolean;
+  frontBackConsistent: boolean;
+  frontIssue: string;
+  backIssue: string;
   rejectionReason: string;
   idNumber: string;
   fullName: string;
@@ -1052,7 +1059,14 @@ export interface GeminiOcrCccdResult {
 const CccdOcrRawSchema = z.object({
   isValidFrontCccd: z.boolean().optional().default(false),
   isValidBackCccd: z.boolean().optional().default(false),
+  detectedFrontSide: z.enum(['FRONT', 'BACK', 'OTHER']).optional().default('OTHER'),
+  detectedBackSide: z.enum(['FRONT', 'BACK', 'OTHER']).optional().default('OTHER'),
+  frontReadable: z.boolean().optional().default(false),
+  backReadable: z.boolean().optional().default(false),
   frontBackSameImage: z.boolean().optional().default(false),
+  frontBackConsistent: z.boolean().optional().default(true),
+  frontIssue: z.string().optional().default(''),
+  backIssue: z.string().optional().default(''),
   rejectionReason: z.string().optional().default(''),
   idNumber: z.string().optional().default(''),
   fullName: z.string().optional().default(''),
@@ -1066,8 +1080,8 @@ const CccdOcrRawSchema = z.object({
 });
 
 /**
- * Use Gemini Vision to verify authenticity AND extract fields from Vietnamese CCCD chip card.
- * Explicitly rejects non-CCCD photos (selfies, bills, screenshots, landscapes, wrong side, duplicate sides).
+ * Use Gemini Vision to verify authenticity, exact side placement, readability,
+ * and cross-side MRZ consistency of Vietnamese CCCD chip card.
  */
 export async function parseCccdWithGeminiVision(
   frontImage: string,
@@ -1079,32 +1093,44 @@ export async function parseCccdWithGeminiVision(
   ];
 
   const system =
-    'Bạn là chuyên gia kiểm định tính xác thực và trích xuất dữ liệu thẻ Căn Cước Công Dân / Căn Cước Việt Nam (e-KYC). Bạn PHẢI từ chối nghiêm ngặt mọi hình ảnh không phải thẻ CCCD Việt Nam thật hoặc chụp sai mặt.';
-  const user = `Kiểm tra tính xác thực và trích xuất thông tin từ ${backImage ? '2 ảnh (Ảnh 1 = Mặt trước CCCD, Ảnh 2 = Mặt sau CCCD)' : '1 ảnh (Mặt trước CCCD)'}.
+    'Bạn là chuyên gia thẩm định tính xác thực, đúng mặt (Trước/Sau) và độ rõ nét của thẻ Căn Cước Công Dân / Căn Cước Việt Nam (e-KYC). Bạn PHẢI từ chối nghiêm ngặt mọi ảnh không phải thẻ CCCD, chụp nhầm mặt, mờ/lóa không đọc rõ chữ hoặc ghép 2 mặt khác thẻ.';
+  const user = `Kiểm định tính xác thực, vị trí mặt thẻ, độ rõ nét và trích xuất dữ liệu từ ${backImage ? '2 ảnh (Ảnh 1 = ô Mặt Trước CCCD, Ảnh 2 = ô Mặt Sau CCCD)' : '1 ảnh (ô Mặt Trước CCCD)'}.
 
-QUY TẮC KIỂM ĐỊNH NGHIÊM NGẶT:
-1. "isValidFrontCccd": chỉ đặt true nếu Ảnh 1 THẬT SỰ là MẶT TRƯỚC thẻ Căn cước công dân / Căn cước Việt Nam (có Quốc huy, dòng "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", "CĂN CƯỚC CÔNG DÂN" hoặc "CĂN CƯỚC", ảnh chân dung trên thẻ, số định danh 12 chữ số, họ và tên). Nếu là ảnh selfie, phong cảnh, hóa đơn, đồ vật, ảnh chụp màn hình, bằng lái xe, hộ chiếu hoặc là MẶT SAU thẻ -> PHẢI đặt false.
-2. "isValidBackCccd": ${backImage ? 'chỉ đặt true nếu Ảnh 2 THẬT SỰ là MẶT SAU thẻ CCCD/Căn cước Việt Nam (có chip điện tử / 3 dòng mã MRZ IDVNM / vân tay / đặc điểm nhân dạng / ngày cấp & nơi cấp). Nếu Ảnh 2 không phải mặt sau CCCD hoặc lại là mặt trước CCCD -> PHẢI đặt false.' : 'đặt true vì không gửi ảnh mặt sau.'}
-3. "frontBackSameImage": đặt true nếu Ảnh 1 và Ảnh 2 chụp cùng một mặt thẻ hoặc trùng nhau.
-4. "rejectionReason": nếu isValidFrontCccd=false hoặc isValidBackCccd=false hoặc frontBackSameImage=true, giải thích ngắn gọn bằng tiếng Việt lý do từ chối (VD: "Ảnh mặt trước không phải thẻ CCCD Việt Nam.", "Ảnh mặt sau không phải mặt sau thẻ CCCD gắn chip.", "Hai mặt ảnh bị chụp trùng nhau."). Nếu cả 2 hợp lệ để chuỗi rỗng "".
+QUY TẮC KIỂM ĐỊNH BẮT BUỘC:
+1. "detectedFrontSide": phân loại Ảnh 1 là "FRONT" (mặt trước CCCD có Quốc huy, ảnh chân dung, 12 số định danh, họ tên), "BACK" (mặt sau CCCD có chip điện tử / vân tay / đặc điểm nhân dạng / 3 dòng mã MRZ IDVNM / ngày cấp), hoặc "OTHER" (không phải thẻ CCCD).
+2. "detectedBackSide": ${backImage ? 'phân loại Ảnh 2 là "BACK", "FRONT", hoặc "OTHER".' : 'đặt "BACK" vì chỉ gửi 1 ảnh.'}
+3. "isValidFrontCccd": chỉ true khi detectedFrontSide="FRONT".
+4. "isValidBackCccd": ${backImage ? 'chỉ true khi detectedBackSide="BACK".' : 'đặt true.'}
+5. "frontReadable": chỉ true khi Ảnh 1 chụp rõ nét đủ thông tin, KHÔNG bị mờ, lóa sáng, che tay, mất góc và đọc chính xác được cả Số CCCD (12 chữ số), Họ và tên, Ngày sinh. Nếu mờ/lóa/che chữ -> đặt false và ghi rõ lý do vào "frontIssue".
+6. "backReadable": ${backImage ? 'chỉ true khi Ảnh 2 chụp rõ nét mặt sau thẻ CCCD, nhìn rõ chip/mã MRZ và đọc chính xác được Ngày cấp & Nơi cấp (không mờ, không lóa, không cắt mất chữ). Nếu mờ/lóa/thiếu ngày cấp -> đặt false và ghi rõ lý do vào "backIssue".' : 'đặt true.'}
+7. "frontBackSameImage": true nếu Ảnh 1 và Ảnh 2 chụp cùng một mặt hoặc trùng nhau.
+8. "frontBackConsistent": ${backImage ? 'nếu Mặt Sau có 3 dòng mã MRZ (IDVNM...) chứa số CCCD/ngày sinh, đối chiếu với Mặt Trước; đặt false nếu KHÔNG KHỚP (2 mặt của 2 thẻ khác nhau).' : 'đặt true.'}
+9. "frontIssue" / "backIssue" / "rejectionReason": ghi ngắn gọn bằng tiếng Việt lý do từ chối cụ thể từng mặt nếu có lỗi; để "" nếu hợp lệ.
 
-Trả về JSON theo đúng cấu trúc:
+Trả về JSON đúng cấu trúc:
 {
   "isValidFrontCccd": true/false,
   "isValidBackCccd": true/false,
+  "detectedFrontSide": "FRONT" | "BACK" | "OTHER",
+  "detectedBackSide": "FRONT" | "BACK" | "OTHER",
+  "frontReadable": true/false,
+  "backReadable": true/false,
   "frontBackSameImage": true/false,
+  "frontBackConsistent": true/false,
+  "frontIssue": "",
+  "backIssue": "",
   "rejectionReason": "",
-  "idNumber": "Số CCCD gồm đúng 12 chữ số (để rỗng nếu không phải thẻ CCCD)",
-  "fullName": "Họ và tên tiếng Việt viết hoa đầy đủ dấu (để rỗng nếu không phải thẻ CCCD)",
+  "idNumber": "Số CCCD đúng 12 chữ số (rỗng nếu không đọc rõ hoặc sai thẻ)",
+  "fullName": "Họ và tên tiếng Việt viết hoa đầy đủ dấu",
   "dob": "YYYY-MM-DD hoặc DD/MM/YYYY",
   "gender": "1" cho Nam hoặc "0" cho Nữ,
   "pob": "Quê quán đầy đủ",
   "residence": "Nơi thường trú đầy đủ",
   "province": "Tỉnh hoặc Thành phố",
-  "idDate": "Ngày cấp thẻ YYYY-MM-DD hoặc DD/MM/YYYY",
-  "idPlace": "Nơi cấp"
+  "idDate": "Ngày cấp đọc từ MẶT SAU (YYYY-MM-DD hoặc DD/MM/YYYY; để rỗng nếu mặt sau mờ không đọc được)",
+  "idPlace": "Nơi cấp đọc từ MẶT SAU"
 }
-Lưu ý: TUYỆT ĐỐI KHÔNG tự bịa số CCCD hoặc họ tên nếu ảnh không phải thẻ CCCD hoặc không đọc rõ.`;
+Lưu ý: TUYỆT ĐỐI KHÔNG tự đoán/bịa số CCCD, họ tên hay ngày cấp nếu ảnh mờ hoặc không có chữ.`;
 
   const res = await generateJson({
     system,
@@ -1122,10 +1148,21 @@ Lưu ý: TUYỆT ĐỐI KHÔNG tự bịa số CCCD hoặc họ tên nếu ảnh
   }
 
   const parsed = res.data;
+  const isFrontValid = Boolean(parsed.isValidFrontCccd) && parsed.detectedFrontSide === 'FRONT';
+  const isBackValid = backImage
+    ? Boolean(parsed.isValidBackCccd) && parsed.detectedBackSide === 'BACK'
+    : true;
   return {
-    isValidFrontCccd: Boolean(parsed.isValidFrontCccd),
-    isValidBackCccd: backImage ? Boolean(parsed.isValidBackCccd) : true,
+    isValidFrontCccd: isFrontValid,
+    isValidBackCccd: isBackValid,
+    detectedFrontSide: parsed.detectedFrontSide,
+    detectedBackSide: backImage ? parsed.detectedBackSide : 'BACK',
+    frontReadable: Boolean(parsed.frontReadable),
+    backReadable: backImage ? Boolean(parsed.backReadable) : true,
     frontBackSameImage: Boolean(parsed.frontBackSameImage),
+    frontBackConsistent: backImage ? Boolean(parsed.frontBackConsistent) : true,
+    frontIssue: (parsed.frontIssue || '').trim(),
+    backIssue: (parsed.backIssue || '').trim(),
     rejectionReason: (parsed.rejectionReason || '').trim(),
     idNumber: (parsed.idNumber || '').replace(/\D/g, '').slice(0, 12),
     fullName: (parsed.fullName || '').toUpperCase().trim(),
@@ -1135,7 +1172,113 @@ Lưu ý: TUYỆT ĐỐI KHÔNG tự bịa số CCCD hoặc họ tên nếu ảnh
     residence: parsed.residence || parsed.pob || '',
     province: parsed.province || '',
     idDate: parsed.idDate || '',
-    idPlace: parsed.idPlace || 'Cục Cảnh sát QLHC về TTXH',
-    confidence: parsed.isValidFrontCccd ? 99 : 0,
+    idPlace: parsed.idPlace || '',
+    confidence: isFrontValid && isBackValid && parsed.frontReadable && (!backImage || parsed.backReadable) ? 99 : 0,
+  };
+}
+
+export interface GeminiFaceLivenessCccdResult {
+  available: boolean;
+  isLivePerson: boolean;
+  spoofRisk: 'LOW' | 'MEDIUM' | 'HIGH';
+  spoofReason: string;
+  matchesCccdPortrait: boolean;
+  matchConfidence: number;
+  summary: string;
+}
+
+const FaceLivenessCccdSchema = z.object({
+  isLivePerson: z.boolean().optional().default(false),
+  spoofRisk: z.enum(['LOW', 'MEDIUM', 'HIGH']).optional().default('MEDIUM'),
+  spoofReason: z.string().optional().default(''),
+  matchesCccdPortrait: z.boolean().optional().default(false),
+  matchConfidence: z.number().min(0).max(100).optional().default(0),
+  summary: z.string().optional().default(''),
+});
+
+/**
+ * Passive Anti-Spoofing + Portrait-to-CCCD Biometric Verification via Gemini Vision.
+ * Inspects live webcam face captures against the CCCD front portrait to detect:
+ *  - Printed photos / phone or laptop screen replays (bezels, moire, glare, hands holding a photo)
+ *  - Masks or synthetic spoofing
+ *  - Whether the live resident matches the portrait printed on the CCCD front side
+ */
+export async function verifyFaceLivenessAndCccdWithGemini(
+  faceFrontImage: string,
+  cccdFrontImage: string,
+  extraFaceTurnImage?: string
+): Promise<GeminiFaceLivenessCccdResult> {
+  const apiKey = (process.env.GEMINI_API_KEY || GEMINI_API_KEY).trim();
+  if (!apiKey || apiKey.length < 20 || !faceFrontImage || !cccdFrontImage) {
+    return {
+      available: false,
+      isLivePerson: false,
+      spoofRisk: 'MEDIUM',
+      spoofReason: '',
+      matchesCccdPortrait: false,
+      matchConfidence: 0,
+      summary: 'AI Vision tạm thời không khả dụng — chuyển BQL thẩm định thủ công.',
+    };
+  }
+
+  const images = [
+    { base64: faceFrontImage },
+    ...(extraFaceTurnImage ? [{ base64: extraFaceTurnImage }] : []),
+    { base64: cccdFrontImage },
+  ];
+
+  const system =
+    'Bạn là hệ thống kiểm định chống giả mạo sinh trắc học (Passive Face Anti-Spoofing) và đối chiếu e-KYC cấp ngân hàng cho Skyline Smart Residence.';
+  const user = `Phân tích ${extraFaceTurnImage ? '3 ảnh (Ảnh 1 = khuôn mặt trực tiếp nhìn thẳng, Ảnh 2 = khuôn mặt trực tiếp xoay góc, Ảnh 3 = mặt trước thẻ CCCD)' : '2 ảnh (Ảnh 1 = khuôn mặt trực tiếp, Ảnh 2 = mặt trước thẻ CCCD)'}:
+
+1. CHỐNG GIẢ MẠO (Anti-Spoofing):
+   - Kiểm tra ảnh khuôn mặt trực tiếp có phải NGƯỜI THẬT trước camera hay bị chụp lại từ màn hình điện thoại/laptop, ảnh in giấy, mặt nạ (dấu hiệu: viền khung điện thoại, vân moiré/pixel màn hình, bóng loáng giấy in, tay cầm ảnh/màn hình).
+   - Đặt "spoofRisk": "LOW" (chắc chắn người thật tự nhiên), "MEDIUM" (chưa chắc chắn / ánh sáng kém), hoặc "HIGH" (phát hiện dấu hiệu giả mạo màn hình/ảnh in/mặt nạ).
+2. ĐỐI CHIẾU CHÂN DUNG VỚI THẺ CCCD:
+   - So sánh đặc điểm khuôn mặt của người chụp trực tiếp với ảnh chân dung trên mặt trước thẻ CCCD.
+   - Đặt "matchesCccdPortrait": true nếu cùng 1 người, false nếu khác người hoặc không nhìn rõ chân dung trên thẻ.
+   - Đặt "matchConfidence": số từ 0 đến 100 thể hiện mức độ tự tin cùng 1 người.
+
+Trả về JSON:
+{
+  "isLivePerson": true/false,
+  "spoofRisk": "LOW" | "MEDIUM" | "HIGH",
+  "spoofReason": "Lý do ngắn tiếng Việt nếu phát hiện giả mạo hoặc nghi vấn (rỗng nếu LOW)",
+  "matchesCccdPortrait": true/false,
+  "matchConfidence": 0-100,
+  "summary": "Nhận xét ngắn gọn 1 câu bằng tiếng Việt"
+}`;
+
+  const res = await generateJson({
+    system,
+    user,
+    images,
+    models: GEMINI_VISION_MODELS,
+    schema: FaceLivenessCccdSchema,
+    temperature: 0.1,
+    timeoutMs: 10000,
+    totalTimeoutMs: 22000,
+  });
+
+  if (!res.ok) {
+    return {
+      available: false,
+      isLivePerson: false,
+      spoofRisk: 'MEDIUM',
+      spoofReason: '',
+      matchesCccdPortrait: false,
+      matchConfidence: 0,
+      summary: 'AI Vision tạm thời không phản hồi — chuyển BQL thẩm định thủ công.',
+    };
+  }
+
+  return {
+    available: true,
+    isLivePerson: Boolean(res.data.isLivePerson),
+    spoofRisk: res.data.spoofRisk,
+    spoofReason: (res.data.spoofReason || '').trim(),
+    matchesCccdPortrait: Boolean(res.data.matchesCccdPortrait),
+    matchConfidence: Math.round(res.data.matchConfidence || 0),
+    summary: (res.data.summary || '').trim(),
   };
 }

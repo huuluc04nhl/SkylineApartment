@@ -161,6 +161,8 @@ export default function FaceEnrollModal({
   const baselineCoverageRef = useRef<number>(38);
   const latestCoverageRef = useRef<number>(0);
   const stepGracePeriodUntilRef = useRef<number>(0);
+  const prevYawRef = useRef<number | null>(null);
+  const prevCoverageRef = useRef<number | null>(null);
 
   // Optical Environmental Lighting Assessment
   const [lighting, setLighting] = useState<LightingAnalysisResult | null>(null);
@@ -253,6 +255,10 @@ export default function FaceEnrollModal({
   // Open/Close Camera on Modal toggle
   useEffect(() => {
     if (isOpen && !isReviewMode) {
+      // Khoảng đệm chuẩn ngân hàng (1.3s) khi mới bật camera để cư dân kịp căn trọn khuôn mặt vào khung
+      stepGracePeriodUntilRef.current = Date.now() + 1300;
+      prevYawRef.current = null;
+      prevCoverageRef.current = null;
       startCamera();
     } else {
       stopCamera();
@@ -344,7 +350,7 @@ export default function FaceEnrollModal({
     samplesRef.current = newSamples;
     setSamples(newSamples);
 
-    // Dừng 550ms hiển thị trạng thái đã khóa góc trước khi sang bước tiếp theo
+    // Dừng 850ms hiển thị trạng thái đã khóa góc rõ ràng trước khi chuyển bước (nhịp chuẩn ngân hàng)
     setTimeout(async () => {
       isProcessingRef.current = false;
       setIsProcessing(false);
@@ -358,10 +364,12 @@ export default function FaceEnrollModal({
         stepLockedRef.current = false;
         setStepLocked(false);
         consecutiveMatchesRef.current = 0;
+        prevYawRef.current = null;
+        prevCoverageRef.current = null;
         autoProgressRef.current = 0;
         setAutoProgress(0);
-        // Khoảng đệm chuyển bước: Bước 4 (Lại gần) cho 1.4s để người dùng kịp đọc hướng dẫn và chuẩn bị tiến lại gần
-        stepGracePeriodUntilRef.current = Date.now() + (nextIdx === 3 ? 1400 : 700);
+        // Khoảng đệm chuyển bước đủ để người dùng đọc hướng dẫn và xoay từ từ (1.3s - 1.6s)
+        stepGracePeriodUntilRef.current = Date.now() + (nextIdx === 3 ? 1600 : 1300);
       } else {
         // Đã đủ 4 góc -> Thẩm định chuyên sâu bằng Deep Computer Vision
         if (newSamples.front && newSamples.left && newSamples.right && newSamples.smile) {
@@ -373,7 +381,7 @@ export default function FaceEnrollModal({
               smile: newSamples.smile,
             });
             if (!deepRes.valid) {
-              setErrorMessage(t('Ảnh chụp chưa rõ. Bạn vui lòng thực hiện lại các bước nhé.', 'Photos are unclear. Please retake the steps.'));
+              setErrorMessage(deepRes.error || t('Ảnh chụp chưa rõ. Bạn vui lòng thực hiện lại các bước nhé.', 'Photos are unclear. Please retake the steps.'));
               stepLockedRef.current = false;
               setStepLocked(false);
               return;
@@ -388,7 +396,7 @@ export default function FaceEnrollModal({
         setStepLocked(false);
         setIsReviewMode(true);
       }
-    }, 550);
+    }, 850);
   }, [captureFrame, stopCamera, t]);
 
   const handleCaptureCurrentStep = () => {
@@ -421,15 +429,17 @@ export default function FaceEnrollModal({
         const stepIdx = currentStepIndexRef.current;
         const stepKey = STEPS[stepIdx]?.key;
 
-        // 1. Khoảng đệm thời gian chuẩn bị chuyển bước (Grace Period) để cư dân kịp đọc hướng dẫn, không bị chụp giật mình
+        // 1. Khoảng đệm thời gian chuẩn bị chuyển bước (Grace Period) để cư dân kịp đọc hướng dẫn, không bị chụp vội
         const now = Date.now();
         if (now < stepGracePeriodUntilRef.current) {
-          if (stepKey === 'CLOSER') {
-            setAutoFeedback(t('Bước 4: Chuẩn bị tiến lại gần camera...'));
+          if (stepKey === 'FRONT') {
+            setAutoFeedback(t('Bước 1: Đưa toàn bộ gương mặt vào chính giữa khung và nhìn thẳng...'));
+          } else if (stepKey === 'CLOSER') {
+            setAutoFeedback(t('Bước 4: Chuẩn bị từ từ tiến lại gần camera...'));
           } else if (stepKey === 'LEFT') {
-            setAutoFeedback(t('Bước 2: Chuẩn bị quay nhẹ sang TRÁI...'));
+            setAutoFeedback(t('Bước 2: Chuẩn bị từ từ quay nhẹ sang TRÁI...'));
           } else if (stepKey === 'RIGHT') {
-            setAutoFeedback(t('Bước 3: Chuẩn bị quay nhẹ sang PHẢI...'));
+            setAutoFeedback(t('Bước 3: Chuẩn bị từ từ quay nhẹ sang PHẢI...'));
           }
           autoProgressRef.current = 0;
           setAutoProgress(0);
@@ -438,9 +448,11 @@ export default function FaceEnrollModal({
         }
 
         if (!result.hasFace) {
-          setAutoFeedback(t('Vui lòng đưa mặt vào giữa khung hình'));
+          setAutoFeedback(t('Vui lòng đưa toàn bộ gương mặt vào giữa khung hình'));
           consecutiveMatchesRef.current = 0;
-          autoProgressRef.current = Math.max(0, autoProgressRef.current - 12);
+          prevYawRef.current = null;
+          prevCoverageRef.current = null;
+          autoProgressRef.current = Math.max(0, autoProgressRef.current - 10);
           setAutoProgress(autoProgressRef.current);
           return;
         }
@@ -448,22 +460,35 @@ export default function FaceEnrollModal({
         const coverage = result.faceCoverage || 0;
         const yaw = result.yawDegrees || 0;
         const pitch = result.pitchDegrees || 0;
+        const yawDelta = prevYawRef.current !== null ? Math.abs(yaw - prevYawRef.current) : 0;
+        const covDelta = prevCoverageRef.current !== null ? Math.abs(coverage - prevCoverageRef.current) : 0;
+        prevYawRef.current = yaw;
+        prevCoverageRef.current = coverage;
+
+        const isSteady = yawDelta <= 5 && covDelta <= 6;
         let isMatch = false;
         let promptText = '';
 
-        // Phân tích cự ly khoảng cách: quá xa hoặc quá gần
-        if (coverage < 24) {
-          promptText = t('Bạn đang hơi xa, hãy tiến lại gần hơn');
+        // 2. Bắt buộc nhận đủ toàn bộ gương mặt rõ nét và cân đối trong khung trước khi cho phép đếm giữ yên
+        if (result.isFullFaceFramed === false) {
+          promptText = t(result.framingHint || 'Vui lòng đưa trọn gương mặt vào chính giữa khung oval');
           isMatch = false;
-        } else if (stepKey !== 'CLOSER' && coverage > 65) {
+        } else if (coverage < 25) {
+          promptText = t('Bạn đang hơi xa, hãy từ từ tiến lại gần hơn');
+          isMatch = false;
+        } else if (stepKey !== 'CLOSER' && coverage > 64) {
           promptText = t('Bạn đang quá gần, hãy lùi ra xa một chút');
           isMatch = false;
         } else if (stepKey === 'FRONT') {
           // Bước 1: Nhìn thẳng chính diện
           const isFacingStraight = Math.abs(yaw) <= 8 && Math.abs(pitch) <= 18;
           if (isFacingStraight) {
-            isMatch = true;
-            promptText = t('Đang giữ thẳng mặt, xin giữ yên...');
+            if (!isSteady) {
+              promptText = t('Đã nhận gương mặt — Vui lòng giữ yên đầu để lấy nét rõ...');
+            } else {
+              isMatch = true;
+              promptText = t('Đã nhận đủ gương mặt — Giữ yên trong giây lát để tự chụp...');
+            }
           } else if (yaw > 8) {
             promptText = t('Mặt đang lệch sang trái, hãy nhìn thẳng vào camera');
           } else if (yaw < -8) {
@@ -478,23 +503,30 @@ export default function FaceEnrollModal({
         } else if (stepKey === 'LEFT') {
           // Bước 2: Quay nhẹ sang TRÁI
           if (yaw >= 7) {
-            isMatch = true;
-            promptText = t('Góc nghiêng trái rất tốt, giữ yên...');
+            if (!isSteady) {
+              promptText = t('Góc trái đạt chuẩn — Giữ yên đầu để lấy nét...');
+            } else {
+              isMatch = true;
+              promptText = t('Góc nghiêng trái rất tốt — Giữ yên để tự chụp...');
+            }
           } else {
             promptText = t('Từ từ quay nhẹ mặt sang TRÁI');
           }
         } else if (stepKey === 'RIGHT') {
           // Bước 3: Quay nhẹ sang PHẢI
           if (yaw <= -7) {
-            isMatch = true;
-            promptText = t('Góc nghiêng phải rất tốt, giữ yên...');
+            if (!isSteady) {
+              promptText = t('Góc phải đạt chuẩn — Giữ yên đầu để lấy nét...');
+            } else {
+              isMatch = true;
+              promptText = t('Góc nghiêng phải rất tốt — Giữ yên để tự chụp...');
+            }
           } else {
             promptText = t('Từ từ quay nhẹ mặt sang PHẢI');
           }
         } else if (stepKey === 'CLOSER') {
           // Bước 4: Cự ly gần (Tiến tới gần hơn so với Bước 1)
           const base = Math.max(28, Math.min(50, baselineCoverageRef.current || 38));
-          // Phải thực sự di chuyển đầu lại gần (+12% diện tích và đạt ít nhất 52%)
           const targetCloser = Math.min(72, Math.max(52, base + 12));
 
           if (coverage > 78) {
@@ -503,14 +535,15 @@ export default function FaceEnrollModal({
           } else if (coverage < targetCloser) {
             promptText = t('Từ từ đưa mặt lại gần camera hơn...');
             isMatch = false;
+          } else if (Math.abs(yaw) > 15 || Math.abs(pitch) > 20) {
+            promptText = t('Vui lòng nhìn thẳng vào camera khi lại gần');
+            isMatch = false;
+          } else if (!isSteady) {
+            promptText = t('Đã đủ cự ly — Giữ yên khuôn mặt để lấy nét rõ...');
+            isMatch = false;
           } else {
-            if (Math.abs(yaw) > 15 || Math.abs(pitch) > 20) {
-              promptText = t('Vui lòng nhìn thẳng vào camera khi lại gần');
-              isMatch = false;
-            } else {
-              isMatch = true;
-              promptText = t('Khoảng cách rất tốt, xin giữ yên...');
-            }
+            isMatch = true;
+            promptText = t('Khoảng cách rất tốt — Giữ yên để hoàn tất...');
           }
         }
 
@@ -518,9 +551,9 @@ export default function FaceEnrollModal({
 
         if (isMatch) {
           consecutiveMatchesRef.current += 1;
-          // Với bước lại gần (CLOSER), tăng chậm rãi (+12 mỗi 90ms ≈ 800ms) để người dùng có thời gian giữ yên
-          // giúp camera lấy nét rõ, chống rung nhòe và không có cảm giác bị chụp giật mình
-          const progIncrement = stepKey === 'CLOSER' ? 12 : 28;
+          // Nhịp chuẩn ngân hàng: tăng chậm rãi +8 mỗi 110ms (≈ 1.4 giây giữ yên liên tục)
+          // giúp camera lấy nét rõ, người dùng không bị giật mình chụp vội
+          const progIncrement = 8;
           const nextProg = Math.min(100, autoProgressRef.current + progIncrement);
           autoProgressRef.current = nextProg;
           setAutoProgress(nextProg);
@@ -536,11 +569,11 @@ export default function FaceEnrollModal({
             const base = Math.max(28, Math.min(50, baselineCoverageRef.current || 38));
             const targetCloser = Math.min(72, Math.max(52, base + 12));
             const approachRatio = Math.max(0, Math.min(1, (coverage - base) / Math.max(1, targetCloser - base)));
-            const visualProg = Math.round(approachRatio * 45);
+            const visualProg = Math.round(approachRatio * 35);
             autoProgressRef.current = visualProg;
             setAutoProgress(visualProg);
           } else {
-            const nextProg = Math.max(0, autoProgressRef.current - 12);
+            const nextProg = Math.max(0, autoProgressRef.current - 10);
             autoProgressRef.current = nextProg;
             setAutoProgress(nextProg);
           }
@@ -550,7 +583,7 @@ export default function FaceEnrollModal({
       } finally {
         isScanningRef.current = false;
       }
-    }, 90);
+    }, 110);
 
     return () => clearInterval(interval);
   }, [isOpen, isReviewMode, isCameraActive, isAutoMode, isSubmitting, t, triggerStepCapture]);

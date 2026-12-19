@@ -87,6 +87,8 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
   const [matchedFaceResult, setMatchedFaceResult] = useState<{ name: string; apt: string; score: number } | null>(null);
   const [faceScanStatus, setFaceScanStatus] = useState<'IDLE' | 'SCANNING' | 'LIVENESS' | 'MATCHING' | 'SUCCESS' | 'FAILED'>('IDLE');
   const [scanStepText, setScanStepText] = useState<string>('');
+  const [requireFaceIdentifier, setRequireFaceIdentifier] = useState(false);
+  const [faceDisambiguateId, setFaceDisambiguateId] = useState('');
   const [lighting, setLighting] = useState<LightingAnalysisResult | null>(null);
   const [deviceType, setDeviceType] = useState<'LAPTOP' | 'MOBILE'>('LAPTOP');
 
@@ -446,7 +448,7 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    const identifier = account.trim();
+    const identifier = (requireFaceIdentifier ? faceDisambiguateId : account).trim();
 
     if (!isCameraActive || !videoRef.current || videoRef.current.readyState < 2) {
       setFaceScanStatus('FAILED');
@@ -511,51 +513,83 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
       }
       return Math.sqrt(sum);
     };
+    const averageDescriptors = (vecs: number[][]): number[] => {
+      const avg = new Array<number>(128).fill(0);
+      for (const v of vecs) {
+        for (let i = 0; i < 128; i++) avg[i] += v[i] / vecs.length;
+      }
+      return avg;
+    };
 
-    // Bước 1: Thu thập descriptor nhìn thẳng (front)
+    // Bước 1: Đợi nhận đủ trọn gương mặt & giữ ổn định ~1.2 giây (nhịp chuẩn ngân hàng, không chụp vội)
     setFaceScanStatus('SCANNING');
-    setScanStepText('Bước 1/2: Nhìn thẳng vào camera...');
-    let frontVec: number[] | null = null;
-    const frontDeadline = Date.now() + 8000;
+    setScanStepText('Bước 1/2: Đưa toàn bộ gương mặt vào giữa khung và nhìn thẳng...');
+    await sleep(650);
+
+    const FRONT_REQUIRED_FRAMES = 6;
+    const frontSamples: number[][] = [];
+    let prevFrontYaw: number | null = null;
+    const frontDeadline = Date.now() + 14000;
 
     while (Date.now() < frontDeadline) {
       const video = videoRef.current;
       if (!video || video.readyState < 2) break;
       const pose = await detectRealtimeFacePose(video, true);
-      if (
-        pose.hasFace &&
-        pose.isNeuralVision &&
-        pose.landmarks &&
-        pose.descriptor &&
-        pose.descriptor.length === 128 &&
-        Math.abs(pose.yawDegrees) <= 12
-      ) {
-        frontVec = Array.from(pose.descriptor);
-        break;
+
+      if (!pose.hasFace || !pose.isNeuralVision) {
+        frontSamples.length = 0;
+        prevFrontYaw = null;
+        setScanStepText('Bước 1/2: Vui lòng đưa toàn bộ gương mặt vào giữa khung hình...');
+      } else if (pose.isFullFaceFramed === false) {
+        frontSamples.length = 0;
+        prevFrontYaw = null;
+        setScanStepText(`Bước 1/2: ${pose.framingHint || 'Căn chỉnh toàn bộ gương mặt vào giữa khung...'}`);
+      } else if (pose.faceCoverage < 22) {
+        frontSamples.length = 0;
+        setScanStepText('Bước 1/2: Bạn đang hơi xa, vui lòng tiến gần camera hơn một chút...');
+      } else if (Math.abs(pose.yawDegrees) > 10 || Math.abs(pose.pitchDegrees) > 18) {
+        frontSamples.length = 0;
+        prevFrontYaw = pose.yawDegrees;
+        setScanStepText('Bước 1/2: Vui lòng nhìn thẳng chính diện vào camera...');
+      } else if (pose.landmarks && pose.descriptor && pose.descriptor.length === 128) {
+        const steady = prevFrontYaw === null || Math.abs(pose.yawDegrees - prevFrontYaw) <= 5;
+        prevFrontYaw = pose.yawDegrees;
+        if (!steady) {
+          frontSamples.length = 0;
+          setScanStepText('Bước 1/2: Đã thấy mặt — Giữ yên đầu để lấy nét rõ...');
+        } else {
+          frontSamples.push(Array.from(pose.descriptor));
+          const pct = Math.min(100, Math.round((frontSamples.length / FRONT_REQUIRED_FRAMES) * 100));
+          setScanStepText(`Bước 1/2: Giữ yên nhìn thẳng... (${pct}%)`);
+          if (frontSamples.length >= FRONT_REQUIRED_FRAMES) break;
+        }
       }
-      await sleep(160);
+      await sleep(180);
     }
+
+    const frontVec = frontSamples.length >= FRONT_REQUIRED_FRAMES ? averageDescriptors(frontSamples) : null;
 
     if (!frontVec) {
       setFaceScanStatus('FAILED');
       setScanStepText('');
-      setErrorMessage('Chưa ghi nhận được khuôn mặt nhìn thẳng rõ nét. Vui lòng căn mặt vào khung và thử lại.');
+      setErrorMessage('Chưa ghi nhận đủ khuôn mặt nhìn thẳng rõ nét. Vui lòng đưa trọn mặt vào khung, giữ yên 1 giây và thử lại.');
       return;
     }
 
     setIsShutterFlash(true);
     setTimeout(() => setIsShutterFlash(false), 180);
+    setScanStepText('Đã nhận diện góc chính diện ✓ — Chuẩn bị Bước 2/2...');
+    await sleep(850);
 
-    // Bước 2: Quay đầu theo hướng thử thách (kiểm tra yaw bằng landmarks)
+    // Bước 2: Quay đầu từ từ theo hướng thử thách ngẫu nhiên & giữ ổn định ~1 giây
     setFaceScanStatus('LIVENESS');
-    setScanStepText(
-      turnDirection === 'turn_left'
-        ? 'Bước 2/2: Vui lòng quay nhẹ đầu sang TRÁI...'
-        : 'Bước 2/2: Vui lòng quay nhẹ đầu sang PHẢI...'
-    );
+    const dirLabel = turnDirection === 'turn_left' ? 'TRÁI' : 'PHẢI';
+    setScanStepText(`Bước 2/2: Từ từ quay nhẹ đầu sang ${dirLabel} và giữ yên...`);
 
-    let turnVec: number[] | null = null;
-    const turnDeadline = Date.now() + 10000;
+    const TURN_REQUIRED_FRAMES = 5;
+    const turnSamples: number[][] = [];
+    let prevTurnYaw: number | null = null;
+    const turnDeadline = Date.now() + 14000;
 
     while (Date.now() < turnDeadline) {
       const video = videoRef.current;
@@ -564,32 +598,45 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
       const yawOk =
         turnDirection === 'turn_left' ? pose.yawDegrees >= 7 : pose.yawDegrees <= -7;
 
-      if (
-        pose.hasFace &&
-        pose.isNeuralVision &&
-        pose.landmarks &&
-        pose.descriptor &&
-        pose.descriptor.length === 128 &&
-        yawOk
-      ) {
+      if (!pose.hasFace || !pose.isNeuralVision) {
+        turnSamples.length = 0;
+        prevTurnYaw = null;
+        setScanStepText(`Bước 2/2: Giữ mặt trong khung và quay nhẹ sang ${dirLabel}...`);
+      } else if (pose.isFullFaceFramed === false) {
+        turnSamples.length = 0;
+        setScanStepText(`Bước 2/2: ${pose.framingHint || 'Giữ trọn khuôn mặt trong khung hình...'}`);
+      } else if (!yawOk) {
+        turnSamples.length = 0;
+        prevTurnYaw = pose.yawDegrees;
+        setScanStepText(`Bước 2/2: Từ từ quay nhẹ đầu sang ${dirLabel}...`);
+      } else if (pose.landmarks && pose.descriptor && pose.descriptor.length === 128) {
         const candidate = Array.from(pose.descriptor);
-        if (calcDist(frontVec, candidate) > 0.025) {
-          turnVec = candidate;
-          break;
+        const steady = prevTurnYaw === null || Math.abs(pose.yawDegrees - prevTurnYaw) <= 5;
+        prevTurnYaw = pose.yawDegrees;
+        if (calcDist(frontVec, candidate) > 0.025 && steady) {
+          turnSamples.push(candidate);
+          const pct = Math.min(100, Math.round((turnSamples.length / TURN_REQUIRED_FRAMES) * 100));
+          setScanStepText(`Bước 2/2: Giữ nhẹ góc ${dirLabel}... (${pct}%)`);
+          if (turnSamples.length >= TURN_REQUIRED_FRAMES) break;
+        } else if (!steady) {
+          setScanStepText(`Bước 2/2: Giữ yên ở góc ${dirLabel} để xác thực...`);
         }
       }
-      await sleep(160);
+      await sleep(180);
     }
+
+    const turnVec = turnSamples.length >= TURN_REQUIRED_FRAMES ? averageDescriptors(turnSamples) : null;
 
     if (!turnVec) {
       setFaceScanStatus('FAILED');
       setScanStepText('');
-      setErrorMessage('Chưa hoàn tất bước quay đầu xác thực sống theo hướng dẫn. Vui lòng thử lại.');
+      setErrorMessage('Chưa hoàn tất bước quay đầu xác thực sống theo hướng dẫn. Vui lòng xoay từ từ và giữ yên 1 giây.');
       return;
     }
 
     setFaceScanStatus('MATCHING');
-    setScanStepText('Đang kiểm tra');
+    setScanStepText('Đang đối chiếu sinh trắc học 128-D & kiểm tra chống giả mạo...');
+    await sleep(400);
 
     try {
       const result = await faceLogin({
@@ -602,6 +649,7 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
       });
 
       if (result.success && result.user) {
+        setRequireFaceIdentifier(false);
         setFaceScanStatus('SUCCESS');
         setScanStepText('Xác thực thành công');
         const cleanApt = result.user.apartment_code || '';
@@ -626,10 +674,13 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
                     : 'resident-home';
             router.push(`/portal?tab=${redirectTab}`);
           }
-        }, 500);
+        }, 650);
       } else {
         setFaceScanStatus('FAILED');
         setScanStepText('');
+        if (result.requireIdentifier || result.code === 'AMBIGUOUS_FACE_MATCH') {
+          setRequireFaceIdentifier(true);
+        }
         setErrorMessage(result.message || 'Xác thực khuôn mặt không thành công.');
       }
     } catch (err: unknown) {
@@ -948,6 +999,22 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
         {authMethod === 'FACE_ID' && (
           <div className="space-y-3 animate-fadeIn">
             <canvas ref={canvasRef} className="hidden" />
+
+            {/* Chỉ hiện ô xác nhận 1:1 khi hệ thống phát hiện xung đột/mơ hồ nhiều tài khoản trùng mặt */}
+            {requireFaceIdentifier && (
+              <div className="p-2.5 bg-amber-950/60 border border-amber-500/70 space-y-1.5 rounded-none">
+                <label className="text-[11px] font-semibold text-amber-300 block">
+                  {t('Nhập Email hoặc SĐT tài khoản để xác thực 1:1:')}
+                </label>
+                <input
+                  type="text"
+                  value={faceDisambiguateId}
+                  onChange={(e) => setFaceDisambiguateId(e.target.value)}
+                  placeholder={isEn ? 'Email or 10-digit phone number...' : 'Nhập email hoặc số điện thoại...'}
+                  className="w-full bg-[#0D1117] border border-amber-500/60 px-3 py-2 text-xs text-white font-mono rounded-none focus:outline-none focus:border-[#C5A880]"
+                />
+              </div>
+            )}
 
             {/* Central Biometric Viewport */}
             <div className={`relative w-full h-60 sm:h-64 bg-[#0A0E14] border rounded-none overflow-hidden transition-all duration-300 flex items-center justify-center ${

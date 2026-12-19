@@ -13,6 +13,9 @@ import {
 } from '@/lib/server/ekycDb';
 import { updateUserProfileDb, updateApartmentMemberDb } from '@/lib/server/userDb';
 import { verifyFaceWithCccd, validateCccdCard } from '@/lib/ekycValidator';
+import { verifyFaceLivenessAndCccdWithGemini } from '@/lib/geminiClient';
+import { supabaseAdmin } from '@/lib/supabase/admin';
+import { DESCRIPTOR_MODEL } from '@/lib/server/faceMatch';
 import {
   cleanCccdNumber,
   getCccdValidationError,
@@ -80,6 +83,7 @@ export async function POST(req: Request) {
     let sessionRole: string | undefined;
     let sessionApt: string | null = null;
     let sessionProfileId = '';
+    let sessionRegisteredCccd = '';
 
     if (action === 'APPROVE' || action === 'REJECT' || action === 'REVOKE') {
       const adminGuard = await requireAuth(['ADMIN']);
@@ -87,18 +91,21 @@ export async function POST(req: Request) {
       sessionRole = adminGuard.session.role;
       sessionApt = adminGuard.session.apartment_code;
       sessionProfileId = adminGuard.session.profile.id;
+      sessionRegisteredCccd = cleanCccdNumber(adminGuard.session.profile.id_card_no || '');
     } else if (action === 'CONFIRM_BY_OWNER') {
       const ownerGuard = await requireAuth(['ADMIN', 'OWNER']);
       if (!ownerGuard.ok) return ownerGuard.response;
       sessionRole = ownerGuard.session.role;
       sessionApt = ownerGuard.session.apartment_code;
       sessionProfileId = ownerGuard.session.profile.id;
+      sessionRegisteredCccd = cleanCccdNumber(ownerGuard.session.profile.id_card_no || '');
     } else {
       const userGuard = await requireAuth(['ADMIN', 'OWNER', 'TENANT']);
       if (!userGuard.ok) return userGuard.response;
       sessionRole = userGuard.session.role;
       sessionApt = userGuard.session.apartment_code;
       sessionProfileId = userGuard.session.profile.id;
+      sessionRegisteredCccd = cleanCccdNumber(userGuard.session.profile.id_card_no || '');
     }
 
     // 1. Resident Submits e-KYC
@@ -195,11 +202,10 @@ export async function POST(req: Request) {
         );
       }
 
-      // Không dùng isSimulation và faceScore do client gửi: tự tính điểm phía server,
-      // nếu không xác minh tự động được thì ghi 0 (chưa xác minh) để BQL duyệt thủ công.
+      // Không dùng isSimulation và faceScore do client gửi: tự tính điểm phía server
       const faceSource = faceSamples?.front || avatarUrl || '';
       const serverBio = verifyFaceWithCccd(faceSource, idCardFrontUrl || '');
-      const verifiedServerScore = !serverBio.isSimulation ? serverBio.similarity : 0;
+      let verifiedServerScore = !serverBio.isSimulation ? serverBio.similarity : 0;
 
       const isPendingOwner =
         sessionRole === 'TENANT' ||
@@ -210,6 +216,69 @@ export async function POST(req: Request) {
           ? sessionProfileId || phone
           : userId || sessionProfileId || phone;
 
+      // =========================================================================
+      // PHÂN LUỒNG TỰ DUYỆT e-KYC 3 TẦNG (AI ANTI-SPOOFING + ĐỐI CHIẾU CCCD)
+      // - Tầng 3 (TENANT): Luôn chờ Chủ hộ xác nhận trước (PENDING_OWNER).
+      // - Tầng 1 (OWNER đủ 4 điều kiện cứng): AI tự duyệt APPROVED + ghi ai_action_logs.
+      // - Tầng 2 (Rủi ro/đổi CCCD mới/điểm trung bình): Chuyển BQL duyệt tay (PENDING).
+      // - Chặn cứng (spoofRisk = HIGH): Từ chối 422 ngay lập tức.
+      // =========================================================================
+      let aiVerification: Awaited<ReturnType<typeof verifyFaceLivenessAndCccdWithGemini>> | null = null;
+      const hasLiveFaceSample = typeof faceSamples?.front === 'string' && faceSamples.front.startsWith('data:image/');
+      const hasBothCardSides =
+        typeof idCardFrontUrl === 'string' &&
+        idCardFrontUrl.trim().length > 0 &&
+        typeof idCardBackUrl === 'string' &&
+        idCardBackUrl.trim().length > 0;
+
+      if (hasLiveFaceSample && typeof idCardFrontUrl === 'string' && idCardFrontUrl.startsWith('data:image/')) {
+        try {
+          aiVerification = await verifyFaceLivenessAndCccdWithGemini(
+            faceSamples.front,
+            idCardFrontUrl,
+            typeof faceSamples?.left === 'string' && faceSamples.left.startsWith('data:image/')
+              ? faceSamples.left
+              : undefined
+          );
+          if (aiVerification.available && aiVerification.spoofRisk === 'HIGH') {
+            try {
+              await supabaseAdmin.from('ai_action_logs').insert({
+                feature: 'ekyc_anti_spoofing',
+                entity_type: 'ekyc',
+                entity_id: effectiveUserId,
+                input_summary: `Chặn hồ sơ nghi giả mạo FaceID (${resolvedApt} · ${fullName || effectiveUserId})`,
+                output: {
+                  blocked: true,
+                  spoofRisk: aiVerification.spoofRisk,
+                  spoofReason: aiVerification.spoofReason,
+                  summary: aiVerification.summary,
+                },
+                confidence: 0.95,
+                applied: true,
+                fallback: false,
+              });
+            } catch {
+              // non-fatal audit logging
+            }
+            return NextResponse.json(
+              {
+                success: false,
+                code: 'SPOOF_DETECTED',
+                message:
+                  aiVerification.spoofReason ||
+                  'AI chống giả mạo phát hiện ảnh khuôn mặt không phải người thật (nghi chụp qua màn hình điện thoại, ảnh in hoặc mặt nạ). Vui lòng chụp trực tiếp bằng camera.',
+              },
+              { status: 422 }
+            );
+          }
+          if (aiVerification.available && aiVerification.matchConfidence > 0) {
+            verifiedServerScore = aiVerification.matchConfidence;
+          }
+        } catch (aiErr) {
+          console.warn('Gemini e-KYC anti-spoofing check fallback to BQL:', aiErr);
+        }
+      }
+
       const newRequest = await submitEkycRequestDb({
         userId: effectiveUserId,
         fullName,
@@ -217,7 +286,7 @@ export async function POST(req: Request) {
         apartmentCode: resolvedApt,
         phone,
         email,
-        idCardNo,
+        idCardNo: cleanIdCardNo,
         idDate,
         idPlace,
         dob,
@@ -229,28 +298,115 @@ export async function POST(req: Request) {
         faceScore: verifiedServerScore,
         status: targetStatus,
         isSimulation: false,
-        algorithm: serverBio.isSimulation ? 'MANUAL_BQL_VERIFICATION' : 'PERCEPTUAL_COSINE_SIMILARITY',
+        algorithm: aiVerification?.available
+          ? 'GEMINI_VISION_LIVENESS_AND_RESNET128'
+          : serverBio.isSimulation
+            ? 'MANUAL_BQL_VERIFICATION'
+            : 'PERCEPTUAL_COSINE_SIMILARITY',
         allowApartmentOverride: sessionRole === 'ADMIN',
       });
 
-      // Synchronize apartment member face status
-      try {
-        await updateApartmentMemberDb(resolvedApt, effectiveUserId, {
-          faceStatus: isPendingOwner ? 'Chờ Chủ Hộ Xác Nhận' : 'Đang Chờ BQL Phê Duyệt',
-          avatarUrl: avatarUrl,
-          idCard: idCardNo,
-        });
-        await updateEnrolledFaceStatusDb(effectiveUserId, targetStatus, resolvedApt);
-      } catch (memErr) {
-        console.warn('Sync member face status on submit error:', memErr);
+      // Kiểm tra 4 điều kiện cứng để AI tự động phê duyệt Tầng 1 cho Chủ hộ (OWNER)
+      let autoApproved = false;
+      let finalEkyc = newRequest;
+      let escalationReason = isPendingOwner
+        ? 'Thành viên căn hộ cần Chủ hộ xác nhận quyền cư trú trước.'
+        : 'Chuyển Ban Quản Lý thẩm định thủ công.';
+
+      if (!isPendingOwner && sessionRole === 'OWNER' && aiVerification?.available) {
+        const cccdMatchesRegistered =
+          Boolean(sessionRegisteredCccd) && sessionRegisteredCccd === cleanIdCardNo;
+
+        let hasValidNeuralEnrollment = false;
+        try {
+          const { data: faceRow } = await supabaseAdmin
+            .from('face_enrollments')
+            .select('descriptor_model, metadata')
+            .eq('user_id', effectiveUserId)
+            .maybeSingle();
+          const meta = (faceRow?.metadata ?? null) as { livenessVerified?: boolean } | null;
+          hasValidNeuralEnrollment =
+            faceRow?.descriptor_model === DESCRIPTOR_MODEL &&
+            (meta?.livenessVerified === true || Boolean(faceSamples?.left && faceSamples?.right));
+        } catch {
+          hasValidNeuralEnrollment = false;
+        }
+
+        if (!cccdMatchesRegistered) {
+          escalationReason = 'Số CCCD thay đổi so với hợp đồng đăng ký ban đầu — chuyển BQL duyệt tay.';
+        } else if (!hasBothCardSides) {
+          escalationReason = 'Chưa đủ 2 mặt ảnh CCCD — chuyển BQL duyệt tay.';
+        } else if (!hasValidNeuralEnrollment) {
+          escalationReason = 'Chưa có mẫu FaceID 4 góc chuẩn ResNet-128 — chuyển BQL duyệt tay.';
+        } else if (!aiVerification.isLivePerson || aiVerification.spoofRisk !== 'LOW') {
+          escalationReason = `AI chống giả mạo chưa đạt mức an toàn tuyệt đối (${aiVerification.spoofRisk}) — chuyển BQL kiểm tra.`;
+        } else if (!aiVerification.matchesCccdPortrait || aiVerification.matchConfidence < 85) {
+          escalationReason = `Độ khớp khuôn mặt với chân dung CCCD đạt ${aiVerification.matchConfidence}% (< 85%) — chuyển BQL đối chiếu.`;
+        } else {
+          // Đủ 4 tiêu chí cứng -> AI tự duyệt ngay & kích hoạt FaceID atomically
+          try {
+            const approved = await approveEkycRequestDb(newRequest.id, 'Skyline AI e-KYC Engine');
+            if (approved) {
+              autoApproved = true;
+              finalEkyc = approved;
+              await updateApartmentMemberDb(resolvedApt, effectiveUserId, {
+                faceStatus: 'Đã Kích Hoạt FaceID',
+                avatarUrl: avatarUrl,
+                idCard: cleanIdCardNo,
+              });
+            }
+          } catch (autoErr) {
+            console.warn('AI auto-approval fallback to PENDING:', autoErr);
+          }
+        }
+
+        try {
+          await supabaseAdmin.from('ai_action_logs').insert({
+            feature: 'ekyc_auto_approval',
+            entity_type: 'ekyc',
+            entity_id: finalEkyc.id,
+            input_summary: `${resolvedApt} · ${fullName || effectiveUserId} · Khớp CCCD ${aiVerification.matchConfidence}% · SpoofRisk ${aiVerification.spoofRisk}`,
+            output: {
+              autoApproved,
+              spoofRisk: aiVerification.spoofRisk,
+              isLivePerson: aiVerification.isLivePerson,
+              matchesCccdPortrait: aiVerification.matchesCccdPortrait,
+              matchConfidence: aiVerification.matchConfidence,
+              reason: autoApproved ? aiVerification.summary : escalationReason,
+            },
+            confidence: Math.min(1, Math.max(0, aiVerification.matchConfidence / 100)),
+            applied: autoApproved,
+            fallback: false,
+          });
+        } catch {
+          // non-fatal audit logging
+        }
+      }
+
+      if (!autoApproved) {
+        // Synchronize apartment member face status for manual review flow
+        try {
+          await updateApartmentMemberDb(resolvedApt, effectiveUserId, {
+            faceStatus: isPendingOwner ? 'Chờ Chủ Hộ Xác Nhận' : 'Đang Chờ BQL Phê Duyệt',
+            avatarUrl: avatarUrl,
+            idCard: cleanIdCardNo,
+          });
+          await updateEnrolledFaceStatusDb(effectiveUserId, targetStatus, resolvedApt);
+        } catch (memErr) {
+          console.warn('Sync member face status on submit error:', memErr);
+        }
       }
 
       return NextResponse.json({
         success: true,
-        message: isPendingOwner
-          ? 'Hồ sơ định danh e-KYC đã được gửi tới Chủ Hộ để xác nhận trước khi chuyển Ban Quản Lý.'
-          : 'Hồ sơ định danh e-KYC đã được gửi đến Ban Quản Lý thẩm duyệt thành công.',
-        ekyc: newRequest,
+        autoApproved,
+        aiVerification,
+        message: autoApproved
+          ? `✨ Skyline AI đã thẩm định đạt chuẩn (người thật · khớp chân dung CCCD ${aiVerification?.matchConfidence ?? verifiedServerScore}%) và tự động kích hoạt FaceID ngay lập tức! Ban Quản Lý vẫn có quyền hậu kiểm.`
+          : isPendingOwner
+            ? 'Hồ sơ định danh e-KYC đã được gửi tới Chủ Hộ để xác nhận trước khi chuyển Ban Quản Lý.'
+            : `Hồ sơ định danh e-KYC đã được gửi đến Ban Quản Lý thẩm duyệt (${escalationReason}).`,
+        ekyc: finalEkyc,
       });
     }
 
