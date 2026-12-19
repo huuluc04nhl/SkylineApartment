@@ -630,7 +630,11 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
 
       if (res.ok && json?.success) {
         setTurnstileSuccessMsg(
-          json.message || `Đã xác thực và mở cổng ${turnstileModalFac.name} thành công!`
+          json.message
+            ? t(json.message)
+            : (isEn
+                ? `Verified and unlocked ${t(turnstileModalFac.name)} gate successfully!`
+                : `Đã xác thực và mở cổng ${turnstileModalFac.name} thành công!`)
         );
         setTimeout(() => {
           setTurnstileSuccessMsg(null);
@@ -638,11 +642,19 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
         }, 2500);
       } else {
         setTurnstileErrorMsg(
-          json?.message || 'Cổng từ chối truy cập. Vui lòng kiểm tra giờ hoạt động hoặc quyền thẻ/FaceID.'
+          json?.message
+            ? t(json.message)
+            : (isEn
+                ? 'Access denied. Please check operating hours or your card/FaceID status.'
+                : 'Cổng từ chối truy cập. Vui lòng kiểm tra giờ hoạt động hoặc quyền thẻ/FaceID.')
         );
       }
     } catch {
-      setTurnstileErrorMsg('Không thể kết nối máy chủ kiểm soát cổng. Vui lòng thử lại.');
+      setTurnstileErrorMsg(
+        isEn
+          ? 'Could not reach gate control server. Please try again.'
+          : 'Không thể kết nối máy chủ kiểm soát cổng. Vui lòng thử lại.'
+      );
     } finally {
       setIsTurnstileScanning(false);
     }
@@ -659,15 +671,27 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok && json?.success) {
-        toast.success(json.message || 'Check-in vé tiện ích thành công.');
+        toast.success(
+          json.message
+            ? t(json.message)
+            : (isEn ? 'Facility pass checked in successfully.' : 'Check-in vé tiện ích thành công.')
+        );
         const synced = await syncFacilityBookingsFromDb(aptCode);
         setBookings(synced);
         await refreshAccessState();
       } else {
-        toast.error(json?.message || 'Không thể check-in vé tiện ích.');
+        toast.error(
+          json?.message
+            ? t(json.message)
+            : (isEn ? 'Unable to check in facility pass.' : 'Không thể check-in vé tiện ích.')
+        );
       }
     } catch {
-      toast.error('Lỗi kết nối máy chủ khi check-in vé tiện ích.');
+      toast.error(
+        isEn
+          ? 'Server connection error while checking in pass.'
+          : 'Lỗi kết nối máy chủ khi check-in vé tiện ích.'
+      );
     }
   };
 
@@ -736,7 +760,9 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.success || !json?.booking) {
         setBookingErrorMsg(
-          json?.message || (isEn ? 'Could not complete booking. Slot may have just been locked.' : 'Không thể hoàn tất đặt chỗ. Khung giờ có thể vừa bị khóa hoặc hết hạn mức.')
+          json?.message
+            ? t(json.message)
+            : (isEn ? 'Could not complete booking. Slot may have just been locked.' : 'Không thể hoàn tất đặt chỗ. Khung giờ có thể vừa bị khóa hoặc hết hạn mức.')
         );
         await refreshServerDaySlots();
         return;
@@ -982,7 +1008,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
                     {/* Badge Giờ Hoạt Động */}
                     <div className="absolute top-3 left-3 bg-[#0A0E14]/80 backdrop-blur-sm border border-[#222B35] px-2.5 py-1 text-[10px] text-white flex items-center gap-1.5 font-mono rounded-none">
                       <Clock className="w-3 h-3 text-[#C5A880]" />
-                      <span>{fac.hours}</span>
+                      <span>{t(fac.hours)}</span>
                     </div>
 
                     {/* Badge Quyền Truy Cập */}

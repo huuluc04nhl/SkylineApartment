@@ -325,7 +325,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
 
   const handleSyncRevert = (reverted: SmartHomeState, errorMsg: string) => {
     setSmartState(reverted);
-    showToast(errorMsg, 'error');
+    showToast(t(errorMsg), 'error');
   };
 
   const {
@@ -360,7 +360,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
     }
     const { state: nextState, message } = applyScene(aptCode, scene);
     setSmartState(nextState);
-    showToast(message);
+    showToast(t(message));
   };
 
   // Toggle Đèn phòng
@@ -379,7 +379,11 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
     if (!guardSwitchCooldown('ac:bedroom')) return;
     const next = !bedroomAcPower;
     setSmartState(saveSmartHomeState(aptCode, { bedroomAcPower: next }, true, handleSyncRevert));
-    showToast(`❄️ Điều hòa phòng ngủ: ${next ? `BẬT (${bedroomAcTemp}°C)` : 'TẮT'}`);
+    showToast(
+      isEn
+        ? `❄️ Bedroom AC: ${next ? `ON (${bedroomAcTemp}°C)` : 'OFF'}`
+        : `❄️ Điều hòa phòng ngủ: ${next ? `BẬT (${bedroomAcTemp}°C)` : 'TẮT'}`
+    );
   };
 
   const handleChangeBedroomTemp = (delta: number) => {
@@ -393,7 +397,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
     }
     const nextTemp = Math.min(Math.max(bedroomAcTemp + delta, 18), 30);
     setSmartState(saveSmartHomeState(aptCode, { bedroomAcTemp: nextTemp, bedroomAcPower: true }, true, handleSyncRevert));
-    showToast(`🌡️ Điều hòa phòng ngủ: ${nextTemp}°C`);
+    showToast(isEn ? `🌡️ Bedroom AC: ${nextTemp}°C` : `🌡️ Điều hòa phòng ngủ: ${nextTemp}°C`);
   };
 
   const handleTestPin = () => {
@@ -408,7 +412,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
     const res = verifyAndUseGuestPin(aptCode, clean);
     if (res.state) setSmartState(res.state);
     else setSmartState(getSmartHomeState(aptCode));
-    showToast(res.message, res.success ? 'info' : 'error');
+    showToast(t(res.message), res.success ? 'info' : 'error');
     if (res.success) setTestPin('');
   };
 
@@ -422,7 +426,11 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
     const nextAC = !acPower;
     const updated = saveSmartHomeState(aptCode, { acPower: nextAC }, true, handleSyncRevert);
     setSmartState(updated);
-    showToast(`❄️ Điều hòa Daikin VRV: ${nextAC ? `BẬT (${acTemp}°C)` : 'TẮT'}`);
+    showToast(
+      isEn
+        ? `❄️ Daikin VRV AC: ${nextAC ? `ON (${acTemp}°C)` : 'OFF'}`
+        : `❄️ Điều hòa Daikin VRV: ${nextAC ? `BẬT (${acTemp}°C)` : 'TẮT'}`
+    );
   };
 
   // Tăng giảm nhiệt độ AC (bẫy ngưỡng Min/Max 18°C - 30°C)
@@ -438,7 +446,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
     const nextTemp = Math.min(Math.max(acTemp + delta, 18), 30);
     const updated = saveSmartHomeState(aptCode, { acTemp: nextTemp, acPower: true }, true, handleSyncRevert);
     setSmartState(updated);
-    showToast(`🌡️ Nhiệt độ điều hòa: ${nextTemp}°C`);
+    showToast(isEn ? `🌡️ AC temperature: ${nextTemp}°C` : `🌡️ Nhiệt độ điều hòa: ${nextTemp}°C`);
   };
 
   // Toggle Rèm
@@ -447,7 +455,11 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
     const nextCurtains = !curtainsOpen;
     const updated = saveSmartHomeState(aptCode, { curtainsOpen: nextCurtains }, true, handleSyncRevert);
     setSmartState(updated);
-    showToast(`🪟 Rèm cửa tự động: ${nextCurtains ? 'ĐANG MỞ ĐÓN SÁNG' : 'ĐANG ĐÓNG KÍN'}`);
+    showToast(
+      isEn
+        ? `🪟 Motorized Curtains: ${nextCurtains ? 'OPENING' : 'CLOSING'}`
+        : `🪟 Rèm cửa tự động: ${nextCurtains ? 'ĐANG MỞ ĐÓN SÁNG' : 'ĐANG ĐÓNG KÍN'}`
+    );
   };
 
   // Toggle Khóa Cửa (bẫy cửa đang mở hé, chốt đêm & chống spam relay khóa)
@@ -485,7 +497,11 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
         : 'Chủ hộ bấm mở chốt từ xa qua App Cư Dân'
     });
 
-    showToast(nextLocked ? '🔒 Cửa chính: ĐÃ KHÓA CHỐT AN TOÀN' : '🔓 Cửa chính: ĐÃ MỞ CHỐT TỪ XA');
+    showToast(
+      nextLocked
+        ? (isEn ? '🔒 Main Door: SECURELY LOCKED' : '🔒 Cửa chính: ĐÃ KHÓA CHỐT AN TOÀN')
+        : (isEn ? '🔓 Main Door: UNLOCKED REMOTELY' : '🔓 Cửa chính: ĐÃ MỞ CHỐT TỪ XA')
+    );
   };
 
   // Tạo mã PIN khách 1-chạm (OTP) — giới hạn tối đa 5 mã PIN đang hoạt động
@@ -507,7 +523,11 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
       isOwner ? 'Chủ Hộ (Master)' : 'Người Nhà'
     );
     setSmartState(updated);
-    showToast(`🔢 Đã tạo mã OTP: [${newPin.pin}] (Hạn dùng ${durationMinutes} phút cho ${label})`);
+    showToast(
+      isEn
+        ? `🔢 Generated OTP PIN: [${newPin.pin}] (Valid ${durationMinutes} min for ${t(label)})`
+        : `🔢 Đã tạo mã OTP: [${newPin.pin}] (Hạn dùng ${durationMinutes} phút cho ${label})`
+    );
   };
 
   // Sao chép mã PIN
@@ -516,7 +536,11 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
       navigator.clipboard.writeText(pin.replace(/\s+/g, ''));
     }
     setCopiedPinId(id);
-    showToast(`📋 Đã sao chép mã PIN [${pin}] vào bộ nhớ tạm.`);
+    showToast(
+      isEn
+        ? `📋 Copied PIN [${pin}] to clipboard.`
+        : `📋 Đã sao chép mã PIN [${pin}] vào bộ nhớ tạm.`
+    );
     setTimeout(() => setCopiedPinId(null), 2500);
   };
 
@@ -529,7 +553,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
       isOwner ? 'Chủ Hộ (Master)' : 'Người Nhà'
     );
     setSmartState(updated);
-    showToast('🗑️ Đã hủy mã PIN khách thành công.');
+    showToast(isEn ? '🗑️ Guest door PIN revoked successfully.' : '🗑️ Đã hủy mã PIN khách thành công.');
   };
 
   // Quẹt thẻ NFC vật lý
@@ -547,7 +571,11 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
           status: 'DENIED',
           detail: `Từ chối mở cửa: Thẻ NFC (${card.cardUid}) đang bị TẠM KHÓA an toàn`
         });
-        showToast(`❌ TỪ CHỐI: Thẻ NFC (${card.cardUid}) đang bị TẠM KHÓA!`);
+        showToast(
+          isEn
+            ? `❌ DENIED: NFC Card (${card.cardUid}) is TEMPORARILY LOCKED!`
+            : `❌ TỪ CHỐI: Thẻ NFC (${card.cardUid}) đang bị TẠM KHÓA!`
+        );
         return;
       }
 
@@ -563,7 +591,11 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
         detail: `Quẹt thẻ NFC Mifare EV3 (${card.cardUid}) tại đầu đọc khóa • Đã mở chốt`
       });
 
-      showToast(`💳 [BÍP] Thẻ NFC hợp lệ: ${card.holderName} (${card.cardUid})! Đã mở cửa.`);
+      showToast(
+        isEn
+          ? `💳 [BEEP] Valid NFC Card: ${card.holderName} (${card.cardUid})! Door unlocked.`
+          : `💳 [BÍP] Thẻ NFC hợp lệ: ${card.holderName} (${card.cardUid})! Đã mở cửa.`
+      );
     }, 550);
   };
 

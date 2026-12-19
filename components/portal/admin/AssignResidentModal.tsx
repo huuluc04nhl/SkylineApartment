@@ -178,12 +178,20 @@ export default function AssignResidentModal({
       }
     }
     if (keysCount < 0 || keysCount > 20 || cardsCount < 0 || cardsCount > 20) {
-      setError('Số lượng chìa khóa và thẻ từ bàn giao phải từ 0 đến 20.');
+      setError(
+        isEn
+          ? 'Handover keys and resident cards count must be between 0 and 20.'
+          : 'Số lượng chìa khóa và thẻ từ bàn giao phải từ 0 đến 20.'
+      );
       setActiveFormTab('PROTOCOL');
       return;
     }
     if (initialElectricMeter < 0 || initialWaterMeter < 0) {
-      setError('Chỉ số công tơ điện và đồng hồ nước bàn giao không được âm.');
+      setError(
+        isEn
+          ? 'Initial electricity and water meter readings cannot be negative.'
+          : 'Chỉ số công tơ điện và đồng hồ nước bàn giao không được âm.'
+      );
       setActiveFormTab('PROTOCOL');
       return;
     }
@@ -214,7 +222,11 @@ export default function AssignResidentModal({
         handoverProtocol: protocol
       });
       if (!apiRes?.success) {
-        setError(apiRes?.message || 'Không thể hoàn tất cấp tài khoản bàn giao. Vui lòng kiểm tra lại dữ liệu.');
+        setError(
+          apiRes?.message
+            ? t(apiRes.message)
+            : (isEn ? 'Unable to complete resident account handover. Please check your inputs.' : 'Không thể hoàn tất cấp tài khoản bàn giao. Vui lòng kiểm tra lại dữ liệu.')
+        );
         setActiveFormTab('RESIDENT');
         return;
       }
@@ -239,7 +251,11 @@ export default function AssignResidentModal({
       setCurrentStep('CERTIFICATE');
       onSuccess();
     } catch (err: any) {
-      setError(err?.message || 'Không thể cấp tài khoản bàn giao từ máy chủ. Vui lòng kiểm tra lại thông tin.');
+      setError(
+        err?.message
+          ? t(err.message)
+          : (isEn ? 'Unable to provision resident account from server. Please verify details.' : 'Không thể cấp tài khoản bàn giao từ máy chủ. Vui lòng kiểm tra lại thông tin.')
+      );
       setActiveFormTab('RESIDENT');
     } finally {
       setIsSubmitting(false);

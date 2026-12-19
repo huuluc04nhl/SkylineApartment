@@ -98,7 +98,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                     <div className="font-bold text-rose-300 uppercase tracking-wide text-[11px]">
                       {isEn ? 'Cannot Complete Reservation:' : 'Không Thể Hoàn Tất Giữ Chỗ:'}
                     </div>
-                    <div>{bookingErrorMsg}</div>
+                    <div>{t(bookingErrorMsg)}</div>
                   </div>
                 </div>
               )}
@@ -385,7 +385,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
               }`}>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
-                  <span>{refundResultAlert.message}</span>
+                  <span>{t(refundResultAlert.message)}</span>
                 </div>
                 <button
                   type="button"
@@ -437,7 +437,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <div className="text-sm font-bold text-white flex items-center gap-2">
-                              <span>{b.facilityName}</span>
+                              <span>{t(b.facilityName)}</span>
                               {isCheckedIn && (
                                 <span className="text-[10px] text-emerald-400 font-mono font-normal">
                                   {isEn ? '(Checked in)' : '(Đã vào cổng)'}
@@ -519,7 +519,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                             </div>
                             {b.refundNote && (
                               <div className="text-[10.5px] text-gray-400 leading-relaxed">
-                                {b.refundNote}
+                                {t(b.refundNote)}
                               </div>
                             )}
                           </div>

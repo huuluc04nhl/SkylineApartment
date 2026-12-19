@@ -266,7 +266,9 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.success) {
         setBookingErrorMsg(
-          json?.message || (isEn ? 'Unable to confirm service booking.' : 'Không thể xác nhận đặt dịch vụ. Vui lòng kiểm tra lại giờ hẹn.')
+          json?.message
+            ? t(json.message)
+            : (isEn ? 'Unable to confirm service booking.' : 'Không thể xác nhận đặt dịch vụ. Vui lòng kiểm tra lại giờ hẹn.')
         );
         return;
       }
@@ -493,7 +495,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                     {/* Badge */}
                     {service.badge && (
                       <span className="absolute top-3 left-3 px-2.5 py-1 bg-[#C5A880] text-[#0D1117] text-[10px] font-bold uppercase tracking-wider shadow">
-                        {service.badge}
+                        {t(service.badge)}
                       </span>
                     )}
 
@@ -507,14 +509,14 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                     {/* Service Name & Location on bottom of image */}
                     <div className="absolute bottom-3 left-4 right-4">
                       <h3 className="font-serif text-xl sm:text-2xl font-bold text-white tracking-wide drop-shadow">
-                        {service.name}
+                        {t(service.name)}
                       </h3>
                       <div className="flex items-center gap-4 text-xs text-gray-300 mt-1 drop-shadow">
                         <span className="flex items-center gap-1 text-[#C5A880]">
-                          <MapPin className="w-3 h-3" /> {service.location}
+                          <MapPin className="w-3 h-3" /> {t(service.location)}
                         </span>
                         <span className="flex items-center gap-1 text-gray-400">
-                          <Clock className="w-3 h-3" /> {service.operatingHours}
+                          <Clock className="w-3 h-3" /> {t(service.operatingHours)}
                         </span>
                       </div>
                     </div>
@@ -523,7 +525,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                   {/* Description */}
                   <div className="p-4 sm:p-5 space-y-4">
                     <p className="text-xs text-gray-300 leading-relaxed">
-                      {service.description}
+                      {t(service.description)}
                     </p>
 
                     {/* Package Options */}
@@ -541,22 +543,22 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                           >
                             <div className="space-y-0.5">
                               <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                                <span>{pkg.name}</span>
+                                <span>{t(pkg.name)}</span>
                               </div>
                               <div className="text-[11px] text-gray-400">
-                                {pkg.description}
+                                {t(pkg.description)}
                               </div>
                               {pkg.estimatedDuration && (
                                 <div className="text-[10px] text-[#C5A880] font-mono">
-                                  {isEn ? 'Est. time:' : 'Khoảng:'} {pkg.estimatedDuration}
+                                  {isEn ? 'Est. time:' : 'Khoảng:'} {t(pkg.estimatedDuration)}
                                 </div>
                               )}
                             </div>
 
                             <div className="flex items-center justify-between sm:flex-col sm:items-end gap-2 shrink-0 pt-2 sm:pt-0 border-t border-[#222B35]/60 sm:border-t-0">
                               <div className="font-mono font-bold text-sm text-[#C5A880]">
-                                {pkg.unitPrice.toLocaleString('vi-VN')} đ
-                                <span className="text-[10px] text-gray-400 font-normal">/{pkg.unit}</span>
+                                {pkg.unitPrice.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}
+                                <span className="text-[10px] text-gray-400 font-normal">/{t(pkg.unit)}</span>
                               </div>
                               <button
                                 onClick={() => handleOpenBooking(service, pkg)}
@@ -627,8 +629,8 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                       </span>
                       <div>
                         <h4 className="font-bold text-white text-sm flex items-center gap-2">
-                          <span>{b.packageName}</span>
-                          <span className="text-xs text-gray-400 font-normal">({b.serviceName})</span>
+                          <span>{t(b.packageName)}</span>
+                          <span className="text-xs text-gray-400 font-normal">({t(b.serviceName)})</span>
                         </h4>
                         <div className="text-[11px] text-gray-400 mt-0.5">
                           {isEn ? 'Booked:' : 'Đặt lúc:'} {new Date(b.createdAt).toLocaleString(isEn ? 'en-US' : 'vi-VN')}
@@ -665,28 +667,28 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                     <div>
                       <span className="text-gray-400 block text-[11px]">{isEn ? 'Appointment' : 'Giờ hẹn'}</span>
                       <strong className="text-white font-mono">
-                        {b.scheduledTimeSlot} • {new Date(b.scheduledDate).toLocaleDateString('vi-VN')}
+                        {b.scheduledTimeSlot} • {new Date(b.scheduledDate).toLocaleDateString(isEn ? 'en-US' : 'vi-VN')}
                       </strong>
                     </div>
 
                     <div>
                       <span className="text-gray-400 block text-[11px]">{isEn ? 'Quantity' : 'Số lượng'}</span>
                       <strong className="text-white">
-                        {b.quantity} {b.unit} × {b.unitPrice.toLocaleString('vi-VN')} đ
+                        {b.quantity} {t(b.unit)} × {b.unitPrice.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}
                       </strong>
                     </div>
 
                     <div>
                       <span className="text-gray-400 block text-[11px]">{isEn ? 'Total' : 'Tổng tiền'}</span>
                       <strong className="text-[#C5A880] font-mono text-sm">
-                        {b.totalPrice.toLocaleString('vi-VN')} đ
+                        {b.totalPrice.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}
                       </strong>
                     </div>
 
                     <div>
                       <span className="text-gray-400 block text-[11px]">{isEn ? 'Staff' : 'Phụ trách'}</span>
                       <strong className="text-gray-200">
-                        {b.assignedStaff || (isEn ? 'Skyline Service Team' : 'Đội Dịch Vụ Skyline')}
+                        {b.assignedStaff ? t(b.assignedStaff) : (isEn ? 'Skyline Service Team' : 'Đội Dịch Vụ Skyline')}
                       </strong>
                     </div>
                   </div>
@@ -728,7 +730,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                   <Sparkles className="w-3 h-3 text-[#C5A880]" /> {isEn ? `Quick Service Booking • Unit ${aptCode}` : `Đặt Dịch Vụ Nhanh • Căn ${aptCode}`}
                 </div>
                 <h3 className="font-serif text-xl font-bold text-white mt-0.5">
-                  {selectedService.name}
+                  {t(selectedService.name)}
                 </h3>
               </div>
 
@@ -771,14 +773,14 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                           }`}>
                             {selectedPackage.id === pkg.id && <Check className="w-2.5 h-2.5 text-[#0D1117]" />}
                           </span>
-                          <span>{pkg.name}</span>
+                          <span>{t(pkg.name)}</span>
                         </div>
                         <div className="text-[11px] text-gray-400 mt-0.5 pl-5.5">
-                          {pkg.description}
+                          {t(pkg.description)}
                         </div>
                       </div>
                       <div className="font-mono font-bold text-[#C5A880] text-sm flex-shrink-0">
-                        {pkg.unitPrice.toLocaleString('vi-VN')} đ<span className="text-[10px] text-gray-400 font-normal">/{pkg.unit}</span>
+                        {pkg.unitPrice.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}<span className="text-[10px] text-gray-400 font-normal">/{t(pkg.unit)}</span>
                       </div>
                     </div>
                   ))}
@@ -789,7 +791,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-gray-300 font-semibold block">
-                    {isEn ? `Quantity (${selectedPackage.unit})` : `Số lượng (${selectedPackage.unit})`}
+                    {isEn ? `Quantity (${t(selectedPackage.unit)})` : `Số lượng (${selectedPackage.unit})`}
                   </label>
                   <div className="flex items-center border border-[#2D3748] bg-[#0D1117]">
                     <button
@@ -844,7 +846,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-gray-300 font-semibold block">{isEn ? 'Time slot' : 'Khung giờ'}</label>
                   <span className="text-[10px] text-[#C5A880] font-mono">
-                    {selectedService.operatingHours}
+                    {t(selectedService.operatingHours)}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -939,13 +941,13 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                 <div>
                   <span className="text-gray-400 text-[11px] block">{isEn ? 'Total' : 'Tổng chi phí'}</span>
                   <span className="text-gray-300 font-mono text-xs">
-                    {quantity} {selectedPackage.unit} × {selectedPackage.unitPrice.toLocaleString('vi-VN')} đ
+                    {quantity} {t(selectedPackage.unit)} × {selectedPackage.unitPrice.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}
                   </span>
                 </div>
 
                 <div className="text-right">
                   <div className="font-serif text-xl font-bold text-[#C5A880]">
-                    {(selectedPackage.unitPrice * quantity).toLocaleString('vi-VN')} đ
+                    {(selectedPackage.unitPrice * quantity).toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}
                   </div>
                   <div className="text-[10px] text-emerald-400 font-semibold">
                     {paymentChoice === 'ADD_TO_BILL'

@@ -77,7 +77,9 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
                 <span>{isEn ? `Real-Time Facility Access Log Unit ${aptCode}` : `Nhật Ký Ra Vào Tiện Ích Thời Gian Thực Căn Hộ ${aptCode}`}</span>
               </div>
               <div className="text-[11px] text-gray-400 mt-0.5">
-                Dữ liệu ghi nhận tự động theo thời gian thực khi cư dân qua cổng tiện ích
+                {isEn
+                  ? 'Automatically recorded in real time whenever residents pass amenity gates'
+                  : 'Dữ liệu ghi nhận tự động theo thời gian thực khi cư dân qua cổng tiện ích'}
               </div>
             </div>
 
@@ -90,7 +92,7 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
                   logFilter === 'ALL' ? 'bg-[#C5A880] text-[#0D1117]' : 'bg-[#161D26] text-gray-400 hover:text-white'
                 }`}
               >
-                Tất Cả ({accessLogs.length})
+                {isEn ? 'All' : 'Tất Cả'} ({accessLogs.length})
               </button>
               <button
                 type="button"
@@ -99,7 +101,7 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
                   logFilter === 'fac-pool' ? 'bg-cyan-600 text-white' : 'bg-[#161D26] text-gray-400 hover:text-white'
                 }`}
               >
-                Hồ Bơi
+                {isEn ? 'Pool' : 'Hồ Bơi'}
               </button>
               <button
                 type="button"
@@ -129,7 +131,9 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
               </div>
               <div className="text-xs font-bold text-white">{isEn ? 'No facility access events yet' : 'Chưa có lượt ra vào tiện ích nào'}</div>
               <div className="text-[11px] text-gray-400 max-w-sm mx-auto leading-relaxed">
-                Khi cư dân quẹt thẻ hoặc dùng nhận diện khuôn mặt qua cổng tại Hồ bơi, Gym, BBQ, hệ thống sẽ tự động hiển thị nhật ký tại đây.
+                {isEn
+                  ? 'Whenever you tap your resident card or use Face Recognition at the Pool, Gym, or BBQ gate, access logs will appear here automatically.'
+                  : 'Khi cư dân quẹt thẻ hoặc dùng nhận diện khuôn mặt qua cổng tại Hồ bơi, Gym, BBQ, hệ thống sẽ tự động hiển thị nhật ký tại đây.'}
               </div>
             </div>
           ) : (
@@ -153,12 +157,12 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
                       {isDenied ? <XCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
                     </div>
                     <div>
-                      <div className="font-bold text-white text-sm">{log.facilityName}</div>
+                      <div className="font-bold text-white text-sm">{t(log.facilityName)}</div>
                       <div className="text-[11px] text-gray-400">
-                        {isEn ? 'Resident:' : 'Cư dân:'} <strong className="text-gray-200">{log.userName}</strong> ({log.role}) • {isEn ? 'Auth:' : 'Xác thực:'} <span className="text-[#C5A880]">{methodLabel}</span>
+                        {isEn ? 'Resident:' : 'Cư dân:'} <strong className="text-gray-200">{log.userName}</strong> ({t(log.role)}) • {isEn ? 'Auth:' : 'Xác thực:'} <span className="text-[#C5A880]">{methodLabel}</span>
                       </div>
                       <div className="text-[10px] text-gray-500 font-mono mt-0.5">
-                        {log.detail}
+                        {t(log.detail)}
                       </div>
                     </div>
                   </div>
@@ -191,9 +195,9 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
                 <DoorOpen className="w-5 h-5 text-[#C5A880]" />
                 <div>
                   <h4 className="font-serif text-sm font-bold text-white">
-                    Cổng Vào Tiện Ích: {turnstileModalFac.name}
+                    {isEn ? 'Amenity Gate:' : 'Cổng Vào Tiện Ích:'} {t(turnstileModalFac.name)}
                   </h4>
-                  <div className="text-[10px] text-gray-400 font-mono">{turnstileModalFac.location}</div>
+                  <div className="text-[10px] text-gray-400 font-mono">{t(turnstileModalFac.location)}</div>
                 </div>
               </div>
               <button
@@ -210,12 +214,12 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
               {turnstileSuccessMsg ? (
                 <div className="p-4 bg-emerald-950/90 border border-emerald-500 text-emerald-300 rounded-none text-xs font-mono space-y-2 animate-fadeIn">
                   <DoorOpen className="w-8 h-8 text-emerald-400 mx-auto animate-bounce" />
-                  <div className="font-bold">{turnstileSuccessMsg}</div>
+                  <div className="font-bold">{t(turnstileSuccessMsg)}</div>
                 </div>
               ) : (
                 <>
                   <div className="text-xs text-gray-300 leading-relaxed">
-                    Chọn cách mở cửa để vào tiện ích:
+                    {isEn ? 'Choose how to unlock the amenity gate:' : 'Chọn cách mở cửa để vào tiện ích:'}
                   </div>
 
                   {/* Method Switcher */}
@@ -263,7 +267,7 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
                   <div className="p-3 bg-[#0D1117] border border-[#222B35] rounded-none text-xs font-mono text-gray-300 space-y-1">
                     <div className="text-white font-bold">{userName} ({isEn ? 'Unit' : 'Căn'} {aptCode})</div>
                     <div className="text-[10px] text-gray-400">
-                      {isEn ? 'Operating hours:' : 'Giờ mở cửa:'} <strong className="text-[#C5A880]">{turnstileModalFac.hours}</strong>
+                      {isEn ? 'Operating hours:' : 'Giờ mở cửa:'} <strong className="text-[#C5A880]">{t(turnstileModalFac.hours)}</strong>
                       {quotaByFacility[turnstileModalFac.id] && (
                         <>
                           {' • '}
@@ -279,7 +283,7 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
                   {turnstileErrorMsg && (
                     <div className="p-3 bg-rose-950/80 border border-rose-500 text-rose-200 rounded-none text-xs text-left flex items-start gap-2 animate-fadeIn">
                       <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                      <span>{turnstileErrorMsg}</span>
+                      <span>{t(turnstileErrorMsg)}</span>
                     </div>
                   )}
 
@@ -333,7 +337,11 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
               <ResidentSmartCard 
                 currentUser={currentUser} 
                 onTapSuccess={(fac) => {
-                  toast.success(`Cổng ${fac} đã mở tự động cho cư dân Căn ${aptCode}!`);
+                  toast.success(
+                    isEn
+                      ? `Gate "${t(fac)}" unlocked automatically for Unit ${aptCode}!`
+                      : `Cổng ${fac} đã mở tự động cho cư dân Căn ${aptCode}!`
+                  );
                   setAccessLogs(getFacilityCheckinLogs(aptCode));
                 }}
               />
@@ -374,14 +382,14 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
                 {/* Thông tin vé đặt */}
                 <div className="p-3 bg-[#0D1117] border border-[#222B35] rounded-none space-y-1.5">
                   <div className="text-white font-bold text-sm flex items-center justify-between">
-                    <span>{refundModalBooking.facilityName}</span>
+                    <span>{t(refundModalBooking.facilityName)}</span>
                     <span className="text-[10px] text-[#C5A880] font-mono">{refundModalBooking.ticketCode}</span>
                   </div>
                   <div className="text-gray-300">
-                    Thời gian hẹn: <strong className="text-white">{refundModalBooking.bookingDate} ({refundModalBooking.timeSlot})</strong>
+                    {isEn ? 'Scheduled time:' : 'Thời gian hẹn:'} <strong className="text-white">{refundModalBooking.bookingDate} ({refundModalBooking.timeSlot})</strong>
                   </div>
                   <div className="text-gray-400">
-                    {isEn ? 'Deposit amount paid:' : 'Số tiền đã đặt giữ chỗ:'} <strong className="text-[#C5A880]">{(refundModalBooking.depositAmount || 500000).toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'VNĐ'}</strong> ({refundModalBooking.paymentMethod || (isEn ? 'Next month bill' : 'Hóa đơn tháng tới')})
+                    {isEn ? 'Deposit amount paid:' : 'Số tiền đã đặt giữ chỗ:'} <strong className="text-[#C5A880]">{(refundModalBooking.depositAmount || 500000).toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'VNĐ'}</strong> ({refundModalBooking.paymentMethod ? t(refundModalBooking.paymentMethod) : (isEn ? 'Next month bill' : 'Hóa đơn tháng tới')})
                   </div>
                 </div>
 
@@ -398,17 +406,17 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
                       {isFull && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
                       {isPartial && <AlertTriangle className="w-4 h-4 text-amber-400" />}
                       {isNone && <XCircle className="w-4 h-4 text-gray-400" />}
-                      <span>{refundEstimate.title}</span>
+                      <span>{t(refundEstimate.title)}</span>
                     </span>
                     <span className={`px-2 py-0.5 rounded-none font-mono font-bold text-xs ${
                       isFull ? 'bg-emerald-600 text-white' : isPartial ? 'bg-amber-600 text-white' : 'bg-gray-700 text-gray-300'
                     }`}>
-                      HOÀN {refundEstimate.refundRate}%
+                      {isEn ? `REFUND ${refundEstimate.refundRate}%` : `HOÀN ${refundEstimate.refundRate}%`}
                     </span>
                   </div>
 
                   <div className="text-[11px] leading-relaxed opacity-90">
-                    {refundEstimate.reason}
+                    {t(refundEstimate.reason)}
                   </div>
 
                   <div className="pt-2 border-t border-white/10 flex items-center justify-between font-mono">
@@ -416,7 +424,7 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
                     <span className={`text-base font-bold ${
                       isFull ? 'text-emerald-400' : isPartial ? 'text-amber-400' : 'text-gray-400'
                     }`}>
-                      +{refundEstimate.refundAmount.toLocaleString('vi-VN')} VNĐ
+                      +{refundEstimate.refundAmount.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'VNĐ'}
                     </span>
                   </div>
                 </div>
@@ -424,7 +432,7 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
                 {/* Chọn hoặc nhập lý do bận */}
                 <div className="space-y-1.5">
                   <label className="text-[10.5px] text-gray-300 font-semibold uppercase block">
-                    Lý do hủy lịch (tùy chọn):
+                    {isEn ? 'Cancellation reason (optional):' : 'Lý do hủy lịch (tùy chọn):'}
                   </label>
                   <select
                     value={refundReason}
@@ -439,7 +447,9 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
                 </div>
 
                 <div className="text-[10.5px] text-gray-400 italic">
-                  * Số tiền hoàn trả sẽ được Ban Quản Lý Skyline tự động kết chuyển và giảm trừ trực tiếp vào hóa đơn sinh hoạt kỳ kế tiếp của căn hộ {aptCode}.
+                  {isEn
+                    ? `* Refund amount will be automatically credited and deducted from Unit ${aptCode}'s next monthly statement by Skyline Management.`
+                    : `* Số tiền hoàn trả sẽ được Ban Quản Lý Skyline tự động kết chuyển và giảm trừ trực tiếp vào hóa đơn sinh hoạt kỳ kế tiếp của căn hộ ${aptCode}.`}
                 </div>
 
                 {/* Buttons */}

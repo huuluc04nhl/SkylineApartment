@@ -267,7 +267,7 @@ export default function VisitorQrModal({
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast(data?.message || t('Không thể hủy thẻ mời khách.', 'Unable to cancel visitor pass.'), 'error');
+        showToast(data?.message ? t(data.message) : t('Không thể hủy thẻ mời khách.', 'Unable to cancel visitor pass.'), 'error');
         return;
       }
       if (activePass?.id === pass.id) {
@@ -345,7 +345,7 @@ export default function VisitorQrModal({
       });
       const data = await res.json();
       if (!res.ok || !data?.pass) {
-        const errMsg = data?.message || t('Không thể tạo mã QR đón khách.', 'Unable to create visitor QR pass.');
+        const errMsg = data?.message ? t(data.message) : t('Không thể tạo mã QR đón khách.', 'Unable to create visitor QR pass.');
         setFormError(errMsg);
         showToast(errMsg, 'error');
         return;

@@ -35,6 +35,7 @@ import {
   cancelResidentBooking,
   type ServiceBooking,
 } from '@/lib/residentServiceStore';
+import { useLanguage } from '@/lib/languageContext';
 
 interface AiBookingProposalCardProps {
   proposal: AiBookingProposal;
@@ -53,6 +54,7 @@ export default function AiBookingProposalCard({
   isEn,
   onNavigateModule,
 }: AiBookingProposalCardProps) {
+  const { t } = useLanguage();
   const [facilityId, setFacilityId] = useState(proposal.facilityId || AI_BOOKABLE_FACILITIES[0].id);
   const [serviceId, setServiceId] = useState(proposal.serviceId || RESIDENT_SERVICES_CATALOG[0].id);
   const [packageId, setPackageId] = useState(proposal.packageId || RESIDENT_SERVICES_CATALOG[0].packages[0].id);
@@ -120,9 +122,15 @@ export default function AiBookingProposalCard({
       const pricingText =
         depositAmount > 0
           ? currentFacility.hasDuration
-            ? `${depositAmount.toLocaleString('vi-VN')} đ (${durationHours} giờ)`
-            : `${depositAmount.toLocaleString('vi-VN')} đ / ${currentFacility.unitLabelVi}`
-          : 'Miễn phí Cư Dân';
+            ? isEn
+              ? `${depositAmount.toLocaleString('en-US')} VND (${durationHours}h)`
+              : `${depositAmount.toLocaleString('vi-VN')} đ (${durationHours} giờ)`
+            : isEn
+              ? `${depositAmount.toLocaleString('en-US')} VND / ${currentFacility.unitLabelEn}`
+              : `${depositAmount.toLocaleString('vi-VN')} đ / ${currentFacility.unitLabelVi}`
+          : isEn
+            ? 'Free for Residents'
+            : 'Miễn phí Cư Dân';
       const paymentMethod =
         paymentChoice === 'ADD_TO_BILL'
           ? 'Trừ vào hóa đơn sinh hoạt tháng tới'
@@ -145,7 +153,11 @@ export default function AiBookingProposalCard({
       );
 
       if (!res.success || !res.newBooking) {
-        setErrorMsg(res.error || (isEn ? 'Could not complete booking. Please pick another slot.' : 'Khung giờ không khả dụng, bạn chọn giờ khác nhé.'));
+        setErrorMsg(
+          res.error
+            ? t(res.error)
+            : (isEn ? 'Could not complete booking. Please pick another slot.' : 'Khung giờ không khả dụng, bạn chọn giờ khác nhé.')
+        );
         return;
       }
       setConfirmedFacility(res.newBooking);
@@ -185,7 +197,7 @@ export default function AiBookingProposalCard({
   const handleQuickCancel = () => {
     if (confirmedFacility) {
       const res = cancelFacilityBookingWithRefund(aptCode, confirmedFacility.id, 'Cư dân hủy nhanh trong khung chat AI');
-      setCancelledMsg(res.message);
+      setCancelledMsg(t(res.message));
       setConfirmedFacility(null);
       return;
     }
@@ -251,13 +263,13 @@ export default function AiBookingProposalCard({
 
         <div className="flex items-center justify-between gap-3">
           <div className="space-y-1 text-[11px] text-gray-200 min-w-0">
-            <div className="font-bold text-white leading-snug">{confirmedFacility.facilityName}</div>
+            <div className="font-bold text-white leading-snug">{t(confirmedFacility.facilityName)}</div>
             <div className="text-gray-300 font-mono text-[10.5px]">
               {confirmedFacility.bookingDate} • {confirmedFacility.timeSlot}
             </div>
             <div className="text-gray-400 text-[10.5px]">
               {confirmedFacility.guestCount || guestCount} {isEn ? 'guests' : 'người'} •{' '}
-              <strong className="text-[#C5A880]">{confirmedFacility.pricing}</strong>
+              <strong className="text-[#C5A880]">{t(confirmedFacility.pricing)}</strong>
             </div>
           </div>
           <div className="p-1 bg-white rounded-none shrink-0">
@@ -310,20 +322,20 @@ export default function AiBookingProposalCard({
         </div>
 
         <div className="space-y-1 text-[11px] text-gray-200">
-          <div className="font-bold text-white">{confirmedService.serviceName}</div>
-          <div className="text-gray-300">{confirmedService.packageName}</div>
+          <div className="font-bold text-white">{t(confirmedService.serviceName)}</div>
+          <div className="text-gray-300">{t(confirmedService.packageName)}</div>
           <div className="text-gray-300 font-mono text-[10.5px]">
             {confirmedService.scheduledDate} • {confirmedService.scheduledTimeSlot}
           </div>
           <div className="flex items-center justify-between pt-1 text-[11px]">
             <span className="text-gray-400">
-              {confirmedService.quantity} {confirmedService.unit} •{' '}
+              {confirmedService.quantity} {t(confirmedService.unit)} •{' '}
               {confirmedService.paymentChoice === 'ADD_TO_BILL'
                 ? isEn ? 'Added to bill' : 'Gộp hóa đơn tháng'
                 : isEn ? 'Pay on service' : 'Trả trực tiếp'}
             </span>
             <strong className="text-[#C5A880] font-mono">
-              {confirmedService.totalPrice.toLocaleString('vi-VN')} đ
+              {confirmedService.totalPrice.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}
             </strong>
           </div>
         </div>
@@ -439,13 +451,13 @@ export default function AiBookingProposalCard({
                         : 'bg-[#121820] text-gray-300 border-[#222B35] hover:border-[#C5A880]/60'
                     }`}
                   >
-                    {s.name}
+                    {t(s.name)}
                   </button>
                 ))}
               </div>
             </div>
           ) : (
-            <div className="font-bold text-white text-xs">{currentService.name}</div>
+            <div className="font-bold text-white text-xs">{t(currentService.name)}</div>
           )}
 
           {/* Chọn Gói Dịch Vụ */}
@@ -465,7 +477,7 @@ export default function AiBookingProposalCard({
                       : 'bg-[#121820] text-gray-300 border-[#222B35] hover:border-[#C5A880]/60'
                   }`}
                 >
-                  {p.name} • {p.unitPrice.toLocaleString('vi-VN')} đ/{p.unit}
+                  {t(p.name)} • {p.unitPrice.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}/{t(p.unit)}
                 </button>
               ))}
             </div>
@@ -491,7 +503,7 @@ export default function AiBookingProposalCard({
                     : 'bg-[#121820] text-gray-300 border-[#222B35] hover:border-[#C5A880]/60'
                 }`}
               >
-                {h} {isEn ? 'hr' : 'giờ'} ({(h * 500000).toLocaleString('vi-VN')} đ)
+                {h} {isEn ? 'hr' : 'giờ'} ({(h * 500000).toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'})
               </button>
             ))}
           </div>
@@ -589,7 +601,7 @@ export default function AiBookingProposalCard({
       ) : (
         <div className="flex items-center justify-between gap-2">
           <span className="text-[10px] text-gray-400 uppercase font-mono">
-            {isEn ? `Quantity (${currentPackage.unit})` : `Số lượng (${currentPackage.unit})`}
+            {isEn ? `Quantity (${t(currentPackage.unit)})` : `Số lượng (${currentPackage.unit})`}
           </span>
           <div className="flex items-center border border-[#2D3748] bg-[#121820]">
             <button
@@ -655,7 +667,7 @@ export default function AiBookingProposalCard({
           <div className="text-[9.5px] text-gray-400">{isEn ? 'Total fee' : 'Chi phí'}</div>
           <div className="font-mono font-bold text-xs text-[#C5A880]">
             {estimatedPrice > 0
-              ? `${estimatedPrice.toLocaleString('vi-VN')} đ`
+              ? `${estimatedPrice.toLocaleString(isEn ? 'en-US' : 'vi-VN')} ${isEn ? 'VND' : 'đ'}`
               : isEn ? 'Free for Residents' : 'Miễn phí Cư Dân'}
           </div>
         </div>

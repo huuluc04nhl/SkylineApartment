@@ -113,7 +113,7 @@ export default function InvoiceExplanationModal({
                 <span>{isEn ? 'AI Bill Breakdown' : 'AI Giải Thích Hóa Đơn'}</span>
                 {periods.length > 0 && (
                   <span className="px-2 py-0.5 bg-[#C5A880]/20 text-[#C5A880] border border-[#C5A880]/50 text-[10px] font-mono inline-flex items-center whitespace-nowrap">
-                    {latestPeriod?.period || (isEn ? `${periods.length} MONTHS` : `${periods.length} KỲ`)}
+                    {latestPeriod?.period ? t(latestPeriod.period) : (isEn ? `${periods.length} MONTHS` : `${periods.length} KỲ`)}
                   </span>
                 )}
               </h3>
@@ -153,7 +153,7 @@ export default function InvoiceExplanationModal({
                       {isEn ? 'This Month Total' : 'Tổng Tiền Kỳ Này'}
                     </div>
                     <div className="text-base font-serif font-bold text-[#C5A880] mt-0.5">
-                      {latestPeriod.totalAmount.toLocaleString('vi-VN')} đ
+                      {latestPeriod.totalAmount.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}
                     </div>
                   </div>
 
@@ -172,7 +172,7 @@ export default function InvoiceExplanationModal({
                         ? (isEn ? 'First bill' : 'Kỳ đầu tiên')
                         : Math.abs(totalDeltaPct ?? 0) <= 2
                         ? (isEn ? 'About the same' : 'Gần như không đổi')
-                        : `${totalDelta > 0 ? '+' : '-'}${Math.abs(totalDelta).toLocaleString('vi-VN')} đ (${totalDelta > 0 ? '+' : ''}${totalDeltaPct}%)`}
+                        : `${totalDelta > 0 ? '+' : '-'}${Math.abs(totalDelta).toLocaleString(isEn ? 'en-US' : 'vi-VN')} ${isEn ? 'VND' : 'đ'} (${totalDelta > 0 ? '+' : ''}${totalDeltaPct}%)`}
                     </div>
                   </div>
 
@@ -215,7 +215,7 @@ export default function InvoiceExplanationModal({
                   </h4>
                   {periods.length > 0 && (
                     <span className="text-[10px] text-gray-400 font-mono truncate">
-                      {periods.map(p => p.period).join(' · ')}
+                      {periods.map(p => t(p.period)).join(' · ')}
                     </span>
                   )}
                 </div>
@@ -241,7 +241,7 @@ export default function InvoiceExplanationModal({
                         >
                           <td className="p-2.5 font-mono text-white flex items-center gap-1.5">
                             {idx === 0 && <span className="w-1.5 h-1.5 bg-[#C5A880] rounded-none inline-block" />}
-                            <span>{p.period}</span>
+                            <span>{t(p.period)}</span>
                           </td>
                           <td className="p-2.5 text-right font-mono text-amber-400">
                             {p.electricUsage ? `${p.electricUsage} kWh` : '-'}
@@ -250,7 +250,7 @@ export default function InvoiceExplanationModal({
                             {p.waterUsage ? `${p.waterUsage} m³` : '-'}
                           </td>
                           <td className="p-2.5 text-right font-mono font-bold text-white">
-                            {p.totalAmount.toLocaleString('vi-VN')} đ
+                            {p.totalAmount.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}
                           </td>
                           <td className="p-2.5 text-center">
                             <span
@@ -287,9 +287,9 @@ export default function InvoiceExplanationModal({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="font-semibold text-white flex items-center gap-1.5 text-xs sm:text-sm">
-                            {h.category.includes('Điện') ? (
+                            {h.category.includes('Điện') || h.category.toLowerCase().includes('electric') ? (
                               <Zap className="w-3.5 h-3.5 text-amber-400" />
-                            ) : h.category.includes('Nước') ? (
+                            ) : h.category.includes('Nước') || h.category.toLowerCase().includes('water') ? (
                               <Droplets className="w-3.5 h-3.5 text-cyan-400" />
                             ) : (
                               <Building className="w-3.5 h-3.5 text-emerald-400" />

@@ -184,7 +184,7 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
       const res = await fetch('/api/billing/explain', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ billId: targetId }),
+        body: JSON.stringify({ billId: targetId, lang: isEn ? 'en' : 'vi' }),
       });
       const json = await res.json();
       if (json.success && json.explanation) {

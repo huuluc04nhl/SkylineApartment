@@ -146,14 +146,14 @@ export default function AdminVisitorControl() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error(json?.message || t('Không thể xác thực mã thẻ.', 'Unable to verify visitor pass.'));
+        toast.error(json?.message ? t(json.message) : t('Không thể xác thực mã thẻ.', 'Unable to verify visitor pass.'));
         return;
       }
       setVerifyBanner(json as VerificationScanResult);
       if (json.scanResult === 'VALID') {
-        toast.success(json.title || t('Thẻ khách hợp lệ.', 'Valid visitor pass.'));
+        toast.success(json.title ? t(json.title) : t('Thẻ khách hợp lệ.', 'Valid visitor pass.'));
       } else {
-        toast.warning(json.title || t('Thẻ khách không hợp lệ hoặc đã hết hạn.', 'Invalid or expired pass.'));
+        toast.warning(json.title ? t(json.title) : t('Thẻ khách không hợp lệ hoặc đã hết hạn.', 'Invalid or expired pass.'));
       }
       refreshData();
     } catch {
@@ -191,7 +191,7 @@ export default function AdminVisitorControl() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.pass) {
-        toast.error(json?.message || t('Không thể xác nhận khách vào.', 'Cannot check in visitor.'));
+        toast.error(json?.message ? t(json.message) : t('Không thể xác nhận khách vào.', 'Cannot check in visitor.'));
         return;
       }
       const updated: GeneratedVisitorPass = json.pass;
@@ -231,7 +231,7 @@ export default function AdminVisitorControl() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.pass) {
-        toast.error(json?.message || t('Không thể xác nhận khách ra về.', 'Cannot check out visitor.'));
+        toast.error(json?.message ? t(json.message) : t('Không thể xác nhận khách ra về.', 'Cannot check out visitor.'));
         return;
       }
       const updated: GeneratedVisitorPass = json.pass;
@@ -279,7 +279,7 @@ export default function AdminVisitorControl() {
           });
           const json = await res.json().catch(() => ({}));
           if (!res.ok) {
-            toast.error(json?.message || t('Không thể xóa thẻ khách.', 'Failed to delete visitor pass.'));
+            toast.error(json?.message ? t(json.message) : t('Không thể xóa thẻ khách.', 'Failed to delete visitor pass.'));
             return;
           }
           toast.info(t('Đã xóa thẻ mời khách.', 'Visitor pass deleted.'));
@@ -433,7 +433,7 @@ export default function AdminVisitorControl() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.pass) {
-        const errMsg = json?.message || t('Không thể tạo thẻ khách.', 'Failed to create visitor pass.');
+        const errMsg = json?.message ? t(json.message) : t('Không thể tạo thẻ khách.', 'Failed to create visitor pass.');
         setQuickPassError(errMsg);
         toast.error(errMsg);
         return;

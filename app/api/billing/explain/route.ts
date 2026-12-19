@@ -34,6 +34,7 @@ export async function POST(req: Request) {
 
     const body = await req.json().catch(() => ({}));
     const billId = body.billId;
+    const isEn = body.lang === 'en';
 
     if (!billId) {
       return NextResponse.json(
@@ -111,9 +112,12 @@ export async function POST(req: Request) {
         ? Math.round((totalDiff / previousBill.total_amount) * 100)
         : 0;
 
-    const fmtVnd = (n: number) => `${Math.abs(Math.round(n)).toLocaleString('vi-VN')} đ`;
+    const fmtVnd = (n: number) =>
+      isEn
+        ? `${Math.abs(Math.round(n)).toLocaleString('en-US')} VND`
+        : `${Math.abs(Math.round(n)).toLocaleString('vi-VN')} đ`;
 
-    // Highlights thân thiện, dễ hiểu cho cư dân
+    // Highlights thân thiện, dễ hiểu cho cư dân (VI / EN)
     const highlights: Array<{
       category: string;
       changePercent: number;
@@ -123,65 +127,93 @@ export async function POST(req: Request) {
 
     // 1. Tiền Điện
     if (curElecDetail) {
-      let elecReason = `Tháng này dùng ${curElec} kWh (${fmtVnd(curElecAmount)}).`;
+      let elecReason = isEn
+        ? `Used ${curElec} kWh (${fmtVnd(curElecAmount)}) this month.`
+        : `Tháng này dùng ${curElec} kWh (${fmtVnd(curElecAmount)}).`;
       if (previousBill && prevElec > 0) {
         const diffKwh = curElec - prevElec;
         if (diffKwh > 0) {
-          elecReason = `Dùng ${curElec} kWh (${fmtVnd(curElecAmount)}), tăng ${diffKwh} kWh (+${elecChangePct}%) so với tháng trước (${prevElec} kWh).`;
+          elecReason = isEn
+            ? `Used ${curElec} kWh (${fmtVnd(curElecAmount)}), up ${diffKwh} kWh (+${elecChangePct}%) from last month (${prevElec} kWh).`
+            : `Dùng ${curElec} kWh (${fmtVnd(curElecAmount)}), tăng ${diffKwh} kWh (+${elecChangePct}%) so với tháng trước (${prevElec} kWh).`;
         } else if (diffKwh < 0) {
-          elecReason = `Dùng ${curElec} kWh (${fmtVnd(curElecAmount)}), giảm ${Math.abs(diffKwh)} kWh (${elecChangePct}%) so với tháng trước — rất tiết kiệm!`;
+          elecReason = isEn
+            ? `Used ${curElec} kWh (${fmtVnd(curElecAmount)}), down ${Math.abs(diffKwh)} kWh (${elecChangePct}%) from last month — great savings!`
+            : `Dùng ${curElec} kWh (${fmtVnd(curElecAmount)}), giảm ${Math.abs(diffKwh)} kWh (${elecChangePct}%) so với tháng trước — rất tiết kiệm!`;
         } else {
-          elecReason = `Dùng ${curElec} kWh (${fmtVnd(curElecAmount)}), giữ nguyên như tháng trước.`;
+          elecReason = isEn
+            ? `Used ${curElec} kWh (${fmtVnd(curElecAmount)}), unchanged from last month.`
+            : `Dùng ${curElec} kWh (${fmtVnd(curElecAmount)}), giữ nguyên như tháng trước.`;
         }
       }
       if (curElecDetail.ai_anomaly && curElecDetail.anomaly_reason) {
-        elecReason += ` Lưu ý: ${curElecDetail.anomaly_reason}`;
+        elecReason += isEn ? ` Note: ${curElecDetail.anomaly_reason}` : ` Lưu ý: ${curElecDetail.anomaly_reason}`;
       }
       highlights.push({
-        category: 'Tiền Điện',
+        category: isEn ? 'Electricity' : 'Tiền Điện',
         changePercent: elecChangePct,
         reason: elecReason,
         suggestion:
           elecChangePct >= 15 || curElecDetail.ai_anomaly
-            ? 'Nên để điều hòa ở 26°C kết hợp quạt và tắt bớt thiết bị khi ra khỏi nhà.'
-            : 'Mức dùng điện của gia đình đang khá hợp lý, tiếp tục duy trì nhé.',
+            ? (isEn
+                ? 'Try setting AC to 26°C with a fan and turning off standby appliances when leaving.'
+                : 'Nên để điều hòa ở 26°C kết hợp quạt và tắt bớt thiết bị khi ra khỏi nhà.')
+            : (isEn
+                ? 'Your household electricity usage looks balanced — keep it up!'
+                : 'Mức dùng điện của gia đình đang khá hợp lý, tiếp tục duy trì nhé.'),
       });
     }
 
     // 2. Tiền Nước
     if (curWaterDetail) {
-      let waterReason = `Tháng này dùng ${curWater} m³ (${fmtVnd(curWaterAmount)}).`;
+      let waterReason = isEn
+        ? `Used ${curWater} m³ (${fmtVnd(curWaterAmount)}) this month.`
+        : `Tháng này dùng ${curWater} m³ (${fmtVnd(curWaterAmount)}).`;
       if (previousBill && prevWater > 0) {
         const diffM3 = curWater - prevWater;
         if (diffM3 > 0) {
-          waterReason = `Dùng ${curWater} m³ (${fmtVnd(curWaterAmount)}), tăng ${diffM3} m³ (+${waterChangePct}%) so với tháng trước (${prevWater} m³).`;
+          waterReason = isEn
+            ? `Used ${curWater} m³ (${fmtVnd(curWaterAmount)}), up ${diffM3} m³ (+${waterChangePct}%) from last month (${prevWater} m³).`
+            : `Dùng ${curWater} m³ (${fmtVnd(curWaterAmount)}), tăng ${diffM3} m³ (+${waterChangePct}%) so với tháng trước (${prevWater} m³).`;
         } else if (diffM3 < 0) {
-          waterReason = `Dùng ${curWater} m³ (${fmtVnd(curWaterAmount)}), giảm ${Math.abs(diffM3)} m³ (${waterChangePct}%) so với tháng trước.`;
+          waterReason = isEn
+            ? `Used ${curWater} m³ (${fmtVnd(curWaterAmount)}), down ${Math.abs(diffM3)} m³ (${waterChangePct}%) from last month.`
+            : `Dùng ${curWater} m³ (${fmtVnd(curWaterAmount)}), giảm ${Math.abs(diffM3)} m³ (${waterChangePct}%) so với tháng trước.`;
         } else {
-          waterReason = `Dùng ${curWater} m³ (${fmtVnd(curWaterAmount)}), ổn định như tháng trước.`;
+          waterReason = isEn
+            ? `Used ${curWater} m³ (${fmtVnd(curWaterAmount)}), stable compared to last month.`
+            : `Dùng ${curWater} m³ (${fmtVnd(curWaterAmount)}), ổn định như tháng trước.`;
         }
       }
       const isWaterSpike = Boolean(curWaterDetail.ai_anomaly) || waterChangePct >= 30 || curWater > 25;
       if (curWaterDetail.ai_anomaly && curWaterDetail.anomaly_reason) {
-        waterReason += ` Cảnh báo: ${curWaterDetail.anomaly_reason}`;
+        waterReason += isEn ? ` Alert: ${curWaterDetail.anomaly_reason}` : ` Cảnh báo: ${curWaterDetail.anomaly_reason}`;
       }
       highlights.push({
-        category: 'Tiền Nước',
+        category: isEn ? 'Water' : 'Tiền Nước',
         changePercent: waterChangePct,
         reason: waterReason,
         suggestion: isWaterSpike
-          ? 'Nước tăng khá nhiều — bạn nên kiểm tra vòi rửa, van phao bồn cầu hoặc báo kỹ thuật kiểm tra miễn phí.'
-          : 'Lượng nước sinh hoạt ổn định, không có dấu hiệu rò rỉ.',
+          ? (isEn
+              ? 'Water usage spiked — check faucets, toilet valves, or submit a free technical inspection ticket.'
+              : 'Nước tăng khá nhiều — bạn nên kiểm tra vòi rửa, van phao bồn cầu hoặc báo kỹ thuật kiểm tra miễn phí.')
+          : (isEn
+              ? 'Water consumption is steady with no signs of leakage.'
+              : 'Lượng nước sinh hoạt ổn định, không có dấu hiệu rò rỉ.'),
       });
     }
 
     // 3. Phí Quản Lý
     if (curMgmtDetail) {
       highlights.push({
-        category: 'Phí Quản Lý',
+        category: isEn ? 'Management Fee' : 'Phí Quản Lý',
         changePercent: 0,
-        reason: `Cố định ${fmtVnd(curMgmtAmount)}/tháng theo diện tích căn hộ, không thay đổi giữa các tháng.`,
-        suggestion: 'Đã bao gồm bảo vệ 24/7, vệ sinh, thang máy, hồ bơi & phòng gym miễn phí.',
+        reason: isEn
+          ? `Fixed at ${fmtVnd(curMgmtAmount)}/month based on unit floor area — stays consistent each month.`
+          : `Cố định ${fmtVnd(curMgmtAmount)}/tháng theo diện tích căn hộ, không thay đổi giữa các tháng.`,
+        suggestion: isEn
+          ? 'Includes 24/7 security, common area cleaning, elevators, Resort Pool & Gym access.'
+          : 'Đã bao gồm bảo vệ 24/7, vệ sinh, thang máy, hồ bơi & phòng gym miễn phí.',
       });
     }
 
@@ -189,49 +221,65 @@ export async function POST(req: Request) {
     if (otherAmount > 0) {
       const names = otherDetails.map(d => d.service_name).slice(0, 3).join(', ');
       highlights.push({
-        category: 'Gửi Xe & Dịch Vụ Khác',
+        category: isEn ? 'Parking & Other Services' : 'Gửi Xe & Dịch Vụ Khác',
         changePercent: 0,
-        reason: `Tổng ${fmtVnd(otherAmount)} gồm: ${names}${otherDetails.length > 3 ? '...' : ''}.`,
+        reason: isEn
+          ? `Total ${fmtVnd(otherAmount)} including: ${names}${otherDetails.length > 3 ? '...' : ''}.`
+          : `Tổng ${fmtVnd(otherAmount)} gồm: ${names}${otherDetails.length > 3 ? '...' : ''}.`,
       });
     }
 
     // Tạo câu tóm tắt tự nhiên, thân thiện và chính xác dấu +/-
     let summaryText: string;
     if (!previousBill) {
-      summaryText = `Hóa đơn ${currentBill.billing_month} của căn hộ có tổng cộng ${fmtVnd(currentBill.total_amount)}. Hiện chưa có kỳ trước để so sánh, bạn có thể xem chi tiết từng khoản bên dưới.`;
+      summaryText = isEn
+        ? `Your ${currentBill.billing_month} bill totals ${fmtVnd(currentBill.total_amount)}. No previous billing period is available for comparison yet — see the item breakdown below.`
+        : `Hóa đơn ${currentBill.billing_month} của căn hộ có tổng cộng ${fmtVnd(currentBill.total_amount)}. Hiện chưa có kỳ trước để so sánh, bạn có thể xem chi tiết từng khoản bên dưới.`;
     } else if (Math.abs(totalChangePct) <= 2) {
-      summaryText = `Hóa đơn ${currentBill.billing_month} là ${fmtVnd(currentBill.total_amount)}, gần như không đổi so với ${previousBill.billing_month} (${fmtVnd(previousBill.total_amount)}). Chi tiêu sinh hoạt của gia đình tháng này rất ổn định.`;
+      summaryText = isEn
+        ? `Your ${currentBill.billing_month} bill is ${fmtVnd(currentBill.total_amount)}, virtually unchanged from ${previousBill.billing_month} (${fmtVnd(previousBill.total_amount)}). Your household spending is very consistent.`
+        : `Hóa đơn ${currentBill.billing_month} là ${fmtVnd(currentBill.total_amount)}, gần như không đổi so với ${previousBill.billing_month} (${fmtVnd(previousBill.total_amount)}). Chi tiêu sinh hoạt của gia đình tháng này rất ổn định.`;
     } else if (totalDiff > 0) {
       const drivers: string[] = [];
-      if (waterChangePct > 5) drivers.push(`tiền nước tăng ${waterChangePct}%`);
-      if (elecChangePct > 5) drivers.push(`tiền điện tăng ${elecChangePct}%`);
+      if (waterChangePct > 5) drivers.push(isEn ? `water up ${waterChangePct}%` : `tiền nước tăng ${waterChangePct}%`);
+      if (elecChangePct > 5) drivers.push(isEn ? `electricity up ${elecChangePct}%` : `tiền điện tăng ${elecChangePct}%`);
       const driverNote =
         drivers.length > 0
-          ? ` Chủ yếu do ${drivers.join(' và ')}.`
-          : ' Có thêm khoản dịch vụ phát sinh trong tháng.';
-      summaryText = `Hóa đơn ${currentBill.billing_month} là ${fmtVnd(currentBill.total_amount)}, tăng ${fmtVnd(totalDiff)} (+${totalChangePct}%) so với ${previousBill.billing_month}.${driverNote}`;
+          ? (isEn ? ` Mainly driven by ${drivers.join(' and ')}.` : ` Chủ yếu do ${drivers.join(' và ')}.`)
+          : (isEn ? ' Additional services were billed this month.' : ' Có thêm khoản dịch vụ phát sinh trong tháng.');
+      summaryText = isEn
+        ? `Your ${currentBill.billing_month} bill is ${fmtVnd(currentBill.total_amount)}, up ${fmtVnd(totalDiff)} (+${totalChangePct}%) from ${previousBill.billing_month}.${driverNote}`
+        : `Hóa đơn ${currentBill.billing_month} là ${fmtVnd(currentBill.total_amount)}, tăng ${fmtVnd(totalDiff)} (+${totalChangePct}%) so với ${previousBill.billing_month}.${driverNote}`;
     } else {
       const savers: string[] = [];
-      if (elecChangePct < -5) savers.push(`tiền điện giảm ${Math.abs(elecChangePct)}%`);
-      if (waterChangePct < -5) savers.push(`tiền nước giảm ${Math.abs(waterChangePct)}%`);
+      if (elecChangePct < -5) savers.push(isEn ? `electricity down ${Math.abs(elecChangePct)}%` : `tiền điện giảm ${Math.abs(elecChangePct)}%`);
+      if (waterChangePct < -5) savers.push(isEn ? `water down ${Math.abs(waterChangePct)}%` : `tiền nước giảm ${Math.abs(waterChangePct)}%`);
       const saverNote =
         savers.length > 0
-          ? ` Tin vui là ${savers.join(' và ')} so với tháng trước.`
-          : ' Chi tiêu tháng này tiết kiệm hơn tháng trước.';
-      summaryText = `Hóa đơn ${currentBill.billing_month} là ${fmtVnd(currentBill.total_amount)}, giảm ${fmtVnd(totalDiff)} (${totalChangePct}%) so với ${previousBill.billing_month}.${saverNote}`;
+          ? (isEn ? ` Good news: ${savers.join(' and ')} vs. last month.` : ` Tin vui là ${savers.join(' và ')} so với tháng trước.`)
+          : (isEn ? ' Overall utility spending decreased vs. last month.' : ' Chi tiêu tháng này tiết kiệm hơn tháng trước.');
+      summaryText = isEn
+        ? `Your ${currentBill.billing_month} bill is ${fmtVnd(currentBill.total_amount)}, down ${fmtVnd(totalDiff)} (${totalChangePct}%) from ${previousBill.billing_month}.${saverNote}`
+        : `Hóa đơn ${currentBill.billing_month} là ${fmtVnd(currentBill.total_amount)}, giảm ${fmtVnd(totalDiff)} (${totalChangePct}%) so với ${previousBill.billing_month}.${saverNote}`;
     }
 
     const adviceText =
       currentBill.status === 'Paid'
-        ? 'Hóa đơn kỳ này đã được thanh toán đầy đủ. Cảm ơn bạn đã thanh toán đúng hạn!'
-        : 'Bạn có thể quét mã VietQR hoặc thanh toán VNPAY ngay trên màn hình hóa đơn để hệ thống tự động xác nhận trong vài giây.';
+        ? (isEn
+            ? 'This billing period is paid in full. Thank you for your timely payment!'
+            : 'Hóa đơn kỳ này đã được thanh toán đầy đủ. Cảm ơn bạn đã thanh toán đúng hạn!')
+        : (isEn
+            ? 'You can scan VietQR or pay via VNPAY directly on the billing screen for instant confirmation.'
+            : 'Bạn có thể quét mã VietQR hoặc thanh toán VNPAY ngay trên màn hình hóa đơn để hệ thống tự động xác nhận trong vài giây.');
 
     const explanationResult = {
       summary: summaryText,
       comparison3Periods,
       highlights,
       advice: adviceText,
-      disclaimer: 'Phân tích tự động từ số liệu hóa đơn — vui lòng đối chiếu bảng kê gốc khi cần.',
+      disclaimer: isEn
+        ? 'Automatically generated from your bill figures — please verify against your official statement when needed.'
+        : 'Phân tích tự động từ số liệu hóa đơn — vui lòng đối chiếu bảng kê gốc khi cần.',
     };
 
     // Validate with Zod

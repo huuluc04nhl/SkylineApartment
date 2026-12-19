@@ -105,15 +105,23 @@ export default function ResidentSmartCard({
 
       if (res.ok && json?.success) {
         setTapIsError(false);
-        setTapMessage(json.message || (isEn ? `Access Granted: Lobby & Elevator (${aptCode})` : `Đã xác thực thẻ và mở cổng sảnh (${aptCode})`));
+        setTapMessage(
+          json.message
+            ? t(json.message)
+            : (isEn ? `Access Granted: Lobby & Elevator (${aptCode})` : `Đã xác thực thẻ và mở cổng sảnh (${aptCode})`)
+        );
         if (onTapSuccess) {
-          onTapSuccess('Cổng Sảnh Chung Cư Skyline');
+          onTapSuccess(isEn ? 'Skyline Grand Lobby Gate' : 'Cổng Sảnh Chung Cư Skyline');
         }
         // Làm mới mã QR động sau mỗi lượt xác thực
         void fetchCardToken();
       } else {
         setTapIsError(true);
-        setTapMessage(json?.message || (isEn ? 'Card verification denied.' : 'Xác thực thẻ thất bại.'));
+        setTapMessage(
+          json?.message
+            ? t(json.message)
+            : (isEn ? 'Card verification denied.' : 'Xác thực thẻ thất bại.')
+        );
       }
     } catch {
       setTapIsError(true);

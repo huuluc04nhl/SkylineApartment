@@ -431,7 +431,7 @@ export function detectAiBookingIntent(rawMessage: string, nowDate: Date = new Da
       autoExecute,
       replyTextVi: autoExecute
         ? `Dạ, Skyline AI đã tự động đặt **${fac.name}** theo đúng yêu cầu của bạn và xuất sẵn **Vé QR** bên dưới!`
-        : `Dạ, tôi đã chuẩn bị sẵn lịch **${fac.name}**${limitRule ? ` (${limitRule.description})` : ''}. Bạn chỉ cần chạm chọn lại **Ngày / Giờ / Số người** bên dưới rồi bấm **AI Đặt Hộ Ngay** là xong, không cần tự vào form ạ!`,
+        : `Dạ, tôi đã chuẩn bị sẵn lịch **${fac.name}**${limitRule ? ` (${limitRule.description})` : ''}. Bạn chỉ cần chạm chọn lại **Ngày / Giờ / Số người** bên dưới rồi bấm **Đặt Hộ Ngay** là xong, không cần tự vào form ạ!`,
       replyTextEn: autoExecute
         ? `Done! Skyline AI automatically reserved **${fac.nameEn}** and generated your **QR Pass** below.`
         : `I've pre-filled **${fac.nameEn}** for you. Simply tap to adjust **Date / Time / Guests** below and click **Book for Me**!`,
@@ -444,6 +444,16 @@ export function detectAiBookingIntent(rawMessage: string, nowDate: Date = new Da
     const { dateIso: finalDate, slot, explicitTimeFound } = pickBestSlot(AI_SERVICE_TIME_SLOTS, dateIso, text, nowDate);
     const quantity = qtyMatch ? Math.min(20, Math.max(1, Number(qtyMatch[1]))) : 1;
     const autoExecute = Boolean(isAutoConfirmPhrase && (explicitDateFound || explicitTimeFound));
+    const serviceNameEnMap: Record<string, string> = {
+      'srv-laundry': 'Premium Laundry & Dry Cleaning',
+      'srv-cleaning': 'Housekeeping & Apartment Cleaning',
+      'srv-pt-sports': 'Personal Trainer (Swimming & Gym)',
+      'srv-car-detailing': 'B2 Basement Car Care & Detailing',
+      'srv-spa-wellness': 'Luxury Spa & Salt Sauna',
+      'srv-restaurant': 'Skyline Kitchen Dining & Room Service',
+      'srv-transport': 'Green Mobility & Airport Transfer',
+    };
+    const serviceNameEn = serviceNameEnMap[service.id] || service.name;
 
     return {
       kind: 'SERVICE',
@@ -462,8 +472,8 @@ export function detectAiBookingIntent(rawMessage: string, nowDate: Date = new Da
         ? `Dạ, Skyline AI đã tự động đặt dịch vụ **${service.name}** (gói **${pkg.name}**) cho căn hộ của bạn!`
         : `Dạ, tôi đã chọn sẵn dịch vụ **${service.name}** — gói **${pkg.name}**. Bạn chạm chọn **Gói / Ngày / Khung giờ** ngay bên dưới để tôi đặt hộ luôn nhé!`,
       replyTextEn: autoExecute
-        ? `Done! Skyline AI has automatically booked **${service.name}** (**${pkg.name}**) for your unit.`
-        : `I've prepared **${service.name}** (**${pkg.name}**). Pick your preferred **Package / Date / Time** below and I'll submit the order for you!`,
+        ? `Done! Skyline AI has automatically booked **${serviceNameEn}** for your unit.`
+        : `I've prepared **${serviceNameEn}** for you. Pick your preferred **Package / Date / Time** below and I'll submit the order for you!`,
     };
   }
 

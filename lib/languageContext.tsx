@@ -117,6 +117,138 @@ export function translateString(text: string, targetLang: Language): string {
     return preserveWhitespace(text, matchCase(trimmed, translated));
   }
 
+  // 1a. High-priority full-sentence server/store validation & access templates (before generic splits/prefixes)
+  if (targetLang === 'en') {
+    let m = trimmed.match(/^Căn hộ\s+([A-Za-z0-9\.\-_]+)\s+đã dùng hết\s+(\d+)\/(\d+)\s+lượt vào\s+(.+?)\s+trong\s+(.+?)\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Unit ${m[1]} has used all ${m[2]}/${m[3]} visits to ${translateString(m[4], 'en')} in ${translateString(m[5], 'en')}.`);
+    }
+
+    m = trimmed.match(/^Căn hộ\s+([A-Za-z0-9\.\-_]+)\s+đã (?:sử dụng|dùng) hết hạn mức(?:\s+tháng này)?\s*\(?(\d+)\s+lượt\)?\s+cho\s+(.+?)(?:\s+trong\s+(.+?))?\.?$/i);
+    if (m) {
+      const periodSuffix = m[4] ? ` in ${translateString(m[4], 'en')}` : ' this month';
+      return preserveWhitespace(text, `Unit ${m[1]} has reached the monthly quota (${m[2]} bookings) for ${translateString(m[3], 'en')}${periodSuffix}.`);
+    }
+
+    m = trimmed.match(/^Căn hộ\s+([A-Za-z0-9\.\-_]+)\s+đã đặt khung giờ trùng\s*\(([^)]+)\)\s+cho\s+(.+?)\s+trong ngày\s+([0-9\-]+)\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Unit ${m[1]} already has an overlapping booking (${m[2]}) for ${translateString(m[3], 'en')} on ${m[4]}.`);
+    }
+
+    m = trimmed.match(/^Khung giờ\s+(.+?)\s+ngày\s+([0-9\-]+)\s+đã kín chỗ\s*\((\d+\/\d+)\s*lượt\)\..*$/i);
+    if (m) {
+      return preserveWhitespace(text, `Time slot ${m[1]} on ${m[2]} is full (${m[3]} slots). This slot is locked — please choose another time.`);
+    }
+
+    m = trimmed.match(/^Khung giờ đã chọn nằm ngoài giờ hoạt động\s*\(([^)]+)\)\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Selected time slot is outside operating hours (${m[1]}).`);
+    }
+
+    m = trimmed.match(/^Căn hộ\s+([A-Za-z0-9\.\-_]+)\s+đã có lịch hẹn\s+(.+?)\s+trùng khung giờ\s*\(([^)]+)\)\..*$/i);
+    if (m) {
+      return preserveWhitespace(text, `Unit ${m[1]} already has an overlapping ${translateString(m[2], 'en')} booking (${m[3]}). Please pick another slot or cancel the existing order.`);
+    }
+
+    m = trimmed.match(/^(.+?)\s+hiện đang đóng cửa\s*\(Giờ mở cửa:\s*([^,]+),\s*hiện tại là\s*([^)]+)\)\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `${translateString(m[1], 'en')} is currently closed (Operating hours: ${m[2]}, current time: ${m[3]}).`);
+    }
+
+    m = trimmed.match(/^Đã mở cổng\s+(.+?)\s+cho\s+(.+?)\s*\((.+?)\s*•\s*Lượt\s*(\d+\/\d+)\s+trong\s+(.+?)\)\.?$/i);
+    if (m) {
+      const methodEn = m[3].toLowerCase().includes('faceid') ? 'Verified FaceID' : 'Resident Card';
+      return preserveWhitespace(text, `Unlocked ${translateString(m[1], 'en')} gate for ${m[2]} (${methodEn} • Turn ${m[4]} in ${translateString(m[5], 'en')}).`);
+    }
+
+    m = trimmed.match(/^Mở cổng thành công bằng\s+(.+?)\s*•\s*Lượt\s*(\d+\/\d+)\s*\((.+?)\)$/i);
+    if (m) {
+      const methodEn = m[1].toLowerCase().includes('faceid') ? 'Verified FaceID' : 'Resident Card';
+      return preserveWhitespace(text, `Gate unlocked via ${methodEn} • Turn ${m[2]} (${translateString(m[3], 'en')})`);
+    }
+
+    m = trimmed.match(/^Đã xác thực thẻ cư dân và mở cổng sảnh & thang máy cho\s+(.+?)\s*\(Căn\s+([A-Za-z0-9\.\-_]+)\)\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Verified resident card and unlocked lobby & elevator gate for ${m[1]} (Unit ${m[2]}).`);
+    }
+
+    m = trimmed.match(/^Quẹt thẻ cư dân định danh qua cổng sảnh & thang máy\s*\(([^)]+)\)$/i);
+    if (m) {
+      return preserveWhitespace(text, `Resident card tapped at lobby & elevator gate (${m[1]})`);
+    }
+
+    m = trimmed.match(/^Từ chối:\s*Ngoài giờ hoạt động\s*\(([^)]+)\)\s*•\s*Hiện tại\s*(.+)$/i);
+    if (m) {
+      return preserveWhitespace(text, `Denied: Outside operating hours (${m[1]}) • Current time ${m[2]}`);
+    }
+
+    m = trimmed.match(/^Từ chối:\s*Đã hết hạn mức\s*(\d+)\s*lượt trong\s+(.+)$/i);
+    if (m) {
+      return preserveWhitespace(text, `Denied: Monthly quota of ${m[1]} visits reached in ${translateString(m[2], 'en')}`);
+    }
+
+    m = trimmed.match(/^Khách\s+"([^"]+)"\s+(hiện đang ở trong tòa nhà|đã có thẻ mời còn hiệu lực)\s*\(Mã PIN:\s*(\d+)\)\..*$/i);
+    if (m) {
+      const stateEn = m[2].includes('ở trong') ? 'is currently checked in' : 'already has an active visitor pass';
+      return preserveWhitespace(text, `Guest "${m[1]}" ${stateEn} (PIN: ${m[3]}). Please reuse the existing pass or cancel/check it out first.`);
+    }
+
+    m = trimmed.match(/^Căn hộ\s+([A-Za-z0-9\.\-_]+)\s+đã đạt giới hạn tối đa\s+(\d+)\s+thẻ khách đang hoạt động\..*$/i);
+    if (m) {
+      return preserveWhitespace(text, `Unit ${m[1]} has reached the limit of ${m[2]} active visitor passes. Please cancel an unused pass first.`);
+    }
+
+    m = trimmed.match(/^Căn hộ\s+([A-Za-z0-9\.\-_]+)\s+đã đạt giới hạn tối đa\s+(\d+)\s+thành viên người nhà\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Unit ${m[1]} has reached the maximum limit of ${m[2]} family members.`);
+    }
+
+    m = trimmed.match(/^Số CCCD\s+([^\s]+)\s+đã được đăng ký cho một (?:tài khoản|thành viên) cư dân khác trên hệ thống\..*$/i);
+    if (m) {
+      return preserveWhitespace(text, `ID number ${m[1]} is already registered to another resident on the system. Each ID number may only belong to one resident.`);
+    }
+
+    m = trimmed.match(/^Biển số xe\s+([^\s]+)\s+đã được (?:đăng ký|cấp thẻ) tại vị trí đỗ\s+([^\s]+)\s*\(Căn\s+([A-Za-z0-9\.\-_]+)\)\..*$/i);
+    if (m) {
+      return preserveWhitespace(text, `License plate ${m[1]} is already registered at parking slot ${m[2]} (Unit ${m[3]}).`);
+    }
+
+    m = trimmed.match(/^Không thể xóa căn hộ\s+([A-Za-z0-9\.\-_]+)\s+đang có cư dân sinh sống.*$/i);
+    if (m) {
+      return preserveWhitespace(text, `Cannot delete occupied apartment ${m[1]}. Please complete resident handover revocation first.`);
+    }
+
+    m = trimmed.match(/^Ghi chú quá dài\s*\((\d+\/\d+)\s*ký tự\)\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Note is too long (${m[1]} characters).`);
+    }
+
+    m = trimmed.match(/^Không thể đồng bộ lệnh công tắc lên hệ thống\s*\(HTTP\s*(\d+)\)\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Failed to sync smart-home switch command (HTTP ${m[1]}).`);
+    }
+
+    m = trimmed.match(/^Đã xóa\s+(\d+)\s+thẻ khách hết hạn khỏi hệ thống\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Purged ${m[1]} expired visitor passes from the system.`);
+    }
+
+    m = trimmed.match(/^Thời hạn thẻ phải nằm trong khoảng từ 1 đến\s+(\d+)\s+giờ\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Pass validity must be between 1 and ${m[1]} hours.`);
+    }
+
+    m = trimmed.match(/^Thời lượng đặt tiện ích phải từ 1 đến\s+(\d+)\s+giờ\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Amenity booking duration must be between 1 and ${m[1]} hours.`);
+    }
+
+    m = trimmed.match(/^Số lượng khách tham gia cho\s+(.+?)\s+phải từ 1 đến\s+(\d+)\s+người\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Guest count for ${translateString(m[1], 'en')} must be between 1 and ${m[2]} guests.`);
+    }
+  }
+
   // 1b. Multi-part Delimiters: " • ", " | ", " - ", " & ", " &amp; ", " và ", "\n"
   for (const sep of [' • ', ' | ', ' - ', ' & ', ' &amp; ', ' và ', '\n']) {
     if (trimmed.includes(sep)) {

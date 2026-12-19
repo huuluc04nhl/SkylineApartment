@@ -34,6 +34,7 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => ({}));
     const message = (body.message || body.prompt || '').trim();
     const chatHistory = Array.isArray(body.history) ? body.history : [];
+    const isEn = body.lang === 'en';
 
     if (!message) {
       return NextResponse.json(
@@ -54,7 +55,7 @@ export async function POST(req: Request) {
       try {
         if (!GEMINI_API_KEY) {
           // Intelligent fallback generator when offline/no key
-          const fallbackText = await generateSmartBillingResponse(message, toolCtx);
+          const fallbackText = await generateSmartBillingResponse(message, toolCtx, isEn);
           for (let i = 0; i < fallbackText.length; i += 8) {
             await writer.write(encoder.encode(fallbackText.slice(i, i + 8)));
             await new Promise(r => setTimeout(r, 20));
@@ -69,11 +70,21 @@ export async function POST(req: Request) {
           'Content-Type': 'application/json',
           'x-goog-api-key': GEMINI_API_KEY,
         };
-        const systemPrompt = buildResidentSystemPrompt(user);
+        const basePrompt = buildResidentSystemPrompt(user);
+        const systemPrompt = isEn
+          ? `${basePrompt}\n\nIMPORTANT LANGUAGE RULE: The resident is using English UI. Reply completely in natural, concise, friendly English and format currency as "VND".`
+          : basePrompt;
 
         const contents = [
           { role: 'user', parts: [{ text: systemPrompt }] },
-          { role: 'model', parts: [{ text: 'Tôi đã hiểu các quy tắc bảo mật và phạm vi dữ liệu. Tôi sẵn sàng hỗ trợ cư dân về hóa đơn và chi phí.' }] },
+          {
+            role: 'model',
+            parts: [{
+              text: isEn
+                ? 'Understood. I will answer strictly using the authenticated apartment billing data in clear, friendly English.'
+                : 'Tôi đã hiểu các quy tắc bảo mật và phạm vi dữ liệu. Tôi sẵn sàng hỗ trợ cư dân về hóa đơn và chi phí.',
+            }],
+          },
           ...chatHistory.slice(-6).map((h: { role?: string; content?: unknown }) => ({
             role: h.role === 'user' ? 'user' : 'model',
             parts: [{ text: String(h.content || '') }],
@@ -96,7 +107,7 @@ export async function POST(req: Request) {
 
         if (!geminiRes.ok) {
           // Model error fallback
-          const fallbackText = await generateSmartBillingResponse(message, toolCtx);
+          const fallbackText = await generateSmartBillingResponse(message, toolCtx, isEn);
           for (let i = 0; i < fallbackText.length; i += 8) {
             await writer.write(encoder.encode(fallbackText.slice(i, i + 8)));
             await new Promise(r => setTimeout(r, 15));
@@ -157,7 +168,7 @@ export async function POST(req: Request) {
           candidate = result?.candidates?.[0]?.content?.parts?.[0];
         }
 
-        const finalText = candidate?.text || (await generateSmartBillingResponse(message, toolCtx));
+        const finalText = candidate?.text || (await generateSmartBillingResponse(message, toolCtx, isEn));
         for (let i = 0; i < finalText.length; i += 12) {
           await writer.write(encoder.encode(finalText.slice(i, i + 12)));
           await new Promise(r => setTimeout(r, 15));
@@ -166,7 +177,9 @@ export async function POST(req: Request) {
       } catch (streamErr) {
         console.error('Billing AI Stream Error:', streamErr);
         try {
-          const errFallback = 'Xin lỗi quý cư dân, hệ thống AI đang bận xử lý dữ liệu. Vui lòng xem bảng kê chi tiết tại tab hóa đơn hoặc thử lại sau.';
+          const errFallback = isEn
+            ? 'Sorry, the AI billing assistant is temporarily busy. Please check your bill details directly or try again shortly.'
+            : 'Xin lỗi quý cư dân, hệ thống AI đang bận xử lý dữ liệu. Vui lòng xem bảng kê chi tiết tại tab hóa đơn hoặc thử lại sau.';
           await writer.write(encoder.encode(errFallback));
           await writer.close();
         } catch {}
@@ -191,13 +204,24 @@ export async function POST(req: Request) {
 /**
  * Intelligent Rule-Based Engine (Guarantees zero-failure when LLM network cuts out)
  */
-async function generateSmartBillingResponse(query: string, ctx: { user: StoredUser; isAdmin: boolean }): Promise<string> {
+async function generateSmartBillingResponse(
+  query: string,
+  ctx: { user: StoredUser; isAdmin: boolean },
+  isEn = false
+): Promise<string> {
   const norm = query.toLowerCase();
   const aptCode = ctx.user.apartment_code || '';
-  const noteFooter = '\n\n*Số liệu trích tự động từ hóa đơn — bạn có thể xem thêm tại bảng kê chi tiết.*';
+  const fmt = (n: number) =>
+    isEn ? `${Math.round(n).toLocaleString('en-US')} VND` : `${Math.round(n).toLocaleString('vi-VN')} đ`;
+  const noteFooter = isEn
+    ? '\n\n*Figures are pulled automatically from your bill — check the detailed statement anytime.*'
+    : '\n\n*Số liệu trích tự động từ hóa đơn — bạn có thể xem thêm tại bảng kê chi tiết.*';
 
   // 1. Câu hỏi về thanh toán QR / VNPAY
   if (norm.includes('qr') || norm.includes('vnpay') || norm.includes('cách đóng') || norm.includes('hướng dẫn thanh toán') || norm.includes('how to pay')) {
+    if (isEn) {
+      return `To pay Unit **${aptCode}**'s bill in seconds:\n\n1. Click **Pay Now** on your pending invoice.\n2. Choose **Scan VietQR** (any banking app) or **VNPAY** — your balance updates automatically within seconds.\n\nNeed help? Call Management Hotline **1900 8899** (24/7).`;
+    }
     return `Để thanh toán hóa đơn căn **${aptCode}** nhanh nhất, bạn làm theo 2 bước:\n\n1. Bấm nút **Thanh Toán** ngay trên hóa đơn cần đóng.\n2. Chọn **Quét mã VietQR** (dùng app ngân hàng bất kỳ) hoặc **VNPAY** — hệ thống tự động gạch nợ sau vài giây.\n\nNếu cần hỗ trợ thêm, bạn có thể gọi hotline Ban Quản Lý **1900 8899** (24/7).`;
   }
 
@@ -205,12 +229,20 @@ async function generateSmartBillingResponse(query: string, ctx: { user: StoredUs
   if (norm.includes('nợ') || norm.includes('chưa trả') || norm.includes('chưa đóng') || norm.includes('chưa thanh toán') || norm.includes('phải nộp') || norm.includes('unpaid')) {
     const debt = await BILLING_TOOLS.getDebtSummary({}, ctx);
     if (debt.unpaid_count === 0) {
-      return `Tin vui cho căn **${aptCode}**: bạn đã thanh toán đủ tất cả hóa đơn, hiện **không còn khoản nào chưa đóng**. Cảm ơn bạn đã thanh toán đúng hạn!${noteFooter}`;
+      return isEn
+        ? `Great news for Unit **${aptCode}**: all your bills are paid in full, with **no pending balance**. Thank you for paying on time!${noteFooter}`
+        : `Tin vui cho căn **${aptCode}**: bạn đã thanh toán đủ tất cả hóa đơn, hiện **không còn khoản nào chưa đóng**. Cảm ơn bạn đã thanh toán đúng hạn!${noteFooter}`;
     }
     const billList = debt.unpaid_bills
-      .map(b => `• **${b.billing_month}**: **${b.total_amount.toLocaleString('vi-VN')} đ** (hạn đóng: ${b.due_date ? new Date(b.due_date).toLocaleDateString('vi-VN') : 'cuối tháng'})`)
+      .map(b =>
+        isEn
+          ? `• **${b.billing_month}**: **${fmt(b.total_amount)}** (due: ${b.due_date ? new Date(b.due_date).toLocaleDateString('en-US') : 'end of month'})`
+          : `• **${b.billing_month}**: **${fmt(b.total_amount)}** (hạn đóng: ${b.due_date ? new Date(b.due_date).toLocaleDateString('vi-VN') : 'cuối tháng'})`
+      )
       .join('\n');
-    return `Hiện căn **${aptCode}** còn **${debt.unpaid_count} hóa đơn** chưa thanh toán, tổng cộng **${debt.total_debt_amount.toLocaleString('vi-VN')} đ**:\n\n${billList}\n\nBạn có thể bấm thanh toán bằng **VietQR** hoặc **VNPAY** ngay trên màn hình để hệ thống cập nhật tự động.${noteFooter}`;
+    return isEn
+      ? `Unit **${aptCode}** currently has **${debt.unpaid_count} unpaid bill(s)** totaling **${fmt(debt.total_debt_amount)}**:\n\n${billList}\n\nYou can pay right away via **VietQR** or **VNPAY** for instant confirmation.${noteFooter}`
+      : `Hiện căn **${aptCode}** còn **${debt.unpaid_count} hóa đơn** chưa thanh toán, tổng cộng **${fmt(debt.total_debt_amount)}**:\n\n${billList}\n\nBạn có thể bấm thanh toán bằng **VietQR** hoặc **VNPAY** ngay trên màn hình để hệ thống cập nhật tự động.${noteFooter}`;
   }
 
   // 3. Câu hỏi tóm tắt hóa đơn hoặc điện/nước
@@ -236,24 +268,44 @@ async function generateSmartBillingResponse(query: string, ctx: { user: StoredUs
 
       const lines: string[] = [];
       if (elecLine) {
-        lines.push(`• **Tiền điện:** ${elecLine.usage} kWh — **${elecLine.total_line_amount.toLocaleString('vi-VN')} đ**`);
+        lines.push(
+          isEn
+            ? `• **Electricity:** ${elecLine.usage} kWh — **${fmt(elecLine.total_line_amount)}**`
+            : `• **Tiền điện:** ${elecLine.usage} kWh — **${fmt(elecLine.total_line_amount)}**`
+        );
       }
       if (waterLine) {
         const alertText = waterLine.ai_anomaly
-          ? ` ⚠️ *(${waterLine.anomaly_reason || 'Tăng cao bất thường, nên kiểm tra vòi nước'})*`
+          ? (isEn
+              ? ` ⚠️ *(${waterLine.anomaly_reason || 'Unusually high usage — check faucets'})*`
+              : ` ⚠️ *(${waterLine.anomaly_reason || 'Tăng cao bất thường, nên kiểm tra vòi nước'})*`)
           : '';
-        lines.push(`• **Tiền nước:** ${waterLine.usage} m³ — **${waterLine.total_line_amount.toLocaleString('vi-VN')} đ**${alertText}`);
+        lines.push(
+          isEn
+            ? `• **Water:** ${waterLine.usage} m³ — **${fmt(waterLine.total_line_amount)}**${alertText}`
+            : `• **Tiền nước:** ${waterLine.usage} m³ — **${fmt(waterLine.total_line_amount)}**${alertText}`
+        );
       }
       if (mgmtLine) {
-        lines.push(`• **Phí quản lý:** **${mgmtLine.total_line_amount.toLocaleString('vi-VN')} đ** (cố định hằng tháng)`);
+        lines.push(
+          isEn
+            ? `• **Management Fee:** **${fmt(mgmtLine.total_line_amount)}** (fixed monthly)`
+            : `• **Phí quản lý:** **${fmt(mgmtLine.total_line_amount)}** (cố định hằng tháng)`
+        );
       }
 
-      const statusLabel = latestBill.status === 'Paid' ? 'Đã thanh toán' : 'Chưa thanh toán';
+      const statusLabel = isEn
+        ? (latestBill.status === 'Paid' ? 'Paid' : 'Pending')
+        : (latestBill.status === 'Paid' ? 'Đã thanh toán' : 'Chưa thanh toán');
       const tip = waterLine?.ai_anomaly
-        ? '\n\nGợi ý: Tiền nước tăng bất thường — bạn có thể gửi yêu cầu ở mục **Báo Hỏng / Kỹ Thuật** để kỹ thuật viên kiểm tra vòi nước miễn phí.'
+        ? (isEn
+            ? '\n\nTip: Water usage spiked — you can submit a free inspection request under **Maintenance & Repair**.'
+            : '\n\nGợi ý: Tiền nước tăng bất thường — bạn có thể gửi yêu cầu ở mục **Báo Hỏng / Kỹ Thuật** để kỹ thuật viên kiểm tra vòi nước miễn phí.')
         : '';
 
-      return `Tóm tắt hóa đơn **${latestBill.billing_month}** căn **${aptCode}** (tổng **${latestBill.total_amount.toLocaleString('vi-VN')} đ** • ${statusLabel}):\n\n${lines.join('\n')}${tip}${noteFooter}`;
+      return isEn
+        ? `Summary of **${latestBill.billing_month}** bill for Unit **${aptCode}** (Total **${fmt(latestBill.total_amount)}** • ${statusLabel}):\n\n${lines.join('\n')}${tip}${noteFooter}`
+        : `Tóm tắt hóa đơn **${latestBill.billing_month}** căn **${aptCode}** (tổng **${fmt(latestBill.total_amount)}** • ${statusLabel}):\n\n${lines.join('\n')}${tip}${noteFooter}`;
     }
   }
 
@@ -266,13 +318,21 @@ async function generateSmartBillingResponse(query: string, ctx: { user: StoredUs
       const detailLines = 'details' in detail && Array.isArray(detail.details) ? detail.details : [];
       const mgmtLine = detailLines.find((d) => d.service_type === 'Management_Fee');
       if (mgmtLine) {
-        aptMgmtNote = `\n\nVới căn **${aptCode}** của bạn, phí quản lý cố định mỗi tháng là **${mgmtLine.total_line_amount.toLocaleString('vi-VN')} đ**.`;
+        aptMgmtNote = isEn
+          ? `\n\nFor Unit **${aptCode}**, your fixed monthly management fee is **${fmt(mgmtLine.total_line_amount)}**.`
+          : `\n\nVới căn **${aptCode}** của bạn, phí quản lý cố định mỗi tháng là **${fmt(mgmtLine.total_line_amount)}**.`;
       }
+    }
+    if (isEn) {
+      return `Skyline Residence management fee is simple and transparent:\n\n• **Rate:** **18,000 VND / m² / month**\n• **Formula:** Apartment Floor Area (m²) × 18,000 VND\n• **Includes:** 24/7 security, common-area cleaning, elevators, Resort Pool & Gym access.${aptMgmtNote}${noteFooter}`;
     }
     return `Phí quản lý tại Skyline Residence được tính rất đơn giản:\n\n• **Đơn giá:** **18.000 đ / m² / tháng**\n• **Công thức:** Diện tích căn hộ (m²) × 18.000 đ\n• **Đã bao gồm:** Bảo vệ 24/7, vệ sinh khu vực chung, thang máy, hồ bơi Resort và phòng Gym miễn phí.${aptMgmtNote}${noteFooter}`;
   }
 
   // 5. Mặc định
   const debt = await BILLING_TOOLS.getDebtSummary({}, ctx);
+  if (isEn) {
+    return `Hi from Unit **${aptCode}**! I can quickly help you:\n\n• Summarize this month's bill and explain electricity/water changes.\n• Check unpaid bills (currently **${debt.unpaid_count} pending**).\n• Explain management fees, parking rates, and VietQR payment steps.\n\nPick a quick suggestion below or ask me anything!`;
+  }
   return `Chào bạn ở căn **${aptCode}**! Mình có thể giúp bạn xem nhanh:\n\n• Tóm tắt hóa đơn tháng này và lý do tiền điện/nước thay đổi.\n• Kiểm tra hóa đơn chưa đóng (hiện căn mình có **${debt.unpaid_count} hóa đơn** chờ thanh toán).\n• Giải thích cách tính phí quản lý, gửi xe và hướng dẫn quét mã QR.\n\nBạn cứ chọn nhanh một gợi ý bên dưới hoặc nhắn câu hỏi nhé!`;
 }

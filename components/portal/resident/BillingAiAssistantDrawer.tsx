@@ -75,6 +75,23 @@ export default function BillingAiAssistantDrawer({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  // Sync initial greeting when language toggles before the resident starts chatting
+  useEffect(() => {
+    setMessages((prev) => {
+      if (prev.length === 1 && prev[0].id === 'init-1') {
+        return [
+          {
+            ...prev[0],
+            content: isEn
+              ? `Hi **${residentName}** (Unit **${aptCode}**)! I'm your **AI Billing Assistant**. Ask me anything about your monthly bill, electricity, water, or how to pay.`
+              : `Chào anh/chị **${residentName}** (Căn **${aptCode}**)! Em là **Trợ Lý Hóa Đơn AI** của Skyline Residence.\n\nAnh/chị cần xem nhanh hóa đơn tháng này, kiểm tra tiền điện nước hay cách thanh toán, cứ hỏi em nhé!`,
+          },
+        ];
+      }
+      return prev;
+    });
+  }, [isEn, residentName, aptCode]);
+
   useEffect(() => {
     if (isOpen) {
       scrollToBottom();
@@ -124,16 +141,21 @@ export default function BillingAiAssistantDrawer({
         body: JSON.stringify({
           message: textToSend,
           history: messages.map(m => ({ role: m.role, content: m.content })),
+          lang: isEn ? 'en' : 'vi',
         }),
       });
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => null);
-        throw new Error(errorData?.message || `Lỗi máy chủ (${response.status})`);
+        throw new Error(
+          errorData?.message
+            ? t(errorData.message)
+            : (isEn ? `Server error (${response.status})` : `Lỗi máy chủ (${response.status})`)
+        );
       }
 
       if (!response.body) {
-        throw new Error('Không nhận được luồng dữ liệu phản hồi.');
+        throw new Error(isEn ? 'No response stream received.' : 'Không nhận được luồng dữ liệu phản hồi.');
       }
 
       const reader = response.body.getReader();
@@ -155,14 +177,17 @@ export default function BillingAiAssistantDrawer({
       }
     } catch (err: any) {
       console.error('Billing AI Stream Error:', err);
-      setErrorMsg(err?.message || 'Có lỗi khi kết nối đến Trợ lý AI.');
+      setErrorMsg(
+        err?.message || (isEn ? 'Error connecting to AI Billing Assistant.' : 'Có lỗi khi kết nối đến Trợ lý AI.')
+      );
       setMessages(prev =>
         prev.map(m =>
           m.id === assistantMsgId
             ? {
                 ...m,
-                content:
-                  'Xin lỗi quý cư dân, hiện đường truyền AI đang gián đoạn tạm thời. Quý cư dân có thể đối chiếu trực tiếp tại bảng kê hóa đơn hoặc bấm thử lại bên dưới nhé ạ.',
+                content: isEn
+                  ? 'Sorry, the AI connection is temporarily interrupted. Please check your bill details directly or try again shortly.'
+                  : 'Xin lỗi quý cư dân, hiện đường truyền AI đang gián đoạn tạm thời. Quý cư dân có thể đối chiếu trực tiếp tại bảng kê hóa đơn hoặc bấm thử lại bên dưới nhé ạ.',
               }
             : m
         )

@@ -671,7 +671,11 @@ export default function FamilyMembers({ currentUser }: FamilyMembersProps) {
       });
       const apiJson = await apiRes.json().catch(() => ({}));
       if (!apiRes.ok) {
-        setEkycModalError(apiJson?.message || 'Lỗi gửi hồ sơ e-KYC lên máy chủ.');
+        setEkycModalError(
+          apiJson?.message
+            ? t(apiJson.message)
+            : (isEn ? 'Failed to submit e-KYC profile to server.' : 'Lỗi gửi hồ sơ e-KYC lên máy chủ.')
+        );
         return;
       }
 
