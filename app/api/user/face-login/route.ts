@@ -6,6 +6,7 @@ import { findUserByIdentifierDb } from '@/lib/server/userDb';
 import { checkRateLimit, resetRateLimit, getClientIp } from '@/lib/server/rateLimit';
 import { normalizePhone, toLocalVnPhone } from '@/lib/server/phone';
 import { consumeFaceChallengeDb } from '@/lib/server/faceChallenge';
+import { buildSessionMetaCookieOptions } from '@/lib/server/sessionPolicy';
 import {
   DESCRIPTOR_MODEL,
   euclideanDistance,
@@ -201,10 +202,14 @@ export async function POST(req: Request) {
         descriptorsByAngle?: Partial<Record<'front' | 'left' | 'right' | 'smile', unknown>>;
       } | null;
 
-      bestMatch = matchEnrollment([frontCheck.vector, turnCheck.vector], {
-        descriptor: userEnrollment.descriptor,
-        descriptorsByAngle: metadataObj?.descriptorsByAngle ?? null,
-      });
+      bestMatch = matchEnrollment(
+        [frontCheck.vector, turnCheck.vector],
+        {
+          descriptor: userEnrollment.descriptor,
+          descriptorsByAngle: metadataObj?.descriptorsByAngle ?? null,
+        },
+        { mode: '1:1' }
+      );
     } else {
       // Chế độ 1:N trực tiếp: quét toàn bộ hồ sơ FaceID đã APPROVED và chọn hồ sơ khớp nhất
       const { data: enrollments, error: listErr } = await supabaseAdmin
@@ -228,10 +233,14 @@ export async function POST(req: Request) {
         const metadataObj = (row.metadata ?? null) as {
           descriptorsByAngle?: Partial<Record<'front' | 'left' | 'right' | 'smile', unknown>>;
         } | null;
-        const m = matchEnrollment([frontCheck.vector, turnCheck.vector], {
-          descriptor: row.descriptor,
-          descriptorsByAngle: metadataObj?.descriptorsByAngle ?? null,
-        });
+        const m = matchEnrollment(
+          [frontCheck.vector, turnCheck.vector],
+          {
+            descriptor: row.descriptor,
+            descriptorsByAngle: metadataObj?.descriptorsByAngle ?? null,
+          },
+          { mode: '1N' }
+        );
         if (m.passed) {
           if (!winningMatch || m.minDistance < winningMatch.minDistance) {
             if (
@@ -405,13 +414,16 @@ export async function POST(req: Request) {
       avatar: avatarUrl,
     };
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       success: true,
       user: formattedUser,
       matchScore: match.displayScore,
       minDistance: match.minDistance,
       message: `Xác thực FaceID thành công (${match.displayScore}%).`,
     });
+    const metaCookie = buildSessionMetaCookieOptions();
+    res.cookies.set(metaCookie.name, metaCookie.value, metaCookie.options);
+    return res;
   } catch (error: unknown) {
     console.error('Lỗi FaceID Login API:', error);
     return NextResponse.json(

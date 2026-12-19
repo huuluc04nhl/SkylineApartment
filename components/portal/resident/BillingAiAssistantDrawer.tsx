@@ -16,6 +16,7 @@ import {
   Maximize2
 } from 'lucide-react';
 import { useLanguage } from '@/lib/languageContext';
+import AiMessageFormatter from '@/components/portal/shared/AiMessageFormatter';
 
 interface Message {
   id: string;
@@ -31,11 +32,20 @@ interface BillingAiAssistantDrawerProps {
   residentName?: string;
 }
 
-const QUICK_PROMPTS = [
-  'Tháng này sao tiền nước tăng?',
-  'Tôi còn nợ khoản nào chưa thanh toán?',
-  'Phí quản lý vận hành được tính thế nào?',
-  'Hướng dẫn thanh toán qua VNPAY / VietQR',
+const QUICK_PROMPTS_VI = [
+  'Tóm tắt hóa đơn tháng này giúp tôi',
+  'Điện nước tháng này tăng hay giảm?',
+  'Tôi còn hóa đơn nào chưa đóng không?',
+  'Phí quản lý tính như thế nào?',
+  'Hướng dẫn thanh toán nhanh bằng QR',
+];
+
+const QUICK_PROMPTS_EN = [
+  'Summarize this month\'s bill',
+  'Did electricity or water go up?',
+  'Any unpaid bills left?',
+  'How is the management fee calculated?',
+  'How to pay quickly via QR',
 ];
 
 export default function BillingAiAssistantDrawer({
@@ -45,11 +55,14 @@ export default function BillingAiAssistantDrawer({
   residentName = 'Cư Dân',
 }: BillingAiAssistantDrawerProps) {
   const { t, isEn } = useLanguage();
+  const quickPrompts = isEn ? QUICK_PROMPTS_EN : QUICK_PROMPTS_VI;
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 'init-1',
       role: 'assistant',
-      content: `Dạ em chào quý cư dân ${residentName} (Căn ${aptCode})! Em là **Trợ Lý Hóa Đơn AI** của Skyline Residence. Quý cư dân cần giải đáp thắc mắc về tiền điện, tiền nước, phí quản lý hay tình trạng thanh toán của căn hộ mình không ạ?`,
+      content: isEn
+        ? `Hi **${residentName}** (Unit **${aptCode}**)! I'm your **AI Billing Assistant**. Ask me anything about your monthly bill, electricity, water, or how to pay.`
+        : `Chào anh/chị **${residentName}** (Căn **${aptCode}**)! Em là **Trợ Lý Hóa Đơn AI** của Skyline Residence.\n\nAnh/chị cần xem nhanh hóa đơn tháng này, kiểm tra tiền điện nước hay cách thanh toán, cứ hỏi em nhé!`,
       timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
@@ -200,15 +213,19 @@ export default function BillingAiAssistantDrawer({
             )}
 
             <div
-              className={`max-w-[85%] p-3 rounded-none whitespace-pre-wrap leading-relaxed shadow-md ${
+              className={`max-w-[85%] p-3 rounded-none leading-relaxed shadow-md ${
                 msg.role === 'user'
-                  ? 'bg-[#C5A880] text-[#0D1117] font-medium'
+                  ? 'bg-[#C5A880] text-[#0D1117] font-medium whitespace-pre-wrap'
                   : 'bg-[#121820] text-gray-200 border border-[#222B35]'
               }`}
             >
-              <div>{msg.content}</div>
+              {msg.role === 'assistant' ? (
+                <AiMessageFormatter content={msg.content || (isEn ? 'Checking...' : 'Đang tra cứu...')} />
+              ) : (
+                <div>{msg.content}</div>
+              )}
               <div
-                className={`text-[9px] mt-1 font-mono text-right ${
+                className={`text-[9px] mt-1.5 font-mono text-right ${
                   msg.role === 'user' ? 'text-[#0D1117]/70' : 'text-gray-500'
                 }`}
               >
@@ -248,7 +265,7 @@ export default function BillingAiAssistantDrawer({
           <span>{t('Câu hỏi thường gặp:', 'Suggested questions:')}</span>
         </div>
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-          {QUICK_PROMPTS.map((prompt, idx) => (
+          {quickPrompts.map((prompt, idx) => (
             <button
               key={idx}
               type="button"

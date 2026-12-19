@@ -1,8 +1,16 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { User, UserRole } from './dataStore';
 import { skylineLogin, skylineFaceLogin } from './skylineApiClient';
+import { toast } from '@/components/ui/Toast';
+
+const DEFAULT_CLIENT_IDLE_MINUTES = 30;
+function getClientIdleTimeoutMs(): number {
+  const raw = Number.parseFloat(process.env.NEXT_PUBLIC_SESSION_IDLE_MINUTES || String(DEFAULT_CLIENT_IDLE_MINUTES));
+  const mins = Number.isFinite(raw) && raw >= 5 ? raw : DEFAULT_CLIENT_IDLE_MINUTES;
+  return mins * 60 * 1000;
+}
 
 interface AuthContextType {
   currentUser: User | null;
@@ -65,7 +73,78 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     refreshUser();
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('session_expired') === '1') {
+        toast.warning('Phiên đăng nhập đã hết hạn do không hoạt động. Vui lòng đăng nhập lại.');
+        url.searchParams.delete('session_expired');
+        window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+      }
+    }
   }, []);
+
+  // Tự động đăng xuất phía client khi không có tương tác quá thời gian quy định (mặc định 30 phút)
+  const lastActivityRef = useRef<number>(Date.now());
+  const idleLoggingOutRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (!currentUser || typeof window === 'undefined') return;
+
+    const idleLimitMs = getClientIdleTimeoutMs();
+    lastActivityRef.current = Date.now();
+    idleLoggingOutRef.current = false;
+
+    const markActive = () => {
+      const now = Date.now();
+      if (now - lastActivityRef.current > 5000) {
+        lastActivityRef.current = now;
+      }
+    };
+
+    const enforceIdleExpiry = async () => {
+      if (idleLoggingOutRef.current) return;
+      if (Date.now() - lastActivityRef.current < idleLimitMs) return;
+
+      idleLoggingOutRef.current = true;
+      try {
+        await fetch('/api/user/logout', { method: 'POST' });
+      } catch {
+        // ignore network error during forced idle logout
+      }
+      setCurrentUser(null);
+      toast.warning('Phiên đăng nhập đã tự động kết thúc sau thời gian không hoạt động. Vui lòng đăng nhập lại.');
+      const path = window.location.pathname;
+      if (path.startsWith('/portal') || path.startsWith('/admin')) {
+        window.location.href = '/?session_expired=1';
+      }
+    };
+
+    const activityEvents: Array<keyof WindowEventMap> = [
+      'pointerdown',
+      'keydown',
+      'scroll',
+      'touchstart',
+      'mousemove',
+    ];
+    activityEvents.forEach((evt) => window.addEventListener(evt, markActive, { passive: true }));
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void enforceIdleExpiry();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    const timer = window.setInterval(() => {
+      void enforceIdleExpiry();
+    }, 30000);
+
+    return () => {
+      activityEvents.forEach((evt) => window.removeEventListener(evt, markActive));
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.clearInterval(timer);
+    };
+  }, [currentUser]);
 
   // 2. Login via Skyline Server API (Server sets HTTP-Only Cookie)
   const login = async (roleOrUsername: UserRole | string, password?: string): Promise<User | null> => {

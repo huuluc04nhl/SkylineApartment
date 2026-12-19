@@ -290,31 +290,62 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                   </button>
                 </div>
 
-                {enrolledFaceProfile ? (
+                {enrolledFaceProfile ? (() => {
+                  const rawFaceStatus = String(enrolledFaceProfile.status || '').toUpperCase();
+                  const isFaceActive = rawFaceStatus === 'ACTIVE' || rawFaceStatus === 'APPROVED' || rawFaceStatus === 'VERIFIED';
+                  const isFacePendingOwner = rawFaceStatus === 'PENDING_OWNER';
+                  const isFacePending = rawFaceStatus === 'PENDING';
+                  const isFaceRevoked = rawFaceStatus === 'REVOKED' || rawFaceStatus === 'REJECTED';
+                  const rawEnrolledAt =
+                    enrolledFaceProfile.enrolledAt ||
+                    (enrolledFaceProfile as unknown as { enrolled_at?: string }).enrolled_at ||
+                    '';
+                  const parsedEnrolledDate = rawEnrolledAt ? new Date(rawEnrolledAt) : null;
+                  const formattedEnrolledDate =
+                    parsedEnrolledDate && !Number.isNaN(parsedEnrolledDate.getTime())
+                      ? parsedEnrolledDate.toLocaleDateString(isEn ? 'en-US' : 'vi-VN')
+                      : null;
+                  const sampleBorderClass = isFaceRevoked
+                    ? 'border-rose-500/60'
+                    : isFacePendingOwner || isFacePending
+                    ? 'border-amber-500/60'
+                    : 'border-emerald-500/60';
+
+                  return (
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between text-xs">
-                      {enrolledFaceProfile.status === 'PENDING_OWNER' ? (
+                    <div className="flex items-center justify-between text-xs gap-2">
+                      {isFacePendingOwner ? (
                         <div className="font-semibold text-amber-400 flex items-center gap-1.5 truncate">
                           <Clock className="w-3.5 h-3.5 animate-pulse shrink-0" /> {isEn ? '4 Angles • Awaiting Owner Confirmation' : '4 Góc Mặt • Chờ Chủ Hộ Xác Nhận'}
                         </div>
-                      ) : enrolledFaceProfile.status === 'PENDING' ? (
+                      ) : isFacePending ? (
                         <div className="font-semibold text-cyan-400 flex items-center gap-1.5 truncate">
                           <Clock className="w-3.5 h-3.5 animate-pulse shrink-0" /> {isEn ? 'Awaiting Management Approval' : 'Chờ BQL Phê Duyệt'}
                         </div>
-                      ) : (
+                      ) : isFaceRevoked ? (
+                        <div className="font-semibold text-rose-400 flex items-center gap-1.5 truncate">
+                          <XCircle className="w-3.5 h-3.5 shrink-0" /> {isEn ? 'Revoked • Rescan Required' : 'Đã Thu Hồi • Cần Chụp Lại'}
+                        </div>
+                      ) : isFaceActive ? (
                         <div className="font-semibold text-emerald-400 flex items-center gap-1.5 truncate">
                           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> {isEn ? 'Activated 4 Angles' : 'Đã Kích Hoạt 4 Góc Mặt'}
                         </div>
+                      ) : (
+                        <div className="font-semibold text-gray-300 flex items-center gap-1.5 truncate">
+                          <Clock className="w-3.5 h-3.5 shrink-0" /> {isEn ? 'Saved 4 Angles' : 'Đã Lưu 4 Góc Mặt'}
+                        </div>
                       )}
-                      <span className="text-[10px] font-mono text-gray-400 shrink-0">
-                        {new Date(enrolledFaceProfile.enrolledAt).toLocaleDateString(isEn ? 'en-US' : 'vi-VN')}
-                      </span>
+                      {formattedEnrolledDate && (
+                        <span className="text-[10px] font-mono text-gray-400 shrink-0">
+                          {formattedEnrolledDate}
+                        </span>
+                      )}
                     </div>
 
                     {/* 4 Angle Samples Gallery */}
                     <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
                       <div className="space-y-1">
-                        <div className={`relative aspect-square border ${enrolledFaceProfile.status === 'PENDING' ? 'border-amber-500/60' : 'border-emerald-500/60'} bg-[#0A0E14] overflow-hidden group`}>
+                        <div className={`relative aspect-square border ${sampleBorderClass} bg-[#0A0E14] overflow-hidden group`}>
                           <img loading="lazy" decoding="async" 
                             src={enrolledFaceProfile.samples.front} 
                             alt="Front" 
@@ -327,7 +358,7 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                       </div>
 
                       <div className="space-y-1">
-                        <div className={`relative aspect-square border ${enrolledFaceProfile.status === 'PENDING' ? 'border-amber-500/60' : 'border-emerald-500/60'} bg-[#0A0E14] overflow-hidden group`}>
+                        <div className={`relative aspect-square border ${sampleBorderClass} bg-[#0A0E14] overflow-hidden group`}>
                           <img loading="lazy" decoding="async" 
                             src={enrolledFaceProfile.samples.left} 
                             alt="Left" 
@@ -340,7 +371,7 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                       </div>
 
                       <div className="space-y-1">
-                        <div className={`relative aspect-square border ${enrolledFaceProfile.status === 'PENDING' ? 'border-amber-500/60' : 'border-emerald-500/60'} bg-[#0A0E14] overflow-hidden group`}>
+                        <div className={`relative aspect-square border ${sampleBorderClass} bg-[#0A0E14] overflow-hidden group`}>
                           <img loading="lazy" decoding="async" 
                             src={enrolledFaceProfile.samples.right} 
                             alt="Right" 
@@ -353,7 +384,7 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                       </div>
 
                       <div className="space-y-1">
-                        <div className={`relative aspect-square border ${enrolledFaceProfile.status === 'PENDING' ? 'border-amber-500/60' : 'border-emerald-500/60'} bg-[#0A0E14] overflow-hidden group`}>
+                        <div className={`relative aspect-square border ${sampleBorderClass} bg-[#0A0E14] overflow-hidden group`}>
                           <img loading="lazy" decoding="async" 
                             src={enrolledFaceProfile.samples.smile} 
                             alt="Closer" 
@@ -366,7 +397,7 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                       </div>
                     </div>
 
-                    {enrolledFaceProfile.status === 'PENDING_OWNER' ? (
+                    {isFacePendingOwner ? (
                       <div className="p-2.5 bg-amber-950/40 border border-amber-500/40 text-[11px] text-amber-200 space-y-1">
                         <div className="font-semibold flex items-center gap-1.5 text-amber-300">
                           <Clock className="w-3.5 h-3.5 shrink-0" /> {isEn ? 'Awaiting Apartment Owner Confirmation' : 'Chờ Chủ Hộ Căn Hộ Xác Nhận'}
@@ -377,7 +408,7 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                             : `Hồ sơ 4 góc mặt đã được lưu. Chủ hộ căn hộ ${aptCode} sẽ kiểm tra và xác nhận để kích hoạt mở cửa.`}
                         </p>
                       </div>
-                    ) : enrolledFaceProfile.status === 'PENDING' ? (
+                    ) : isFacePending ? (
                       <div className="p-2.5 bg-cyan-950/40 border border-cyan-500/40 text-[11px] text-cyan-200 space-y-1">
                         <div className="font-semibold flex items-center gap-1.5 text-cyan-300">
                           <Clock className="w-3.5 h-3.5 shrink-0" /> {isEn ? 'Awaiting Management Approval' : 'Đang Chờ Ban Quản Lý Phê Duyệt'}
@@ -386,6 +417,17 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                           {isEn
                             ? '4-sample photo profile has been submitted to Management administration for verification and door access activation.'
                             : 'Hồ sơ 4 góc khuôn mặt đã gửi lên Ban Quản Lý để đối soát và kích hoạt quyền mở cửa.'}
+                        </p>
+                      </div>
+                    ) : isFaceRevoked ? (
+                      <div className="p-2.5 bg-rose-950/40 border border-rose-500/40 text-[11px] text-rose-200 space-y-1">
+                        <div className="font-semibold flex items-center gap-1.5 text-rose-300">
+                          <XCircle className="w-3.5 h-3.5 shrink-0" /> {isEn ? 'Face Access Revoked' : 'Quyền Nhận Diện Khuôn Mặt Đã Thu Hồi'}
+                        </div>
+                        <p className="text-gray-300 text-[10.5px] line-clamp-2 sm:line-clamp-none">
+                          {isEn
+                            ? 'This facial profile is currently disabled. Please click Rescan to re-enroll and reactivate access.'
+                            : 'Hồ sơ khuôn mặt hiện đang tạm khóa. Vui lòng bấm Chụp Lại để đăng ký và kích hoạt lại.'}
                         </p>
                       </div>
                     ) : (
@@ -401,7 +443,8 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
                       </div>
                     )}
                   </div>
-                ) : (
+                  );
+                })() : (
                   <div className="p-4 sm:p-5 bg-[#0D1117] border border-[#222B35] space-y-4">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#1E2631] pb-3">
                       <div>
@@ -460,23 +503,22 @@ export default function ProfileEkycTabView({ ctx }: ProfileEkycTabViewProps) {
               <div className="space-y-2 text-xs text-gray-300 bg-[#161B22] p-3 border border-[#222B35] rounded-none mt-3">
                 <div className="flex justify-between">
                   <span className="text-gray-400">{isEn ? 'Status:' : 'Trạng thái:'}</span>
-                  <span className={
-                    enrolledFaceProfile?.status === 'ACTIVE' 
-                      ? 'text-emerald-400 font-bold' 
-                      : enrolledFaceProfile?.status === 'PENDING_OWNER'
-                      ? 'text-amber-400 font-bold'
-                      : enrolledFaceProfile?.status === 'PENDING'
-                      ? 'text-cyan-400 font-bold'
-                      : 'text-gray-400 font-bold'
-                  }>
-                    {enrolledFaceProfile?.status === 'ACTIVE' 
-                      ? (isEn ? 'Active ✓' : 'Đã Kích Hoạt ✓') 
-                      : enrolledFaceProfile?.status === 'PENDING_OWNER'
-                      ? (isEn ? 'Pending Owner' : 'Chờ Chủ Hộ')
-                      : enrolledFaceProfile?.status === 'PENDING'
-                      ? (isEn ? 'Pending BQL' : 'Chờ BQL Duyệt')
-                      : (isEn ? 'Not Collected' : 'Chưa Thu Thập')}
-                  </span>
+                  {(() => {
+                    const st = String(enrolledFaceProfile?.status || '').toUpperCase();
+                    if (st === 'ACTIVE' || st === 'APPROVED' || st === 'VERIFIED') {
+                      return <span className="text-emerald-400 font-bold">{isEn ? 'Active ✓' : 'Đã Kích Hoạt ✓'}</span>;
+                    }
+                    if (st === 'PENDING_OWNER') {
+                      return <span className="text-amber-400 font-bold">{isEn ? 'Pending Owner' : 'Chờ Chủ Hộ'}</span>;
+                    }
+                    if (st === 'PENDING') {
+                      return <span className="text-cyan-400 font-bold">{isEn ? 'Pending BQL' : 'Chờ BQL Duyệt'}</span>;
+                    }
+                    if (st === 'REVOKED' || st === 'REJECTED') {
+                      return <span className="text-rose-400 font-bold">{isEn ? 'Revoked' : 'Đã Thu Hồi'}</span>;
+                    }
+                    return <span className="text-gray-400 font-bold">{isEn ? 'Not Collected' : 'Chưa Thu Thập'}</span>;
+                  })()}
                 </div>
                 <div className="flex justify-between items-center gap-2">
                   <span className="text-gray-400 shrink-0">{isEn ? 'Access Scope:' : 'Phạm vi mở cửa:'}</span>

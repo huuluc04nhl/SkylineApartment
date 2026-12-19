@@ -171,9 +171,13 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
       refreshBookings();
       setActiveTab('HISTORY');
       setBookingSuccessMsg(
-        paymentChoice === 'ADD_TO_BILL'
-          ? `Đặt thành công mã #${newBooking.bookingCode}! Chi phí ${newBooking.totalPrice.toLocaleString('vi-VN')} đ đã được tự động ghi nhận vào Hóa Đơn tháng này của Căn ${aptCode}.`
-          : `Đặt thành công mã #${newBooking.bookingCode}! Nhân viên phụ trách sẽ liên hệ xác nhận giờ hẹn.`
+        isEn
+          ? paymentChoice === 'ADD_TO_BILL'
+            ? `Booked #${newBooking.bookingCode}! ${newBooking.totalPrice.toLocaleString('en-US')} VND will be added to Unit ${aptCode}'s monthly bill.`
+            : `Booked #${newBooking.bookingCode}! Our staff will contact you to confirm the visit.`
+          : paymentChoice === 'ADD_TO_BILL'
+            ? `Đặt thành công mã #${newBooking.bookingCode}! Phí ${newBooking.totalPrice.toLocaleString('vi-VN')} đ sẽ được gộp vào hóa đơn tháng của căn ${aptCode}.`
+            : `Đặt thành công mã #${newBooking.bookingCode}! Nhân viên sẽ liên hệ xác nhận giờ hẹn với bạn.`
       );
       setTimeout(() => setBookingSuccessMsg(null), 8000);
     }
@@ -199,13 +203,15 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#222B35] pb-4">
         <div>
           <div className="text-[10px] uppercase tracking-[0.25em] text-[#C5A880] font-semibold flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[#C5A880]" /> Dịch Vụ Cư Dân • Căn {aptCode}
+            <Sparkles className="w-3.5 h-3.5 text-[#C5A880]" /> {isEn ? `Resident Services • Unit ${aptCode}` : `Dịch Vụ Cư Dân • Căn ${aptCode}`}
           </div>
           <h2 className="font-serif text-2xl sm:text-3xl text-white font-bold mt-1 tracking-wide">
-            Dịch Vụ Theo Yêu Cầu
+            {isEn ? 'On-Demand Services' : 'Dịch Vụ Theo Yêu Cầu'}
           </h2>
           <p className="text-xs text-gray-400 mt-1 max-w-2xl">
-            Đặt dịch vụ tận phòng: dọn dẹp, giặt ủi, rửa xe, giao đồ ăn và trị liệu spa.
+            {isEn
+              ? 'Book housekeeping, laundry, car care, PT, spa, dining or mobility right from your residence.'
+              : 'Đặt nhanh dịch vụ chuẩn 5 sao tại căn hộ: giặt ủi, dọn dẹp, chăm sóc xe, PT, spa & ẩm thực.'}
           </p>
         </div>
 
@@ -251,7 +257,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
               onClick={() => onNavigateModule('resident-finance')}
               className="px-3 py-1 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-none text-[11px] whitespace-nowrap transition-colors"
             >
-              Xem Hóa Đơn Ngay →
+              {isEn ? 'View Bill →' : 'Xem Hóa Đơn →'}
             </button>
           )}
         </div>
@@ -272,7 +278,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                   : 'bg-[#121820] border-[#222B35] text-gray-300 hover:text-white'
               }`}
             >
-              Tất Cả ({RESIDENT_SERVICES_CATALOG.length})
+              {isEn ? `All (${servicesCatalog.length})` : `Tất Cả (${servicesCatalog.length})`}
             </button>
 
             <button
@@ -283,7 +289,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                   : 'bg-[#121820] border-[#222B35] text-gray-300 hover:text-white'
               }`}
             >
-              <Shirt className="w-3.5 h-3.5" /> Giặt Ủi & Hấp
+              <Shirt className="w-3.5 h-3.5" /> {isEn ? 'Laundry & Dry Cleaning' : 'Giặt Ủi & Hấp'}
             </button>
 
             <button
@@ -294,7 +300,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                   : 'bg-[#121820] border-[#222B35] text-gray-300 hover:text-white'
               }`}
             >
-              <Sparkle className="w-3.5 h-3.5" /> Giúp Việc & Dọn Dẹp
+              <Sparkle className="w-3.5 h-3.5" /> {isEn ? 'Housekeeping' : 'Giúp Việc & Dọn Dẹp'}
             </button>
 
             <button
@@ -305,7 +311,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                   : 'bg-[#121820] border-[#222B35] text-gray-300 hover:text-white'
               }`}
             >
-              <Dumbbell className="w-3.5 h-3.5" /> Thuê PT Bơi & Gym
+              <Dumbbell className="w-3.5 h-3.5" /> {isEn ? 'Personal Trainer' : 'Thuê PT Bơi & Gym'}
             </button>
 
             <button
@@ -316,7 +322,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                   : 'bg-[#121820] border-[#222B35] text-gray-300 hover:text-white'
               }`}
             >
-              <Car className="w-3.5 h-3.5" /> Chăm Sóc Xe B2
+              <Car className="w-3.5 h-3.5" /> {isEn ? 'Car Care B2' : 'Chăm Sóc Xe B2'}
             </button>
 
             <button
@@ -338,7 +344,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                   : 'bg-[#121820] border-[#222B35] text-gray-300 hover:text-white'
               }`}
             >
-              <UtensilsCrossed className="w-3.5 h-3.5" /> Nhà Hàng & Suất Ăn
+              <UtensilsCrossed className="w-3.5 h-3.5" /> {isEn ? 'Dining & Catering' : 'Nhà Hàng & Suất Ăn'}
             </button>
 
             <button
@@ -349,7 +355,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                   : 'bg-[#121820] border-[#222B35] text-gray-300 hover:text-white'
               }`}
             >
-              <Bus className="w-3.5 h-3.5" /> Di Chuyển Thông Minh
+              <Bus className="w-3.5 h-3.5" /> {isEn ? 'Smart Mobility' : 'Di Chuyển Thông Minh'}
             </button>
           </div>
 
@@ -411,8 +417,8 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                     {/* Package Options */}
                     <div className="space-y-2.5">
                       <div className="text-[11px] uppercase tracking-wider text-gray-400 font-semibold flex items-center justify-between">
-                        <span>{isEn ? 'Service Package Pricing:' : 'Bảng Giá Gói Dịch Vụ:'}</span>
-                        <span className="text-[10px] text-[#C5A880] font-normal">{isEn ? 'VAT & service fee included' : 'Đã gồm VAT & Phí dịch vụ'}</span>
+                        <span>{isEn ? 'Packages' : 'Các Gói Dịch Vụ'}</span>
+                        <span className="text-[10px] text-[#C5A880] font-normal">{isEn ? 'All fees included' : 'Giá trọn gói'}</span>
                       </div>
 
                       <div className="divide-y divide-[#222B35] border border-[#222B35] bg-[#161B22]/60">
@@ -430,7 +436,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                               </div>
                               {pkg.estimatedDuration && (
                                 <div className="text-[10px] text-[#C5A880] font-mono">
-                                  Thời gian: {pkg.estimatedDuration}
+                                  {isEn ? 'Est. time:' : 'Khoảng:'} {pkg.estimatedDuration}
                                 </div>
                               )}
                             </div>
@@ -444,7 +450,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                                 onClick={() => handleOpenBooking(service, pkg)}
                                 className="h-8 sm:h-auto px-3 sm:px-2.5 py-1 bg-[#121820] hover:bg-[#C5A880] text-gray-200 hover:text-[#0D1117] border border-[#2D3748] hover:border-[#C5A880] text-xs sm:text-[10.5px] font-bold transition-all flex items-center gap-1 shadow-sm active:scale-95"
                               >
-                                <span>{isEn ? 'Book This Package' : 'Đặt Gói Này'}</span> <ChevronRight className="w-3 h-3 shrink-0" />
+                                <span>{isEn ? 'Select' : 'Chọn Gói'}</span> <ChevronRight className="w-3 h-3 shrink-0" />
                               </button>
                             </div>
                           </div>
@@ -460,7 +466,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                     onClick={() => handleOpenBooking(service)}
                     className="w-full py-2.5 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider transition-colors shadow-lg flex items-center justify-center gap-2"
                   >
-                    <Calendar className="w-4 h-4" /> Đặt Lịch Dịch Vụ Nhanh
+                    <Calendar className="w-4 h-4" /> {isEn ? 'Quick Book' : 'Đặt Ngay'}
                   </button>
                 </div>
               </div>
@@ -482,15 +488,17 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
           {bookings.length === 0 ? (
             <div className="p-12 text-center bg-[#121820] border border-[#222B35] space-y-3">
               <History className="w-10 h-10 text-gray-500 mx-auto" />
-              <div className="text-white font-serif text-lg font-bold">{isEn ? 'No Service Bookings Yet' : 'Chưa Có Đơn Đặt Dịch Vụ Nào'}</div>
+              <div className="text-white font-serif text-lg font-bold">{isEn ? 'No Bookings Yet' : 'Chưa Có Đơn Dịch Vụ Nào'}</div>
               <p className="text-xs text-gray-400 max-w-md mx-auto">
-                Quý cư dân chưa đặt dịch vụ nào trong hệ thống. Hãy chọn các dịch vụ tiện ích như Giặt ủi, Dọn dẹp nhà hay Thuê PT thể thao để trải nghiệm cuộc sống tiện nghi.
+                {isEn
+                  ? 'You haven\'t booked any services yet. Explore laundry, cleaning, car care, or spa packages.'
+                  : 'Bạn chưa đặt dịch vụ nào. Chọn nhanh giặt ủi, dọn nhà, rửa xe hay spa trong danh mục nhé.'}
               </p>
               <button
                 onClick={() => setActiveTab('CATALOG')}
                 className="px-5 py-2.5 bg-[#C5A880] text-[#0D1117] text-xs font-bold uppercase tracking-wider hover:bg-white transition-all shadow"
               >
-                Khám Phá Dịch Vụ Ngay
+                {isEn ? 'Browse Services' : 'Xem Dịch Vụ Ngay'}
               </button>
             </div>
           ) : (
@@ -511,7 +519,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                           <span className="text-xs text-gray-400 font-normal">({b.serviceName})</span>
                         </h4>
                         <div className="text-[11px] text-gray-400 mt-0.5">
-                          Tạo lúc: {new Date(b.createdAt).toLocaleString('vi-VN')}
+                          {isEn ? 'Booked:' : 'Đặt lúc:'} {new Date(b.createdAt).toLocaleString(isEn ? 'en-US' : 'vi-VN')}
                         </div>
                       </div>
                     </div>
@@ -523,17 +531,19 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                         b.status === 'CONFIRMED' ? 'bg-amber-950 text-amber-300 border border-amber-500' :
                         'bg-red-950 text-red-300 border border-red-500'
                       } inline-flex items-center whitespace-nowrap`}>
-                        {b.status === 'COMPLETED' ? '✓ Đã Hoàn Thành' :
-                         b.status === 'IN_PROGRESS' ? 'Đang Phục Vụ' :
-                         b.status === 'CONFIRMED' ? 'Đã Tiếp Nhận & Xác Nhận' : 'Đã Hủy'}
+                        {b.status === 'COMPLETED' ? (isEn ? '✓ Completed' : '✓ Hoàn Thành') :
+                         b.status === 'IN_PROGRESS' ? (isEn ? 'In Progress' : 'Đang Thực Hiện') :
+                         b.status === 'CONFIRMED' ? (isEn ? 'Confirmed' : 'Đã Xác Nhận') : (isEn ? 'Cancelled' : 'Đã Hủy')}
                       </span>
 
                       <span className={`px-2 py-0.5 text-[10px] font-bold uppercase font-mono ${
                         b.paymentChoice === 'ADD_TO_BILL' 
-                          ? 'bg-purple-950/80 border border-purple-500 text-purple-300' 
+                          ? 'bg-amber-950/80 border border-[#C5A880]/60 text-[#C5A880]' 
                           : 'bg-emerald-950/80 border border-emerald-500 text-emerald-300'
                       } inline-flex items-center whitespace-nowrap`}>
-                        {b.paymentChoice === 'ADD_TO_BILL' ? 'Gộp Vào Hóa Đơn' : 'Thanh Toán Ngay'}
+                        {b.paymentChoice === 'ADD_TO_BILL'
+                          ? (isEn ? 'Monthly Bill' : 'Gộp Hóa Đơn')
+                          : (isEn ? 'Pay Directly' : 'Trả Trực Tiếp')}
                       </span>
                     </div>
                   </div>
@@ -541,30 +551,30 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                   {/* Booking Details Grid */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs bg-[#161B22]/50 p-3 border border-[#222B35]">
                     <div>
-                      <span className="text-gray-400 block text-[11px]">{isEn ? 'Scheduled time:' : 'Thời gian hẹn:'}</span>
+                      <span className="text-gray-400 block text-[11px]">{isEn ? 'Appointment' : 'Giờ hẹn'}</span>
                       <strong className="text-white font-mono">
                         {b.scheduledTimeSlot} • {new Date(b.scheduledDate).toLocaleDateString('vi-VN')}
                       </strong>
                     </div>
 
                     <div>
-                      <span className="text-gray-400 block text-[11px]">{isEn ? 'Quantity / Volume:' : 'Khối lượng:'}</span>
+                      <span className="text-gray-400 block text-[11px]">{isEn ? 'Quantity' : 'Số lượng'}</span>
                       <strong className="text-white">
                         {b.quantity} {b.unit} × {b.unitPrice.toLocaleString('vi-VN')} đ
                       </strong>
                     </div>
 
                     <div>
-                      <span className="text-gray-400 block text-[11px]">{isEn ? 'Total fee:' : 'Tổng chi phí:'}</span>
+                      <span className="text-gray-400 block text-[11px]">{isEn ? 'Total' : 'Tổng tiền'}</span>
                       <strong className="text-[#C5A880] font-mono text-sm">
                         {b.totalPrice.toLocaleString('vi-VN')} đ
                       </strong>
                     </div>
 
                     <div>
-                      <span className="text-gray-400 block text-[11px]">{isEn ? 'Assigned staff:' : 'Nhân viên phụ trách:'}</span>
+                      <span className="text-gray-400 block text-[11px]">{isEn ? 'Staff' : 'Phụ trách'}</span>
                       <strong className="text-gray-200">
-                        {b.assignedStaff || 'Đội Dịch Vụ BQL'}
+                        {b.assignedStaff || (isEn ? 'Skyline Service Team' : 'Đội Dịch Vụ Skyline')}
                       </strong>
                     </div>
                   </div>
@@ -572,7 +582,9 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                   {/* Notes & Actions */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs pt-1">
                     <div className="text-gray-400 italic text-[11px]">
-                      {b.notes ? `* Yêu cầu đặc biệt: "${b.notes}"` : '* Không có yêu cầu đặc biệt.'}
+                      {b.notes
+                        ? `${isEn ? 'Note:' : 'Ghi chú:'} "${b.notes}"`
+                        : (isEn ? 'No special notes.' : 'Không có ghi chú thêm.')}
                     </div>
 
                     {b.status === 'CONFIRMED' && (
@@ -580,7 +592,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                         onClick={() => handleCancel(b.id)}
                         className="px-3 py-1 bg-red-950/50 hover:bg-red-900 border border-red-800 text-red-300 text-[11px] font-semibold transition-colors self-end sm:self-auto"
                       >
-                        Hủy Đơn Này
+                        {isEn ? 'Cancel Order' : 'Hủy Đơn'}
                       </button>
                     )}
                   </div>
@@ -601,7 +613,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
             <div className="flex items-center justify-between border-b border-[#222B35] pb-3">
               <div>
                 <div className="text-[10px] uppercase tracking-[0.2em] text-[#C5A880] font-bold flex items-center gap-1.5">
-                  <Sparkles className="w-3 h-3 text-[#C5A880]" /> Đặt Lịch Dịch Vụ Skyline
+                  <Sparkles className="w-3 h-3 text-[#C5A880]" /> {isEn ? `Quick Service Booking • Unit ${aptCode}` : `Đặt Dịch Vụ Nhanh • Căn ${aptCode}`}
                 </div>
                 <h3 className="font-serif text-xl font-bold text-white mt-0.5">
                   {selectedService.name}
@@ -609,6 +621,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
               </div>
 
               <button
+                aria-label={isEn ? 'Close' : 'Đóng'}
                 onClick={() => setSelectedService(null)}
                 className="text-gray-400 hover:text-white p-1"
               >
@@ -618,15 +631,15 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
 
             {/* Form Fields */}
             <div className="space-y-4 text-xs">
-              {/* Package Selector */}
+              {/* Step 1: Package Selector */}
               <div className="space-y-1.5">
-                <label className="text-gray-300 font-semibold block">{isEn ? 'Select Service Package:' : 'Chọn Gói Dịch Vụ:'}</label>
+                <label className="text-gray-300 font-semibold block">{isEn ? '1. Choose a package' : '1. Chọn gói dịch vụ'}</label>
                 <div className="grid grid-cols-1 gap-2">
                   {selectedService.packages.map((pkg) => (
                     <div
                       key={pkg.id}
                       onClick={() => setSelectedPackage(pkg)}
-                      className={`p-3 border cursor-pointer transition-all flex items-center justify-between ${
+                      className={`p-3 border cursor-pointer transition-all flex items-center justify-between gap-3 ${
                         selectedPackage.id === pkg.id
                           ? 'bg-[#161B22] border-[#C5A880] shadow'
                           : 'bg-[#0D1117] border-[#222B35] hover:border-[#2D3748]'
@@ -634,7 +647,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                     >
                       <div>
                         <div className="font-bold text-white flex items-center gap-2">
-                          <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
+                          <span className={`w-3.5 h-3.5 rounded-none border flex items-center justify-center shrink-0 ${
                             selectedPackage.id === pkg.id ? 'border-[#C5A880] bg-[#C5A880]' : 'border-gray-500'
                           }`}>
                             {selectedPackage.id === pkg.id && <Check className="w-2.5 h-2.5 text-[#0D1117]" />}
@@ -653,11 +666,11 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                 </div>
               </div>
 
-              {/* Quantity Selector */}
+              {/* Step 2: Quantity & Date */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-gray-300 font-semibold block">
-                    Số lượng ({selectedPackage.unit}):
+                    {isEn ? `Quantity (${selectedPackage.unit})` : `Số lượng (${selectedPackage.unit})`}
                   </label>
                   <div className="flex items-center border border-[#2D3748] bg-[#0D1117]">
                     <button
@@ -687,7 +700,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
 
                 {/* Date Picker */}
                 <div className="space-y-1.5">
-                  <label className="text-gray-300 font-semibold block">{isEn ? 'Service Date:' : 'Ngày Phục Vụ:'}</label>
+                  <label className="text-gray-300 font-semibold block">{isEn ? '2. Date' : '2. Ngày hẹn'}</label>
                   <input
                     type="date"
                     value={scheduledDate}
@@ -699,7 +712,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
 
               {/* Time Slot Picker */}
               <div className="space-y-1.5">
-                <label className="text-gray-300 font-semibold block">{isEn ? 'Service / Pickup Time Window:' : 'Khung Giờ Phục Vụ / Đón Đồ:'}</label>
+                <label className="text-gray-300 font-semibold block">{isEn ? 'Time slot' : 'Khung giờ'}</label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {[
                     '08:00 - 09:30',
@@ -725,21 +738,9 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                 </div>
               </div>
 
-              {/* Notes */}
-              <div className="space-y-1.5">
-                <label className="text-gray-300 font-semibold block">{isEn ? 'Special Instructions / Notes:' : 'Yêu Cầu Đặc Biệt / Ghi Chú:'}</label>
-                <textarea
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder={isEn ? 'e.g. Pickup at unit CH-06 door, delicate suits need gentle dry cleaning...' : 'Ví dụ: Nhận đồ tại cửa căn hộ CH-06, có veston đắt tiền cần giặt khô gấp...'}
-                  className="w-full p-2.5 bg-[#0D1117] border border-[#2D3748] text-white focus:outline-none focus:border-[#C5A880] text-xs resize-none"
-                />
-              </div>
-
-              {/* Payment Method Selector */}
+              {/* Step 3: Payment & Notes */}
               <div className="space-y-2 pt-2 border-t border-[#222B35]">
-                <label className="text-gray-300 font-semibold block">{isEn ? 'Payment Method:' : 'Hình Thức Thanh Toán:'}</label>
+                <label className="text-gray-300 font-semibold block">{isEn ? '3. Payment' : '3. Cách thanh toán'}</label>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* Option 1: ADD_TO_BILL */}
@@ -753,10 +754,10 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                   >
                     <div className="font-bold text-white flex items-center gap-1.5">
                       <Receipt className="w-3.5 h-3.5 text-[#C5A880]" />
-                      <span>{isEn ? 'Add to Monthly Bill' : 'Gộp Vào Hóa Đơn Tháng'}</span>
+                      <span>{isEn ? 'Add to Monthly Bill' : 'Gộp Hóa Đơn Tháng'}</span>
                     </div>
-                    <p className="text-[10px] text-gray-400">
-                      Tự động ghi nhận vào hóa đơn Căn {aptCode}. Thanh toán tập trung 1 lần qua VNPAY / VietQR cuối tháng.
+                    <p className="text-[10.5px] text-gray-400">
+                      {isEn ? `Paid together with Unit ${aptCode}'s monthly bill.` : `Cộng vào hóa đơn tháng của căn ${aptCode}.`}
                     </p>
                   </div>
 
@@ -771,19 +772,31 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                   >
                     <div className="font-bold text-white flex items-center gap-1.5">
                       <CreditCard className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>{isEn ? 'Direct Payment' : 'Thanh Toán Trực Tiếp'}</span>
+                      <span>{isEn ? 'Pay on Service' : 'Trả Trực Tiếp'}</span>
                     </div>
-                    <p className="text-[10px] text-gray-400">
-                      Thanh toán tiền mặt cho nhân viên hoặc quét QR tại chỗ khi nghiệm thu dịch vụ.
+                    <p className="text-[10.5px] text-gray-400">
+                      {isEn ? 'Pay cash or scan QR when staff completes the job.' : 'Trả tiền mặt hoặc quét QR khi xong việc.'}
                     </p>
                   </div>
                 </div>
               </div>
 
+              {/* Notes */}
+              <div className="space-y-1.5">
+                <label className="text-gray-300 font-semibold block">{isEn ? 'Notes (optional)' : 'Ghi chú (nếu có)'}</label>
+                <input
+                  type="text"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder={isEn ? `e.g. Call before coming to Unit ${aptCode}...` : `VD: Gọi trước khi lên căn ${aptCode}, có áo vest cần giặt khô...`}
+                  className="w-full p-2.5 bg-[#0D1117] border border-[#2D3748] text-white focus:outline-none focus:border-[#C5A880] text-xs"
+                />
+              </div>
+
               {/* Price Breakdown */}
               <div className="p-3.5 bg-[#0D1117] border border-[#2D3748] flex items-center justify-between">
                 <div>
-                  <span className="text-gray-400 text-[11px] block">{isEn ? 'Total Service Fee:' : 'Tổng Chi Phí Dịch Vụ:'}</span>
+                  <span className="text-gray-400 text-[11px] block">{isEn ? 'Total' : 'Tổng chi phí'}</span>
                   <span className="text-gray-300 font-mono text-xs">
                     {quantity} {selectedPackage.unit} × {selectedPackage.unitPrice.toLocaleString('vi-VN')} đ
                   </span>
@@ -794,7 +807,9 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                     {(selectedPackage.unitPrice * quantity).toLocaleString('vi-VN')} đ
                   </div>
                   <div className="text-[10px] text-emerald-400 font-semibold">
-                    {paymentChoice === 'ADD_TO_BILL' ? 'Sẽ cộng vào Hóa Đơn Căn Hộ' : 'Thanh toán khi nghiệm thu'}
+                    {paymentChoice === 'ADD_TO_BILL'
+                      ? (isEn ? 'Added to monthly bill' : 'Gộp vào hóa đơn căn hộ')
+                      : (isEn ? 'Pay upon completion' : 'Thanh toán khi hoàn tất')}
                   </div>
                 </div>
               </div>
@@ -807,7 +822,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                 onClick={() => setSelectedService(null)}
                 className="h-10 sm:h-9 px-4 border border-gray-700 hover:border-gray-500 text-gray-300 text-xs transition-colors flex items-center justify-center active:scale-95"
               >
-                <span>{isEn ? 'Cancel' : 'Hủy Bỏ'}</span>
+                <span>{isEn ? 'Cancel' : 'Hủy'}</span>
               </button>
 
               <button
@@ -816,7 +831,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                 className="h-10 sm:h-9 px-5 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider transition-colors shadow-lg flex items-center justify-center gap-1.5 active:scale-95 truncate"
               >
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span className="truncate">{isEn ? 'Confirm Booking' : 'Xác Nhận Đặt Lịch'}</span>
+                <span className="truncate">{isEn ? 'Confirm Booking' : 'Xác Nhận Đặt'}</span>
               </button>
             </div>
           </div>
@@ -827,8 +842,10 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
         isOpen={!!cancelBookingTargetId}
         onClose={() => setCancelBookingTargetId(null)}
         onConfirm={confirmCancelBooking}
-        title={isEn ? 'Cancel Resident Service Order' : 'Hủy Đơn Đặt Dịch Vụ Cư Dân'}
-        message="Bạn có chắc chắn muốn hủy đơn dịch vụ này không? Khung giờ đã đăng ký sẽ được mở lại cho các cư dân khác trong tòa nhà."
+        title={isEn ? 'Cancel Service Booking' : 'Hủy Đơn Dịch Vụ'}
+        message={isEn
+          ? 'Are you sure you want to cancel this booking? The time slot will be released for other residents.'
+          : 'Bạn có chắc muốn hủy đơn này không? Khung giờ sẽ được mở lại cho cư dân khác.'}
         itemCode={cancelBookingTargetId ? `#${cancelBookingTargetId}` : undefined}
       />
     </div>

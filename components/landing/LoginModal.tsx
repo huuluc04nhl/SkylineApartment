@@ -105,6 +105,25 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  // Reset toàn bộ trạng thái đăng nhập / FaceID khi đóng hoặc mở lại Modal để không rò rỉ dữ liệu người dùng trước
+  useEffect(() => {
+    if (!isOpen) {
+      setAccount(defaultAccount || '');
+      setPassword('');
+      setShowPassword(false);
+      setFaceScanStatus('IDLE');
+      setScanStepText('');
+      setMatchedFaceResult(null);
+      setRequireFaceIdentifier(false);
+      setFaceDisambiguateId('');
+      setErrorMessage(null);
+      setSuccessMessage(null);
+      setIsOtpSent(false);
+      setOtpCode('');
+      setDevOtpCode('');
+    }
+  }, [isOpen, defaultAccount]);
+
   // Countdown timer for OTP
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -448,7 +467,8 @@ export default function LoginModal({ isOpen, onClose, defaultAccount = '' }: Log
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    const identifier = (requireFaceIdentifier ? faceDisambiguateId : account).trim();
+    // Chỉ gửi identifier khi hệ thống yêu cầu xác nhận 1:1 (chặn trường hợp email cũ ở tab Mật khẩu rò sang tab FaceID)
+    const identifier = requireFaceIdentifier ? faceDisambiguateId.trim() : '';
 
     if (!isCameraActive || !videoRef.current || videoRef.current.readyState < 2) {
       setFaceScanStatus('FAILED');

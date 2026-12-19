@@ -3,7 +3,12 @@
 // Standardized API client for Skyline Smart Residence operations
 // ============================================================================
 
-import { EnrolledFaceProfile, getAllEnrolledFaceProfiles } from './faceEnrollStore';
+import {
+  EnrolledFaceProfile,
+  getAllEnrolledFaceProfiles,
+  normalizeEnrolledFaceProfile,
+  saveEnrolledFaceProfile,
+} from './faceEnrollStore';
 import type { ApartmentHandoverProtocol } from './apartmentStore';
 
 export interface SkylineFamilyMember {
@@ -468,7 +473,11 @@ export async function skylineGetEnrolledFaceProfile(userId: string): Promise<Enr
     if (!res.ok) return null;
     const data = await res.json().catch(() => ({}));
     if (data.success && data.profile) {
-      return data.profile;
+      const normalized = normalizeEnrolledFaceProfile(data.profile);
+      if (normalized) {
+        saveEnrolledFaceProfile(normalized, { silent: true });
+      }
+      return normalized;
     }
     return null;
   } catch (e) {

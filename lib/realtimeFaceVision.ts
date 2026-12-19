@@ -65,6 +65,7 @@ export async function loadFaceVisionModels(): Promise<boolean> {
       await Promise.all([
         faceapi.nets.tinyFaceDetector.loadFromUri(modelUri),
         faceapi.nets.faceLandmark68TinyNet.loadFromUri(modelUri),
+        faceapi.nets.faceLandmark68Net.loadFromUri(modelUri),
         faceapi.nets.faceRecognitionNet.loadFromUri(modelUri),
       ]);
 
@@ -133,23 +134,24 @@ export async function scanRealtimeFace(
       let scaleX = 1;
       let scaleY = 1;
 
-      // Downscale sang canvas 320x240 để GPU xử lý cực nhanh (< 12ms) không bị khựng camera
-      if (offscreen) {
+      // Khi chỉ theo dõi tư thế (extractDescriptor=false): downscale 320x240 + inputSize 160 + TinyLandmarks cho 60 FPS mượt.
+      // Khi trích xuất vector sinh trắc học 128-D (extractDescriptor=true): chạy trên ảnh gốc độ phân giải đầy đủ
+      // + inputSize 320 + mạng 68-landmark đầy đủ (faceLandmark68Net) để vector sắc nét, tránh nhầm người lạ!
+      if (!extractDescriptor && offscreen) {
         offscreen.ctx.drawImage(video, 0, 0, 320, 240);
         inputElement = offscreen.canvas;
         scaleX = video.videoWidth / 320;
         scaleY = video.videoHeight / 240;
       }
 
-      // inputSize 160: tối ưu hóa tốc độ cao 60 FPS
       const options = new faceapi.TinyFaceDetectorOptions({
-        inputSize: 160,
-        scoreThreshold: 0.30,
+        inputSize: extractDescriptor ? 320 : 160,
+        scoreThreshold: extractDescriptor ? 0.45 : 0.30,
       });
 
       let detectionChain = faceapi
         .detectSingleFace(inputElement, options)
-        .withFaceLandmarks(true);
+        .withFaceLandmarks(!extractDescriptor);
 
       if (extractDescriptor) {
         detectionChain = detectionChain.withFaceDescriptor();
@@ -384,8 +386,8 @@ export async function extractNeuralDescriptorFromBase64(
     img.onload = async () => {
       try {
         const detection = await faceapi
-          .detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.35 }))
-          .withFaceLandmarks(true)
+          .detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.40 }))
+          .withFaceLandmarks(false)
           .withFaceDescriptor();
 
         if (detection && detection.descriptor) {
@@ -432,8 +434,8 @@ export async function inspectSingleImageSample(
     img.onload = async () => {
       try {
         const detection = await faceapi
-          .detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.30 }))
-          .withFaceLandmarks(true)
+          .detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.40 }))
+          .withFaceLandmarks(false)
           .withFaceDescriptor();
 
         if (!detection || !detection.landmarks) {

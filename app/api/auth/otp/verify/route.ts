@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { buildSessionMetaCookieOptions } from '@/lib/server/sessionPolicy';
 import { findProfileByPhone, normalizePhone } from '@/lib/server/phone';
 import { verifyOtpCodeHash } from '@/lib/server/otpCrypto';
 import { GENERIC_SMS_ERROR_MESSAGE, getSmsProvider } from '@/lib/server/sms';
@@ -188,10 +189,13 @@ export async function POST(req: Request) {
       avatar: avatarUrl,
     };
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       success: true,
       user: formattedUser,
     });
+    const metaCookie = buildSessionMetaCookieOptions();
+    res.cookies.set(metaCookie.name, metaCookie.value, metaCookie.options);
+    return res;
   } catch (err: unknown) {
     console.error('[OTP:verify] Unexpected error:', err instanceof Error ? err.message : String(err));
     return NextResponse.json(

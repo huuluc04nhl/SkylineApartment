@@ -52,9 +52,44 @@ export function euclideanDistance(a: number[], b: number[]): number {
   return Math.sqrt(sumSq);
 }
 
+/**
+ * Scale-invariant Cosine Similarity between two 128-D face descriptors.
+ * Essential because raw @vladmandic/face-api descriptors have L2 norm ~0.58-0.65 (not 1.0),
+ * which shrinks raw Euclidean distance by ~0.6x and can let strangers slip under 0.50 if unchecked.
+ */
+export function cosineSimilarity(a: number[], b: number[]): number {
+  if (a.length !== DESCRIPTOR_LENGTH || b.length !== DESCRIPTOR_LENGTH) {
+    return -1;
+  }
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < DESCRIPTOR_LENGTH; i++) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  if (normA === 0 || normB === 0) return -1;
+  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+}
+
 export function getFaceMatchMaxDistance(): number {
   const raw = Number.parseFloat(process.env.FACE_MATCH_MAX_DISTANCE || '0.5');
   return Number.isFinite(raw) && raw > 0 ? raw : 0.5;
+}
+
+export function getFaceMatch1NMaxDistance(): number {
+  const raw = Number.parseFloat(process.env.FACE_MATCH_1N_MAX_DISTANCE || '0.42');
+  return Number.isFinite(raw) && raw > 0 ? raw : 0.42;
+}
+
+export function getFaceMatchMinCosine(mode: '1:1' | '1N' = '1:1'): number {
+  const envVal =
+    mode === '1N'
+      ? process.env.FACE_MATCH_1N_MIN_COSINE || '0.85'
+      : process.env.FACE_MATCH_1_1_MIN_COSINE || '0.80';
+  const raw = Number.parseFloat(envVal);
+  return Number.isFinite(raw) && raw > 0 && raw < 1 ? raw : mode === '1N' ? 0.85 : 0.8;
 }
 
 export function getDuplicateFaceMaxDistance(): number {
@@ -158,34 +193,47 @@ export interface EnrollmentVectorsInput {
 
 export function matchEnrollment(
   liveVecs: number[][],
-  enrollment: EnrollmentVectorsInput
+  enrollment: EnrollmentVectorsInput,
+  options?: { mode?: '1:1' | '1N' }
 ): {
   minDistance: number;
   maxDistance: number;
+  bestCosine: number;
+  minCosine: number;
   passed: boolean;
   displayScore: number;
 } {
-  const threshold = getFaceMatchMaxDistance();
-  const candidates: number[][] = [];
+  const mode = options?.mode || '1:1';
+  const threshold = mode === '1N' ? getFaceMatch1NMaxDistance() : getFaceMatchMaxDistance();
+  const minCosineThreshold = getFaceMatchMinCosine(mode);
+
+  const frontCandidates: number[][] = [];
+  const allCandidates: number[][] = [];
 
   const mainCheck = validateDescriptor(enrollment.descriptor);
   if (mainCheck.valid) {
-    candidates.push(mainCheck.vector);
+    allCandidates.push(mainCheck.vector);
+    frontCandidates.push(mainCheck.vector);
   }
 
   if (enrollment.descriptorsByAngle && typeof enrollment.descriptorsByAngle === 'object') {
     for (const key of ['front', 'left', 'right', 'smile'] as const) {
       const check = validateDescriptor(enrollment.descriptorsByAngle[key]);
       if (check.valid) {
-        candidates.push(check.vector);
+        allCandidates.push(check.vector);
+        if (key === 'front' || key === 'smile') {
+          frontCandidates.push(check.vector);
+        }
       }
     }
   }
 
-  if (liveVecs.length === 0 || candidates.length === 0) {
+  if (liveVecs.length === 0 || allCandidates.length === 0) {
     return {
       minDistance: Number.POSITIVE_INFINITY,
       maxDistance: Number.POSITIVE_INFINITY,
+      bestCosine: -1,
+      minCosine: -1,
       passed: false,
       displayScore: 0,
     };
@@ -193,32 +241,59 @@ export function matchEnrollment(
 
   let overallMin = Number.POSITIVE_INFINITY;
   let worstBestDistance = 0;
+  let overallBestCosine = -1;
+  let worstBestCosine = 1;
 
-  for (const live of liveVecs) {
+  for (let idx = 0; idx < liveVecs.length; idx++) {
+    const live = liveVecs[idx];
     const liveCheck = validateDescriptor(live);
     if (!liveCheck.valid) {
       return {
         minDistance: Number.POSITIVE_INFINITY,
         maxDistance: Number.POSITIVE_INFINITY,
+        bestCosine: -1,
+        minCosine: -1,
         passed: false,
         displayScore: 0,
       };
     }
 
+    // Trong chế độ 1:N, vector nhìn thẳng (idx === 0) phải khớp trực tiếp với nhóm góc chính diện (front/smile/composite),
+    // tránh người lạ ăn may khớp vào 1 góc nghiêng nhiễu (left/right).
+    const pool =
+      mode === '1N' && idx === 0 && frontCandidates.length > 0 ? frontCandidates : allCandidates;
+
     let bestForLive = Number.POSITIVE_INFINITY;
-    for (const cand of candidates) {
+    let bestCosForLive = -1;
+    for (const cand of pool) {
       const dist = euclideanDistance(liveCheck.vector, cand);
+      const cos = cosineSimilarity(liveCheck.vector, cand);
       if (dist < bestForLive) bestForLive = dist;
+      if (cos > bestCosForLive) bestCosForLive = cos;
     }
 
     if (bestForLive < overallMin) overallMin = bestForLive;
     if (bestForLive > worstBestDistance) worstBestDistance = bestForLive;
+    if (bestCosForLive > overallBestCosine) overallBestCosine = bestCosForLive;
+    if (bestCosForLive < worstBestCosine) worstBestCosine = bestCosForLive;
   }
 
-  const passed = worstBestDistance <= threshold;
+  // Cho phép góc quay (turn) trong 1:N nới nhẹ +0.03 khoảng cách / -0.02 cosine so với góc thẳng,
+  // nhưng góc thẳng (overallMin) và tất cả góc phải đạt chuẩn chặt chống false-accept người lạ.
+  const maxAllowedForTurn = mode === '1N' ? threshold + 0.03 : threshold;
+  const minCosAllowedForTurn = mode === '1N' ? Math.max(0.8, minCosineThreshold - 0.02) : minCosineThreshold;
+
+  const passed =
+    overallMin <= threshold &&
+    worstBestDistance <= maxAllowedForTurn &&
+    overallBestCosine >= minCosineThreshold &&
+    worstBestCosine >= minCosAllowedForTurn;
+
   return {
     minDistance: overallMin,
     maxDistance: worstBestDistance,
+    bestCosine: Number(overallBestCosine.toFixed(4)),
+    minCosine: Number(worstBestCosine.toFixed(4)),
     passed,
     displayScore: distanceToDisplayPercent(overallMin),
   };

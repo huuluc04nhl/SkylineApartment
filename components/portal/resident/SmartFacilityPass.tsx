@@ -192,8 +192,8 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       category: 'WELLNESS',
       location: 'Cạnh BS-07 (Liền kề Phố Cọ Rodeo)',
       hours: '06:00 - 20:00',
-      density: 'Không gian tĩnh lặng, thảm tập outdoor',
-      temp: 'Cây xanh bóng mát tự nhiên',
+      density: 'Thảm tập ngoài trời, yên tĩnh',
+      temp: 'Cây xanh thoáng mát',
       image: dbFacilityImages['fac-yoga'] || `${SUPABASE_ASSETS_BASE}/facilities/fac-yoga.jpg`,
       icon: Smile,
       accessType: 'BOOKING_REQUIRED',
@@ -207,12 +207,12 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       location: 'Tầng 3 (Khu Chăm Sóc Sức Khỏe)',
       hours: '09:00 - 21:00 (Theo giờ đặt)',
       density: 'Phòng riêng gia đình',
-      temp: '48°C • Tinh dầu thảo mộc Himalaya',
+      temp: '48°C • Tinh dầu Himalaya',
       image: dbFacilityImages['fac-sauna'] || `${SUPABASE_ASSETS_BASE}/facilities/fac-sauna.jpg`,
       icon: Flame,
       accessType: 'BOOKING_REQUIRED',
       accessBadge: 'Đặt Phòng VIP (Tối Đa 2 Người)',
-      price: 'Phòng riêng tư VIP • 500.000 đ/giờ'
+      price: '500.000 đ / giờ (phòng riêng)'
     },
     {
       id: 'fac-kids',
@@ -283,7 +283,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       icon: Smile,
       accessType: 'BOOKING_REQUIRED',
       accessBadge: 'Đặt Chòi Riêng (Tối Đa 4 Người)',
-      price: 'Miễn phí • Đặt trước qua Thẻ Cư Dân'
+      price: 'Miễn phí • Đặt trước'
     },
     // ===== PARTY =====
     {
@@ -298,7 +298,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       icon: UtensilsCrossed,
       accessType: 'BOOKING_REQUIRED',
       accessBadge: 'Đăng Ký Theo Ca Tiệc',
-      price: 'Bếp Weber & dọn sau tiệc • 600.000 đ/ca (Ca 3 giờ)'
+      price: '600.000 đ / ca 3 giờ (gồm bếp Weber)'
     },
     {
       id: 'fac-multipurpose-lawn',
@@ -539,11 +539,9 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
     setQuota(getFacilityMonthlyQuota(aptCode));
     setBookingNotes('');
     setBookingSuccessMsg(
-      `🎉 Đặt chỗ thành công! Mã vé điện tử: [${result.newBooking.ticketCode}]. ` +
-      (depositAmount > 0
-        ? `Đã xác nhận thanh toán giữ chỗ ${depositAmount.toLocaleString('vi-VN')} đ (${bookingPaymentMethod}). `
-        : '') +
-      `Quý cư dân có thể quẹt vé QR tại cổng hoặc hủy hoàn tiền nếu có việc bận đột xuất.`
+      isEn
+        ? `Booked! Your QR pass [${result.newBooking.ticketCode}] is ready.${depositAmount > 0 ? ` Fee: ${depositAmount.toLocaleString('en-US')} VND.` : ''} Show it at the gate or cancel anytime if plans change.`
+        : `Đặt chỗ thành công! Mã vé QR [${result.newBooking.ticketCode}] đã sẵn sàng.${depositAmount > 0 ? ` Chi phí: ${depositAmount.toLocaleString('vi-VN')} đ.` : ''} Bạn có thể quét vé tại cổng hoặc hủy hoàn tiền nếu bận.`
     );
     setTimeout(() => setBookingSuccessMsg(null), 8000);
   };
@@ -618,12 +616,10 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
           <h2 className="text-xl sm:text-2xl font-serif font-bold text-white flex items-center gap-2">
             <span>{isEn ? 'Internal Amenities' : 'Tiện Ích Nội Khu'}</span>
           </h2>
-          <p className="text-xs text-gray-400 font-mono flex flex-wrap items-center gap-2">
-            <span>{isEn ? 'Host Resident:' : 'Chủ Hộ:'} <strong className="text-white">{userName}</strong></span>
+          <p className="text-xs text-gray-400 flex flex-wrap items-center gap-2">
+            <span>{isEn ? 'Resident:' : 'Cư dân:'} <strong className="text-white">{userName}</strong></span>
             <span className="text-gray-600">•</span>
-            <span className="text-emerald-400">{isEn ? 'Gym, Pool, Malibu Court: Free for Residents' : 'Gym, Bể bơi, Sân Malibu: Miễn phí Cư Dân'}</span>
-            <span className="text-gray-600">•</span>
-            <span>{isEn ? 'Fast gate unlock 0.28s' : 'Mở cổng 0.28s'}</span>
+            <span className="text-emerald-400">{isEn ? 'Pool, Gym & Malibu Court: Free for Residents' : 'Hồ bơi, Gym & Sân Malibu: Miễn phí'}</span>
           </p>
         </div>
 
@@ -829,7 +825,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
                           className="w-full h-10 px-3 bg-gradient-to-r from-[#C5A880] to-[#E2D4BF] hover:from-[#d5b991] hover:to-white text-[#0D1117] text-xs font-bold uppercase rounded-none transition-all flex items-center justify-center gap-2 shadow-md active:scale-95"
                         >
                           <DoorOpen className="w-4 h-4 shrink-0" />
-                          <span className="truncate">{isEn ? 'Check-in Amenity' : 'Vào Cửa Tiện Ích (Check-in)'}</span>
+                          <span className="truncate">{isEn ? 'Check In' : 'Vào Cửa Nhanh'}</span>
                         </button>
                       ) : (
                         <button
@@ -841,7 +837,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
                           className="w-full h-10 px-3 bg-[#1A2332] hover:bg-[#253247] border border-amber-500/50 hover:border-amber-400 text-amber-300 text-xs font-bold uppercase rounded-none transition-all flex items-center justify-center gap-2 shadow-md active:scale-95"
                         >
                           <CalendarCheck className="w-4 h-4 text-amber-400 shrink-0" />
-                          <span className="truncate">{isEn ? 'Book Amenity Slot' : 'Đăng Ký Đặt Lịch Giữ Chỗ'}</span>
+                          <span className="truncate">{isEn ? 'Book Slot' : 'Đặt Lịch Ngay'}</span>
                         </button>
                       )}
                     </div>

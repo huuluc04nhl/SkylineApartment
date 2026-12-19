@@ -194,19 +194,37 @@ export async function POST(req: Request) {
 async function generateSmartBillingResponse(query: string, ctx: { user: StoredUser; isAdmin: boolean }): Promise<string> {
   const norm = query.toLowerCase();
   const aptCode = ctx.user.apartment_code || '';
+  const noteFooter = '\n\n*Số liệu trích tự động từ hóa đơn — bạn có thể xem thêm tại bảng kê chi tiết.*';
 
-  // 1. Câu hỏi về nợ / khoản chưa thanh toán
-  if (norm.includes('nợ') || norm.includes('chưa trả') || norm.includes('chưa thanh toán') || norm.includes('phải nộp')) {
-    const debt = await BILLING_TOOLS.getDebtSummary({}, ctx);
-    if (debt.unpaid_count === 0) {
-      return `Dạ chào quý cư dân căn ${aptCode}! Hiện tại căn hộ của mình đã hoàn tất thanh toán toàn bộ các hóa đơn và KHÔNG CÒN KHOẢN NỢ NÀO ạ. Cảm ơn quý cư dân đã luôn thanh toán đúng hạn!\n\n💡 *Nội dung do AI phân tích tự động từ dữ liệu hệ thống, quý cư dân vui lòng đối chiếu chi tiết tại bảng kê hóa đơn gốc.*`;
-    }
-    const billList = debt.unpaid_bills.map(b => `• Kỳ **${b.billing_month}**: **${b.total_amount.toLocaleString('vi-VN')} đ** (Hạn nộp: ${b.due_date ? new Date(b.due_date).toLocaleDateString('vi-VN') : 'Cuối tháng'})`).join('\n');
-    return `Dạ chào quý cư dân! Hiện tại căn hộ **${aptCode}** đang có **${debt.unpaid_count} hóa đơn** chờ thanh toán với tổng số tiền là **${debt.total_debt_amount.toLocaleString('vi-VN')} VNĐ**:\n\n${billList}\n\nQuý cư dân có thể bấm nút **Thanh Toán VNPAY** hoặc quét mã **VietQR Napas247** ngay trên màn hình để gạch nợ tức thì ạ.\n\n💡 *Nội dung do AI phân tích tự động từ dữ liệu hệ thống, quý cư dân vui lòng đối chiếu chi tiết tại bảng kê hóa đơn gốc.*`;
+  // 1. Câu hỏi về thanh toán QR / VNPAY
+  if (norm.includes('qr') || norm.includes('vnpay') || norm.includes('cách đóng') || norm.includes('hướng dẫn thanh toán') || norm.includes('how to pay')) {
+    return `Để thanh toán hóa đơn căn **${aptCode}** nhanh nhất, bạn làm theo 2 bước:\n\n1. Bấm nút **Thanh Toán** ngay trên hóa đơn cần đóng.\n2. Chọn **Quét mã VietQR** (dùng app ngân hàng bất kỳ) hoặc **VNPAY** — hệ thống tự động gạch nợ sau vài giây.\n\nNếu cần hỗ trợ thêm, bạn có thể gọi hotline Ban Quản Lý **1900 8899** (24/7).`;
   }
 
-  // 2. Câu hỏi về tiền điện / tiền nước tăng
-  if (norm.includes('điện') || norm.includes('nước') || norm.includes('tăng') || norm.includes('sao tăng')) {
+  // 2. Câu hỏi về nợ / khoản chưa thanh toán
+  if (norm.includes('nợ') || norm.includes('chưa trả') || norm.includes('chưa đóng') || norm.includes('chưa thanh toán') || norm.includes('phải nộp') || norm.includes('unpaid')) {
+    const debt = await BILLING_TOOLS.getDebtSummary({}, ctx);
+    if (debt.unpaid_count === 0) {
+      return `Tin vui cho căn **${aptCode}**: bạn đã thanh toán đủ tất cả hóa đơn, hiện **không còn khoản nào chưa đóng**. Cảm ơn bạn đã thanh toán đúng hạn!${noteFooter}`;
+    }
+    const billList = debt.unpaid_bills
+      .map(b => `• **${b.billing_month}**: **${b.total_amount.toLocaleString('vi-VN')} đ** (hạn đóng: ${b.due_date ? new Date(b.due_date).toLocaleDateString('vi-VN') : 'cuối tháng'})`)
+      .join('\n');
+    return `Hiện căn **${aptCode}** còn **${debt.unpaid_count} hóa đơn** chưa thanh toán, tổng cộng **${debt.total_debt_amount.toLocaleString('vi-VN')} đ**:\n\n${billList}\n\nBạn có thể bấm thanh toán bằng **VietQR** hoặc **VNPAY** ngay trên màn hình để hệ thống cập nhật tự động.${noteFooter}`;
+  }
+
+  // 3. Câu hỏi tóm tắt hóa đơn hoặc điện/nước
+  if (
+    norm.includes('tóm tắt') ||
+    norm.includes('tháng này') ||
+    norm.includes('điện') ||
+    norm.includes('nước') ||
+    norm.includes('tăng') ||
+    norm.includes('giảm') ||
+    norm.includes('summarize') ||
+    norm.includes('electric') ||
+    norm.includes('water')
+  ) {
     const invoices = await BILLING_TOOLS.getInvoices({}, ctx);
     const latestBill = invoices.bills[0];
     if (latestBill) {
@@ -214,31 +232,47 @@ async function generateSmartBillingResponse(query: string, ctx: { user: StoredUs
       const detailLines = 'details' in detail && Array.isArray(detail.details) ? detail.details : [];
       const waterLine = detailLines.find((d) => d.service_type === 'Water');
       const elecLine = detailLines.find((d) => d.service_type === 'Electricity');
+      const mgmtLine = detailLines.find((d) => d.service_type === 'Management_Fee');
 
-      let explanation = `Dạ kính gửi quý cư dân căn ${aptCode}, AI đã đối soát chi tiết kỳ **${latestBill.billing_month}**:\n\n`;
-      if (waterLine) {
-        explanation += `💧 **Tiền Nước:** Tiêu thụ **${waterLine.usage} m³** (thành tiền: ${waterLine.total_line_amount.toLocaleString('vi-VN')} đ). `;
-        if (waterLine.ai_anomaly) {
-          explanation += `⚠️ **Cảnh báo bất thường:** ${waterLine.anomaly_reason || 'Lưu lượng nước tăng cao hơn 110% so với trung bình 3 tháng trước, cảm biến IoT phát hiện có rò rỉ van nước.'}\n`;
-        } else {
-          explanation += `Mức tiêu thụ bình thường, đơn giá định mức 17.700 đ/m³.\n`;
-        }
-      }
+      const lines: string[] = [];
       if (elecLine) {
-        explanation += `⚡ **Tiền Điện:** Tiêu thụ **${elecLine.usage} kWh** (thành tiền: ${elecLine.total_line_amount.toLocaleString('vi-VN')} đ) theo biểu giá bậc thang EVN.\n\n`;
+        lines.push(`• **Tiền điện:** ${elecLine.usage} kWh — **${elecLine.total_line_amount.toLocaleString('vi-VN')} đ**`);
       }
-      explanation += `💡 **Gợi ý xử lý:** Quý cư dân có thể vào mục **Báo Hỏng / Kỹ Thuật** để tạo yêu cầu, kỹ thuật viên tòa nhà sẽ hỗ trợ kiểm tra van nước và đồng hồ miễn phí cho gia đình ạ.\n\n💡 *Nội dung do AI phân tích tự động từ dữ liệu hệ thống, quý cư dân vui lòng đối chiếu chi tiết tại bảng kê hóa đơn gốc.*`;
-      return explanation;
+      if (waterLine) {
+        const alertText = waterLine.ai_anomaly
+          ? ` ⚠️ *(${waterLine.anomaly_reason || 'Tăng cao bất thường, nên kiểm tra vòi nước'})*`
+          : '';
+        lines.push(`• **Tiền nước:** ${waterLine.usage} m³ — **${waterLine.total_line_amount.toLocaleString('vi-VN')} đ**${alertText}`);
+      }
+      if (mgmtLine) {
+        lines.push(`• **Phí quản lý:** **${mgmtLine.total_line_amount.toLocaleString('vi-VN')} đ** (cố định hằng tháng)`);
+      }
+
+      const statusLabel = latestBill.status === 'Paid' ? 'Đã thanh toán' : 'Chưa thanh toán';
+      const tip = waterLine?.ai_anomaly
+        ? '\n\nGợi ý: Tiền nước tăng bất thường — bạn có thể gửi yêu cầu ở mục **Báo Hỏng / Kỹ Thuật** để kỹ thuật viên kiểm tra vòi nước miễn phí.'
+        : '';
+
+      return `Tóm tắt hóa đơn **${latestBill.billing_month}** căn **${aptCode}** (tổng **${latestBill.total_amount.toLocaleString('vi-VN')} đ** • ${statusLabel}):\n\n${lines.join('\n')}${tip}${noteFooter}`;
     }
   }
 
-  // 3. Câu hỏi về cách tính phí quản lý
-  if (norm.includes('quản lý') || norm.includes('phí ql') || norm.includes('tính thế nào') || norm.includes('công thức')) {
-    const policy = await BILLING_TOOLS.getFeePolicy();
-    return `Dạ theo quy định chuẩn của tòa nhà Skyline Residence:\n\n🏢 **Phí Quản Lý Vận Hành:**\n• **Đơn giá:** **18.000 VNĐ / m² thông thủy / tháng**\n• **Công thức tính:** \`Diện tích thông thủy (m²) × 18.000 đ\`\n• **Quyền lợi bao gồm:** An ninh bảo vệ 24/7, vệ sinh khu vực chung, vận hành hệ thống thang máy Otis SkyRise, chiếu sáng công cộng, hệ thống phòng cháy chữa cháy tự động, và đặc quyền sử dụng miễn phí Hồ bơi vô cực chân mây & Phòng Gym Technogym.\n\nĐối với căn hộ **${aptCode}** (diện tích 42.0 m²), phí quản lý cố định hàng tháng là **756.000 VNĐ** ạ.\n\n💡 *Nội dung do AI phân tích tự động từ dữ liệu hệ thống, quý cư dân vui lòng đối chiếu chi tiết tại bảng kê hóa đơn gốc.*`;
+  // 4. Câu hỏi về cách tính phí quản lý
+  if (norm.includes('quản lý') || norm.includes('phí ql') || norm.includes('tính thế nào') || norm.includes('tính như thế nào') || norm.includes('công thức') || norm.includes('management')) {
+    const invoices = await BILLING_TOOLS.getInvoices({}, ctx);
+    let aptMgmtNote = '';
+    if (invoices.bills[0]) {
+      const detail = await BILLING_TOOLS.getInvoiceDetail({ billId: invoices.bills[0].id }, ctx);
+      const detailLines = 'details' in detail && Array.isArray(detail.details) ? detail.details : [];
+      const mgmtLine = detailLines.find((d) => d.service_type === 'Management_Fee');
+      if (mgmtLine) {
+        aptMgmtNote = `\n\nVới căn **${aptCode}** của bạn, phí quản lý cố định mỗi tháng là **${mgmtLine.total_line_amount.toLocaleString('vi-VN')} đ**.`;
+      }
+    }
+    return `Phí quản lý tại Skyline Residence được tính rất đơn giản:\n\n• **Đơn giá:** **18.000 đ / m² / tháng**\n• **Công thức:** Diện tích căn hộ (m²) × 18.000 đ\n• **Đã bao gồm:** Bảo vệ 24/7, vệ sinh khu vực chung, thang máy, hồ bơi Resort và phòng Gym miễn phí.${aptMgmtNote}${noteFooter}`;
   }
 
-  // 4. Mặc định
+  // 5. Mặc định
   const debt = await BILLING_TOOLS.getDebtSummary({}, ctx);
-  return `Dạ em là **Trợ Lý Hóa Đơn AI** của tòa nhà Skyline. Em có thể hỗ trợ quý cư dân căn **${aptCode}**:\n\n1. 📊 Giải thích chi tiết nguyên nhân tăng/giảm tiền điện, tiền nước tháng này.\n2. 💳 Kiểm tra tình trạng nợ và hạn thanh toán các kỳ hóa đơn (Hiện tại căn mình có **${debt.unpaid_count} hóa đơn** chờ thanh toán).\n3. 📋 Hướng dẫn công thức tính phí quản lý, phí gửi xe hầm B1/B2 và các tiện ích VIP.\n\nQuý cư dân vui lòng nhập câu hỏi hoặc chọn một trong các gợi ý bên dưới để em hỗ trợ nhé ạ!\n\n💡 *Nội dung do AI phân tích tự động từ dữ liệu hệ thống, quý cư dân vui lòng đối chiếu chi tiết tại bảng kê hóa đơn gốc.*`;
+  return `Chào bạn ở căn **${aptCode}**! Mình có thể giúp bạn xem nhanh:\n\n• Tóm tắt hóa đơn tháng này và lý do tiền điện/nước thay đổi.\n• Kiểm tra hóa đơn chưa đóng (hiện căn mình có **${debt.unpaid_count} hóa đơn** chờ thanh toán).\n• Giải thích cách tính phí quản lý, gửi xe và hướng dẫn quét mã QR.\n\nBạn cứ chọn nhanh một gợi ý bên dưới hoặc nhắn câu hỏi nhé!`;
 }

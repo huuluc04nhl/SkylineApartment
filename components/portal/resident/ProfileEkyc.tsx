@@ -139,9 +139,15 @@ export default function ProfileEkyc({ currentUser }: ProfileEkycProps) {
               <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-400 shrink-0" /> {t('Thành Viên')}
             </span>
 
-            {enrolledFaceProfile?.status === 'ACTIVE' && (
+            {(enrolledFaceProfile?.status === 'ACTIVE' || (enrolledFaceProfile?.status as string) === 'APPROVED') && (
               <span className="px-2.5 sm:px-3 py-1 bg-emerald-950/80 border border-emerald-500 text-emerald-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 rounded-none whitespace-nowrap">
                 <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0" /> {t('FaceID Kích Hoạt')}
+              </span>
+            )}
+
+            {enrolledFaceProfile?.status === 'REVOKED' && (
+              <span className="px-2.5 sm:px-3 py-1 bg-rose-950/80 border border-rose-500 text-rose-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 rounded-none whitespace-nowrap">
+                <XCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-400 shrink-0" /> {t('FaceID Đã Thu Hồi')}
               </span>
             )}
 

@@ -58,30 +58,76 @@ export function getEnrolledFaceProfile(userId: string): EnrolledFaceProfile | nu
   };
 }
 
+export function normalizeEnrolledFaceProfile(profile: unknown): EnrolledFaceProfile | null {
+  if (!profile || typeof profile !== 'object') return null;
+  const raw = profile as Record<string, any>;
+  const userId =
+    typeof raw.userId === 'string' && raw.userId.trim()
+      ? raw.userId.trim()
+      : typeof raw.user_id === 'string'
+      ? raw.user_id.trim()
+      : '';
+  if (!userId) return null;
+
+  const rawStatus = String(raw.status || '').trim().toUpperCase();
+  const normalizedStatus: EnrolledFaceProfile['status'] =
+    rawStatus === 'ACTIVE' || rawStatus === 'APPROVED' || rawStatus === 'VERIFIED'
+      ? 'ACTIVE'
+      : rawStatus === 'PENDING_OWNER'
+      ? 'PENDING_OWNER'
+      : rawStatus === 'PENDING'
+      ? 'PENDING'
+      : rawStatus === 'REVOKED' || rawStatus === 'REJECTED'
+      ? 'REVOKED'
+      : 'PENDING';
+
+  const rawSamples = raw.samples && typeof raw.samples === 'object' ? raw.samples : {};
+  const fullName = raw.fullName ?? raw.full_name ?? '';
+  const enrolledAtRaw = raw.enrolledAt ?? raw.enrolled_at ?? raw.updated_at ?? raw.created_at ?? '';
+
+  return {
+    userId,
+    fullName,
+    phone: raw.phone ?? '',
+    apartmentCode: raw.apartmentCode ?? raw.apartment_code ?? '',
+    avatarUrl:
+      raw.avatarUrl ??
+      raw.avatar_url ??
+      `https://ui-avatars.com/api/?name=${encodeURIComponent(fullName || 'User')}&background=1C2533&color=C5A880`,
+    faceScore: Number(raw.faceScore ?? raw.face_score ?? 99),
+    descriptor: Array.isArray(raw.descriptor) ? raw.descriptor : [],
+    samples: {
+      front: rawSamples.front || '',
+      left: rawSamples.left || '',
+      right: rawSamples.right || '',
+      smile: rawSamples.smile || '',
+    },
+    enrolledAt: typeof enrolledAtRaw === 'string' ? enrolledAtRaw : '',
+    status: normalizedStatus,
+  };
+}
+
 export function saveEnrolledFaceProfile(
   profile: EnrolledFaceProfile | Record<string, any>,
   options?: { silent?: boolean }
 ): boolean {
-  const raw = profile as Record<string, any>;
-  const userId = typeof raw?.userId === 'string' && raw.userId.trim()
-    ? raw.userId.trim()
-    : (typeof raw?.user_id === 'string' ? raw.user_id.trim() : '');
-  if (!userId) return false;
+  const normalized = normalizeEnrolledFaceProfile(profile);
+  if (!normalized) return false;
 
   const rec: FaceEnrollmentRecord = {
-    userId,
-    fullName: raw.fullName ?? raw.full_name ?? '',
-    phone: raw.phone ?? '',
-    apartmentCode: raw.apartmentCode ?? raw.apartment_code ?? '',
-    avatarUrl: raw.avatarUrl ?? raw.avatar_url ?? '',
-    faceScore: Number(raw.faceScore ?? raw.face_score ?? 99),
-    descriptor: Array.isArray(raw.descriptor) ? raw.descriptor : [],
-    samples: raw.samples ?? { front: '', left: '', right: '', smile: '' },
-    enrolledAt: raw.enrolledAt ?? raw.enrolled_at ?? '',
-    status: raw.status === 'APPROVED' ? 'ACTIVE' : raw.status,
+    userId: normalized.userId,
+    fullName: normalized.fullName,
+    phone: normalized.phone,
+    apartmentCode: normalized.apartmentCode,
+    avatarUrl: normalized.avatarUrl,
+    faceScore: normalized.faceScore,
+    descriptor: normalized.descriptor,
+    samples: normalized.samples,
+    enrolledAt: normalized.enrolledAt,
+    status: normalized.status,
   };
 
-  const idx = faceEnrollCache.findIndex(p => p.userId === userId);
+  const idx = faceEnrollCache.findIndex(p => p.userId === normalized.userId);
   if (idx >= 0) {
     faceEnrollCache[idx] = rec;
   } else {

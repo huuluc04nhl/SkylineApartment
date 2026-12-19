@@ -4,6 +4,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { findUserByIdentifierDb } from '@/lib/server/userDb';
 import { checkRateLimit, resetRateLimit, extractClientIp } from '@/lib/server/rateLimit';
 import { normalizePhone, toLocalVnPhone } from '@/lib/server/phone';
+import { buildSessionMetaCookieOptions } from '@/lib/server/sessionPolicy';
 
 const INVALID_CREDENTIALS_MESSAGE = 'Thông tin đăng nhập không chính xác.';
 
@@ -175,11 +176,14 @@ export async function POST(req: Request) {
       license_plate: legacyUser?.license_plate || '',
     };
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       success: true,
       message: 'Đăng nhập thành công',
       user: formattedUser,
     });
+    const metaCookie = buildSessionMetaCookieOptions();
+    res.cookies.set(metaCookie.name, metaCookie.value, metaCookie.options);
+    return res;
   } catch (error: unknown) {
     console.error('Login route error:', (error instanceof Error ? error.message : String(error)) || error);
     return NextResponse.json(

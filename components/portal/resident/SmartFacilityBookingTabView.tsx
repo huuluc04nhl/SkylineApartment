@@ -75,11 +75,14 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
             <form onSubmit={handleCreateBooking} className="p-4 sm:p-5 bg-[#121820] border border-[#2A374A] rounded-none space-y-3.5 shadow-xl">
               <div className="border-b border-[#222B35] pb-2.5">
                 <div className="text-[10px] uppercase tracking-[0.2em] text-[#C5A880] font-bold">
-                  {isEn ? `Advance Amenity Reservation • Apt ${aptCode}` : `Dịch Vụ Tiện Ích Đặt Trước • Căn Hộ ${aptCode}`}
+                  {isEn ? `Advance Amenity Reservation • Unit ${aptCode}` : `Tiện Ích Đặt Trước • Căn ${aptCode}`}
                 </div>
                 <h3 className="font-serif text-lg text-white font-bold">
-                  {isEn ? 'VIP Amenity Reservation Registration' : 'Đăng Ký Đặt Chỗ Tiện Ích VIP'}
+                  {isEn ? 'VIP Amenity Reservation' : 'Đăng Ký Đặt Chỗ Tiện Ích VIP'}
                 </h3>
+                <p className="text-[11px] text-gray-400 mt-0.5">
+                  {isEn ? 'Choose your amenity, pick a time slot, and get your QR pass right away.' : 'Chọn tiện ích, khung giờ phù hợp và nhận vé QR ngay.'}
+                </p>
               </div>
 
               {bookingSuccessMsg && (
@@ -103,7 +106,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
               {/* Bước 1: Tiện ích */}
               <div className="space-y-1">
                 <label className="text-[10.5px] text-gray-300 font-semibold uppercase block">
-                  {isEn ? '1. Select facility to reserve:' : '1. Chọn tiện ích muốn đặt:'}
+                  {isEn ? '1. Amenity' : '1. Chọn tiện ích'}
                 </label>
                 <select
                   value={bookingFacilityId}
@@ -123,7 +126,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                     {isEn ? 'Cabana Lounge by Resort Pool BS-09 • Free for Residents' : 'Chòi Nghỉ Cabana Ven Hồ Bơi Resort BS-09 • Miễn Phí Cư Dân'}
                   </option>
                   <option value="fac-multipurpose-lawn">
-                    {isEn ? 'Multipurpose Lawn Y-01 Malibu (Mini-football/Pickleball) • Free for Residents' : 'Sân Cỏ Đa Năng Y-01 Malibu (Bóng đá/Pickleball) • Miễn Phí Cư Dân'}
+                    {isEn ? 'Multipurpose Lawn Y-01 Malibu (Football / Pickleball) • Free for Residents' : 'Sân Cỏ Đa Năng Y-01 Malibu (Bóng đá / Pickleball) • Miễn Phí Cư Dân'}
                   </option>
                   <option value="fac-sauna">
                     {isEn ? 'Himalayan Rock Salt Sauna (VIP 3F) • 500,000 VND/hr' : 'Phòng Xông Hơi Đá Muối Himalaya (VIP Tầng 3) • 500.000 đ/giờ'}
@@ -131,26 +134,23 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                 </select>
               </div>
 
-              {/* Thông báo phòng riêng tư VIP nếu chọn Xông hơi */}
+              {/* Thông báo ngắn gọn nếu chọn Xông hơi VIP */}
               {bookingFacilityId === 'fac-sauna' && (
-                <div className="p-2.5 bg-gradient-to-r from-[#C5A880]/15 to-transparent border-l-2 border-[#C5A880] rounded-none space-y-1 text-xs text-gray-200 animate-fadeIn">
-                  <div className="font-bold text-[#C5A880] flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>{isEn ? 'VIP Private Family Suite' : 'Dịch Vụ Phòng Riêng Tư Gia Đình VIP'}</span>
-                  </div>
-                  <div className="text-[11px] text-gray-300 leading-relaxed">
+                <div className="px-3 py-2 bg-[#C5A880]/10 border-l-2 border-[#C5A880] rounded-none text-[11px] text-gray-200 flex items-center gap-2 animate-fadeIn">
+                  <Sparkles className="w-3.5 h-3.5 text-[#C5A880] shrink-0" />
+                  <span>
                     {isEn
-                      ? '100% private, pre-heated Himalayan rock salt sauna, premium plush towels and natural aromatherapy prepared for your appointment.'
-                      : 'Khép kín 100%, được bật lò gia nhiệt đá muối Himalaya, chuẩn bị khăn bông cao cấp và tinh dầu thảo mộc tự nhiên theo đúng giờ hẹn.'}
-                  </div>
+                      ? 'Private family room — pre-heated with fresh towels & essential oils ready.'
+                      : 'Phòng riêng gia đình — bật nóng sẵn, đã gồm khăn bông và tinh dầu.'}
+                  </span>
                 </div>
               )}
 
-              {/* Chọn số tiếng sử dụng nếu là phòng xông hơi riêng tư */}
+              {/* Chọn số tiếng nếu là phòng xông hơi */}
               {bookingFacilityId === 'fac-sauna' && (
                 <div className="space-y-1">
                   <label className="text-[10.5px] text-gray-300 font-semibold uppercase block">
-                    {isEn ? 'VIP Room Duration:' : 'Số tiếng đặt phòng VIP:'}
+                    {isEn ? 'Duration' : 'Thời lượng'}
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     {[1, 2, 3].map((h) => (
@@ -164,7 +164,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                             : 'bg-[#161D26] text-gray-300 border-[#2A374A] hover:border-[#C5A880]/60'
                         }`}
                       >
-                        <span>{h} {isEn ? (h > 1 ? 'Hours' : 'Hour') : 'Tiếng'}</span>
+                        <span>{h} {isEn ? (h > 1 ? 'Hours' : 'Hour') : 'Giờ'}</span>
                         <span className="text-[10px] font-mono font-normal">{(h * 500000).toLocaleString('vi-VN')} {isEn ? 'VND' : 'đ'}</span>
                       </button>
                     ))}
@@ -176,7 +176,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1">
                   <label className="text-[10.5px] text-gray-300 font-semibold uppercase block">
-                    {isEn ? '2. Reservation Date:' : '2. Ngày đặt:'}
+                    {isEn ? '2. Date' : '2. Ngày'}
                   </label>
                   <input
                     type="date"
@@ -190,7 +190,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
 
                 <div className="space-y-1">
                   <label className="text-[10.5px] text-gray-300 font-semibold uppercase block">
-                    {isEn ? 'Time Slot:' : 'Khung giờ:'}
+                    {isEn ? 'Time slot' : 'Khung giờ'}
                   </label>
                   <select
                     value={bookingTimeSlot}
@@ -213,49 +213,43 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                 </div>
               </div>
 
-              {/* HUD Báo Sức Chứa & Tình Trạng Giữ Chỗ Realtime */}
-              <div className={`p-3 border text-xs rounded-none space-y-1.5 transition-all ${
+              {/* Tình trạng khung giờ gọn nhẹ */}
+              <div className={`px-3 py-2 border text-xs rounded-none flex items-center justify-between gap-2 transition-all ${
                 currentSlotStatus.isPast
                   ? 'bg-[#141B24] border-gray-700 text-gray-400'
                   : currentSlotStatus.isUserBooked
                   ? 'bg-amber-950/30 border-amber-500/50 text-amber-200'
                   : currentSlotStatus.isFull
                   ? 'bg-rose-950/30 border-rose-500/50 text-rose-200'
-                  : 'bg-[#141D29] border-[#C5A880]/40 text-[#C5A880]'
+                  : 'bg-[#141D29] border-[#C5A880]/40 text-gray-200'
               }`}>
-                <div className="flex items-center justify-between font-bold flex-wrap gap-2">
-                  <span className="flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-[#C5A880]" />
-                    <span>{isEn ? 'Building Reservation Status:' : 'Trạng Thái Giữ Chỗ Toàn Khu:'}</span>
-                  </span>
-                  <span className={`px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-none border ${
-                    currentSlotStatus.isPast
-                      ? 'bg-gray-800 text-gray-400 border-gray-600'
-                      : currentSlotStatus.isUserBooked
-                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
-                      : currentSlotStatus.isFull
-                      ? 'bg-rose-500/20 text-rose-300 border-rose-500/50'
-                      : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
-                  } inline-flex items-center whitespace-nowrap`}>
-                    {currentSlotStatus.statusBadge}
-                  </span>
-                </div>
-                <div className="text-[11px] text-gray-300 leading-relaxed">
+                <span className="text-[11px] leading-snug">
                   {currentSlotStatus.isPast
-                    ? (isEn ? 'This time slot has passed. Please pick a later slot.' : 'Khung giờ đã qua. Vui lòng chọn khung giờ kế tiếp.')
+                    ? (isEn ? 'This slot has passed — pick a later time.' : 'Khung giờ đã qua — vui lòng chọn giờ khác.')
                     : currentSlotStatus.isUserBooked
-                    ? (isEn ? `Unit ${aptCode} already reserved this slot.` : `Căn ${aptCode} đã giữ chỗ trong khung giờ này.`)
+                    ? (isEn ? `Unit ${aptCode} already booked this slot.` : `Căn ${aptCode} đã đặt khung giờ này rồi.`)
                     : currentSlotStatus.isFull
-                    ? (isEn ? `Maximum capacity (${currentLimitRule.maxSlotsPerTime}) reached. Please choose another slot.` : `Đã kín chỗ (${currentLimitRule.maxSlotsPerTime} lượt). Vui lòng chọn khung giờ khác.`)
-                    : (isEn ? `${currentLimitRule.descriptionEn || currentLimitRule.description}.` : `${currentLimitRule.description}.`)}
-                </div>
+                    ? (isEn ? `Slot is full (${currentLimitRule.maxSlotsPerTime} max). Try another time.` : `Khung giờ đã hết chỗ (${currentLimitRule.maxSlotsPerTime} lượt).`)
+                    : (isEn ? `${currentLimitRule.descriptionEn || currentLimitRule.description}` : `${currentLimitRule.description}`)}
+                </span>
+                <span className={`px-2 py-0.5 text-[10px] font-mono font-bold uppercase rounded-none border shrink-0 ${
+                  currentSlotStatus.isPast
+                    ? 'bg-gray-800 text-gray-400 border-gray-600'
+                    : currentSlotStatus.isUserBooked
+                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
+                    : currentSlotStatus.isFull
+                    ? 'bg-rose-500/20 text-rose-300 border-rose-500/50'
+                    : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
+                } inline-flex items-center whitespace-nowrap`}>
+                  {currentSlotStatus.statusBadge}
+                </span>
               </div>
 
-              {/* Chọn phương thức thanh toán giữ chỗ nếu tiện ích có phí */}
+              {/* Thanh toán (chỉ hiện với tiện ích có phí) */}
               {(bookingFacilityId === 'fac-sauna' || bookingFacilityId === 'fac-bbq') && (
                 <div className="space-y-1">
                   <label className="text-[10.5px] text-gray-300 font-semibold uppercase block">
-                    {isEn ? 'Reservation deposit payment method:' : 'Phương thức thanh toán giữ chỗ:'}
+                    {isEn ? 'Payment method' : 'Cách thanh toán'}
                   </label>
                   <select
                     value={bookingPaymentMethod}
@@ -263,23 +257,23 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                     className="w-full bg-[#161D26] border border-[#2A374A] p-2 text-white text-xs rounded-none focus:outline-none focus:border-[#C5A880]"
                   >
                     <option value="Trừ vào hóa đơn sinh hoạt tháng tới">
-                      {isEn ? 'Deduct from next month utility invoice' : 'Trừ vào hóa đơn sinh hoạt tháng tới của căn hộ'}
+                      {isEn ? 'Add to next month\'s bill' : 'Gộp vào hóa đơn tháng tới'}
                     </option>
                     <option value="Quét mã QR chuyển khoản ngân hàng">
-                      {isEn ? 'Scan QR code for bank transfer' : 'Quét mã QR chuyển khoản ngân hàng BQL'}
+                      {isEn ? 'Bank transfer via QR' : 'Chuyển khoản mã QR'}
                     </option>
                     <option value="Trừ vào số dư ví cư dân">
-                      {isEn ? 'Deduct from resident wallet balance' : 'Trừ vào số dư ví cư dân'}
+                      {isEn ? 'Resident wallet balance' : 'Trừ ví cư dân'}
                     </option>
                   </select>
                 </div>
               )}
 
-              {/* Bước 3: Số người & Ghi chú trên cùng 1 hàng (bỏ ô input Người đại diện thừa) */}
+              {/* Bước 3: Số người & Ghi chú */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div className="space-y-1">
                   <label className="text-[10.5px] text-gray-300 font-semibold uppercase block">
-                    {isEn ? '3. Guests:' : '3. Số người:'}
+                    {isEn ? '3. Guests' : '3. Số người'}
                   </label>
                   <input
                     type="number"
@@ -294,7 +288,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
 
                 <div className="space-y-1 sm:col-span-2">
                   <label className="text-[10.5px] text-gray-300 font-semibold uppercase block">
-                    {isEn ? 'Notes (optional):' : 'Ghi chú (tùy chọn):'}
+                    {isEn ? 'Notes (optional)' : 'Ghi chú (nếu có)'}
                   </label>
                 <input
                   type="text"
@@ -303,14 +297,14 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                   placeholder={
                     isEn
                       ? (bookingFacilityId === 'fac-sauna' 
-                          ? 'e.g. Extra towels, lemongrass aromatherapy...' 
+                          ? 'e.g. Extra towels, lemongrass oil...' 
                           : bookingFacilityId === 'fac-bbq'
-                          ? 'e.g. 2 Weber grills, BBQ tongs set...'
-                          : 'e.g. Borrow tennis racquets, training balls...')
+                          ? 'e.g. Need 2 grills, tongs...'
+                          : 'e.g. Borrow racquets or balls...')
                       : (bookingFacilityId === 'fac-sauna' 
-                          ? 'VD: Cần thêm khăn nhung, tinh dầu sả chanh...' 
+                          ? 'VD: Thêm khăn, tinh dầu sả chanh...' 
                           : bookingFacilityId === 'fac-bbq'
-                          ? 'VD: Cần 2 bếp nướng Weber, dụng cụ kẹp BBQ...'
+                          ? 'VD: Cần 2 bếp nướng, kẹp gắp...'
                           : 'VD: Mượn vợt tennis, bóng tập...')
                   }
                   className="w-full bg-[#161D26] border border-[#2A374A] p-2 text-white text-xs rounded-none focus:outline-none focus:border-[#C5A880]"
@@ -318,53 +312,40 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                 </div>
               </div>
 
-              {/* Chi phí & Chính sách */}
-              <div className="p-3 bg-[#0D1117] border border-[#222B35] rounded-none space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-400 font-medium">{isEn ? 'Reservation Fee:' : 'Chi phí đặt giữ chỗ:'}</span>
+              {/* Tóm tắt chi phí & quy định hủy gọn trong 2 dòng */}
+              <div className="p-3 bg-[#0D1117] border border-[#222B35] rounded-none space-y-1.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-gray-400">{isEn ? 'Total fee' : 'Chi phí'}</span>
                   <span className="text-[#C5A880] font-bold text-sm font-mono">
                     {bookingFacilityId === 'fac-sauna'
-                      ? `${(bookingDurationHours * 500000).toLocaleString('vi-VN')} ${isEn ? `VND (${bookingDurationHours} hours VIP room)` : `đ (${bookingDurationHours} tiếng phòng VIP)`}`
+                      ? `${(bookingDurationHours * 500000).toLocaleString('vi-VN')} ${isEn ? `VND (${bookingDurationHours}h)` : `đ (${bookingDurationHours} giờ)`}`
                       : bookingFacilityId === 'fac-bbq'
-                      ? (isEn ? '600,000 VND / slot (Weber grill set & cleanup)' : '600.000 đ / ca tiệc (Set bếp Weber & dọn sau tiệc)')
-                      : (isEn ? '0 VND (Free with Skyline Resident Pass)' : '0 đ (Miễn phí theo Thẻ Cư Dân Skyline)')}
+                      ? (isEn ? '600,000 VND / slot' : '600.000 đ / ca (gồm bếp & dọn dẹp)')
+                      : (isEn ? 'Free for Residents' : 'Miễn phí cho Cư Dân')}
                   </span>
                 </div>
 
-                {(bookingFacilityId === 'fac-sauna' || bookingFacilityId === 'fac-bbq') ? (
-                  <div className="pt-2 border-t border-[#1F2937] space-y-1 text-[11px] leading-relaxed">
-                    <div className="text-[#C5A880] font-bold flex items-center gap-1.5">
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>{isEn ? 'Refund Policy for Unforeseen Circumstances:' : 'Chính sách hoàn tiền khi có việc bận đột xuất:'}</span>
-                    </div>
-                    <div className="space-y-0.5 text-gray-300">
-                      <div className="flex items-start gap-1.5 text-emerald-400">
-                        <span className="font-bold">✓</span>
-                        <span><strong>{isEn ? '> 30 mins before appointment:' : 'Trước giờ hẹn > 30 phút:'}</strong>{isEn ? <> REFUND <strong>100%</strong> slot deposit.</> : <> Hoàn trả <strong>100%</strong> tiền giữ chỗ.</>}</span>
-                      </div>
-                      <div className="flex items-start gap-1.5 text-amber-300">
-                        <span className="font-bold">⚡</span>
-                        <span><strong>{isEn ? 'Upcoming (within 30 mins):' : 'Cận giờ (trong 30 phút):'}</strong>{isEn ? <> REFUND <strong>50%</strong> (50% compensation for preparation costs).</> : <> Hoàn trả <strong>50%</strong> (50% bù đắp chi phí chuẩn bị).</>}</span>
-                      </div>
-                      <div className="flex items-start gap-1.5 text-gray-400">
-                        <span className="font-bold">✕</span>
-                        <span><strong>{isEn ? 'Appointment overtime starts:' : 'Quá giờ hẹn bắt đầu:'}</strong>{isEn ? ' No refund; amenity is reserved.' : ' Không hoàn tiền do tiện ích đã khóa giữ chỗ.'}</span>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="pt-2 border-t border-[#1F2937] space-y-1 text-[11px] text-gray-400 leading-relaxed">
-                    <div className="text-emerald-400 font-semibold flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>{isEn ? 'Exclusive resident amenity privilege' : 'Đặc quyền tiện ích thể thao miễn phí dành riêng cho Cư Dân'}</span>
-                    </div>
-                    <p>
-                      {isEn
-                        ? 'QR electronic pass is generated automatically for turnstile access. If your plans change, please cancel in the pass list to release the slot for other residents.'
-                        : 'Vé điện tử QR sẽ được tạo tự động để quét tại cổng kiểm soát. Nếu có thay đổi lịch, vui lòng bấm hủy vé trong danh sách để nhường khung giờ cho cư dân khác.'}
-                    </p>
-                  </div>
-                )}
+                <div className="pt-1.5 border-t border-[#1F2937] text-[11px] text-gray-400 flex items-start gap-1.5 leading-snug">
+                  {(bookingFacilityId === 'fac-sauna' || bookingFacilityId === 'fac-bbq') ? (
+                    <>
+                      <RotateCcw className="w-3.5 h-3.5 text-[#C5A880] shrink-0 mt-0.5" />
+                      <span>
+                        {isEn
+                          ? 'Cancel >30 min before: 100% refund · Within 30 min: 50% refund · After start: no refund.'
+                          : 'Hủy trước 30 phút: hoàn 100% · Trong 30 phút: hoàn 50% · Quá giờ: không hoàn.'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                      <span>
+                        {isEn
+                          ? 'QR pass is ready right after booking. Please cancel if your plans change.'
+                          : 'Nhận vé QR ngay để quét tại cổng. Nếu bận, hãy bấm hủy để nhường chỗ nhé.'}
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
 
               <button
@@ -379,12 +360,12 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                 <Check className="w-4 h-4 shrink-0" />
                 <span className="truncate">
                   {currentSlotStatus.isPast
-                    ? (isEn ? 'Time Slot Has Passed' : 'Khung Giờ Đã Qua')
+                    ? (isEn ? 'Slot Passed' : 'Khung Giờ Đã Qua')
                     : currentSlotStatus.isUserBooked
-                    ? (isEn ? 'Already Reserved By Your Apt' : 'Căn Hộ Đã Đặt Khung Giờ Này')
+                    ? (isEn ? 'Already Booked' : 'Bạn Đã Đặt Giờ Này')
                     : currentSlotStatus.isFull
-                    ? (isEn ? 'Time Slot Fully Booked' : 'Khung Giờ Đã Hết Chỗ (Kín Lịch)')
-                    : (isEn ? 'Confirm Reservation & Generate QR Pass' : 'Xác Nhận Đặt Giữ Chỗ & Tạo Vé QR')}
+                    ? (isEn ? 'Slot Full' : 'Khung Giờ Đã Hết Chỗ')
+                    : (isEn ? 'Book & Get QR Pass' : 'Đặt Chỗ & Nhận Vé QR')}
                 </span>
               </button>
             </form>
@@ -417,10 +398,10 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
               <div className="flex items-center justify-between border-b border-[#222B35] pb-2.5">
                 <div className="text-xs uppercase tracking-wider text-[#C5A880] font-bold flex items-center gap-2">
                   <QrCode className="w-4 h-4" /> 
-                  <span>{isEn ? `Digital Passes Wallet Unit ${aptCode} (${bookings.length} Passes)` : `Ví Vé Điện Tử Tiện Ích Căn Hộ ${aptCode} (${bookings.length} Vé)`}</span>
+                  <span>{isEn ? `Your QR Passes (${bookings.length})` : `Vé Đặt Chỗ Của Bạn (${bookings.length})`}</span>
                 </div>
                 <div className="text-[11px] text-gray-400 font-mono">
-                  Quét vé tại cổng tiện ích
+                  {isEn ? 'Scan QR at gate' : 'Quét QR tại cổng'}
                 </div>
               </div>
 
@@ -429,9 +410,11 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                   <div className="w-10 h-10 rounded-none bg-[#161D26] border border-[#2A374A] flex items-center justify-center mx-auto text-gray-400">
                     <Calendar className="w-5 h-5 text-[#C5A880]" />
                   </div>
-                  <div className="text-xs font-bold text-white">{isEn ? 'No booking passes yet' : 'Chưa có vé đặt chỗ nào'}</div>
+                  <div className="text-xs font-bold text-white">{isEn ? 'No passes yet' : 'Chưa có vé đặt chỗ nào'}</div>
                   <div className="text-[11px] text-gray-400 max-w-sm mx-auto leading-relaxed">
-                    Hãy điền thông tin bên trái để đăng ký Phòng xông hơi VIP hoặc Vườn tiệc nướng BBQ Panoramic cho gia đình.
+                    {isEn
+                      ? 'Use the form on the left to book BBQ, Sauna, or sports courts.'
+                      : 'Chọn tiện ích và khung giờ bên trái để nhận vé QR ngay.'}
                   </div>
                 </div>
               ) : (
@@ -454,25 +437,25 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                               <span>{b.facilityName}</span>
                               {isCheckedIn && (
                                 <span className="text-[10px] text-emerald-400 font-mono font-normal">
-                                  (Đã quét vé vào cửa)
+                                  {isEn ? '(Checked in)' : '(Đã vào cổng)'}
                                 </span>
                               )}
                             </div>
                             <div className="text-[11px] text-gray-300 mt-0.5">
-                              Ngày: <strong className="text-white">{b.bookingDate}</strong> • Khung: <strong className="text-white">{b.timeSlot}</strong>
+                              {isEn ? 'Date:' : 'Ngày:'} <strong className="text-white">{b.bookingDate}</strong> • {isEn ? 'Slot:' : 'Giờ:'} <strong className="text-white">{b.timeSlot}</strong>
                             </div>
                             <div className="text-[10px] text-gray-400">
-                              Người đặt: {b.bookerName} • Số lượng: {b.guestCount || 2} người {b.notes ? `• Ghi chú: ${b.notes}` : ''}
+                              {b.bookerName} • {b.guestCount || 2} {isEn ? 'guests' : 'người'} {b.notes ? `• ${b.notes}` : ''}
                             </div>
 
-                            {/* Thông tin phòng riêng tư & số tiền đặt giữ chỗ */}
+                            {/* Thông tin phòng VIP & phí giữ chỗ */}
                             {(b.isPrivate || b.facilityId === 'fac-sauna' || b.depositAmount) && (
                               <div className="flex flex-wrap items-center gap-2 mt-1">
                                 <span className="px-2 py-0.5 bg-[#C5A880]/15 text-[#C5A880] text-[9.5px] font-bold rounded-none">
-                                  👑 TIỆN ÍCH VIP • {b.durationHours ? `${b.durationHours} TIẾNG` : 'THEO CA'}
+                                  {isEn ? `VIP • ${b.durationHours ? `${b.durationHours}H` : 'SLOT'}` : `VIP • ${b.durationHours ? `${b.durationHours} GIỜ` : 'THEO CA'}`}
                                 </span>
                                 <span className="text-[10px] text-gray-300 font-mono">
-                                  {isEn ? 'Reserved deposit:' : 'Đã giữ chỗ:'} <strong className="text-[#C5A880]">{(b.depositAmount ?? 0).toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}</strong>
+                                  {isEn ? 'Fee:' : 'Phí:'} <strong className="text-[#C5A880]">{(b.depositAmount ?? 0).toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : 'đ'}</strong>
                                 </span>
                               </div>
                             )}
@@ -485,17 +468,23 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                                 ? 'bg-emerald-950 text-emerald-300 border-emerald-500/40'
                                 : 'bg-gray-800 text-gray-400 border-gray-600'
                           } inline-flex items-center whitespace-nowrap`}>
-                            {isConfirmed ? 'ĐÃ XÁC NHẬN' : isCheckedIn ? '✓ ĐÃ CHECK-IN' : '✕ ĐÃ HỦY LỊCH'}
+                            {isConfirmed
+                              ? (isEn ? 'CONFIRMED' : 'ĐÃ ĐẶT')
+                              : isCheckedIn
+                              ? (isEn ? '✓ USED' : '✓ ĐÃ VÀO CỔNG')
+                              : (isEn ? '✕ CANCELLED' : '✕ ĐÃ HỦY')}
                           </span>
                         </div>
 
                         {/* Mã QR & Code Strip */}
                         <div className="p-2.5 bg-[#161D26] border border-[#222B35] rounded-none flex items-center justify-between gap-3">
                           <div className="space-y-0.5">
-                            <div className="text-[9px] text-gray-400 uppercase font-mono">{isEn ? 'Digital Pass Check-in Code:' : 'Mã Vé Điện Tử Check-in:'}</div>
+                            <div className="text-[9px] text-gray-400 uppercase font-mono">{isEn ? 'Check-in Code' : 'Mã Vé Vào Cổng'}</div>
                             <div className="text-sm font-mono font-bold text-[#C5A880]">{b.ticketCode}</div>
                             <div className="text-[10px] text-gray-400">
-                              {isCancelled ? 'Vé này đã được hủy và thanh lý' : 'Xuất trình tại đầu đọc mã QR cổng vào tiện ích'}
+                              {isCancelled
+                                ? (isEn ? 'This pass was cancelled' : 'Vé này đã hủy')
+                                : (isEn ? 'Show this QR code at the gate' : 'Đưa mã QR này khi vào cổng')}
                             </div>
                           </div>
 
@@ -516,7 +505,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                               {b.refundRate && b.refundRate > 0 ? (
                                 <span className="text-emerald-400 flex items-center gap-1">
                                   <CheckCircle2 className="w-3.5 h-3.5" />
-                                  <span>{isEn ? `Refunded ${b.refundRate}% (+${(b.refundAmount || 0).toLocaleString('en-US')} VND)` : `Đã hoàn tiền ${b.refundRate}% (+${(b.refundAmount || 0).toLocaleString('vi-VN')} đ)`}</span>
+                                  <span>{isEn ? `Refunded ${b.refundRate}% (+${(b.refundAmount || 0).toLocaleString('en-US')} VND)` : `Đã hoàn ${b.refundRate}% (+${(b.refundAmount || 0).toLocaleString('vi-VN')} đ)`}</span>
                                 </span>
                               ) : (
                                 <span className="text-gray-400 flex items-center gap-1">
@@ -543,7 +532,7 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                                 className="w-full sm:w-auto h-9 px-3 bg-red-950/40 hover:bg-red-900/60 border border-red-500/40 text-red-300 text-xs font-semibold rounded-none transition-colors flex items-center justify-center gap-1.5 shadow-sm active:scale-95 truncate"
                               >
                                 <RotateCcw className="w-3.5 h-3.5 text-red-400 shrink-0" />
-                                <span className="truncate">{isEn ? 'Cancel & Refund' : 'Hủy Lịch & Hoàn Tiền'}</span>
+                                <span className="truncate">{isEn ? 'Cancel & Refund' : 'Hủy & Hoàn Tiền'}</span>
                               </button>
 
                               <button
@@ -552,12 +541,14 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                                 className="w-full sm:w-auto h-9 px-3.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-none transition-colors flex items-center justify-center gap-1.5 shadow active:scale-95 truncate"
                               >
                                 <DoorOpen className="w-3.5 h-3.5 shrink-0" /> 
-                                <span className="truncate">{isEn ? 'Scan Gate Pass Now' : 'Quẹt Vé Vào Cổng Ngay'}</span>
+                                <span className="truncate">{isEn ? 'Check In Now' : 'Quét Vé Vào Cổng'}</span>
                               </button>
                             </>
                           ) : (
                             <span className="text-[10px] text-gray-500 italic">
-                              {isCheckedIn ? 'Vé đã được sử dụng thành công.' : 'Lịch đặt đã được thanh lý theo quy chế.'}
+                              {isCheckedIn
+                                ? (isEn ? 'Pass used successfully.' : 'Vé đã sử dụng thành công.')
+                                : (isEn ? 'Booking cancelled.' : 'Lịch đặt đã hủy.')}
                             </span>
                           )}
                         </div>
