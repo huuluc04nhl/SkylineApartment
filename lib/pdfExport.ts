@@ -75,7 +75,7 @@ export async function exportInvoicePdf({ bill, residentName, aptCode }: InvoiceP
             Số HĐ: <strong>${bill.id}</strong>
           </div>
           <div style="font-size: 11px; color: #4B5563;">
-            Ngày lập: ${bill.created_at ? new Date(bill.created_at).toLocaleDateString('vi-VN') : '25/08/2026'}
+            Ngày lập: ${bill.created_at ? new Date(bill.created_at).toLocaleDateString('vi-VN') : new Date().toLocaleDateString('vi-VN')}
           </div>
         </div>
       </div>

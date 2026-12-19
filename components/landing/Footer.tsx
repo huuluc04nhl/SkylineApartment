@@ -80,7 +80,7 @@ export default function Footer() {
         <div className={`pt-8 flex flex-col sm:flex-row items-center justify-between text-xs gap-4 ${
           isDark ? 'text-gray-600' : 'text-gray-500'
         }`}>
-          <div>© 2026 SKYLINE Smart Residence. All rights reserved. Hendon Architectural Edition.</div>
+          <div>© {new Date().getFullYear()} SKYLINE Smart Residence. All rights reserved. Hendon Architectural Edition.</div>
           <div className="flex flex-wrap items-center gap-3 sm:gap-6 justify-center sm:justify-end text-[11px] sm:text-xs">
             <span>{t('Bảo mật dữ liệu chuẩn hóa', 'Standardized Data Security')}</span>
             <span>{t('Chuẩn WCAG 2.1', 'WCAG 2.1 Standard')}</span>

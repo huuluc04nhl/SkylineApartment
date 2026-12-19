@@ -6,6 +6,7 @@
 
 import { ApartmentRecord, TowerId } from './db/schema';
 import { getApartmentImagesByType } from './dataStore';
+import { getVietnamNow } from './realtimeClock';
 
 const apartmentsByCode = new Map<string, ApartmentRecord>();
 import {
@@ -262,16 +263,16 @@ export function recordToApartmentUnit(rec: ApartmentRecord): ApartmentUnit {
       serviceFee: 50000,
       totalAmount: Math.round(rec.clear_area * 18000) + (rec.status === 'OCCUPIED' ? 170000 : 50000),
       status: 'PAID',
-      period: 'Tháng 10/2026',
-      dueDate: '25/10/2026'
+      period: getVietnamNow().billingMonthVi,
+      dueDate: getVietnamNow().endOfMonthVi
     },
     description: rec.description || `Căn hộ ${rec.type_label} tầng ${rec.floor_number} tòa ${blockTitle}.`,
     imageUrl: rec.image_url || getApartmentImagesByType(rec.apt_type).imageUrl,
     floorPlanUrl: rec.floor_plan_url || getApartmentImagesByType(rec.apt_type).floorPlanUrl,
     wing: rec.wing,
     wingLabel: rec.wing === 'NORTH' ? 'Cánh Bắc' : rec.wing === 'SOUTH' ? 'Cánh Nam' : rec.wing === 'WEST' ? 'Cánh Tây' : 'Khu Trung Tâm',
-    createdAt: '2026-09-21 09:00:00',
-    updatedAt: '2026-09-21 09:00:00'
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
   };
 }
 
@@ -392,7 +393,7 @@ export function addApartmentUnit(unit: ApartmentUnit, blockCode?: string): boole
     price_vnd: unit.priceVnd || (unit.priceBillion * 1000000000),
     status: unit.status,
     owner_id: unit.owner ? `user-owner-${unit.code.toLowerCase()}` : null,
-    handover_date: unit.handoverDate || (unit.status === 'OCCUPIED' ? '2026-09-21' : null),
+    handover_date: unit.handoverDate || (unit.status === 'OCCUPIED' ? getVietnamNow().dateIso : null),
     handover_protocol: unit.handoverProtocol?.protocolCode || null,
     description: unit.description,
     vehicles: (unit.vehicles || []).map(v => ({

@@ -11,6 +11,7 @@
 import { listBillsWithDetailsDb, getBillWithDetailsByIdDb, listMeterReadingsDb } from './server/billingDb';
 import { MeterReadingRecord } from './db/schema';
 import { StoredUser } from './userStore';
+import { buildAiRealtimeContextBlock } from './realtimeClock';
 import { z } from 'zod';
 
 // ============================================================================
@@ -271,9 +272,11 @@ export const GEMINI_BILLING_TOOL_DECLARATIONS = [
 export function buildResidentSystemPrompt(user: StoredUser): string {
   const aptCode = user.apartment_code || '';
   const ownerName = user.full_name || user.fullname || 'Cư Dân';
+  const realtimeBlock = buildAiRealtimeContextBlock();
 
   return `Bạn là "Trợ Lý Hóa Đơn AI" thân thiện của Chung Cư Skyline Residence (The Tropical Beverly Solari).
 Bạn đang hỗ trợ trực tiếp cư dân: ${ownerName} (Căn hộ: ${aptCode}).
+${realtimeBlock}
 
 QUY TẮC BẢO MẬT:
 1. PHẠM VI DỮ LIỆU: Chỉ trả lời dữ liệu thuộc căn hộ ${aptCode}. Tuyệt đối không tiết lộ thông tin của căn hộ khác.

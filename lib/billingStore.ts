@@ -384,7 +384,7 @@ export function billRecordToExtendedBill(rec: BillRecord): ExtendedBill {
     }),
     invoice_pdf_url: rec.invoice_pdf_url || '#',
     has_ai_anomaly: rec.has_ai_anomaly || false,
-    created_at: '2026-08-05T08:00:00',
+    created_at: (rec as { created_at?: string }).created_at || new Date().toISOString(),
     details: (rec.details || []).map(d => ({
       id: d.id,
       bill_id: d.bill_id || rec.id,

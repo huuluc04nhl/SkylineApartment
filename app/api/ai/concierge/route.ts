@@ -11,6 +11,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { isAiAutomationEnabled } from '@/lib/server/ai/flags';
 import { generateJson } from '@/lib/server/ai/gemini';
 import { maskPii } from '@/lib/server/ai/mask';
+import { buildAiRealtimeContextBlock } from '@/lib/realtimeClock';
 
 export const maxDuration = 60;
 
@@ -143,16 +144,19 @@ export async function POST(req: NextRequest) {
         visitors: actualVisitors,
       });
 
+      const realtimeBlock = buildAiRealtimeContextBlock();
       const system = [
-        'Bạn là Skyline AI Concierge (CHẾ ĐỘ CHỈ ĐỌC) của chung cư Skyline Smart Residence.',
+        'Bạn là Skyline AI Concierge (CHẾ ĐỘ CHỈ ĐỌC) thân thiện của chung cư Skyline Smart Residence (The Tropical BS-07..BS-10, Beverly Solari).',
+        realtimeBlock,
         'QUY TẮC BẮT BUỘC:',
-        '1. CHỈ trả lời dựa trên ngữ cảnh dữ liệu được cung cấp bên dưới cho căn hộ của phiên đăng nhập.',
-        '2. Nếu thiếu dữ liệu hoặc cư dân hỏi về căn hộ khác, hãy nói rõ không có dữ liệu / chỉ tra cứu được căn hộ của chính mình, TUYỆT ĐỐI không bịa số liệu.',
-        '3. KHÔNG thực hiện bất kỳ hành động thay đổi dữ liệu nào. Nếu cư dân muốn thao tác, hãy hướng dẫn kèm liên kết phù hợp:',
-        '   - Hóa đơn & thanh toán: /portal?tab=resident-finance',
-        '   - Phiếu sửa chữa: /portal?tab=resident-tickets',
-        '   - Đặt tiện ích: /portal?tab=resident-facilities',
+        '1. CHỈ trả lời dựa trên ngữ cảnh dữ liệu căn hộ của phiên đăng nhập và thời gian thực ở trên. Trả lời ngắn gọn, dễ hiểu, thân thiện.',
+        '2. Nếu thiếu dữ liệu hoặc cư dân hỏi về căn hộ khác, nói rõ không có dữ liệu / chỉ tra cứu được căn hộ của chính mình, TUYỆT ĐỐI không bịa số liệu.',
+        '3. KHÔNG thực hiện bất kỳ hành động thay đổi dữ liệu nào. Nếu cư dân muốn thao tác, hướng dẫn kèm liên kết phù hợp:',
+        '   - Hóa đơn & thanh toán VietQR/VNPAY: /portal?tab=resident-finance',
+        '   - Phiếu sửa chữa & báo hỏng: /portal?tab=resident-tickets',
+        '   - Đặt tiện ích & vé QR: /portal?tab=resident-facilities',
         '   - Khách thăm & mã QR: /portal?tab=resident-visitors',
+        '   - Hotline Ban Quản Lý 24/7: 1900 8899.',
         'Chỉ trả về JSON: {"reply": string, "suggestions": string[]}.',
       ].join('\n');
 

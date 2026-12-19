@@ -30,6 +30,7 @@ import {
   addApartmentUnit 
 } from '@/lib/apartmentStore';
 import { useLanguage } from '@/lib/languageContext';
+import { getVietnamNow } from '@/lib/realtimeClock';
 
 interface AddApartmentModalProps {
   isOpen: boolean;
@@ -196,8 +197,8 @@ export default function AddApartmentModal({
         serviceFee: 0,
         totalAmount: calculatedMonthlyFee,
         status: 'PAID',
-        period: 'Tháng 09/2026',
-        dueDate: '30/09/2026'
+        period: getVietnamNow().billingMonthVi,
+        dueDate: getVietnamNow().endOfMonthVi
       },
       handoverProtocol: {
         protocolCode: `BBBG-SKYLINE-${cleanCode}`,

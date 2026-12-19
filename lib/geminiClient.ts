@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { SKYLINE_FACILITIES } from './dataStore';
 import { SKYLINE_BANK_INFO } from './billingStore';
 import { generateText, generateJson, GEMINI_MODELS, GEMINI_VISION_MODELS } from './server/ai/gemini';
+import { getVietnamNow, buildAiRealtimeContextBlock } from './realtimeClock';
 
 export const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 
@@ -71,7 +72,7 @@ export function extractAiAction(rawReply: string): { cleanText: string; action?:
 
     let bookingDate = parts[1] || '';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(bookingDate)) {
-      bookingDate = new Date().toISOString().split('T')[0];
+      bookingDate = getVietnamNow().dateIso;
     }
 
     const timeSlot = parts[2] || (facilityId === 'sauna' ? '09:00 - 10:00' : '18:00 - 21:00');
@@ -278,8 +279,12 @@ export function buildProjectSystemPrompt(contextOrAptCode: string | ConciergeCon
     .map((f) => `- ${f.name} [${f.category}]: Mở cửa ${f.operating_hours}, Hạn mức: ${f.max_quota_per_month} lượt/tháng, Giá: ${f.pricing}`)
     .join('\n');
 
+  const realtimeBlock = buildAiRealtimeContextBlock();
+
   return `
 Bạn là "Skyline AI Concierge" - Trợ lý số thông minh, tận tâm 24/7 của Quý cư dân tại Khu Phức Hợp Căn Hộ Cao Cấp The Tropical (Thuộc Đại Đô Thị Beverly Solari - Vận hành bởi Ban Quản Lý Skyline, TP. Thủ Đức, TP. Hồ Chí Minh).
+
+${realtimeBlock}
 
 DƯỚI ĐÂY LÀ DỮ LIỆU THỰC TẾ TỪ HỆ THỐNG CƠ SỞ DỮ LIỆU SKYLINE SMART RESIDENCE VÀ QUY HOẠCH KIẾN TRÚC DỰ ÁN:
 
@@ -490,6 +495,37 @@ Quý cư dân có cần tôi hỗ trợ kiểm tra thông tin nào về căn h�
 [SUGGESTIONS: Tiện ích nào cần đăng ký trước? | Xem hóa đơn căn hộ tháng này | Tra cứu lịch đặt chỗ của tôi | Tòa nhà có bao nhiêu tầng?]`;
   }
 
+  // 0a. Real-time Date / Clock / Open Facilities / Construction Hours Queries
+  const vnNow = getVietnamNow();
+  if (
+    text.includes('mấy giờ') ||
+    text.includes('ngày mấy') ||
+    text.includes('hôm nay thứ mấy') ||
+    text.includes('bây giờ') ||
+    text.includes('đang mở') ||
+    text.includes('còn mở') ||
+    text.includes('khoan tường') ||
+    text.includes('thi công') ||
+    text.includes('what time') ||
+    text.includes('open now')
+  ) {
+    const openList = vnNow.openFacilitiesNowVi.map((f) => `* ✅ ${f}`).join('\n');
+    const constructionLine = vnNow.isConstructionAllowedNow
+      ? '🟢 **Thi công / khoan tường:** Hiện **đang trong khung giờ cho phép** (T2–T7: 08:00–12:00 & 13:30–17:30, vui lòng đăng ký BQL trước khi thực hiện).'
+      : '🔴 **Thi công / khoan tường:** Hiện **đang ngoài giờ cho phép** để đảm bảo yên tĩnh chung (chỉ cho phép T2–T7: 08:00–12:00 & 13:30–17:30; nghỉ Chủ Nhật & ngày lễ).';
+
+    return `${vnNow.greetingVi} Quý cư dân **${residentName}** (Căn hộ **${targetAptCode}**)!
+
+🕒 **Thời gian hiện tại (Giờ Việt Nam):** **${vnNow.timeVi}** • **${vnNow.weekdayVi}, ngày ${vnNow.dateVi}**
+
+**Các tiện ích đang mở cửa ngay lúc này:**
+${openList}
+
+${constructionLine}
+
+[SUGGESTIONS: Tiện ích nào cần đăng ký trước? | Xem hóa đơn sinh hoạt tháng này | Tra cứu vé đã đặt | Liên hệ Hotline BQL 1900 8899]`;
+  }
+
   // 0b. Greeting / Introduction Queries
   if (
     text === 'xin chào' ||
@@ -501,17 +537,17 @@ Quý cư dân có cần tôi hỗ trợ kiểm tra thông tin nào về căn h�
     text.includes('chào trợ lý') ||
     text === 'alo'
   ) {
-    return `Kính chào Quý cư dân ${residentName} (Căn hộ ${targetAptCode})!
+    return `${vnNow.greetingVi} Quý cư dân ${residentName} (Căn hộ ${targetAptCode})! *(Hiện tại là ${vnNow.timeVi} • ${vnNow.weekdayVi}, ${vnNow.dateVi})*
 
 Tôi là **Trợ lý Ảo Skyline**, luôn sẵn sàng hỗ trợ Quý vị 24/7 về mọi dịch vụ tại Chung Cư Cao Cấp Skyline Smart Residence:
-* 🏊 **5 Đại tiện ích 5 sao:** Tra cứu giờ mở cửa và hướng dẫn đặt chỗ.
+* 🏊 **Tiện ích 5 sao:** Tra cứu tiện ích đang mở cửa, giờ hoạt động và hướng dẫn đặt chỗ.
 * 💳 **Hóa đơn & Biểu phí:** Tra cứu tiền điện, tiền nước, phí quản lý, phí gửi xe.
 * 🎫 **Lịch đặt vé & Thẻ khách:** Kiểm tra mã vé tiện ích và tạo mã PIN/QR cho khách thăm.
 * 🛠️ **Hỗ trợ kỹ thuật:** Tiếp nhận sự cố với cam kết thợ có mặt trong vòng 60 phút.
 
 Quý cư dân cần tôi hỗ trợ thông tin nào về căn hộ hôm nay ạ?
 
-[SUGGESTIONS: Tiện ích nào cần đăng ký trước? | Xem hóa đơn sinh hoạt tháng này | Giờ mở cửa Hồ bơi & Gym | Tra cứu vé đã đặt]`;
+[SUGGESTIONS: Bây giờ tiện ích nào đang mở cửa? | Xem hóa đơn sinh hoạt tháng này | Tiện ích nào cần đăng ký trước? | Tra cứu vé đã đặt]`;
   }
 
   // 0c. Sports & Outdoor Facilities
@@ -651,7 +687,7 @@ Quý cư dân có thể vào mục **Khách Thăm & QR Code** trên ứng dụng
 
 * **Hóa đơn ${latestBill.billing_month} (Mã: ${latestBill.id}):**
   - **Tổng số tiền:** **${Number(latestBill.total_amount || 0).toLocaleString('vi-VN')} VNĐ**
-  - **Trạng thái:** ${latestBill.status === 'Paid' ? '✅ **Đã thanh toán**' : '⏳ **Chưa thanh toán** (Hạn nộp định kỳ: ' + (latestBill.due_date ? latestBill.due_date.slice(0, 10) : '30/08/2026') + ')'}
+  - **Trạng thái:** ${latestBill.status === 'Paid' ? '✅ **Đã thanh toán**' : '⏳ **Chưa thanh toán** (Hạn nộp định kỳ: ' + (latestBill.due_date ? latestBill.due_date.slice(0, 10) : vnNow.endOfMonthVi) + ')'}
 * **Chi tiết các hạng mục dịch vụ:**
 ${detailsList || '  - Tiền điện, tiền nước và phí quản lý vận hành tòa nhà.'}
 

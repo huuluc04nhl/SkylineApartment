@@ -88,7 +88,9 @@ export default function FinanceAnalyticsTabView({ ctx }: { ctx: FinanceContext }
             {/* KPI 1 */}
             <div className="p-4 bg-[#121820] border border-[#222B35] relative overflow-hidden shadow-lg group hover:border-[#C5A880]/50 transition-all">
               <div className="flex items-center justify-between text-xs text-gray-400 mb-2">
-                <span className="uppercase tracking-wider font-semibold">{isEn ? 'Total Spend 2026' : 'Tổng Chi Năm 2026'}</span>
+                <span className="uppercase tracking-wider font-semibold">
+                  {isEn ? `Total Spend ${new Date().getFullYear()}` : `Tổng Chi Năm ${new Date().getFullYear()}`}
+                </span>
                 <div className="w-8 h-8 rounded-none bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-[#C5A880]">
                   <Coins className="w-4 h-4" />
                 </div>
@@ -103,7 +105,7 @@ export default function FinanceAnalyticsTabView({ ctx }: { ctx: FinanceContext }
                 <span>
                   {sortedBills.length > 0
                     ? `(${sortedBills[0].billing_month.replace('Tháng ', 'T')} - ${sortedBills[sortedBills.length - 1].billing_month.replace('Tháng ', 'T')})`
-                    : '(Năm 2026)'}
+                    : `(${isEn ? 'Year' : 'Năm'} ${new Date().getFullYear()})`}
                 </span>
               </div>
             </div>

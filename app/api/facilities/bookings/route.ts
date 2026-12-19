@@ -147,6 +147,41 @@ export async function POST(req: Request) {
       );
     }
 
+    // Kiểm tra hạn mức thực tế trong tháng của căn hộ theo bảng facilities
+    const bookingMonthPrefix = bookingDate.slice(0, 7); // YYYY-MM
+    const [{ data: facMeta }, { data: aptMonthBookings }] = await Promise.all([
+      supabaseAdmin
+        .from('facilities')
+        .select('name, max_quota_per_month')
+        .eq('id', facilityId)
+        .maybeSingle(),
+      supabaseAdmin
+        .from('facility_bookings')
+        .select('id, facility_id, booking_date, status')
+        .ilike('apartment_code', aptCode)
+        .eq('facility_id', facilityId)
+        .gte('booking_date', `${bookingMonthPrefix}-01`)
+        .lte('booking_date', `${bookingMonthPrefix}-31`)
+        .neq('status', 'CANCELLED'),
+    ]);
+
+    const monthlyMaxQuota =
+      Number(facMeta?.max_quota_per_month) > 0
+        ? Number(facMeta?.max_quota_per_month)
+        : facilityId === 'fac-bbq'
+        ? 6
+        : 20;
+    const usedThisMonth = (aptMonthBookings || []).filter((b) => b.id !== bookingId).length;
+    if (usedThisMonth >= monthlyMaxQuota) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Căn hộ ${aptCode} đã dùng hết hạn mức ${monthlyMaxQuota} lượt cho ${facMeta?.name || facilityId} trong tháng ${bookingMonthPrefix}.`,
+        },
+        { status: 409 }
+      );
+    }
+
     // Kiểm tra booker_id trong public.users để không vi phạm khóa ngoại
     let legacyBookerId: string | null = null;
     const candidateLegacyId = guard.session.profile.id;

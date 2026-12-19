@@ -21,7 +21,6 @@ import {
 import SkylineLogo from '@/components/shared/SkylineLogo';
 import { User } from '@/lib/dataStore';
 import { useLanguage } from '@/lib/languageContext';
-import { addFacilityCheckinLog } from '@/lib/facilityStore';
 
 interface ResidentSmartCardProps {
   currentUser: User;
@@ -38,6 +37,7 @@ export default function ResidentSmartCard({
   const [isFlipped, setIsFlipped] = useState(false);
   const [isTapping, setIsTapping] = useState(false);
   const [tapMessage, setTapMessage] = useState<string | null>(null);
+  const [tapIsError, setTapIsError] = useState(false);
   const [cardToken, setCardToken] = useState<string>('');
 
   const fetchCardToken = useCallback(async () => {
@@ -72,31 +72,56 @@ export default function ResidentSmartCard({
   const cardHolder = (currentUser?.full_name || (currentUser as any)?.fullname || t('CƯ DÂN SKYLINE')).toUpperCase();
   const cardType = isOwner ? t('THẺ CHỦ HỘ KIM CƯƠNG', 'DIAMOND OWNER PASS') : t('THẺ CƯ DÂN GIA ĐÌNH', 'FAMILY RESIDENT PASS');
 
-  const handleSimulateTap = () => {
+  const handleSimulateTap = async () => {
+    if (isTapping) return;
     setIsTapping(true);
-    setTapMessage(t('📡 Đang chạm thẻ...', '📡 Tapping card...'));
+    setTapIsError(false);
+    setTapMessage(t('Đang xác thực chữ ký thẻ với hệ thống cổng...', 'Verifying card signature with gate server...'));
 
-    setTimeout(() => {
-      setIsTapping(false);
-      setTapMessage(isEn ? `✓ Access Granted: Gate & Elevator T${aptCode.slice(0, 2)} (0.28s)` : `✓ Đã mở Cổng & Thang máy T${aptCode.slice(0, 2)} (0.28s)`);
-      
-      // Ghi nhận nhật ký thực tế vào facilityStore
-      addFacilityCheckinLog(aptCode, {
-        facilityId: 'fac-lobby-barrier',
-        facilityName: 'Cổng Sảnh Chung Cư & Thang Máy',
-        userName: currentUser.full_name || 'Cư Dân',
-        role: isOwner ? 'Chủ Hộ (Master)' : 'Người Nhà',
-        method: 'NFC_CARD',
-        cardUid: `NFC-SKY-${aptCode}-01`,
-        status: 'SUCCESS',
-        detail: `Quẹt thẻ cư dân (${cardNumber}) tại đầu đọc sảnh • Cổng đã mở`
-      });
-
-      if (onTapSuccess) {
-        onTapSuccess('Cổng Sảnh Chung Cư Skyline');
+    try {
+      let activeToken = cardToken;
+      if (!activeToken) {
+        const tokRes = await fetch('/api/user/card-token', { credentials: 'include' }).catch(() => null);
+        if (tokRes?.ok) {
+          const tokJson = await tokRes.json().catch(() => null);
+          if (typeof tokJson?.token === 'string') {
+            activeToken = tokJson.token;
+            setCardToken(activeToken);
+          }
+        }
       }
-      setTimeout(() => setTapMessage(null), 3500);
-    }, 800);
+
+      const res = await fetch('/api/facilities/access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          facilityId: 'fac-lobby-barrier',
+          method: 'NFC_CARD',
+          cardToken: activeToken,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+
+      if (res.ok && json?.success) {
+        setTapIsError(false);
+        setTapMessage(json.message || (isEn ? `Access Granted: Lobby & Elevator (${aptCode})` : `Đã xác thực thẻ và mở cổng sảnh (${aptCode})`));
+        if (onTapSuccess) {
+          onTapSuccess('Cổng Sảnh Chung Cư Skyline');
+        }
+        // Làm mới mã QR động sau mỗi lượt xác thực
+        void fetchCardToken();
+      } else {
+        setTapIsError(true);
+        setTapMessage(json?.message || (isEn ? 'Card verification denied.' : 'Xác thực thẻ thất bại.'));
+      }
+    } catch {
+      setTapIsError(true);
+      setTapMessage(isEn ? 'Could not reach gate server.' : 'Không thể kết nối máy chủ kiểm soát cổng.');
+    } finally {
+      setIsTapping(false);
+      setTimeout(() => setTapMessage(null), 4500);
+    }
   };
 
   if (missingApartment) return <MissingApartmentNotice />;
@@ -232,24 +257,26 @@ export default function ResidentSmartCard({
             {t('Lật Thẻ')}
           </button>
 
-          {/* Button 2: Quẹt Thẻ NFC (chỉ bật khi NEXT_PUBLIC_DEMO_MODE=true) */}
-          {process.env.NEXT_PUBLIC_DEMO_MODE === 'true' && (
-            <button
-              type="button"
-              onClick={handleSimulateTap}
-              disabled={isTapping}
-              className="flex-1 h-10 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-lg rounded-none"
-            >
-              <Wifi className="w-3.5 h-3.5 rotate-90" />
-              {isTapping ? t('Đang Quẹt...') : t('Quẹt Thử NFC')}
-            </button>
-          )}
+          {/* Button 2: Xác Thực Quẹt Thẻ Thật qua Server */}
+          <button
+            type="button"
+            onClick={handleSimulateTap}
+            disabled={isTapping}
+            className="flex-1 h-10 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-lg rounded-none disabled:opacity-60"
+          >
+            <Wifi className="w-3.5 h-3.5 rotate-90" />
+            {isTapping ? t('Đang Xác Thực...') : t('Xác Thực Quẹt Thẻ', 'Verify Card Tap')}
+          </button>
         </div>
 
         {/* Tap Feedback Notification */}
         {tapMessage && (
-          <div className="p-2 bg-emerald-950/90 border border-emerald-500 text-emerald-300 text-xs font-mono text-center animate-fadeIn flex items-center justify-center gap-1.5">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+          <div className={`p-2 border text-xs font-mono text-center animate-fadeIn flex items-center justify-center gap-1.5 ${
+            tapIsError
+              ? 'bg-rose-950/90 border-rose-500 text-rose-200'
+              : 'bg-emerald-950/90 border-emerald-500 text-emerald-300'
+          }`}>
+            <CheckCircle2 className={`w-3.5 h-3.5 flex-shrink-0 ${tapIsError ? 'text-rose-400' : 'text-emerald-400'}`} />
             <span>{tapMessage}</span>
           </div>
         )}

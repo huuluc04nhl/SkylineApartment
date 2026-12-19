@@ -9,11 +9,27 @@ export interface FacilityCheckinLog {
   facilityName: string;
   userName: string;
   role: string;
-  method: 'NFC_CARD' | 'FACE_ID';
+  method: 'NFC_CARD' | 'FACE_ID' | 'QR_CODE';
   cardUid?: string;
   status: 'SUCCESS' | 'DENIED';
   timestamp: string;
   detail: string;
+}
+
+export interface FacilityAccessSyncResult {
+  period: string;
+  logs: FacilityCheckinLog[];
+  quota: {
+    bbq: { used: number; remaining: number; max: number };
+    monthlyBookingsUsed: number;
+    monthlyCheckins: number;
+    byFacility: Record<string, { used: number; remaining: number; max: number; name: string }>;
+  };
+  accessRights: {
+    hasApprovedFaceId: boolean;
+    cardActive: boolean;
+    aptCode: string;
+  };
 }
 
 export interface FacilityBooking {
@@ -209,7 +225,27 @@ export function saveAllFacilityBookings(all: FacilityBooking[]): void {
 }
 
 /**
- * Lấy lịch sử check-in tiện ích của căn hộ (Mặc định sạch, không dữ liệu ảo)
+ * Đồng bộ nhật ký ra vào, hạn mức tháng thực tế và quyền FaceID/Thẻ từ Supabase DB
+ */
+export async function syncFacilityAccessStateFromDb(aptCode?: string): Promise<FacilityAccessSyncResult | null> {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams();
+  if (aptCode) params.set('aptCode', aptCode);
+  const res = await fetch(`/api/facilities/access${params.toString() ? `?${params.toString()}` : ''}`, {
+    credentials: 'include',
+  });
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => null);
+  if (!data?.success) return null;
+  const dbLogs: FacilityCheckinLog[] = Array.isArray(data.logs) ? data.logs : [];
+  if (aptCode) {
+    setStorageItem(`${FACILITY_LOGS_PREFIX}${aptCode}`, dbLogs);
+  }
+  return data as FacilityAccessSyncResult;
+}
+
+/**
+ * Lấy lịch sử check-in tiện ích của căn hộ (Đồng bộ từ Supabase DB)
  */
 export function getFacilityCheckinLogs(aptCode: string): FacilityCheckinLog[] {
   return getStorageItem<FacilityCheckinLog[]>(`${FACILITY_LOGS_PREFIX}${aptCode}`, []);
@@ -408,14 +444,15 @@ export function validateBookingRequest({
     };
   }
 
-  // 4. Kiểm tra Hạn mức Quota tháng
-  const quota = getFacilityMonthlyQuota(aptCode);
+  // 4. Kiểm tra Hạn mức Quota tháng theo từng tiện ích
+  const facilityMaxQuota = facilityId === 'fac-bbq' ? 6 : facilityId === 'fac-sauna' ? 10 : 20;
+  const quota = getFacilityMonthlyQuota(aptCode, facilityMaxQuota, facilityId);
   if (quota.remaining <= 0) {
     return {
       valid: false,
       error: isEn
-        ? `Apartment ${aptCode} has used all available amenity quota for this month (${quota.max} sessions).`
-        : `Căn hộ ${aptCode} đã sử dụng hết hạn mức tiện ích tháng này (${quota.max} lượt).`,
+        ? `Apartment ${aptCode} has used all monthly quota (${quota.max} sessions) for ${limitRule.facilityNameEn || limitRule.facilityName}.`
+        : `Căn hộ ${aptCode} đã sử dụng hết hạn mức tháng này (${quota.max} lượt) cho ${limitRule.facilityName}.`,
       bookedCount,
       maxSlots: limitRule.maxSlotsPerTime,
       remainingSlots
@@ -762,17 +799,23 @@ export function cancelFacilityBooking(aptCode: string, bookingId: string): Facil
 }
 
 /**
- * Tính hạn mức quota thực tế trong tháng hiện tại của căn hộ
+ * Tính hạn mức quota thực tế trong tháng hiện tại của căn hộ (mặc định tính riêng BBQ = 6 lượt/tháng theo DB)
  */
-export function getFacilityMonthlyQuota(aptCode: string, maxQuota: number = 20): { used: number; remaining: number; max: number } {
+export function getFacilityMonthlyQuota(
+  aptCode: string,
+  maxQuota: number = 6,
+  facilityId: string = 'fac-bbq'
+): { used: number; remaining: number; max: number } {
   const bookings = getFacilityBookings(aptCode);
-  const currentMonth = new Date().getMonth();
-  const currentYear = new Date().getFullYear();
+  const now = new Date();
+  const currentMonth = now.getMonth();
+  const currentYear = now.getFullYear();
 
   const activeInMonth = bookings.filter(b => {
     if (b.status === 'CANCELLED') return false;
+    if (facilityId && b.facilityId !== facilityId) return false;
     const d = new Date(b.bookingDate);
-    return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
+    return !Number.isNaN(d.getTime()) && d.getMonth() === currentMonth && d.getFullYear() === currentYear;
   });
 
   const used = activeInMonth.length;

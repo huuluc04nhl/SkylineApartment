@@ -6,6 +6,7 @@ import { checkRateLimit } from '@/lib/server/rateLimit';
 import { listMeterReadingsDb, insertMeterReadingDb } from '@/lib/server/billingDb';
 import { MeterReadingRecord } from '@/lib/db/schema';
 import { generateJson } from '@/lib/server/ai/gemini';
+import { getVietnamNow } from '@/lib/realtimeClock';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,7 @@ const AnalyzeInputSchema = z.object({
   image: z.string().min(10, 'Ảnh không hợp lệ'),
   apt_code: z.string().trim().min(1, 'Vui lòng cung cấp mã căn hộ'),
   meter_type_hint: z.enum(['ELECTRIC', 'WATER']).optional(),
-  period: z.string().default('2026-09'),
+  period: z.string().default(() => getVietnamNow().billingPeriodKey),
 });
 
 const SaveInputSchema = z.object({
@@ -24,7 +25,7 @@ const SaveInputSchema = z.object({
   reading: z.number().positive(),
   confidence: z.number().min(0).max(1),
   source: z.enum(['manual', 'ocr']).default('manual'),
-  period: z.string().default('2026-09'),
+  period: z.string().default(() => getVietnamNow().billingPeriodKey),
   image_url: z.string().optional(),
   is_confirmed: z.boolean(),
 });

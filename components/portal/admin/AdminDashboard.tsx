@@ -16,6 +16,7 @@ import { getApartmentUnits } from '@/lib/apartmentStore';
 import type { GeneratedVisitorPass } from '@/lib/visitorStore';
 import { getBills } from '@/lib/billingStore';
 import { useLanguage } from '@/lib/languageContext';
+import { getVietnamNow } from '@/lib/realtimeClock';
 import AiAutomationLogsPanel from './AiAutomationLogsPanel';
 
 interface AdminDashboardProps {
@@ -28,12 +29,8 @@ export default function AdminDashboard({ onNavigate }: AdminDashboardProps) {
 
   useEffect(() => {
     const updateTime = () => {
-      const now = new Date();
-      setCurrentTimeStr(
-        now.toLocaleTimeString(isEn ? 'en-US' : 'vi-VN', { hour12: false }) +
-          ' • ' +
-          now.toLocaleDateString(isEn ? 'en-US' : 'vi-VN')
-      );
+      const now = getVietnamNow();
+      setCurrentTimeStr(`${now.timeFullVi} • ${isEn ? now.weekdayEn : now.weekdayVi}, ${now.dateVi}`);
     };
     updateTime();
     const interval = setInterval(updateTime, 1000);

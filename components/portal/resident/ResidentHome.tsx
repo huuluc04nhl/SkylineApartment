@@ -41,6 +41,7 @@ import { applyScene, getSmartHomeState, syncSmartHomeFromDb, SceneType } from '@
 import ResidentApartmentModal from './ResidentApartmentModal';
 import { getEnrolledFaceProfile, getAllEnrolledFaceProfiles } from '@/lib/faceEnrollStore';
 import { useLanguage } from '@/lib/languageContext';
+import { getVietnamNow, type VietnamNowInfo } from '@/lib/realtimeClock';
 
 interface ResidentHomeProps {
   currentUser: UserType;
@@ -58,6 +59,14 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
   const [sceneMessage, setSceneMessage] = useState<string | null>(null);
   const [isAptDetailOpen, setIsAptDetailOpen] = useState(false);
   const [pendingConfirmCount, setPendingConfirmCount] = useState(0);
+  const [liveNow, setLiveNow] = useState<VietnamNowInfo | null>(null);
+
+  useEffect(() => {
+    const tick = () => setLiveNow(getVietnamNow());
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, []);
   const [userFaceStatus, setUserFaceStatus] = useState<'NONE' | 'PENDING_OWNER' | 'PENDING' | 'ACTIVE'>('NONE');
   const [communityFeed, setCommunityFeed] = useState(() => getCommunityPosts());
   const [latestBillTotal, setLatestBillTotal] = useState<number>(2193000);
@@ -169,11 +178,21 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
       {/* Top Welcome & Environmental Widget Header */}
       <div className="p-5 sm:p-6 bg-gradient-to-r from-[#161D26] via-[#121820] to-[#0D1117] border border-[#C5A880]/70 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-2xl">
         <div>
-          <div className="text-[10px] uppercase tracking-wider text-[#C5A880] font-bold flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" /> {t('Cư Dân')} • {t('Căn')} {aptCode}
+          <div className="text-[10px] uppercase tracking-wider text-[#C5A880] font-bold flex flex-wrap items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>{t('Cư Dân')} • {t('Căn')} {aptCode}</span>
+            {liveNow && (
+              <>
+                <span className="text-gray-600">•</span>
+                <span className="font-mono text-gray-300 font-normal normal-case inline-flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-[#C5A880]" />
+                  {liveNow.timeFullVi} · {isEn ? liveNow.weekdayEn : liveNow.weekdayVi}, {liveNow.dateVi}
+                </span>
+              </>
+            )}
           </div>
           <h2 className="font-serif text-2xl sm:text-3xl text-white font-bold mt-1 tracking-wide">
-            {t('Xin Chào')}, {userName}
+            {liveNow ? (isEn ? liveNow.greetingEn : liveNow.greetingVi) : t('Xin Chào')}, {userName}
           </h2>
           <div className="text-xs text-gray-300 mt-2.5 flex flex-wrap items-center gap-2">
             {/* Căn Hộ & Chi Tiết (Tương Tác Đơn Điểm, Không Lặp Button) */}

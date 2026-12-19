@@ -376,7 +376,7 @@ export function billRecordToBill(b: BillRecord): Bill {
       };
     }),
     has_ai_anomaly: (b.details || []).some(d => d.ai_anomaly),
-    created_at: b.created_at || '2026-08-25',
+    created_at: b.created_at || new Date().toISOString(),
   };
 }
 
@@ -391,7 +391,7 @@ export function ticketRecordToServiceRequest(t: ServiceTicketRecord): ServiceReq
     ai_category: t.ai_category,
     ai_priority: (t.ai_priority || 3) as ServiceRequest['ai_priority'],
     priority_color: t.priority_color,
-    sla_deadline: t.scheduled_time || '2026-08-30T17:00:00Z',
+    sla_deadline: t.scheduled_time || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
     sla_minutes_left: 45,
     status: t.status === 'Resolved' ? 'Resolved' : t.status === 'In_Progress' ? 'In_Progress' : t.status === 'Assigned' ? 'Assigned' : 'Open',
     assigned_technician: t.assigned_technician_name,

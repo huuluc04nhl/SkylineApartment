@@ -33,8 +33,11 @@ import { getTickets } from '@/lib/ticketStore';
 import { getApartmentMembers } from '@/lib/userStore';
 import { getFacilityBookings, createFacilityBooking, cancelFacilityBookingWithRefund, FacilityBooking } from '@/lib/facilityStore';
 import { useLanguage } from '@/lib/languageContext';
+import { getVietnamNow } from '@/lib/realtimeClock';
 import AiMessageFormatter from './AiMessageFormatter';
 import FacilityPassCard from './FacilityPassCard';
+import AiBookingProposalCard from './AiBookingProposalCard';
+import { detectAiBookingIntent, type AiBookingProposal } from '@/lib/aiBookingIntent';
 
 interface Message {
   id: string;
@@ -44,6 +47,7 @@ interface Message {
   suggestions?: string[];
   actionLink?: { label: string; moduleId: string };
   isCopied?: boolean;
+  bookingProposal?: AiBookingProposal;
   facilityBooking?: FacilityBooking;
   cancelledBooking?: {
     bookingId: string;
@@ -337,7 +341,7 @@ export default function AiConciergeFloating({
 }: AiConciergeFloatingProps) {
   const { t, isEn, language } = useLanguage();
   const { aptCode, missing: missingApartment } = useResidentApartment(currentUser);
-  const residentName = currentUser.full_name || (currentUser as any)?.fullname || 'Trần Hữu Lực';
+  const residentName = currentUser.full_name || (currentUser as any)?.fullname || 'Cư Dân Skyline';
 
   // Window view state: 'compact' (~375px) or 'expanded' (~520px), plus 'minimized' (dock bar)
   const [isExpanded, setIsExpanded] = useState(false);
@@ -351,27 +355,30 @@ export default function AiConciergeFloating({
     }
   }, [isOpen]);
 
-  const getInitialAiMessage = useCallback((english: boolean): Message => ({
-    id: 'm-initial',
-    sender: 'ai',
-    text: english
-      ? `Greetings **${residentName}** (Unit **${aptCode}**).\nI am **Skyline AI Concierge** — ask me about your apartment, utility bills, amenities, or 24/7 technical support.`
-      : `Xin chào **${residentName}** (Căn **${aptCode}**).\nTôi là **Skyline AI Concierge** — hỗ trợ tra cứu căn hộ, hóa đơn, tiện ích và kỹ thuật 24/7.`,
-    timestamp: '08:00',
-    suggestions: english
-      ? [
-          '🏢 Overview of The Tropical & Beverly Solari towers',
-          '🏠 Which tower, floor & area is my apartment?',
-          '🍽️ How do restaurant, pool & cleaning services work?',
-          '💳 View this month’s utility bill'
-        ]
-      : [
-          '🏢 Quy mô các tòa The Tropical & Beverly Solari',
-          '🏠 Căn hộ của tôi ở tòa nào, tầng mấy, diện tích bao nhiêu?',
-          '🍽️ Dịch vụ nhà hàng, hồ bơi & vệ sinh hoạt động thế nào?',
-          '💳 Xem hóa đơn sinh hoạt tháng này'
-        ]
-  }), [residentName, aptCode]);
+  const getInitialAiMessage = useCallback((english: boolean): Message => {
+    const now = getVietnamNow();
+    return {
+      id: 'm-initial',
+      sender: 'ai',
+      text: english
+        ? `${now.greetingEn}, **${residentName}** (Unit **${aptCode}**).\nI am **Skyline AI Concierge** — ask me about your apartment, utility bills, live open amenities, or 24/7 technical support.`
+        : `${now.greetingVi} **${residentName}** (Căn **${aptCode}**).\nTôi là **Skyline AI Concierge** — hỗ trợ tra cứu căn hộ, hóa đơn, tiện ích đang mở cửa và kỹ thuật 24/7.`,
+      timestamp: now.timeVi,
+      suggestions: english
+        ? [
+            '🍖 Book Rooftop BBQ for 4 tonight',
+            '🧹 Book housekeeping tomorrow afternoon',
+            '⏰ Which amenities are open right now?',
+            '💳 View this month’s utility bill'
+          ]
+        : [
+            '🍖 Đặt tiệc nướng BBQ tối nay 4 người',
+            '🧹 Đặt dọn dẹp nhà chiều mai',
+            '⏰ Bây giờ tiện ích nào đang mở cửa?',
+            '💳 Xem hóa đơn sinh hoạt tháng này'
+          ]
+    };
+  }, [residentName, aptCode]);
 
   const [messages, setMessages] = useState<Message[]>(() => [getInitialAiMessage(isEn)]);
 
@@ -471,6 +478,25 @@ export default function AiConciergeFloating({
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
     if (!textToSend) setInputText('');
+
+    // Nhận diện tự nhiên ý định đặt Tiện ích / Dịch vụ để AI hiển thị thẻ chọn nhanh & đặt hộ ngay
+    const proposal = detectAiBookingIntent(text);
+    if (proposal) {
+      const nowInfo = getVietnamNow();
+      const aiMsg: Message = {
+        id: `ai-${Date.now()}`,
+        sender: 'ai',
+        text: isEn ? proposal.replyTextEn : proposal.replyTextVi,
+        timestamp: nowInfo.timeVi,
+        bookingProposal: proposal,
+        suggestions: isEn
+          ? ['🧖 Book Himalayan VIP Sauna', '🧺 Book laundry pickup', '⏰ Which amenities are open right now?']
+          : ['🧖 Đặt Phòng Xông Hơi Đá Muối VIP', '🧺 Đặt Giặt Ủi & Giặt Hấp Cao Cấp', '⏰ Bây giờ tiện ích nào đang mở cửa?'],
+      };
+      setMessages((prev) => [...prev, aiMsg]);
+      return;
+    }
+
     setIsTyping(true);
 
     const historyPayload = newMessages.slice(-6).map((m) => ({
@@ -844,6 +870,18 @@ export default function AiConciergeFloating({
                 >
                   {/* Message Content */}
                   <AiMessageFormatter content={m.text} isUser={m.sender === 'user'} />
+
+                  {/* Interactive AI Booking Card (Chọn nhanh Ngày / Giờ / Số người & AI Đặt Hộ Ngay) */}
+                  {m.bookingProposal && (
+                    <AiBookingProposalCard
+                      proposal={m.bookingProposal}
+                      aptCode={aptCode}
+                      residentName={residentName}
+                      residentPhone={currentUser?.phone || ''}
+                      isEn={isEn}
+                      onNavigateModule={handleActionClick}
+                    />
+                  )}
 
                   {/* Automated Facility Booking Pass Card (If Action Triggered) */}
                   {(m.facilityBooking || m.cancelledBooking) && (

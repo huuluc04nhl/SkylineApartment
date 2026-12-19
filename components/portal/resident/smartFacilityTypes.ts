@@ -55,6 +55,10 @@ export interface FacilityContext {
   setIsTurnstileScanning: React.Dispatch<React.SetStateAction<boolean>>;
   turnstileSuccessMsg: string | null;
   setTurnstileSuccessMsg: React.Dispatch<React.SetStateAction<string | null>>;
+  turnstileErrorMsg: string | null;
+  setTurnstileErrorMsg: React.Dispatch<React.SetStateAction<string | null>>;
+  hasApprovedFaceId: boolean;
+  quotaByFacility: Record<string, { used: number; remaining: number; max: number; name: string }>;
   accessLogs: FacilityCheckinLog[];
   setAccessLogs: React.Dispatch<React.SetStateAction<FacilityCheckinLog[]>>;
   bookings: FacilityBooking[];

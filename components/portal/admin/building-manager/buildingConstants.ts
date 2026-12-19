@@ -1,4 +1,5 @@
 import { ApartmentUnit } from '@/lib/apartmentStore';
+import { getVietnamNow } from '@/lib/realtimeClock';
 
 export type OccupancyFilter = 'ALL' | 'OCCUPIED' | 'VACANT' | 'MAINTENANCE';
 export type ApartmentTypeFilter = 'ALL' | '1PN' | '2PN' | '3PN' | 'DUPLEX_PENTHOUSE';
@@ -250,7 +251,7 @@ export function getApartmentFinancialMetrics(unit: ApartmentUnit | null) {
   const isMaintenance = unit.status === 'MAINTENANCE';
   const area = unit.area || 73.2;
 
-  // 1. Phí Quản Lý Vận Hành BQL (18.000 đ/m²/tháng chuẩn hạng sang Vinhomes)
+    // 1. Phí Quản Lý Vận Hành BQL (18.000 đ/m²/tháng)
   const managementFee = Math.round(area * 18000);
 
   // 2. Phí Gửi Xe Hầm B1-B2
@@ -316,7 +317,10 @@ export function getApartmentFinancialMetrics(unit: ApartmentUnit | null) {
     paymentStatus: isOccupied ? (unit.billing?.status || 'PAID') : 'PAID_BY_DEVELOPER',
     meterElectricId: `EM-${unit.code}-IoT`,
     meterWaterId: `WM-${unit.code}-SKY`,
-    lastSync: '12/09/2026 00:30'
+    lastSync: (() => {
+      const now = getVietnamNow();
+      return `${now.dateVi} ${now.timeVi}`;
+    })()
   };
 }
 

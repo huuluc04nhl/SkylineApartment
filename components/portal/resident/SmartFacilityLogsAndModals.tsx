@@ -65,7 +65,7 @@ import {
 import type { FacilityContext } from './smartFacilityTypes';
 
 export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityContext }) {
-  const { t, isEn, currentUser, onNavigateModule, aptCode, missingApartment, isOwner, userName, activeTab, setActiveTab, filterCategory, setFilterCategory, logFilter, setLogFilter, showSmartCardModal, setShowSmartCardModal, turnstileModalFac, setTurnstileModalFac, turnstileMethod, setTurnstileMethod, isTurnstileScanning, setIsTurnstileScanning, turnstileSuccessMsg, setTurnstileSuccessMsg, accessLogs, setAccessLogs, bookings, setBookings, quota, setQuota, bookingFacilityId, setBookingFacilityId, bookingDate, setBookingDate, bookingTimeSlot, setBookingTimeSlot, bookingGuestCount, setBookingGuestCount, bookingDurationHours, setBookingDurationHours, bookingPaymentMethod, setBookingPaymentMethod, bookingNotes, setBookingNotes, bookingSuccessMsg, setBookingSuccessMsg, bookingErrorMsg, setBookingErrorMsg, refundModalBooking, setRefundModalBooking, refundReason, setRefundReason, isProcessingRefund, setIsProcessingRefund, refundResultAlert, setRefundResultAlert, amenitiesList, todayStr, facilityTimeSlots, currentSlotStatus, currentLimitRule, handleExecuteTurnstileCheckin, handleCheckinTicket, handleCreateBooking, handleOpenRefundModal, handleConfirmRefund, filteredAmenities, filteredLogs } = ctx;
+  const { t, isEn, currentUser, onNavigateModule, aptCode, missingApartment, isOwner, userName, activeTab, setActiveTab, filterCategory, setFilterCategory, logFilter, setLogFilter, showSmartCardModal, setShowSmartCardModal, turnstileModalFac, setTurnstileModalFac, turnstileMethod, setTurnstileMethod, isTurnstileScanning, setIsTurnstileScanning, turnstileSuccessMsg, setTurnstileSuccessMsg, turnstileErrorMsg, setTurnstileErrorMsg, hasApprovedFaceId, quotaByFacility, accessLogs, setAccessLogs, bookings, setBookings, quota, setQuota, bookingFacilityId, setBookingFacilityId, bookingDate, setBookingDate, bookingTimeSlot, setBookingTimeSlot, bookingGuestCount, setBookingGuestCount, bookingDurationHours, setBookingDurationHours, bookingPaymentMethod, setBookingPaymentMethod, bookingNotes, setBookingNotes, bookingSuccessMsg, setBookingSuccessMsg, bookingErrorMsg, setBookingErrorMsg, refundModalBooking, setRefundModalBooking, refundReason, setRefundReason, isProcessingRefund, setIsProcessingRefund, refundResultAlert, setRefundResultAlert, amenitiesList, todayStr, facilityTimeSlots, currentSlotStatus, currentLimitRule, handleExecuteTurnstileCheckin, handleCheckinTicket, handleCreateBooking, handleOpenRefundModal, handleConfirmRefund, filteredAmenities, filteredLogs } = ctx;
   return (
     <>
       {activeTab === 'LOGS' && (
@@ -134,16 +134,28 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
             </div>
           ) : (
             <div className="divide-y divide-[#222B35] max-h-[460px] overflow-y-auto pr-1">
-              {filteredLogs.map((log: FacilityCheckinLog) => (
+              {filteredLogs.map((log: FacilityCheckinLog) => {
+                const isDenied = log.status === 'DENIED';
+                const methodLabel =
+                  log.method === 'NFC_CARD'
+                    ? isEn ? 'Resident Card' : 'Thẻ Cư Dân'
+                    : log.method === 'QR_CODE'
+                    ? isEn ? 'QR Pass' : 'Vé QR Tiện Ích'
+                    : isEn ? 'Face Recognition' : 'Nhận Diện Khuôn Mặt';
+                return (
                 <div key={log.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                   <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-none bg-emerald-950 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
-                      <CheckCircle2 className="w-4 h-4" />
+                    <div className={`w-8 h-8 rounded-none border flex items-center justify-center shrink-0 mt-0.5 ${
+                      isDenied
+                        ? 'bg-rose-950 border-rose-500/40 text-rose-400'
+                        : 'bg-emerald-950 border-emerald-500/40 text-emerald-400'
+                    }`}>
+                      {isDenied ? <XCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
                     </div>
                     <div>
                       <div className="font-bold text-white text-sm">{log.facilityName}</div>
                       <div className="text-[11px] text-gray-400">
-                        {isEn ? 'Resident:' : 'Cư dân:'} <strong className="text-gray-200">{log.userName}</strong> ({log.role}) • {isEn ? 'Auth:' : 'Xác thực:'} <span className="text-[#C5A880]">{log.method === 'NFC_CARD' ? (isEn ? 'Resident Card' : 'Thẻ Cư Dân') : (isEn ? 'Face Recognition' : 'Nhận Diện Khuôn Mặt')}</span>
+                        {isEn ? 'Resident:' : 'Cư dân:'} <strong className="text-gray-200">{log.userName}</strong> ({log.role}) • {isEn ? 'Auth:' : 'Xác thực:'} <span className="text-[#C5A880]">{methodLabel}</span>
                       </div>
                       <div className="text-[10px] text-gray-500 font-mono mt-0.5">
                         {log.detail}
@@ -153,10 +165,15 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
 
                   <div className="text-right sm:shrink-0 font-mono text-[11px]">
                     <div className="text-[#C5A880] font-bold">{log.timestamp}</div>
-                    <div className="text-[9.5px] text-emerald-400 uppercase">{isEn ? '✓ GATE UNLOCKED SUCCESSFULLY' : '✓ CỔNG MỞ THÀNH CÔNG'}</div>
+                    <div className={`text-[9.5px] uppercase ${isDenied ? 'text-rose-400' : 'text-emerald-400'}`}>
+                      {isDenied
+                        ? (isEn ? '✕ ACCESS DENIED' : '✕ TỪ CHỐI MỞ CỔNG')
+                        : (isEn ? '✓ GATE UNLOCKED' : '✓ CỔNG MỞ THÀNH CÔNG')}
+                    </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -205,7 +222,10 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
                   <div className="grid grid-cols-2 gap-3">
                     <button
                       type="button"
-                      onClick={() => setTurnstileMethod('NFC')}
+                      onClick={() => {
+                        setTurnstileMethod('NFC');
+                        setTurnstileErrorMsg(null);
+                      }}
                       className={`p-3 rounded-none border text-xs font-bold transition-all flex flex-col items-center gap-2 ${
                         turnstileMethod === 'NFC'
                           ? 'bg-blue-950/80 border-blue-500 text-blue-300 ring-1 ring-blue-400'
@@ -214,12 +234,15 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
                     >
                       <CreditCard className="w-6 h-6" />
                       <span>{isEn ? 'Tap Resident Card' : 'Quẹt Thẻ Cư Dân'}</span>
-                      <span className="text-[9px] font-mono font-normal">{isEn ? 'Tap card to sensor' : 'Chạm thẻ vào máy quét'}</span>
+                      <span className="text-[9px] font-mono font-normal">{isEn ? 'Verified card token' : 'Xác thực chữ ký thẻ'}</span>
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => setTurnstileMethod('FACE_ID')}
+                      onClick={() => {
+                        setTurnstileMethod('FACE_ID');
+                        setTurnstileErrorMsg(null);
+                      }}
                       className={`p-3 rounded-none border text-xs font-bold transition-all flex flex-col items-center gap-2 ${
                         turnstileMethod === 'FACE_ID'
                           ? 'bg-cyan-950/80 border-cyan-500 text-cyan-300 ring-1 ring-cyan-400'
@@ -228,17 +251,37 @@ export default function SmartFacilityLogsAndModals({ ctx }: { ctx: FacilityConte
                     >
                       <ScanFace className="w-6 h-6" />
                       <span>{isEn ? 'Face Recognition' : 'Nhận Diện Khuôn Mặt'}</span>
-                      <span className="text-[9px] font-mono font-normal">{isEn ? 'Look at camera' : 'Nhìn vào camera'}</span>
+                      <span className={`text-[9px] font-mono font-normal ${hasApprovedFaceId ? 'text-emerald-400' : 'text-amber-400'}`}>
+                        {hasApprovedFaceId
+                          ? (isEn ? 'FaceID Active' : 'FaceID đã kích hoạt')
+                          : (isEn ? 'Not activated yet' : 'Chưa kích hoạt FaceID')}
+                      </span>
                     </button>
                   </div>
 
-                  {/* Visual Card / Biometric Preview */}
+                  {/* Real Server Status & Quota Preview */}
                   <div className="p-3 bg-[#0D1117] border border-[#222B35] rounded-none text-xs font-mono text-gray-300 space-y-1">
                     <div className="text-white font-bold">{userName} ({isEn ? 'Unit' : 'Căn'} {aptCode})</div>
                     <div className="text-[10px] text-gray-400">
-                      {turnstileMethod === 'NFC' ? 'Thẻ cư dân chính của căn hộ' : 'Khuôn mặt cư dân đã kích hoạt'}
+                      {isEn ? 'Operating hours:' : 'Giờ mở cửa:'} <strong className="text-[#C5A880]">{turnstileModalFac.hours}</strong>
+                      {quotaByFacility[turnstileModalFac.id] && (
+                        <>
+                          {' • '}
+                          {isEn ? 'Quota:' : 'Hạn mức:'}{' '}
+                          <strong className="text-emerald-400">
+                            {quotaByFacility[turnstileModalFac.id].remaining}/{quotaByFacility[turnstileModalFac.id].max}
+                          </strong>
+                        </>
+                      )}
                     </div>
                   </div>
+
+                  {turnstileErrorMsg && (
+                    <div className="p-3 bg-rose-950/80 border border-rose-500 text-rose-200 rounded-none text-xs text-left flex items-start gap-2 animate-fadeIn">
+                      <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                      <span>{turnstileErrorMsg}</span>
+                    </div>
+                  )}
 
                   {/* Action Button */}
                   <button

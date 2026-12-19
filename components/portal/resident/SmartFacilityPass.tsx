@@ -51,6 +51,7 @@ import {
   addFacilityCheckinLog,
   getFacilityBookings,
   syncFacilityBookingsFromDb,
+  syncFacilityAccessStateFromDb,
   createFacilityBooking,
   cancelFacilityBooking,
   cancelFacilityBookingWithRefund,
@@ -87,6 +88,9 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
   const [turnstileMethod, setTurnstileMethod] = useState<'NFC' | 'FACE_ID'>('NFC');
   const [isTurnstileScanning, setIsTurnstileScanning] = useState(false);
   const [turnstileSuccessMsg, setTurnstileSuccessMsg] = useState<string | null>(null);
+  const [turnstileErrorMsg, setTurnstileErrorMsg] = useState<string | null>(null);
+  const [hasApprovedFaceId, setHasApprovedFaceId] = useState(false);
+  const [quotaByFacility, setQuotaByFacility] = useState<Record<string, { used: number; remaining: number; max: number; name: string }>>({});
   const [dbFacilityImages, setDbFacilityImages] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -407,6 +411,17 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
   const [isProcessingRefund, setIsProcessingRefund] = useState(false);
   const [refundResultAlert, setRefundResultAlert] = useState<{ type: 'success' | 'warning' | 'error'; message: string } | null>(null);
 
+  const refreshAccessState = React.useCallback(async () => {
+    if (!aptCode) return;
+    const synced = await syncFacilityAccessStateFromDb(aptCode).catch(() => null);
+    if (synced) {
+      setAccessLogs(synced.logs);
+      setQuota(synced.quota.bbq);
+      setQuotaByFacility(synced.quota.byFacility || {});
+      setHasApprovedFaceId(Boolean(synced.accessRights?.hasApprovedFaceId));
+    }
+  }, [aptCode]);
+
   useEffect(() => {
     syncFacilityBookingsFromDb(aptCode)
       .then((list) => {
@@ -415,10 +430,16 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       })
       .catch((err) => console.error('Lỗi đồng bộ lịch sử đặt tiện ích:', err));
 
-    const handleLogAdded = () => setAccessLogs(getFacilityCheckinLogs(aptCode));
+    void refreshAccessState();
+
+    const handleLogAdded = () => {
+      setAccessLogs(getFacilityCheckinLogs(aptCode));
+      void refreshAccessState();
+    };
     const handleBooked = () => {
       setBookings(getFacilityBookings(aptCode));
       setQuota(getFacilityMonthlyQuota(aptCode));
+      void refreshAccessState();
     };
 
     window.addEventListener('skyline_facility_log_added', handleLogAdded);
@@ -435,6 +456,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
             .then((list) => {
               setBookings(list);
               setQuota(getFacilityMonthlyQuota(aptCode));
+              void refreshAccessState();
             })
             .catch(() => { });
         }
@@ -446,36 +468,58 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       window.removeEventListener('skyline_facility_booked', handleBooked);
       supabase.removeChannel(channel);
     };
-  }, [aptCode]);
+  }, [aptCode, refreshAccessState]);
 
-  // Xử lý xác nhận check-in qua cổng Turnstile
-  const handleExecuteTurnstileCheckin = () => {
+  // Xử lý xác thực check-in THẬT qua máy chủ /api/facilities/access (kiểm tra giờ mở cửa, FaceID/Thẻ, hạn mức & lưu DB)
+  const handleExecuteTurnstileCheckin = async () => {
     if (!turnstileModalFac || isTurnstileScanning) return;
     setIsTurnstileScanning(true);
+    setTurnstileErrorMsg(null);
+    setTurnstileSuccessMsg(null);
 
-    setTimeout(() => {
-      setIsTurnstileScanning(false);
-      const methodText = turnstileMethod === 'NFC' ? 'Thẻ Cư Dân' : 'Nhận Diện Khuôn Mặt';
+    try {
+      let cardToken: string | undefined;
+      if (turnstileMethod === 'NFC') {
+        const tokRes = await fetch('/api/user/card-token', { credentials: 'include' }).catch(() => null);
+        if (tokRes?.ok) {
+          const tokJson = await tokRes.json().catch(() => null);
+          if (typeof tokJson?.token === 'string') cardToken = tokJson.token;
+        }
+      }
 
-      // Ghi log thực tế vào Store
-      const updated = addFacilityCheckinLog(aptCode, {
-        facilityId: turnstileModalFac.id,
-        facilityName: turnstileModalFac.name,
-        userName: userName,
-        role: isOwner ? 'Chủ Hộ (Master)' : 'Người Nhà',
-        method: turnstileMethod === 'NFC' ? 'NFC_CARD' : 'FACE_ID',
-        cardUid: `NFC-SKY-${aptCode}-01`,
-        status: 'SUCCESS',
-        detail: `Xác thực thành công bằng ${methodText} tại cổng kiểm soát ${turnstileModalFac.name} (${turnstileModalFac.location}) • Cổng mở 0.3s`
+      const res = await fetch('/api/facilities/access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          facilityId: turnstileModalFac.id,
+          method: turnstileMethod === 'NFC' ? 'NFC_CARD' : 'FACE_ID',
+          cardToken,
+        }),
       });
-      setAccessLogs(updated);
+      const json = await res.json().catch(() => ({}));
 
-      setTurnstileSuccessMsg(`🎉 BÍP! Cổng kiểm soát ${turnstileModalFac.name} đã mở tự động (0.28s). Xin chào cư dân ${userName}!`);
-      setTimeout(() => {
-        setTurnstileSuccessMsg(null);
-        setTurnstileModalFac(null);
-      }, 2500);
-    }, 700);
+      // Luôn đồng bộ lại nhật ký & hạn mức thật từ Supabase (cả SUCCESS lẫn DENIED)
+      await refreshAccessState();
+
+      if (res.ok && json?.success) {
+        setTurnstileSuccessMsg(
+          json.message || `Đã xác thực và mở cổng ${turnstileModalFac.name} thành công!`
+        );
+        setTimeout(() => {
+          setTurnstileSuccessMsg(null);
+          setTurnstileModalFac(null);
+        }, 2500);
+      } else {
+        setTurnstileErrorMsg(
+          json?.message || 'Cổng từ chối truy cập. Vui lòng kiểm tra giờ hoạt động hoặc quyền thẻ/FaceID.'
+        );
+      }
+    } catch {
+      setTurnstileErrorMsg('Không thể kết nối máy chủ kiểm soát cổng. Vui lòng thử lại.');
+    } finally {
+      setIsTurnstileScanning(false);
+    }
   };
 
   // Quẹt vé điện tử QR để vào cửa qua server
@@ -492,6 +536,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
         toast.success(json.message || 'Check-in vé tiện ích thành công.');
         const synced = await syncFacilityBookingsFromDb(aptCode);
         setBookings(synced);
+        await refreshAccessState();
       } else {
         toast.error(json?.message || 'Không thể check-in vé tiện ích.');
       }
@@ -588,7 +633,8 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
     activeTab, setActiveTab, filterCategory, setFilterCategory, logFilter, setLogFilter,
     showSmartCardModal, setShowSmartCardModal, turnstileModalFac, setTurnstileModalFac,
     turnstileMethod, setTurnstileMethod, isTurnstileScanning, setIsTurnstileScanning,
-    turnstileSuccessMsg, setTurnstileSuccessMsg, accessLogs, setAccessLogs,
+    turnstileSuccessMsg, setTurnstileSuccessMsg, turnstileErrorMsg, setTurnstileErrorMsg,
+    hasApprovedFaceId, quotaByFacility, accessLogs, setAccessLogs,
     bookings, setBookings, quota, setQuota, bookingFacilityId, setBookingFacilityId,
     bookingDate, setBookingDate, bookingTimeSlot, setBookingTimeSlot,
     bookingGuestCount, setBookingGuestCount, bookingDurationHours, setBookingDurationHours,
@@ -808,10 +854,20 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
                         </div>
                       </div>
 
-                      <div className="text-[11px] text-gray-400 flex items-center justify-between pt-1">
+                      <div className="text-[11px] text-gray-400 flex items-center justify-between gap-2 pt-1">
                         <span>{t('Biểu phí:')}</span>
-                        <strong className="text-[#C5A880]">{t(fac.price)}</strong>
+                        <strong className="text-[#C5A880] text-right">{t(fac.price)}</strong>
                       </div>
+                      {quotaByFacility[fac.id] && (
+                        <div className="text-[10.5px] text-gray-400 flex items-center justify-between gap-2 font-mono">
+                          <span>{isEn ? 'Monthly quota:' : 'Hạn mức tháng:'}</span>
+                          <span className={quotaByFacility[fac.id].remaining > 0 ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
+                            {isEn
+                              ? `${quotaByFacility[fac.id].remaining}/${quotaByFacility[fac.id].max} left`
+                              : `Còn ${quotaByFacility[fac.id].remaining}/${quotaByFacility[fac.id].max} lượt`}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Nút hành động rõ ràng theo loại tiện ích */}
@@ -822,6 +878,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
                           onClick={() => {
                             setTurnstileModalFac(fac);
                             setTurnstileSuccessMsg(null);
+                            setTurnstileErrorMsg(null);
                           }}
                           className="w-full h-10 px-3 bg-gradient-to-r from-[#C5A880] to-[#E2D4BF] hover:from-[#d5b991] hover:to-white text-[#0D1117] text-xs font-bold uppercase rounded-none transition-all flex items-center justify-center gap-2 shadow-md active:scale-95"
                         >

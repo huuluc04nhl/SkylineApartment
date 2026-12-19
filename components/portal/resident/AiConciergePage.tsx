@@ -34,7 +34,10 @@ import { getApartmentMembers } from '@/lib/userStore';
 import { getFacilityBookings, createFacilityBooking, cancelFacilityBookingWithRefund, FacilityBooking } from '@/lib/facilityStore';
 import AiMessageFormatter from '@/components/portal/shared/AiMessageFormatter';
 import FacilityPassCard from '@/components/portal/shared/FacilityPassCard';
+import AiBookingProposalCard from '@/components/portal/shared/AiBookingProposalCard';
+import { detectAiBookingIntent, type AiBookingProposal } from '@/lib/aiBookingIntent';
 import { useLanguage } from '@/lib/languageContext';
+import { getVietnamNow } from '@/lib/realtimeClock';
 
 interface AiMessage {
   id: string;
@@ -44,6 +47,7 @@ interface AiMessage {
   ragSource?: string;
   suggestions?: string[];
   actionButton?: { label: string; moduleId: string };
+  bookingProposal?: AiBookingProposal;
   facilityBooking?: FacilityBooking;
   cancelledBooking?: {
     bookingId: string;
@@ -397,35 +401,38 @@ function getDynamicSuggestions(userQuestion: string, aiResponse: string, isEngli
   ];
 }
 
-const getInitialAiMessage = (isEn: boolean, name: string, code: string): AiMessage => ({
-  id: 'm-0',
-  sender: 'ai',
-  text: isEn
-    ? `Greetings **${name}** (Unit **${code}**). How can **Skyline AI Concierge** assist you today with tower info, amenities, utility bills, or 24/7 technical support?`
-    : `Xin chào **${name}** (Căn **${code}**). **Skyline AI Concierge** sẵn sàng hỗ trợ tra cứu tòa nhà, tiện ích, hóa đơn và kỹ thuật 24/7.`,
-  timestamp: '08:00',
-  ragSource: isEn ? 'Skyline Standard Data & The Tropical Plan (Beverly Solari)' : 'Dữ liệu chuẩn Skyline & Quy hoạch The Tropical (Beverly Solari)',
-  suggestions: isEn ? [
-    '🏢 Scale of The Tropical & Beverly Solari towers',
-    '🏠 Which tower and floor is my apartment on?',
-    '🍽️ Restaurant, pool & cleaning service schedule',
-    '💳 View this month\'s utility bills',
-  ] : [
-    '🏢 Quy mô các tòa The Tropical & Beverly Solari',
-    '🏠 Căn hộ của tôi ở tòa nào, tầng mấy, diện tích bao nhiêu?',
-    '🍽️ Dịch vụ nhà hàng, hồ bơi & vệ sinh hoạt động thế nào?',
-    '💳 Xem hóa đơn sinh hoạt tháng này',
-  ],
-  actionButton: {
-    label: isEn ? 'View Features' : 'Xem Tiện Ích',
-    moduleId: 'resident-facilities'
-  }
-});
+const getInitialAiMessage = (isEn: boolean, name: string, code: string): AiMessage => {
+  const now = getVietnamNow();
+  return {
+    id: 'm-0',
+    sender: 'ai',
+    text: isEn
+      ? `${now.greetingEn}, **${name}** (Unit **${code}**). How can **Skyline AI Concierge** assist you today with live amenity hours, tower info, utility bills, or 24/7 technical support?`
+      : `${now.greetingVi} **${name}** (Căn **${code}**). **Skyline AI Concierge** sẵn sàng hỗ trợ tra cứu tiện ích đang mở cửa, tòa nhà, hóa đơn và kỹ thuật 24/7.`,
+    timestamp: now.timeVi,
+    ragSource: isEn ? 'Skyline Real-Time Data & The Tropical Plan (Beverly Solari)' : 'Dữ liệu thời gian thực Skyline & Quy hoạch The Tropical',
+    suggestions: isEn ? [
+      '🍖 Book Rooftop BBQ for 4 tonight',
+      '🧹 Book housekeeping tomorrow afternoon',
+      '⏰ Which amenities are open right now?',
+      '💳 View this month\'s utility bills',
+    ] : [
+      '🍖 Đặt tiệc nướng BBQ tối nay 4 người',
+      '🧹 Đặt dọn dẹp nhà chiều mai',
+      '⏰ Bây giờ tiện ích nào đang mở cửa?',
+      '💳 Xem hóa đơn sinh hoạt tháng này',
+    ],
+    actionButton: {
+      label: isEn ? 'View Features' : 'Xem Tiện Ích',
+      moduleId: 'resident-facilities'
+    }
+  };
+};
 
 export default function AiConciergePage({ currentUser, onNavigateModule }: AiConciergePageProps) {
   const { t, isEn } = useLanguage();
   const { aptCode, missing: missingApartment } = useResidentApartment(currentUser);
-  const residentName = currentUser.full_name || (currentUser as any)?.fullname || 'Trần Hữu Lực';
+  const residentName = currentUser.full_name || (currentUser as any)?.fullname || 'Cư Dân Skyline';
 
   const [messages, setMessages] = useState<AiMessage[]>([
     getInitialAiMessage(isEn, residentName, aptCode)
@@ -474,6 +481,26 @@ export default function AiConciergePage({ currentUser, onNavigateModule }: AiCon
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
     if (!textToSend) setInputText('');
+
+    // Nhận diện tự nhiên ý định đặt Tiện ích / Dịch vụ để AI đưa chọn nhanh & làm thay cư dân
+    const proposal = detectAiBookingIntent(query);
+    if (proposal) {
+      const nowInfo = getVietnamNow();
+      const aiMsg: AiMessage = {
+        id: `ai-${Date.now()}`,
+        sender: 'ai',
+        text: isEn ? proposal.replyTextEn : proposal.replyTextVi,
+        timestamp: nowInfo.timeVi,
+        ragSource: isEn ? 'Skyline AI Agentic Booking • Real-Time' : 'Skyline AI Đặt Hộ Tự Động • Thời Gian Thực',
+        bookingProposal: proposal,
+        suggestions: isEn
+          ? ['🧖 Book Himalayan VIP Sauna', '🧺 Book laundry pickup', '🚗 Book B2 car care tomorrow morning']
+          : ['🧖 Đặt Phòng Xông Hơi Đá Muối VIP', '🧺 Đặt Giặt Ủi & Giặt Hấp Cao Cấp', '🚗 Đặt Chăm Sóc Xe Hầm B2 sáng mai'],
+      };
+      setMessages((prev) => [...prev, aiMsg]);
+      return;
+    }
+
     setIsTyping(true);
 
     // Prepare history for Gemini API
@@ -754,6 +781,18 @@ export default function AiConciergePage({ currentUser, onNavigateModule }: AiCon
                   }`}
                 >
                   <AiMessageFormatter content={m.text} isUser={m.sender === 'user'} />
+
+                  {/* Interactive AI Booking Card (Chọn nhanh Ngày / Giờ / Số người & AI Đặt Hộ Ngay) */}
+                  {m.bookingProposal && (
+                    <AiBookingProposalCard
+                      proposal={m.bookingProposal}
+                      aptCode={aptCode}
+                      residentName={residentName}
+                      residentPhone={currentUser?.phone || ''}
+                      isEn={isEn}
+                      onNavigateModule={handleAction}
+                    />
+                  )}
 
                   {/* Automated Facility Booking Pass Card (If Action Triggered) */}
                   {(m.facilityBooking || m.cancelledBooking) && (
