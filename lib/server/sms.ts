@@ -99,9 +99,13 @@ export async function sendOtpSms(params: {
         return { ok: false, message: GENERIC_SMS_ERROR_MESSAGE };
       }
 
-      const data = (await res.json()) as { CodeResult?: string | number };
+      const data = (await res.json()) as { CodeResult?: string | number; ErrorMessage?: string };
       if (String(data?.CodeResult ?? '') !== '100') {
-        console.error('[SMS:esms] Rejected CodeResult:', String(data?.CodeResult ?? 'UNKNOWN'));
+        console.error(
+          '[SMS:esms] Rejected CodeResult:',
+          String(data?.CodeResult ?? 'UNKNOWN'),
+          data?.ErrorMessage ? `(${data.ErrorMessage})` : ''
+        );
         return { ok: false, message: GENERIC_SMS_ERROR_MESSAGE };
       }
 
