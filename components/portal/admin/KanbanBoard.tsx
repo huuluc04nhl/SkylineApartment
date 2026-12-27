@@ -48,7 +48,7 @@ import {
   deleteTicketAsync,
   createTicketAsync,
   assignTechnicianToTicket, 
-  resolveTicket, 
+  resolveTicketAsync,
   rejectTicketResolution,
   adminRespondToTicket,
   aiAnswerTicket,
@@ -67,7 +67,7 @@ import {
   generateSuggestedAdminReply, 
   classifyTicket 
 } from '@/lib/ticketClassification';
-import { fileToBase64 } from '@/lib/imageUtils';
+import { compressImageFile } from '@/lib/imageUtils';
 import { useLanguage } from '@/lib/languageContext';
 import { toast } from '@/components/ui/Toast';
 import { useAsyncResource } from '@/lib/hooks/useAsyncResource';
@@ -179,6 +179,7 @@ export default function KanbanBoard({ userRole }: { userRole?: string } = {}) {
   const [resolutionNotes, setResolutionNotes] = useState<string>('');
   const [isReadingAfterImage, setIsReadingAfterImage] = useState(false);
   const [isVerifyingAfterImage, setIsVerifyingAfterImage] = useState(false);
+  const [isSubmittingResolve, setIsSubmittingResolve] = useState(false);
   const [allowOverrideVerification, setAllowOverrideVerification] = useState(false);
   const [aiVerificationResult, setAiVerificationResult] = useState<{
     status: 'VERIFIED' | 'SUSPICIOUS' | 'INCOMPLETE';
@@ -543,7 +544,7 @@ export default function KanbanBoard({ userRole }: { userRole?: string } = {}) {
 
     setIsReadingAfterImage(true);
     try {
-      const b64 = await fileToBase64(file);
+      const b64 = await compressImageFile(file, 1280, 1280, 0.78);
       setAfterImageBase64(b64);
       if (resolvingTicket) {
         handleVerifyResolutionImage(b64, resolvingTicket, resolutionNotes);
@@ -552,13 +553,14 @@ export default function KanbanBoard({ userRole }: { userRole?: string } = {}) {
       toast.error(t('Không thể đọc file ảnh. Vui lòng thử lại.', 'Unable to read image file. Please try again.'));
     } finally {
       setIsReadingAfterImage(false);
+      e.target.value = '';
     }
   };
 
-  // Handle resolving ticket
-  const handleConfirmResolve = (e: React.FormEvent) => {
+  // Handle resolving ticket (chờ server xác nhận resolve_ticket_tx + giải phóng KTV về AVAILABLE)
+  const handleConfirmResolve = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resolvingTicket) return;
+    if (!resolvingTicket || isSubmittingResolve) return;
 
     if (!afterImageBase64) {
       toast.warning(t('Vui lòng chụp hoặc tải ảnh hiện trường sau khi sửa chữa để nghiệm thu!', 'Please capture or upload an after-repair photo for acceptance!'));
@@ -576,21 +578,29 @@ export default function KanbanBoard({ userRole }: { userRole?: string } = {}) {
       return;
     }
 
-    const res = resolveTicket(
-      resolvingTicket.id, 
-      afterImageBase64, 
-      resolutionNotes.trim(), 
-      aiVerificationResult || undefined
-    );
-    if (res) {
-      setActionSuccessMsg(isEn ? `Accepted & closed ticket #${res.id}. Technician remuneration recorded!` : `Đã nghiệm thu và hoàn tất phiếu #${res.id}. Hệ thống tự động ghi nhận thù lao cho KTV!`);
+    setIsSubmittingResolve(true);
+    try {
+      const res = await resolveTicketAsync(
+        resolvingTicket.id,
+        afterImageBase64,
+        resolutionNotes.trim(),
+        aiVerificationResult || undefined
+      );
+      refreshAllData();
+      setActionSuccessMsg(isEn ? `Accepted & closed ticket #${res.id}. Technician is now AVAILABLE!` : `Đã nghiệm thu hoàn tất phiếu #${res.id}. KTV đã tự động chuyển về trạng thái Sẵn sàng (AVAILABLE)!`);
       setTimeout(() => setActionSuccessMsg(null), 4000);
+      setResolvingTicket(null);
+      setAfterImageBase64('');
+      setResolutionNotes('');
+      setAiVerificationResult(null);
+      setAllowOverrideVerification(false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : t('Không thể nghiệm thu phiếu trên máy chủ.', 'Failed to resolve ticket on server.');
+      toast.error(msg);
+      refreshAllData();
+    } finally {
+      setIsSubmittingResolve(false);
     }
-    setResolvingTicket(null);
-    setAfterImageBase64('');
-    setResolutionNotes('');
-    setAiVerificationResult(null);
-    setAllowOverrideVerification(false);
   };
 
   // Handle rejecting ticket resolution (send back to technician for rework)
@@ -614,7 +624,7 @@ export default function KanbanBoard({ userRole }: { userRole?: string } = {}) {
 
   const ticketsResource = { loading: isSyncing && tickets.length === 0, error: null, retry: handleSyncTickets };
 
-  const boardCtx: any = { t, isEn, isTechnician, handleStartTicketWork, isValidPhoneNumber, getPhoneValidationError, activeTab, setActiveTabState, tickets, setTickets, technicians, setTechnicians, payrollList, setPayrollList, categoryFilter, setCategoryFilter, searchQuery, setSearchQuery, viewMode, setViewMode, isCreateModalOpen, setIsCreateModalOpen, apartmentUnits, setApartmentUnits, newAptCode, setNewAptCode, newResidentName, setNewResidentName, newResidentPhone, setNewResidentPhone, newCategory, setNewCategory, newTicketType, setNewTicketType, newContent, setNewContent, isSubmittingNewTicket, setIsSubmittingNewTicket, isAutoDispatching, setIsAutoDispatching, assigningTicket, setAssigningTicket, selectedTechId, setSelectedTechId, scheduledTimeInput, setScheduledTimeInput, feedbackReplyTicket, setFeedbackReplyTicket, feedbackReplyContent, setFeedbackReplyContent, replyEngineerName, setReplyEngineerName, isGeneratingAiReply, setIsGeneratingAiReply, resolvingTicket, setResolvingTicket, afterImageBase64, setAfterImageBase64, resolutionNotes, setResolutionNotes, isReadingAfterImage, setIsReadingAfterImage, isVerifyingAfterImage, setIsVerifyingAfterImage, allowOverrideVerification, setAllowOverrideVerification, aiVerificationResult, setAiVerificationResult, inspectingTicket, setInspectingTicket, viewingPayrollTech, setViewingPayrollTech, actionSuccessMsg, setActionSuccessMsg, ticketToDelete, setTicketToDelete, isSyncing, setIsSyncing, setActiveTab, feedbackReplyAdminName, handleGenerateAiAdminReply, afterFileInputRef, refreshAllData, handleSyncTickets, handleDeleteTicket, confirmDeleteTicket, handleOneClickAutoDispatch, handleAutoDispatchOne, handleVerifyResolutionImage, handleOpenResolveModal, handleAiCheckAfterImage, handleAptCodeChange, handleCreateTicketSubmit, repairCount, feedbackCount, filteredTickets, openTickets, inProgressTickets, resolvedTickets, handleConfirmAdminReply, handleAiAutoAnswerInquiry, handleConfirmAssign, handleApproveAiRecommendation, handleAfterFileChange, handleConfirmResolve, handleRejectResolution, totalFund, totalCompletedMonth, ticketsResource };
+  const boardCtx: any = { t, isEn, isTechnician, handleStartTicketWork, isValidPhoneNumber, getPhoneValidationError, activeTab, setActiveTabState, tickets, setTickets, technicians, setTechnicians, payrollList, setPayrollList, categoryFilter, setCategoryFilter, searchQuery, setSearchQuery, viewMode, setViewMode, isCreateModalOpen, setIsCreateModalOpen, apartmentUnits, setApartmentUnits, newAptCode, setNewAptCode, newResidentName, setNewResidentName, newResidentPhone, setNewResidentPhone, newCategory, setNewCategory, newTicketType, setNewTicketType, newContent, setNewContent, isSubmittingNewTicket, setIsSubmittingNewTicket, isAutoDispatching, setIsAutoDispatching, assigningTicket, setAssigningTicket, selectedTechId, setSelectedTechId, scheduledTimeInput, setScheduledTimeInput, feedbackReplyTicket, setFeedbackReplyTicket, feedbackReplyContent, setFeedbackReplyContent, replyEngineerName, setReplyEngineerName, isGeneratingAiReply, setIsGeneratingAiReply, resolvingTicket, setResolvingTicket, afterImageBase64, setAfterImageBase64, resolutionNotes, setResolutionNotes, isReadingAfterImage, setIsReadingAfterImage, isVerifyingAfterImage, setIsVerifyingAfterImage, isSubmittingResolve, allowOverrideVerification, setAllowOverrideVerification, aiVerificationResult, setAiVerificationResult, inspectingTicket, setInspectingTicket, viewingPayrollTech, setViewingPayrollTech, actionSuccessMsg, setActionSuccessMsg, ticketToDelete, setTicketToDelete, isSyncing, setIsSyncing, setActiveTab, feedbackReplyAdminName, handleGenerateAiAdminReply, afterFileInputRef, refreshAllData, handleSyncTickets, handleDeleteTicket, confirmDeleteTicket, handleOneClickAutoDispatch, handleAutoDispatchOne, handleVerifyResolutionImage, handleOpenResolveModal, handleAiCheckAfterImage, handleAptCodeChange, handleCreateTicketSubmit, repairCount, feedbackCount, filteredTickets, openTickets, inProgressTickets, resolvedTickets, handleConfirmAdminReply, handleAiAutoAnswerInquiry, handleConfirmAssign, handleApproveAiRecommendation, handleAfterFileChange, handleConfirmResolve, handleRejectResolution, totalFund, totalCompletedMonth, ticketsResource };
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* Header & Sub-Navigation Tabs */}

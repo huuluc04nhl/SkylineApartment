@@ -285,11 +285,61 @@ describe('Ticket AI Triage integration (createTicketFromFormDb)', () => {
 
     expect(mockRpc).not.toHaveBeenCalled();
     expect(created.status).toBe('Open');
+    expect(created.ai_dispatch_reason).toBe('Rò rỉ nước bồn rửa');
     expect(aiActionLogs[0]).toMatchObject({
       applied: false,
       fallback: false,
       output: expect.objectContaining({ technicianId: null }),
     });
+  });
+
+  it('deleteTicketDb tự giải phóng KTV đang BUSY về AVAILABLE khi không còn phiếu hoạt động', async () => {
+    const techUpdates: Array<Record<string, unknown>> = [];
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'service_tickets') {
+        return {
+          select: (cols?: string) => {
+            if (cols === 'assigned_technician_id') {
+              return {
+                eq: () => ({
+                  maybeSingle: async () => ({
+                    data: { assigned_technician_id: 'KTV-02' },
+                    error: null,
+                  }),
+                }),
+              };
+            }
+            return {
+              eq: () => ({
+                in: () => ({
+                  limit: async () => ({ data: [], error: null }),
+                }),
+              }),
+            };
+          },
+          delete: () => ({
+            eq: async () => ({ error: null }),
+          }),
+        };
+      }
+      if (table === 'technicians') {
+        return {
+          update: (payload: Record<string, unknown>) => {
+            techUpdates.push(payload);
+            return {
+              eq: () => ({
+                eq: async () => ({ error: null }),
+              }),
+            };
+          },
+        };
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    });
+
+    const { deleteTicketDb } = await import('@/lib/server/ticketDb');
+    await deleteTicketDb('TICK-STALE-1');
+    expect(techUpdates).toEqual([{ status: 'AVAILABLE' }]);
   });
 
   it('Gemini lỗi -> fallback về hành vi từ khóa cũ mà không throw, ghi fallback=true', async () => {

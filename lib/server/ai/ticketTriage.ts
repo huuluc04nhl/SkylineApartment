@@ -36,7 +36,8 @@ export async function aiTriageTicket(params: {
 
   const system = [
     'Bạn là trợ lý điều phối kỹ thuật của chung cư Skyline Smart Residence.',
-    'Hãy phân loại sự cố, đánh giá mức độ khẩn cấp và chọn 1 kỹ thuật viên phù hợp đang ở trạng thái AVAILABLE (hoặc null nếu không chắc chắn / không có KTV phù hợp).',
+    'Hãy phân loại sự cố, đánh giá mức độ khẩn cấp và chọn 1 kỹ thuật viên phù hợp đang ở trạng thái AVAILABLE (hoặc null nếu không có KTV nào phù hợp/đang rảnh).',
+    'Ưu tiên KTV có chuyên môn khớp nhất đang AVAILABLE. Nếu chuyên viên chính đang bận nhưng có KTV đa năng / "Kỹ Thuật Tòa Nhà" đang AVAILABLE có thể hỗ trợ xử lý sự cố căn hộ, hãy cân nhắc phân công KTV đó và ghi rõ lý do hỗ trợ trong reason.',
     'Chỉ trả về JSON hợp lệ khớp đúng schema:',
     '{"category":"Điện|Nước|Điều hòa|Vệ sinh|Khác","urgency":"LOW|MEDIUM|HIGH","technicianId":string|null,"confidence":0..1,"reason":string<=200}',
     'Không bịa đặt technicianId ngoài danh sách được cung cấp. reason ngắn gọn tối đa 200 ký tự bằng tiếng Việt.',

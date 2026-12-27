@@ -503,11 +503,76 @@ export function assignTechnicianToTicket(
         technicianId: tech.id,
         scheduledTime,
       }),
-    }).catch((err) => console.warn('Sync ASSIGN ticket error:', err));
+    })
+      .then((res) => {
+        if (!res.ok) return syncTicketsWithServer().catch(() => {});
+      })
+      .catch((err) => {
+        console.warn('Sync ASSIGN ticket error:', err);
+        syncTicketsWithServer().catch(() => {});
+      });
   }
 
   notifyTicketsUpdated();
   return serviceTicketRecordToRequest(existing);
+}
+
+export async function resolveTicketAsync(
+  ticketId: string,
+  afterImage: string,
+  resolutionNotes?: string,
+  _aiVerification?: ExtendedServiceRequest['ai_verification']
+): Promise<ExtendedServiceRequest> {
+  if (typeof window !== 'undefined') {
+    const res = await fetch('/api/tickets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        action: 'RESOLVE',
+        ticketId,
+        afterImage,
+        resolutionNotes,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.success) {
+      await syncTicketsWithServer().catch(() => {});
+      throw new Error(data?.message || `Không thể nghiệm thu phiếu (HTTP ${res.status}).`);
+    }
+
+    // Đồng bộ lại cả tickets lẫn trạng thái KTV (BUSY -> AVAILABLE) từ Postgres
+    await syncTicketsWithServer().catch(() => {});
+    const updated =
+      (data.ticket as ExtendedServiceRequest | undefined) ||
+      getTickets().find((item) => item.id === ticketId);
+
+    if (updated?.apt_code) {
+      try {
+        addApartmentMaintenanceRecord(updated.apt_code, {
+          id: updated.id,
+          date: new Date().toLocaleDateString('vi-VN'),
+          title: updated.content.slice(0, 80),
+          technician: updated.assigned_technician || 'Kỹ thuật viên Skyline',
+          status: 'COMPLETED',
+          cost: 150000,
+          note: resolutionNotes || 'Nghiệm thu đạt chuẩn kỹ thuật.',
+        });
+      } catch (err) {
+        console.warn('Lỗi ghi nhận lý lịch bảo trì căn hộ:', err);
+      }
+    }
+
+    notifyTicketsUpdated();
+    if (!updated) {
+      throw new Error('Không tìm thấy dữ liệu phiếu sau khi nghiệm thu.');
+    }
+    return updated;
+  }
+
+  const localRes = resolveTicket(ticketId, afterImage, resolutionNotes, _aiVerification);
+  if (!localRes) throw new Error('Không tìm thấy phiếu cần nghiệm thu.');
+  return localRes;
 }
 
 export function resolveTicket(
@@ -528,7 +593,7 @@ export function resolveTicket(
   if (typeof window !== 'undefined') {
     (async () => {
       try {
-        const res = await fetch('/api/tickets', {
+        await fetch('/api/tickets', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
@@ -539,9 +604,7 @@ export function resolveTicket(
             resolutionNotes,
           }),
         });
-        if (!res.ok) {
-          await syncTicketsWithServer().catch(() => {});
-        }
+        await syncTicketsWithServer().catch(() => {});
       } catch (err) {
         console.warn('Sync RESOLVE ticket error:', err);
       }
@@ -549,7 +612,12 @@ export function resolveTicket(
   }
 
   if (assignedTechId) {
-    const busyRemaining = ticketsCache.find(t => t.assigned_technician_id === assignedTechId && t.status === 'In_Progress' && t.id !== existing.id);
+    const busyRemaining = ticketsCache.find(
+      t =>
+        t.assigned_technician_id === assignedTechId &&
+        (t.status === 'In_Progress' || t.status === 'Assigned') &&
+        t.id !== existing.id
+    );
     if (!busyRemaining) {
       const techRec = techniciansCache.find(item => item.id === assignedTechId);
       if (techRec) techRec.status = 'AVAILABLE';
@@ -689,6 +757,7 @@ export async function deleteTicketAsync(ticketId: string | number): Promise<bool
       throw new Error(data?.message || `Lỗi xóa phiếu (${res.status})`);
     }
     deleteTicket(ticketId);
+    await syncTicketsWithServer().catch(() => {});
     return true;
   }
   deleteTicket(ticketId);
@@ -699,7 +768,19 @@ export function deleteTicket(ticketId: string | number): void {
   const idStr = String(ticketId);
   const idx = ticketsCache.findIndex(item => item.id === idStr);
   if (idx >= 0) {
+    const removedTechId = ticketsCache[idx].assigned_technician_id;
     ticketsCache.splice(idx, 1);
+    if (removedTechId) {
+      const stillBusy = ticketsCache.some(
+        (t) =>
+          t.assigned_technician_id === removedTechId &&
+          (t.status === 'Assigned' || t.status === 'In_Progress')
+      );
+      if (!stillBusy) {
+        const techRec = techniciansCache.find((item) => item.id === removedTechId);
+        if (techRec && techRec.status === 'BUSY') techRec.status = 'AVAILABLE';
+      }
+    }
     notifyTicketsUpdated();
   }
 }

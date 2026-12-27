@@ -326,9 +326,12 @@ export async function createTicketFromFormDb(payload: {
     suggested_technician_id: suggestedTech?.id,
     suggested_technician_phone: suggestedTech?.phone,
     suggested_match_score: suggestedTech ? 95 : undefined,
-    ai_dispatch_reason: suggestedTech
-      ? `Kỹ thuật viên chuyên trách ${cat} phù hợp nhất.`
-      : undefined,
+    ai_dispatch_reason:
+      aiOutcome?.ok && (!aiOutcome.data.technicianId || aiOutcome.data.confidence < 0.75)
+        ? aiOutcome.data.reason
+        : suggestedTech
+          ? `Kỹ thuật viên chuyên trách ${cat} phù hợp nhất.`
+          : undefined,
     before_image: payload.before_image || undefined,
     created_at: now,
     updated_at: now,
@@ -420,8 +423,31 @@ export async function updateTicketDb(
 }
 
 export async function deleteTicketDb(id: string): Promise<void> {
+  const { data: existing } = await supabaseAdmin
+    .from('service_tickets')
+    .select('assigned_technician_id')
+    .eq('id', id)
+    .maybeSingle();
+
   const { error } = await supabaseAdmin.from('service_tickets').delete().eq('id', id);
   if (error) throw new Error(`Supabase service_tickets delete error: ${error.message}`);
+
+  const techId = existing?.assigned_technician_id;
+  if (techId) {
+    const { data: remaining } = await supabaseAdmin
+      .from('service_tickets')
+      .select('id')
+      .eq('assigned_technician_id', techId)
+      .in('status', ['Assigned', 'In_Progress'])
+      .limit(1);
+    if (!remaining || remaining.length === 0) {
+      await supabaseAdmin
+        .from('technicians')
+        .update({ status: 'AVAILABLE' })
+        .eq('id', techId)
+        .eq('status', 'BUSY');
+    }
+  }
 }
 
 export class TicketRpcError extends Error {
