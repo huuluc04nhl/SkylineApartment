@@ -38,6 +38,8 @@ export async function GET(req: Request) {
         ...a,
         vehicles: [],
         handover_protocol: null,
+        members: [],
+        owner: a.owner ? { name: a.owner.name } : null,
       }));
       return NextResponse.json({ success: true, apartments: sanitized });
     }

@@ -82,10 +82,24 @@ export default function ApartmentDetailModal({
   const [isConfirmingEvict, setIsConfirmingEvict] = useState(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
-  // Realtime Family Members State
-  const [membersList, setMembersList] = useState<ApartmentMember[]>(() => {
-    return unit ? getApartmentMembers(unit.code) : [];
-  });
+  // Realtime Family Members State (merged from Supabase unit.members + local cache)
+  const mergeUnitMembers = useCallback((u: ApartmentUnit | null): ApartmentMember[] => {
+    if (!u) return [];
+    const fromDb = Array.isArray(u.members) ? u.members : [];
+    const fromStore = getApartmentMembers(u.code);
+    const seen = new Set<string>();
+    const merged: ApartmentMember[] = [];
+    for (const m of [...fromDb, ...fromStore]) {
+      const pKey = (m.phone || '').replace(/\D/g, '');
+      const key = pKey ? `p:${pKey}` : `id:${m.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(m);
+    }
+    return merged;
+  }, []);
+
+  const [membersList, setMembersList] = useState<ApartmentMember[]>(() => mergeUnitMembers(unit));
 
   // Modal thêm người nhà từ BQL
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
@@ -106,12 +120,12 @@ export default function ApartmentDetailModal({
   const unitCode = unit?.code;
   const refreshMembers = useCallback(() => {
     if (!unitCode) return;
-    const currentMems = getApartmentMembers(unitCode);
-    setMembersList(currentMems);
-  }, [unitCode]);
+    const latestUnit = getApartmentByCode(unitCode) || unit;
+    setMembersList(mergeUnitMembers(latestUnit));
+  }, [unitCode, unit, mergeUnitMembers]);
 
   React.useEffect(() => {
-    if (!unitCode) return;
+    if (!unitCode || !isOpen) return;
     refreshMembers();
 
     const handleSync = () => {
@@ -127,7 +141,7 @@ export default function ApartmentDetailModal({
       window.removeEventListener('skyline_ekyc_updated', handleSync);
       window.removeEventListener('skyline_apartments_updated', handleSync);
     };
-  }, [unitCode, refreshMembers]);
+  }, [unitCode, isOpen, refreshMembers]);
 
   if (!isOpen || !unit) return null;
 

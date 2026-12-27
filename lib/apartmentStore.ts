@@ -214,8 +214,68 @@ export function recordToApartmentUnit(rec: ApartmentRecord): ApartmentUnit {
   const bCode = blockCodeFromId(rec.block_id);
   const blockTitle = `The Tropical ${bCode}`;
 
-  const owner: ApartmentResidentOwner | undefined = undefined;
-  const members: ApartmentMember[] = getApartmentMembers(rec.apt_code);
+  const handoverProtocol: ApartmentHandoverProtocol | undefined = rec.handover_protocol
+    ? {
+        protocolCode: rec.handover_protocol,
+        handoverDate: rec.handover_date || '',
+        handoverOfficer: 'Ban Quản Lý Skyline',
+        keysCount: 3,
+        cardsCount: 2,
+        initialElectricMeter: 0,
+        initialWaterMeter: 0,
+        notes: 'Đã hoàn tất nghiệm thu bàn giao căn hộ, chìa khóa cơ và thẻ từ cư dân.',
+      }
+    : undefined;
+
+  const owner: ApartmentResidentOwner | undefined = rec.owner?.name
+    ? {
+        name: rec.owner.name,
+        phone: rec.owner.phone || '',
+        email: rec.owner.email || undefined,
+        cccd: rec.owner.cccd || undefined,
+        idCard: rec.owner.cccd || undefined,
+        dob: rec.owner.dob || undefined,
+        pob: rec.owner.pob || undefined,
+        avatar: rec.owner.avatar || undefined,
+        avatarUrl: rec.owner.avatar || undefined,
+        handoverDate: rec.owner.handoverDate || rec.handover_date || undefined,
+        eKycApproved: rec.owner.eKycApproved ?? rec.status === 'OCCUPIED',
+        role: 'Owner',
+        handoverProtocol,
+      }
+    : undefined;
+
+  // Merge DB members from /api/apartments with any locally added members (deduplicated by id/phone)
+  const dbMembers: ApartmentMember[] = (rec.members || []).map((m) => ({
+    id: m.id,
+    username: m.username || m.phone || m.id,
+    fullName: m.fullName,
+    role: m.role === 'Tenant' ? 'Tenant' : 'Family',
+    relationship: m.relationship || 'Người nhà',
+    phone: m.phone || '',
+    email: m.email,
+    idCard: m.idCard || '',
+    idDate: m.idDate,
+    idPlace: m.idPlace,
+    dob: m.dob,
+    gender: m.gender,
+    pob: m.pob,
+    licensePlate: m.licensePlate,
+    vehicleType: m.vehicleType,
+    avatarUrl: m.avatarUrl,
+    faceStatus: m.faceStatus || 'Chưa Đăng Ký FaceID',
+    addedDate: m.addedDate || '',
+  }));
+  const localMembers: ApartmentMember[] = getApartmentMembers(rec.apt_code);
+  const seenKeys = new Set<string>();
+  const members: ApartmentMember[] = [];
+  for (const m of [...dbMembers, ...localMembers]) {
+    const phoneKey = (m.phone || '').replace(/\D/g, '');
+    const key = phoneKey ? `p:${phoneKey}` : `id:${m.id}`;
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    members.push(m);
+  }
 
   const floorStr = rec.floor_number.toString().padStart(2, '0');
   const fullCode = `${floorStr}-${rec.apt_code}`;
@@ -244,7 +304,7 @@ export function recordToApartmentUnit(rec: ApartmentRecord): ApartmentUnit {
     priceVnd: rec.price_vnd,
     handoverStatus: rec.status === 'OCCUPIED' ? 'HANDED_OVER' : 'NOT_HANDED_OVER',
     handoverDate: rec.handover_date || undefined,
-    handoverProtocol: undefined,
+    handoverProtocol,
     owner,
     membersCount: (owner ? 1 : 0) + members.length,
     members,
@@ -451,7 +511,22 @@ export function updateApartmentUnit(code: string, patch: Partial<ApartmentUnit>,
     }));
   }
 
-  apartmentsByCode.set(existing.apt_code.toUpperCase(), { ...existing, ...dbPatch });
+  const cachePatch: Partial<ApartmentRecord> = { ...dbPatch };
+  if (patch.owner) {
+    cachePatch.owner = {
+      name: patch.owner.name,
+      phone: patch.owner.phone,
+      email: patch.owner.email,
+      cccd: patch.owner.cccd || patch.owner.idCard,
+      dob: patch.owner.dob,
+      pob: patch.owner.pob,
+      avatar: patch.owner.avatar || patch.owner.avatarUrl,
+      handoverDate: patch.owner.handoverDate || patch.handoverDate,
+      eKycApproved: patch.owner.eKycApproved ?? true,
+    };
+  }
+
+  apartmentsByCode.set(existing.apt_code.toUpperCase(), { ...existing, ...cachePatch });
   if (typeof window !== 'undefined') {
     fetch('/api/apartments', {
       method: 'PATCH',
@@ -554,6 +629,8 @@ export function evictApartmentResident(code: string, blockCode?: string): boolea
   if (existing) {
     existing.status = 'VACANT';
     existing.owner_id = null;
+    existing.owner = null;
+    existing.members = [];
     existing.handover_date = null;
     existing.handover_protocol = null;
     existing.vehicles = [];

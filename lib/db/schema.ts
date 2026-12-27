@@ -87,6 +87,38 @@ export interface ApartmentRecord {
   description?: string;
   image_url?: string | null;
   floor_plan_url?: string | null;
+  owner?: {
+    id?: string;
+    name: string;
+    phone: string;
+    email?: string;
+    cccd?: string;
+    dob?: string;
+    pob?: string;
+    avatar?: string;
+    handoverDate?: string;
+    eKycApproved?: boolean;
+  } | null;
+  members?: Array<{
+    id: string;
+    username?: string;
+    fullName: string;
+    role: 'Family' | 'Tenant';
+    relationship: string;
+    phone: string;
+    email?: string;
+    idCard?: string;
+    idDate?: string;
+    idPlace?: string;
+    dob?: string;
+    gender?: string;
+    pob?: string;
+    licensePlate?: string;
+    vehicleType?: string;
+    avatarUrl?: string;
+    faceStatus: string;
+    addedDate?: string;
+  }>;
   vehicles?: Array<{
     id: string;
     type: 'CAR' | 'MOTORBIKE';

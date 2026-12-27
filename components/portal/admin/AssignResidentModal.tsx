@@ -107,10 +107,10 @@ export default function AssignResidentModal({
     const defaultName = unit.owner?.name || '';
     const defaultPhone = unit.owner?.phone || '';
     const defaultEmail = unit.owner?.email || (defaultPhone ? `${defaultPhone}@gmail.com` : '');
-    const defaultCccd = unit.owner?.cccd || '';
+    const defaultCccd = unit.owner?.cccd || unit.owner?.idCard || '';
     const defaultDob = unit.owner?.dob || '15/06/1992';
     const defaultPob = unit.owner?.pob || 'TP. Hồ Chí Minh';
-    const defaultAvatar = unit.owner?.avatar || getInitialsAvatar('Skyline Resident');
+    const defaultAvatar = unit.owner?.avatar || unit.owner?.avatarUrl || getInitialsAvatar(defaultName || 'Skyline Resident');
 
     setName(defaultName);
     setPhone(defaultPhone);
@@ -121,9 +121,9 @@ export default function AssignResidentModal({
     setAvatar(defaultAvatar);
 
     const currentTodayStr = new Date().toLocaleDateString('vi-VN');
-    const protocol = unit.owner?.handoverProtocol;
+    const protocol = unit.handoverProtocol || unit.owner?.handoverProtocol;
     if (protocol) {
-      setHandoverDate(protocol.handoverDate || currentTodayStr);
+      setHandoverDate(protocol.handoverDate || unit.handoverDate || currentTodayStr);
       setHandoverOfficer(protocol.handoverOfficer || 'Ban Quản Lý Skyline');
       setKeysCount(protocol.keysCount || 3);
       setCardsCount(protocol.cardsCount || 2);
@@ -131,7 +131,7 @@ export default function AssignResidentModal({
       setInitialWaterMeter(protocol.initialWaterMeter || 1.5);
       setHandoverNotes(protocol.notes || 'Đã kiểm tra hệ thống điều hòa, thiết bị vệ sinh, điện nước, khóa cửa và PCCC hoạt động tốt.');
     } else {
-      setHandoverDate(currentTodayStr);
+      setHandoverDate(unit.handoverDate || currentTodayStr);
       setHandoverOfficer('Ban Quản Lý Skyline');
       setKeysCount(3);
       setCardsCount(2);
