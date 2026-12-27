@@ -77,6 +77,7 @@ export async function sendOtpSms(params: {
       return { ok: false, message: GENERIC_SMS_ERROR_MESSAGE };
     }
 
+    const isSandbox = process.env.ESMS_SANDBOX === '1';
     const query = new URLSearchParams({
       Phone: toLocalVnPhone(params.phoneE164),
       Content: content,
@@ -85,7 +86,7 @@ export async function sendOtpSms(params: {
       Brandname: brandname,
       SmsType: '2',
       IsUnicode: process.env.ESMS_IS_UNICODE === '1' ? '1' : '0',
-      SandBox: process.env.ESMS_SANDBOX === '1' ? '1' : '0',
+      SandBox: isSandbox ? '1' : '0',
     });
 
     try {
@@ -99,16 +100,24 @@ export async function sendOtpSms(params: {
         return { ok: false, message: GENERIC_SMS_ERROR_MESSAGE };
       }
 
-      const data = (await res.json()) as { CodeResult?: string | number; ErrorMessage?: string };
+      const data = (await res.json()) as {
+        CodeResult?: string | number;
+        ErrorMessage?: string;
+        SMSID?: string;
+      };
       if (String(data?.CodeResult ?? '') !== '100') {
         console.error(
           '[SMS:esms] Rejected CodeResult:',
           String(data?.CodeResult ?? 'UNKNOWN'),
-          data?.ErrorMessage ? `(${data.ErrorMessage})` : ''
+          data?.ErrorMessage ? `(${data.ErrorMessage})` : '',
+          `[sandbox=${isSandbox}, brandname=${brandname}]`
         );
         return { ok: false, message: GENERIC_SMS_ERROR_MESSAGE };
       }
 
+      console.info(
+        `[SMS:esms] Accepted CodeResult=100 [sandbox=${isSandbox}, brandname=${brandname}, smsId=${data?.SMSID || 'none'}]`
+      );
       return { ok: true };
     } catch (err: unknown) {
       console.error('[SMS:esms] Request failed:', err instanceof Error ? err.name : 'UnknownError');
