@@ -222,13 +222,21 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
   const [attachedImageMime, setAttachedImageMime] = useState<string>('image/jpeg');
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [aiImageAnalysis, setAiImageAnalysis] = useState<{
+    isValidIssueImage?: boolean;
     severity: 'LOW' | 'MEDIUM' | 'HIGH';
-    category: string;
+    category: 'Điện' | 'Nước' | 'Khác' | string;
+    area?: string;
+    presetId?: string | null;
+    preferredTime?: string;
+    suggestedDescription?: string;
     summary: string;
     action: string;
+    confidence?: number;
     source: string;
   } | null>(null);
+  const [aiAutoApplied, setAiAutoApplied] = useState(false);
   const [isAnalyzingImage, setIsAnalyzingImage] = useState(false);
+  const userTypedManuallyRef = useRef(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdSuccessMsg, setCreatedSuccessMsg] = useState<string | null>(null);
@@ -274,33 +282,25 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
     return () => window.removeEventListener('skyline_tickets_updated', handleUpdate);
   }, [aptCode, residentPhone, refreshTicketList]);
 
-  // Tự động điền gợi ý nhanh đầu tiên khi mở form báo hỏng nếu chưa có nội dung
-  useEffect(() => {
-    if (showCreateForm && ticketPurpose === 'REPAIR' && !contentRef.current) {
-      const defaultPreset = COMMON_REPAIR_PRESETS[0];
-      setSelectedPresetId(defaultPreset.id);
-      setContent(defaultPreset.description);
-      setSelectedArea(defaultPreset.area);
-      setAiDetectedCat(defaultPreset.category);
-      setUrgencyLevel(defaultPreset.urgency);
-    }
-  }, [showCreateForm, ticketPurpose]);
-
   // Chọn ticket so sánh: các phiếu đã giải quyết (Resolved) có cả 2 ảnh thật (trước & sau)
   const comparisonTickets = tickets.filter(t => t.status === 'Resolved' && t.before_image && t.after_image);
   const activeComparisonTicket = comparisonTickets.find(t => t.id === selectedComparisonTicketId) 
     || comparisonTickets[0];
 
   const handleApplyPreset = (preset: RepairPreset) => {
+    userTypedManuallyRef.current = false;
     setSelectedPresetId(preset.id);
     setContent(preset.description);
     setSelectedArea(preset.area);
     setAiDetectedCat(preset.category);
     setUrgencyLevel(preset.urgency);
+    setPreferredTime(preset.urgency === 'HIGH' ? PREFERRED_TIME_SLOTS[0] : PREFERRED_TIME_SLOTS[2]);
+    setAiAutoApplied(false);
   };
 
   // Tự động phân loại ngành nghề kỹ thuật và độ ưu tiên theo nội dung
   const handleContentChange = (text: string) => {
+    userTypedManuallyRef.current = text.trim().length > 0;
     setContent(text);
     setSelectedPresetId(null);
     const lower = text.toLowerCase();
@@ -315,52 +315,152 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
     }
   };
 
+  // Áp dụng kết quả AI Vision vào toàn bộ các mục phù hợp trên form Báo Hỏng
+  const applyAiAnalysisToForm = (data: {
+    isValidIssueImage?: boolean;
+    severity: 'LOW' | 'MEDIUM' | 'HIGH';
+    category: string;
+    area?: string;
+    presetId?: string | null;
+    preferredTime?: string;
+    suggestedDescription?: string;
+    summary: string;
+    action: string;
+    confidence?: number;
+    source: string;
+  }) => {
+    setAiImageAnalysis(data);
+
+    // Nếu ảnh không liên quan đến sự cố kỹ thuật căn hộ -> cảnh báo, không tự ghi đè form
+    if (data.isValidIssueImage === false) {
+      setAiAutoApplied(false);
+      toast.warning(
+        isEn
+          ? 'The uploaded photo does not look like an apartment technical issue. Please retake or pick fields manually.'
+          : 'Ảnh tải lên chưa giống sự cố kỹ thuật căn hộ. Vui lòng chụp lại rõ vị trí hỏng hoặc tự chọn mục bên dưới.'
+      );
+      return;
+    }
+
+    if (ticketPurpose !== 'REPAIR') return;
+
+    // 1. Tự chọn hạng mục kỹ thuật (Điện / Nước / Khác)
+    if (data.category === 'Điện' || data.category === 'Nước' || data.category === 'Khác') {
+      setAiDetectedCat(data.category);
+    }
+
+    // 2. Tự chọn mức độ ưu tiên
+    setUrgencyLevel(data.severity === 'HIGH' ? 'HIGH' : 'NORMAL');
+
+    // 3. Tự chọn vị trí phòng
+    if (data.area && REPAIR_AREAS.includes(data.area)) {
+      setSelectedArea(data.area);
+    }
+
+    // 4. Tự chọn khung giờ hẹn phù hợp
+    if (data.preferredTime && PREFERRED_TIME_SLOTS.includes(data.preferredTime)) {
+      setPreferredTime(data.preferredTime);
+    } else {
+      setPreferredTime(data.severity === 'HIGH' ? PREFERRED_TIME_SLOTS[0] : PREFERRED_TIME_SLOTS[2]);
+    }
+
+    // 5. Tự chọn gợi ý sự cố khớp nhất (nếu có)
+    const matchedPreset = data.presetId
+      ? COMMON_REPAIR_PRESETS.find((p) => p.id === data.presetId) || null
+      : null;
+    setSelectedPresetId(matchedPreset ? matchedPreset.id : null);
+
+    // 6. Tự điền mô tả chi tiết nếu cư dân chưa tự gõ nội dung riêng
+    const aiDesc = (data.suggestedDescription || '').trim() || matchedPreset?.description || '';
+    if (aiDesc && (!userTypedManuallyRef.current || !contentRef.current.trim())) {
+      setContent(aiDesc);
+      userTypedManuallyRef.current = false;
+    }
+
+    setAiAutoApplied(true);
+    toast.success(
+      isEn
+        ? `AI analyzed your photo and auto-selected: ${data.category} • ${data.area || selectedArea}`
+        : `AI đã phân tích ảnh và tự động chọn: ${data.category} • ${data.area || selectedArea} (${data.severity === 'HIGH' ? 'Khẩn cấp' : 'Tiêu chuẩn'})`
+    );
+  };
+
   const applyLocalFallbackAnalysis = (forcedArea?: string, forcedContent?: string) => {
-    const text = `${forcedArea || selectedArea} ${forcedContent || content}`.toLowerCase();
-    let cat = 'Khác';
+    const text = `${forcedArea || ''} ${forcedContent || ''}`.toLowerCase();
+    let cat: 'Điện' | 'Nước' | 'Khác' = 'Khác';
     let sev: 'LOW' | 'MEDIUM' | 'HIGH' = 'MEDIUM';
-    let summary = 'Hệ thống đã xem ảnh hiện trường và lập hồ sơ điều phối đến tổ kỹ thuật chuyên trách.';
-    let action = 'Giữ nguyên hiện trạng sự cố và đón KTV đến kiểm tra xử lý.';
+    let area = selectedArea || 'Phòng khách';
+    let presetId: string | null = null;
+    let suggestedDescription = isEn
+      ? 'Apartment technical issue recorded in attached photo. Requesting technician inspection.'
+      : 'Ghi nhận sự cố kỹ thuật trong căn hộ như hình ảnh đính kèm. Đề nghị KTV đến khảo sát và khắc phục.';
+    let summary = isEn
+      ? 'Photo recorded for technical dispatch.'
+      : 'Hệ thống đã xem ảnh hiện trường và lập hồ sơ điều phối đến tổ kỹ thuật chuyên trách.';
+    let action = isEn
+      ? 'Keep the area safe and clear while waiting for our technician.'
+      : 'Giữ nguyên hiện trạng sự cố và đón KTV đến kiểm tra xử lý.';
 
     if (text.includes('nước') || text.includes('vòi') || text.includes('rỉ') || text.includes('bếp') || text.includes('cống') || text.includes('ngập') || text.includes('bồn')) {
       cat = 'Nước';
       sev = 'HIGH';
+      area = text.includes('tắm') || text.includes('wc') || text.includes('cống') ? 'Phòng tắm / WC' : 'Gian bếp';
+      presetId = text.includes('cống') || text.includes('nghẹt') ? 'drainage' : 'leakage';
+      suggestedDescription = isEn
+        ? 'Water leakage / plumbing issue detected from photo. Technician needed to inspect gasket and valve.'
+        : 'Phát hiện sự cố rò rỉ nước / cấp thoát nước qua ảnh hiện trường. Nhờ KTV kiểm tra gioăng cao su và van khóa.';
       summary = 'Phát hiện sự cố liên quan đến hệ thống cấp thoát nước hoặc vòi rửa. KTV chuyên trách Cơ Điện & Nước sẽ đến hỗ trợ.';
       action = 'Khóa van cấp nước cục bộ dưới gầm bồn rửa ngay để tránh tràn lan sàn gỗ trong khi chờ thợ đến.';
     } else if (text.includes('điện') || text.includes('aptomat') || text.includes('đèn') || text.includes('chập') || text.includes('ổ cắm')) {
       cat = 'Điện';
       sev = 'HIGH';
+      area = 'Phòng khách';
+      presetId = text.includes('đèn') ? 'lighting' : 'electrical';
+      suggestedDescription = isEn
+        ? 'Electrical / lighting issue detected from photo. Urgent technician inspection requested.'
+        : 'Phát hiện sự cố điện / chiếu sáng qua ảnh hiện trường. Nhờ KTV đo tải và kiểm tra an toàn.';
       summary = 'Phát hiện dấu hiệu bất thường về nguồn điện / aptomat. KTV điện sẽ mang đồng hồ vạn năng kiểm tra an toàn.';
       action = 'Tạm ngắt aptomat nhánh khu vực xảy ra sự cố, tuyệt đối không dùng tay ướt chạm vào thiết bị điện.';
     } else if (text.includes('lạnh') || text.includes('điều hòa') || text.includes('máy lạnh')) {
       cat = 'Khác';
       sev = 'MEDIUM';
+      area = 'Phòng ngủ';
+      presetId = 'ac';
+      suggestedDescription = isEn
+        ? 'Air conditioner dripping water or weak cooling detected. Technician needed to check drain line and gas.'
+        : 'Phát hiện sự cố điều hòa chảy nước hoặc làm mát kém. Nhờ KTV kiểm tra ống xả và nạp gas.';
       summary = 'Phát hiện sự cố điều hòa chảy nước hoặc làm mát kém. KTV điện lạnh sẽ kiểm tra ống xả và nạp gas.';
       action = 'Tạm thời tắt máy lạnh và đặt khăn/chậu hứng nước để bảo vệ sàn gỗ.';
     }
 
-    setAiImageAnalysis({
+    applyAiAnalysisToForm({
+      isValidIssueImage: true,
       severity: sev,
       category: cat,
+      area,
+      presetId,
+      preferredTime: sev === 'HIGH' ? PREFERRED_TIME_SLOTS[0] : PREFERRED_TIME_SLOTS[2],
+      suggestedDescription,
       summary,
       action,
       source: 'LOCAL_RULE_ENGINE',
     });
-    setUrgencyLevel(sev === 'HIGH' ? 'HIGH' : 'NORMAL');
-    if (cat === 'Điện' || cat === 'Nước') setAiDetectedCat(cat as any);
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    // Cho phép chọn lại cùng 1 ảnh nếu cần
+    e.target.value = '';
 
     if (!file.type.startsWith('image/')) {
-      toast.warning('Vui lòng chọn tệp hình ảnh hợp lệ (JPG, PNG).');
+      toast.warning(isEn ? 'Please select a valid image file (JPG, PNG).' : 'Vui lòng chọn tệp hình ảnh hợp lệ (JPG, PNG).');
       return;
     }
 
     setIsUploadingImage(true);
     setAiImageAnalysis(null);
+    setAiAutoApplied(false);
     try {
       let base64 = '';
       try {
@@ -371,10 +471,13 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
       setAttachedImageBase64(base64);
       setAttachedImageMime('image/jpeg');
 
-      // Phân tích ảnh với AbortController timeout 7s để không bao giờ bị treo
+      // Chỉ gửi nội dung khi cư dân thực sự gõ tay trước đó để AI đánh giá khách quan theo ảnh thật
+      const manualHint = userTypedManuallyRef.current ? contentRef.current.trim() : '';
+
+      // Phân tích ảnh với AbortController timeout 12s (đủ cho Gemini Vision)
       setIsAnalyzingImage(true);
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 7000);
+      const timer = setTimeout(() => controller.abort(), 12000);
 
       try {
         const res = await fetch('/api/ai/ticket-assistant', {
@@ -385,9 +488,9 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
             action: 'ANALYZE_IMAGE',
             imageBase64: base64,
             imageMimeType: 'image/jpeg',
-            content: content.trim(),
-            area: selectedArea,
+            content: manualHint,
             aptCode,
+            lang: isEn ? 'en' : 'vi',
           }),
         });
         clearTimeout(timer);
@@ -395,26 +498,22 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
         if (res.ok) {
           const data = await res.json();
           if (data.success) {
-            setAiImageAnalysis(data);
-            if (data.severity === 'HIGH') setUrgencyLevel('HIGH');
-            else if (data.severity === 'LOW') setUrgencyLevel('NORMAL');
-            if (data.category === 'Điện') setAiDetectedCat('Điện');
-            else if (data.category === 'Nước') setAiDetectedCat('Nước');
+            applyAiAnalysisToForm(data);
           } else {
-            applyLocalFallbackAnalysis();
+            applyLocalFallbackAnalysis(undefined, manualHint);
           }
         } else {
-          applyLocalFallbackAnalysis();
+          applyLocalFallbackAnalysis(undefined, manualHint);
         }
       } catch {
         clearTimeout(timer);
-        applyLocalFallbackAnalysis();
+        applyLocalFallbackAnalysis(undefined, manualHint);
       } finally {
         setIsAnalyzingImage(false);
       }
     } catch (err) {
       console.warn('Lỗi đọc ảnh:', err);
-      toast.error('Không thể đọc tệp hình ảnh. Quý cư dân vui lòng thử lại.');
+      toast.error(isEn ? 'Unable to read image file. Please try again.' : 'Không thể đọc tệp hình ảnh. Quý cư dân vui lòng thử lại.');
     } finally {
       setIsUploadingImage(false);
     }
@@ -472,7 +571,9 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
       setContent('');
       setAttachedImageBase64('');
       setAiImageAnalysis(null);
+      setAiAutoApplied(false);
       setSelectedPresetId(null);
+      userTypedManuallyRef.current = false;
       setShowCreateForm(false);
       const ticketDisplayId = newTicket?.id ? `#${newTicket.id}` : '';
       
@@ -666,6 +767,177 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
             </button>
           </div>
 
+
+          {/* Input file dùng chung */}
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileChange}
+            accept="image/*"
+            className="hidden"
+          />
+
+          {/* AI VISION AUTO-FILL TỪ ẢNH SỰ CỐ (BÁO HỎNG KỸ THUẬT) */}
+          {ticketPurpose === 'REPAIR' && (
+            <div className="p-3 bg-[#0E141D] border border-[#C5A880]/40 rounded-none space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <div className="w-8 h-8 bg-[#C5A880]/15 border border-[#C5A880]/50 flex items-center justify-center shrink-0 text-[#C5A880]">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-white flex items-center gap-1.5 flex-wrap">
+                      <span>{isEn ? 'Snap / Upload Photo — AI Auto-Fill Form' : 'Tải Ảnh Sự Cố — AI Tự Đánh Giá & Chọn Mục'}</span>
+                      <span className="px-1.5 py-px bg-[#C5A880]/20 text-[#C5A880] border border-[#C5A880]/40 text-[9.5px] font-mono uppercase">
+                        AI VISION
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-gray-400 mt-0.5 leading-snug">
+                      {isEn
+                        ? 'Upload a photo of the damaged fixture — AI identifies the issue, room, priority, time slot, and fills the description automatically.'
+                        : 'Chỉ cần tải ảnh vị trí hỏng — AI tự nhận diện sự cố, chọn đúng phòng, mức độ khẩn cấp, giờ hẹn và điền sẵn mô tả cho KTV.'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {attachedImageBase64 && (
+                    <img
+                      loading="lazy"
+                      decoding="async"
+                      src={attachedImageBase64}
+                      alt="Issue preview"
+                      className="w-10 h-10 object-cover border border-[#C5A880] shrink-0"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploadingImage || isAnalyzingImage}
+                    className="h-9 px-3 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider rounded-none transition-colors flex items-center gap-1.5 shadow disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                  >
+                    {isUploadingImage || isAnalyzingImage ? (
+                      <>
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                        <span>{isEn ? 'AI Scanning...' : 'AI đang phân tích...'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Camera className="w-3.5 h-3.5 shrink-0" />
+                        <span>{attachedImageBase64 ? (isEn ? 'Change Photo' : 'Đổi Ảnh') : (isEn ? 'Upload Photo' : 'Tải Ảnh Ngay')}</span>
+                      </>
+                    )}
+                  </button>
+                  {attachedImageBase64 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAttachedImageBase64('');
+                        setAiImageAnalysis(null);
+                        setAiAutoApplied(false);
+                      }}
+                      className="h-9 px-2 bg-[#161B22] border border-[#2D3748] hover:border-rose-500 text-gray-400 hover:text-rose-400 text-xs rounded-none transition-colors"
+                      title={isEn ? 'Remove photo' : 'Gỡ ảnh'}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Trạng thái AI đang quét ảnh */}
+              {isAnalyzingImage && (
+                <div className="p-2.5 bg-[#121D2B] border border-sky-500/40 flex items-center gap-2 text-xs text-sky-300 animate-pulse rounded-none">
+                  <Bot className="w-4 h-4 text-sky-400 shrink-0" />
+                  <span>
+                    {isEn
+                      ? 'AI Vision is inspecting your photo to auto-select category, room, urgency, and description...'
+                      : 'AI Vision đang quét ảnh hiện trường để tự chọn hạng mục, vị trí phòng, mức độ ưu tiên và điền mô tả...'}
+                  </span>
+                </div>
+              )}
+
+              {/* Kết quả AI Vision & Các mục đã tự chọn */}
+              {!isAnalyzingImage && aiImageAnalysis && (
+                aiImageAnalysis.isValidIssueImage === false ? (
+                  <div className="p-2.5 bg-amber-950/40 border border-amber-500/60 text-xs space-y-1 animate-fadeIn rounded-none">
+                    <div className="flex items-center gap-1.5 text-amber-300 font-bold">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{isEn ? 'Photo does not appear to be an apartment issue' : 'Ảnh chưa giống sự cố kỹ thuật căn hộ'}</span>
+                    </div>
+                    <p className="text-gray-200 leading-relaxed">{aiImageAnalysis.summary}</p>
+                    <p className="text-amber-200/80 text-[11px]">{aiImageAnalysis.action}</p>
+                  </div>
+                ) : (
+                  <div className={`p-2.5 border text-xs space-y-2 animate-fadeIn rounded-none ${
+                    aiImageAnalysis.severity === 'HIGH'
+                      ? 'bg-rose-950/30 border-rose-500/50'
+                      : aiImageAnalysis.severity === 'MEDIUM'
+                        ? 'bg-amber-950/30 border-amber-500/50'
+                        : 'bg-emerald-950/30 border-emerald-500/50'
+                  }`}>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Bot className="w-3.5 h-3.5 text-[#C5A880]" />
+                        <span className="text-[#C5A880] font-bold">
+                          {aiAutoApplied
+                            ? (isEn ? 'AI Auto-Picked Fields ✓' : 'AI Đã Tự Động Chọn Mục ✓')
+                            : (isEn ? 'AI Photo Assessment' : 'Nhận Xét Từ AI')}
+                        </span>
+                        <span className={`px-1.5 py-px text-[10px] font-bold ${
+                          aiImageAnalysis.severity === 'HIGH' ? 'bg-rose-900 text-rose-200' :
+                          aiImageAnalysis.severity === 'MEDIUM' ? 'bg-amber-900 text-amber-200' :
+                          'bg-emerald-900 text-emerald-200'
+                        }`}>
+                          {aiImageAnalysis.severity === 'HIGH'
+                            ? (isEn ? '🔴 Urgent (< 45m)' : '🔴 Khẩn cấp (< 45p)')
+                            : aiImageAnalysis.severity === 'MEDIUM'
+                            ? (isEn ? '🟡 Same-day' : '🟡 Sửa trong ngày')
+                            : (isEn ? '🟢 Standard' : '🟢 Không gấp')}
+                        </span>
+                      </div>
+
+                      {aiImageAnalysis.suggestedDescription && content.trim() !== aiImageAnalysis.suggestedDescription.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setContent(aiImageAnalysis.suggestedDescription || '');
+                            userTypedManuallyRef.current = false;
+                          }}
+                          className="px-2 py-0.5 bg-[#161D26] hover:bg-[#C5A880] text-[#C5A880] hover:text-[#0D1117] border border-[#C5A880]/50 text-[10px] font-bold transition-colors rounded-none"
+                        >
+                          {isEn ? 'Apply AI Description' : 'Áp Dụng Mô Tả AI'}
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Chips hiển thị các mục AI vừa tự động chọn */}
+                    <div className="flex flex-wrap gap-1.5 text-[10.5px] font-mono">
+                      <span className="px-2 py-0.5 bg-[#121820] border border-[#C5A880]/40 text-emerald-300">
+                        {isEn ? 'Category:' : 'Hạng mục:'} <strong>{t(aiImageAnalysis.category)}</strong>
+                      </span>
+                      {aiImageAnalysis.area && (
+                        <span className="px-2 py-0.5 bg-[#121820] border border-[#C5A880]/40 text-emerald-300">
+                          {isEn ? 'Room:' : 'Vị trí:'} <strong>{t(aiImageAnalysis.area)}</strong>
+                        </span>
+                      )}
+                      {aiImageAnalysis.preferredTime && (
+                        <span className="px-2 py-0.5 bg-[#121820] border border-[#C5A880]/40 text-[#C5A880]">
+                          {isEn ? 'Slot:' : 'Giờ hẹn:'} <strong>{t(aiImageAnalysis.preferredTime)}</strong>
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-gray-200 leading-relaxed">{aiImageAnalysis.summary}</p>
+                    <p className="text-amber-200/90 flex items-start gap-1.5 text-[11px]">
+                      <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-400" />
+                      <span>{aiImageAnalysis.action}</span>
+                    </p>
+                  </div>
+                )
+              )}
+            </div>
+          )}
 
           {/* Gợi Ý Nhanh 1 Chạm (Chỉ hiện khi Báo Hỏng) - Căn Chỉnh Grid Đều Đặn Responsive 100% */}
           {ticketPurpose === 'REPAIR' && (
@@ -878,76 +1150,55 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
 
           {/* Đính Kèm Ảnh & Hành Động */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#222B35]">
+            {/* Đính kèm ảnh ở chân form chỉ hiển thị cho tab Góp Ý (tab Báo Hỏng đã có khối AI Vision ở trên) */}
             <div className="flex items-center gap-2">
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileChange}
-                accept="image/*"
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isUploadingImage || isAnalyzingImage}
-                className="px-2.5 py-1.5 bg-[#161B22] border border-[#2D3748] hover:border-[#C5A880] text-gray-300 hover:text-white text-xs flex items-center gap-1.5 transition-colors"
-              >
-                <Camera className="w-3.5 h-3.5 text-[#C5A880]" />
-                {isUploadingImage ? 'Đang đọc ảnh...' : isAnalyzingImage ? 'AI đang phân tích...' : attachedImageBase64 ? 'Đổi ảnh' : 'Đính kèm ảnh'}
-              </button>
-              {attachedImageBase64 && (
-                <div className="flex items-center gap-1.5">
-                  <img loading="lazy" decoding="async"
-                    src={attachedImageBase64}
-                    alt="Preview"
-                    className="w-7 h-7 object-cover border border-[#C5A880]"
-                  />
+              {ticketPurpose === 'FEEDBACK' && (
+                <>
                   <button
                     type="button"
-                    onClick={() => { setAttachedImageBase64(''); setAiImageAnalysis(null); }}
-                    className="text-gray-400 hover:text-rose-400 text-xs px-1"
-                    title={isEn ? 'Remove image' : 'Gỡ ảnh'}
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploadingImage || isAnalyzingImage}
+                    className="px-2.5 py-1.5 bg-[#161B22] border border-[#2D3748] hover:border-[#C5A880] text-gray-300 hover:text-white text-xs flex items-center gap-1.5 transition-colors"
                   >
-                    ✕
+                    <Camera className="w-3.5 h-3.5 text-[#C5A880]" />
+                    {isUploadingImage
+                      ? (isEn ? 'Reading photo...' : 'Đang đọc ảnh...')
+                      : attachedImageBase64
+                      ? (isEn ? 'Change photo' : 'Đổi ảnh')
+                      : (isEn ? 'Attach photo' : 'Đính kèm ảnh')}
                   </button>
-                </div>
+                  {attachedImageBase64 && (
+                    <div className="flex items-center gap-1.5">
+                      <img
+                        loading="lazy"
+                        decoding="async"
+                        src={attachedImageBase64}
+                        alt="Preview"
+                        className="w-7 h-7 object-cover border border-[#C5A880]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAttachedImageBase64('');
+                          setAiImageAnalysis(null);
+                          setAiAutoApplied(false);
+                        }}
+                        className="text-gray-400 hover:text-rose-400 text-xs px-1"
+                        title={isEn ? 'Remove image' : 'Gỡ ảnh'}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+              {ticketPurpose === 'REPAIR' && aiAutoApplied && (
+                <span className="text-[11px] text-emerald-400 font-mono flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>{isEn ? 'Auto-filled from AI photo analysis' : 'Đã tự động điền từ ảnh AI'}</span>
+                </span>
               )}
             </div>
-
-            {/* AI phân tích ảnh - hiển thị kết quả */}
-            {isAnalyzingImage && (
-              <div className="w-full mt-2 p-2.5 bg-[#0F1824] border border-sky-500/40 flex items-center gap-2 text-xs text-sky-300 animate-pulse">
-                <Bot className="w-3.5 h-3.5 text-sky-400 flex-shrink-0" />
-                <span>{isEn ? 'Analyzing image and generating suggestions...' : 'Đang xem ảnh và đưa ra nhận xét cho bạn...'}</span>
-              </div>
-            )}
-            {!isAnalyzingImage && aiImageAnalysis && (
-              <div className={`w-full mt-2 p-2.5 border text-xs space-y-1.5 animate-fadeIn ${
-                aiImageAnalysis.severity === 'HIGH'
-                  ? 'bg-rose-950/30 border-rose-500/50'
-                  : aiImageAnalysis.severity === 'MEDIUM'
-                    ? 'bg-amber-950/30 border-amber-500/50'
-                    : 'bg-emerald-950/30 border-emerald-500/50'
-              }`}>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <Bot className="w-3.5 h-3.5 text-sky-400" />
-                  <span className="text-sky-300 font-semibold">{isEn ? 'AI Analysis' : 'Nhận xét từ AI'}</span>
-                  <span className={`px-1.5 py-px text-[10px] font-bold ${
-                    aiImageAnalysis.severity === 'HIGH' ? 'bg-rose-900 text-rose-200' :
-                    aiImageAnalysis.severity === 'MEDIUM' ? 'bg-amber-900 text-amber-200' :
-                    'bg-emerald-900 text-emerald-200'
-                  }`}>
-                    {aiImageAnalysis.severity === 'HIGH' ? '🔴 Cần xử lý gấp' : aiImageAnalysis.severity === 'MEDIUM' ? '🟡 Nên sửa hôm nay' : '🟢 Không gấp'}
-                  </span>
-                  <span className="text-[10px] text-gray-400">• {aiImageAnalysis.category}</span>
-                </div>
-                <p className="text-gray-200 leading-relaxed">{aiImageAnalysis.summary}</p>
-                <p className="text-amber-200/90 flex items-start gap-1.5">
-                  <Lightbulb className="w-3 h-3 flex-shrink-0 mt-0.5 text-amber-400" />
-                  {aiImageAnalysis.action}
-                </p>
-              </div>
-            )}
 
             <div className="flex items-center gap-2">
               <button

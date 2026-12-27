@@ -45,56 +45,249 @@ async function callGeminiVision(
   return stripJsonFence(res.text);
 }
 
-/**
- * Phân tích ảnh sự cố cục bộ tức thì (luôn phản hồi < 1ms, không bao giờ để cư dân chờ lâu)
- */
-function getLocalImageAnalysis(area?: string, content?: string): {
+const VALID_TICKET_AREAS = [
+  'Gian bếp',
+  'Phòng tắm / WC',
+  'Phòng khách',
+  'Phòng ngủ',
+  'Ban công / Lô gia',
+  'Cửa ra vào',
+] as const;
+
+const VALID_PRESET_IDS = [
+  'leakage',
+  'electrical',
+  'ac',
+  'drainage',
+  'door_lock',
+  'lighting',
+] as const;
+
+const VALID_TIME_SLOTS = [
+  'Càng sớm càng tốt (< 30 phút)',
+  'Sáng nay (08:30 - 11:30)',
+  'Chiều nay (13:30 - 17:00)',
+  'Tối nay (17:30 - 20:30)',
+] as const;
+
+type TicketArea = (typeof VALID_TICKET_AREAS)[number];
+type TicketPresetId = (typeof VALID_PRESET_IDS)[number];
+
+interface AnalyzedIssueResult {
+  isValidIssueImage: boolean;
   severity: 'LOW' | 'MEDIUM' | 'HIGH';
-  category: string;
+  category: 'Điện' | 'Nước' | 'Khác';
+  area: TicketArea;
+  presetId: TicketPresetId | null;
+  preferredTime: string;
+  suggestedDescription: string;
   summary: string;
   action: string;
-} {
-  const text = `${area || ''} ${content || ''}`.toLowerCase();
+  confidence: number;
+}
 
-  if (text.includes('nước') || text.includes('vòi') || text.includes('rỉ') || text.includes('bếp') || text.includes('rửa') || text.includes('cống') || text.includes('ngập') || text.includes('bồn')) {
-    return {
-      severity: 'HIGH',
-      category: 'Nước',
-      summary: 'Ảnh ghi nhận hiện tượng rò rỉ hoặc ứ đọng nước tại thiết bị cấp thoát nước. Cần KTV kiểm tra gioăng cao su và van khóa.',
-      action: 'Khóa van cấp nước cục bộ dưới gầm bồn rửa ngay để tránh tràn lan sàn gỗ trong khi chờ KTV.',
-    };
+function normalizeAnalyzedIssue(raw: Record<string, unknown>, lang: 'vi' | 'en' = 'vi'): AnalyzedIssueResult {
+  const isEn = lang === 'en';
+  const isValidIssueImage = raw.isValidIssueImage !== false;
+
+  const rawSev = String(raw.severity || '').toUpperCase();
+  const severity: 'LOW' | 'MEDIUM' | 'HIGH' =
+    rawSev === 'HIGH' ? 'HIGH' : rawSev === 'LOW' ? 'LOW' : 'MEDIUM';
+
+  const rawCat = String(raw.category || '').trim();
+  let category: 'Điện' | 'Nước' | 'Khác' = 'Khác';
+  if (/điện|electric/i.test(rawCat)) category = 'Điện';
+  else if (/nước|water|plumb/i.test(rawCat)) category = 'Nước';
+
+  const rawPreset = String(raw.presetId || '').trim().toLowerCase();
+  const presetId: TicketPresetId | null = (VALID_PRESET_IDS as readonly string[]).includes(rawPreset)
+    ? (rawPreset as TicketPresetId)
+    : null;
+
+  const rawArea = String(raw.area || '').trim();
+  let area: TicketArea = (VALID_TICKET_AREAS as readonly string[]).includes(rawArea)
+    ? (rawArea as TicketArea)
+    : 'Phòng khách';
+  if (!(VALID_TICKET_AREAS as readonly string[]).includes(rawArea)) {
+    const al = rawArea.toLowerCase();
+    if (al.includes('bếp') || al.includes('kitchen')) area = 'Gian bếp';
+    else if (al.includes('tắm') || al.includes('wc') || al.includes('bath') || al.includes('toilet')) area = 'Phòng tắm / WC';
+    else if (al.includes('ngủ') || al.includes('bed')) area = 'Phòng ngủ';
+    else if (al.includes('ban công') || al.includes('lô gia') || al.includes('balcony')) area = 'Ban công / Lô gia';
+    else if (al.includes('cửa') || al.includes('door') || al.includes('khóa')) area = 'Cửa ra vào';
+    else if (presetId === 'leakage') area = 'Gian bếp';
+    else if (presetId === 'drainage') area = 'Phòng tắm / WC';
+    else if (presetId === 'ac') area = 'Phòng ngủ';
+    else if (presetId === 'door_lock') area = 'Cửa ra vào';
   }
-  if (text.includes('điện') || text.includes('aptomat') || text.includes('đèn') || text.includes('chập') || text.includes('ổ cắm') || text.includes('mất điện')) {
-    return {
-      severity: 'HIGH',
-      category: 'Điện',
-      summary: 'Ảnh ghi nhận dấu hiệu bất thường về hệ thống điện / aptomat. Cần kiểm tra đo tải an toàn.',
-      action: 'Ngắt aptomat nhánh khu vực xảy ra sự cố, tuyệt đối không dùng tay ướt chạm vào thiết bị điện.',
-    };
-  }
-  if (text.includes('lạnh') || text.includes('điều hòa') || text.includes('máy lạnh')) {
-    return {
-      severity: 'MEDIUM',
-      category: 'Khác',
-      summary: 'Ảnh ghi nhận máy điều hòa hoạt động kém hoặc rỉ nước dàn lạnh. Đội kỹ thuật sẽ kiểm tra thông ống xả và gas.',
-      action: 'Tắt máy lạnh tạm thời và lót khăn/chậu hứng nước để bảo vệ bề mặt sàn gỗ.',
-    };
-  }
-  if (text.includes('khóa') || text.includes('cửa') || text.includes('vân tay')) {
-    return {
-      severity: 'HIGH',
-      category: 'Khác',
-      summary: 'Ảnh ghi nhận khóa cửa điện tử báo lỗi nhận diện hoặc nguồn pin.',
-      action: 'Có thể cắm sạc dự phòng qua cổng kích nguồn khẩn cấp dưới đáy khóa trong lúc KTV mang chìa cơ đến.',
-    };
-  }
+
+  const rawSlot = String(raw.preferredTime || '').trim();
+  const preferredTime = (VALID_TIME_SLOTS as readonly string[]).includes(rawSlot)
+    ? rawSlot
+    : severity === 'HIGH'
+      ? VALID_TIME_SLOTS[0]
+      : VALID_TIME_SLOTS[2];
+
+  const summary =
+    String(raw.summary || '').trim() ||
+    (isEn
+      ? 'The system detected an apartment technical issue from your photo and prepared routing details for our technician team.'
+      : 'Hệ thống đã nhận diện sự cố trong ảnh và đề xuất sẵn các mục phù hợp cho kỹ thuật viên.');
+
+  const suggestedDescription =
+    String(raw.suggestedDescription || '').trim() || summary;
+
+  const action =
+    String(raw.action || '').trim() ||
+    (isEn
+      ? 'Keep the area clear and safe while waiting for our technician to inspect.'
+      : 'Giữ nguyên hiện trạng và đảm bảo an toàn khu vực trong lúc chờ kỹ thuật viên đến kiểm tra.');
+
+  const confNum = Number(raw.confidence);
+  const confidence = Number.isFinite(confNum) ? Math.min(1, Math.max(0, confNum)) : 0.85;
 
   return {
-    severity: 'MEDIUM',
-    category: area ? (area.includes('Bếp') ? 'Nước' : area.includes('Tắm') ? 'Nước' : 'Khác') : 'Khác',
-    summary: 'Hình ảnh sự cố đã được hệ thống ghi nhận rõ ràng. Kỹ thuật viên sẽ mang dụng cụ chuyên dụng đến kiểm tra trực tiếp.',
-    action: 'Giữ nguyên hiện trạng để KTV dễ dàng khảo sát và khắc phục triệt để.',
+    isValidIssueImage,
+    severity,
+    category,
+    area,
+    presetId,
+    preferredTime,
+    suggestedDescription,
+    summary,
+    action,
+    confidence,
   };
+}
+
+/**
+ * Phân tích ảnh sự cố cục bộ tức thì (fallback khi Vision API quá tải / không có key)
+ */
+function getLocalImageAnalysis(area?: string, content?: string, lang: 'vi' | 'en' = 'vi'): AnalyzedIssueResult {
+  const isEn = lang === 'en';
+  const text = `${area || ''} ${content || ''}`.toLowerCase();
+
+  // Check AC before generic "nước" so "điều hòa chảy nước" maps to AC instead of kitchen faucet leak
+  if (text.includes('lạnh') || text.includes('điều hòa') || text.includes('máy lạnh')) {
+    return normalizeAnalyzedIssue({
+      isValidIssueImage: true,
+      severity: 'MEDIUM',
+      category: 'Khác',
+      area: text.includes('khách') ? 'Phòng khách' : 'Phòng ngủ',
+      presetId: 'ac',
+      preferredTime: VALID_TIME_SLOTS[2],
+      suggestedDescription: isEn
+        ? 'Air conditioner indoor unit dripping water or weak cooling. Technician needed to clear drain line and check refrigerant.'
+        : 'Dàn lạnh điều hòa có dấu hiệu chảy nước hoặc làm mát kém. Cần KTV kiểm tra thông ống xả và nạp gas.',
+      summary: isEn
+        ? 'Photo shows air conditioner issue (condensation leak or poor cooling).'
+        : 'Ảnh ghi nhận máy điều hòa hoạt động kém hoặc rỉ nước dàn lạnh. Đội kỹ thuật sẽ kiểm tra thông ống xả và gas.',
+      action: isEn
+        ? 'Turn off the AC temporarily and place a towel or bucket underneath to protect wooden flooring.'
+        : 'Tắt máy lạnh tạm thời và lót khăn/chậu hứng nước để bảo vệ bề mặt sàn gỗ.',
+      confidence: 0.78,
+    }, lang);
+  }
+  if (text.includes('nước') || text.includes('vòi') || text.includes('rỉ') || text.includes('bếp') || text.includes('rửa') || text.includes('bồn')) {
+    return normalizeAnalyzedIssue({
+      isValidIssueImage: true,
+      severity: 'HIGH',
+      category: 'Nước',
+      area: text.includes('tắm') || text.includes('wc') ? 'Phòng tắm / WC' : 'Gian bếp',
+      presetId: text.includes('cống') || text.includes('nghẹt') || text.includes('tắc') ? 'drainage' : 'leakage',
+      preferredTime: VALID_TIME_SLOTS[0],
+      suggestedDescription: isEn
+        ? 'Water leakage detected around plumbing/faucet fixture. Technician inspection needed for gasket and shut-off valve.'
+        : 'Phát hiện hiện tượng rò rỉ nước tại khu vực vòi rửa / ống cấp nước. Cần KTV kiểm tra gioăng cao su và van khóa.',
+      summary: isEn
+        ? 'Photo shows water leakage or dampness around a plumbing fixture.'
+        : 'Ảnh ghi nhận hiện tượng rò rỉ hoặc ứ đọng nước tại thiết bị cấp thoát nước. Cần KTV kiểm tra gioăng cao su và van khóa.',
+      action: isEn
+        ? 'Close the local shut-off valve under the sink immediately to prevent water damage.'
+        : 'Khóa van cấp nước cục bộ dưới gầm bồn rửa ngay để tránh tràn lan sàn gỗ trong khi chờ KTV.',
+      confidence: 0.78,
+    }, lang);
+  }
+  if (text.includes('cống') || text.includes('nghẹt') || text.includes('tắc') || text.includes('ngập')) {
+    return normalizeAnalyzedIssue({
+      isValidIssueImage: true,
+      severity: 'HIGH',
+      category: 'Nước',
+      area: 'Phòng tắm / WC',
+      presetId: 'drainage',
+      preferredTime: VALID_TIME_SLOTS[0],
+      suggestedDescription: isEn
+        ? 'Floor drain / plumbing blockage detected with slow drainage. Technician needed with unclogging equipment.'
+        : 'Hệ thống thoát sàn có dấu hiệu ứ đọng / tắc nghẽn. Cần KTV mang thiết bị thông tắc chuyên dụng xử lý.',
+      summary: isEn
+        ? 'Photo shows slow drainage or blockage in bathroom/floor drain.'
+        : 'Ảnh ghi nhận tình trạng thoát nước chậm hoặc tắc nghẽn đường ống thoát sàn.',
+      action: isEn
+        ? 'Avoid running additional water until our technician clears the drain.'
+        : 'Tạm ngưng xả nước thêm để tránh tràn nước ra ngoài sàn trong lúc chờ KTV.',
+      confidence: 0.78,
+    }, lang);
+  }
+  if (text.includes('điện') || text.includes('aptomat') || text.includes('đèn') || text.includes('chập') || text.includes('ổ cắm') || text.includes('mất điện')) {
+    const isLight = text.includes('đèn') || text.includes('bóng');
+    return normalizeAnalyzedIssue({
+      isValidIssueImage: true,
+      severity: isLight ? 'MEDIUM' : 'HIGH',
+      category: 'Điện',
+      area: 'Phòng khách',
+      presetId: isLight ? 'lighting' : 'electrical',
+      preferredTime: isLight ? VALID_TIME_SLOTS[2] : VALID_TIME_SLOTS[0],
+      suggestedDescription: isLight
+        ? (isEn ? 'Ceiling light fixture flickering or burnt out. Technician needed to inspect driver and replace bulb.' : 'Đèn chiếu sáng bị nhấp nháy / cháy bóng, cần KTV kiểm tra chấn lưu và thay mới.')
+        : (isEn ? 'Electrical circuit / breaker issue detected. Urgent safety inspection needed.' : 'Phát hiện sự cố hệ thống điện / aptomat chập chờn. Cần KTV đo tải và kiểm tra an toàn khẩn cấp.'),
+      summary: isEn
+        ? 'Photo indicates an electrical fixture or circuit breaker issue.'
+        : 'Ảnh ghi nhận dấu hiệu bất thường về hệ thống điện / chiếu sáng. Cần kiểm tra đo tải an toàn.',
+      action: isEn
+        ? 'Switch off the branch circuit breaker and avoid touching electrical fixtures with wet hands.'
+        : 'Ngắt aptomat nhánh khu vực xảy ra sự cố, tuyệt đối không dùng tay ướt chạm vào thiết bị điện.',
+      confidence: 0.78,
+    }, lang);
+  }
+  if (text.includes('khóa') || text.includes('cửa') || text.includes('vân tay')) {
+    return normalizeAnalyzedIssue({
+      isValidIssueImage: true,
+      severity: 'HIGH',
+      category: 'Khác',
+      area: 'Cửa ra vào',
+      presetId: 'door_lock',
+      preferredTime: VALID_TIME_SLOTS[0],
+      suggestedDescription: isEn
+        ? 'Smart door lock malfunction / failed fingerprint or card recognition. Urgent technical assistance requested.'
+        : 'Khóa cửa thông minh gặp lỗi nhận diện vân tay / thẻ từ hoặc nguồn pin, cần KTV hỗ trợ kiểm tra.',
+      summary: isEn
+        ? 'Photo shows a smart door lock error or power issue.'
+        : 'Ảnh ghi nhận khóa cửa điện tử báo lỗi nhận diện hoặc nguồn pin.',
+      action: isEn
+        ? 'You may connect a power bank to the emergency USB port under the lock while waiting for our technician.'
+        : 'Có thể cắm sạc dự phòng qua cổng kích nguồn khẩn cấp dưới đáy khóa trong lúc KTV mang chìa cơ đến.',
+      confidence: 0.78,
+    }, lang);
+  }
+
+  return normalizeAnalyzedIssue({
+    isValidIssueImage: true,
+    severity: 'MEDIUM',
+    category: area ? (area.includes('Bếp') || area.includes('Tắm') ? 'Nước' : 'Khác') : 'Khác',
+    area: area || 'Phòng khách',
+    presetId: null,
+    preferredTime: VALID_TIME_SLOTS[2],
+    suggestedDescription: isEn
+      ? 'Apartment maintenance issue recorded in attached photo. Requesting technician inspection and repair.'
+      : 'Ghi nhận sự cố kỹ thuật trong căn hộ như hình ảnh đính kèm. Đề nghị KTV đến khảo sát và khắc phục.',
+    summary: isEn
+      ? 'Issue photo captured clearly. Our technician team will inspect on site with proper tools.'
+      : 'Hình ảnh sự cố đã được hệ thống ghi nhận rõ ràng. Kỹ thuật viên sẽ mang dụng cụ chuyên dụng đến kiểm tra trực tiếp.',
+    action: isEn
+      ? 'Keep the current condition unchanged so our technician can diagnose quickly.'
+      : 'Giữ nguyên hiện trạng để KTV dễ dàng khảo sát và khắc phục triệt để.',
+    confidence: 0.65,
+  }, lang);
 }
 
 /**
@@ -208,67 +401,86 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { action, content, area, category, aptCode, residentName, imageBase64, imageMimeType } = body;
+    const { action, content, area, category, aptCode, residentName, imageBase64, imageMimeType, lang } = body;
+    const responseLang: 'vi' | 'en' = lang === 'en' ? 'en' : 'vi';
 
     // ──────────────────────────────────────────────────────────────
-    // 0. ACTION: PHÂN TÍCH ẢNH SỰ CỐ (AI IMAGE ANALYSIS - NHANH, KHÔNG BAO GIỜ HANG)
+    // 0. ACTION: PHÂN TÍCH ẢNH SỰ CỐ & TỰ ĐỘNG CHỌN MỤC PHIẾU BÁO HỎNG (AI VISION AUTO-FILL)
     // ──────────────────────────────────────────────────────────────
     if (action === 'ANALYZE_IMAGE') {
       if (!imageBase64) {
         return NextResponse.json({ success: false, error: 'Không có ảnh để phân tích' }, { status: 400 });
       }
 
-      const systemPrompt = `Bạn là trợ lý thân thiện của Chung Cư Cao Cấp Skyline Smart Residence (TP.HCM).
-Nhiệm vụ: Xem ảnh sự cố mà cư dân gửi lên và đưa ra nhận xét dễ hiểu, gần gũi.
+      const langInstruction =
+        responseLang === 'en'
+          ? 'Write "suggestedDescription", "summary", and "action" in clear, concise, friendly English. Keep the enum keys ("category", "area", "presetId", "severity", "preferredTime") in their exact specified values.'
+          : 'Viết "suggestedDescription", "summary" và "action" bằng tiếng Việt tự nhiên, ngắn gọn, dễ hiểu cho cư dân và KTV.';
 
-Hãy xác định:
-1. MỨC ĐỘ: LOW (chưa cần vội), MEDIUM (nên sửa trong ngày), HIGH (cần hỗ trợ ngay < 45p)
-2. LOẠI SỰ CỐ: Điện / Nước / Điều hòa / Khóa cửa / Khác
-3. NHẬN XÉT: 1-2 câu mô tả đơn giản những gì nhìn thấy trong ảnh. Ngắn gọn, không dùng từ ngữ kỹ thuật phức tạp.
-4. GỢI Ý: 1 câu hướng dẫn thân thiện cho cư dân làm ngay trong lúc chờ thợ đến.
+      const systemPrompt = `Bạn là AI Vision giám định sự cố kỹ thuật của Chung Cư Cao Cấp Skyline Smart Residence.
+Nhiệm vụ: CHỈ dựa vào HÌNH ẢNH thực tế cư dân tải lên (kết hợp ghi chú nếu cư dân có nhập), hãy đánh giá sự cố và tự động chọn đúng các mục trên phiếu báo hỏng.
+${langInstruction}
 
-Trả về chính xác theo format JSON sau (không có markdown, không giải thích thêm):
-{"severity":"LOW|MEDIUM|HIGH","category":"loại sự cố","summary":"nhận xét ngắn","action":"gợi ý hành động"}`;
+Quy tắc bắt buộc cho từng trường JSON:
+1. "isValidIssueImage": true nếu ảnh liên quan đến thiết bị/không gian căn hộ hoặc hư hỏng cần sửa (vòi nước, bồn rửa, cống, ống nước, ổ điện, aptomat, bóng đèn, máy lạnh, khóa cửa, tường, trần, sàn, kính, thiết bị gia dụng...). Trả false nếu là ảnh hoàn toàn không liên quan (ảnh selfie chân dung, ảnh meme, ảnh món ăn, phong cảnh ngoài trời...).
+2. "presetId": chọn 1 mã khớp nhất trong ["leakage", "electrical", "ac", "drainage", "door_lock", "lighting"] hoặc null nếu là lỗi khác:
+   - "leakage": rò rỉ vòi nước, bồn rửa, ống nước chảy nước
+   - "electrical": nhảy aptomat, chập điện, cháy ổ cắm, dây điện hở
+   - "ac": máy lạnh/điều hòa chảy nước, đóng tuyết, lỗi dàn lạnh
+   - "drainage": tắc cống, nghẹt bồn cầu/bồn rửa, nước ứ đọng sàn
+   - "door_lock": khóa cửa vân tay/khóa từ, kẹt cửa, tay nắm hỏng
+   - "lighting": cháy bóng đèn, đèn nhấp nháy/hỏng máng đèn
+3. "category": CHỈ chọn 1 trong 3 giá trị chính xác: "Nước" | "Điện" | "Khác"
+4. "area": CHỈ chọn 1 trong 6 vị trí chính xác: "Gian bếp" | "Phòng tắm / WC" | "Phòng khách" | "Phòng ngủ" | "Ban công / Lô gia" | "Cửa ra vào"
+5. "severity": "HIGH" (rò nước chảy mạnh, chập điện, mất điện, khóa cửa kẹt, nghẹt nước tràn — cần xử lý < 45p) | "MEDIUM" (nên sửa trong ngày) | "LOW" (hư hỏng nhẹ chưa gấp)
+6. "preferredTime": nếu HIGH chọn "Càng sớm càng tốt (< 30 phút)", nếu MEDIUM/LOW chọn "Chiều nay (13:30 - 17:00)" hoặc "Sáng nay (08:30 - 11:30)"
+7. "suggestedDescription": 1-2 câu mô tả cụ thể hiện tượng hư hỏng nhìn thấy trong ảnh để điền tự động vào ô mô tả gửi cho KTV.
+8. "summary": 1-2 câu nhận xét ngắn gọn, thân thiện về tình trạng trong ảnh.
+9. "action": 1 câu gợi ý thao tác an toàn ngay cho cư dân trong lúc chờ thợ đến.
+10. "confidence": số thực 0.0 đến 1.0 thể hiện mức độ chắc chắn khi phân tích ảnh.
+
+Trả về DUY NHẤT JSON hợp lệ (không markdown, không giải thích thêm):
+{"isValidIssueImage":true,"presetId":"leakage","category":"Nước","area":"Gian bếp","severity":"HIGH","preferredTime":"Càng sớm càng tốt (< 30 phút)","suggestedDescription":"...","summary":"...","action":"...","confidence":0.92}`;
 
       try {
         const visionResponse = await callGeminiVision(
           [{ base64: imageBase64, mimeType: imageMimeType || 'image/jpeg' }],
-          `Ảnh sự cố căn hộ ${aptCode || ''}${area ? `, vị trí: ${area}` : ''}${content ? `, mô tả cư dân: "${content}"` : ''}. Phân tích và trả về JSON theo hướng dẫn.`,
+          `Hãy quan sát kỹ bức ảnh sự cố tại căn hộ ${aptCode || ''}${content ? `. Ghi chú thêm của cư dân: "${content}"` : ''}. Đánh giá thực tế từ hình ảnh và trả về JSON đầy đủ các mục để tự điền phiếu báo hỏng.`,
           systemPrompt,
-          6000 // 6s timeout
+          10000 // 10s timeout for Vision
         );
 
-        let parsed: { severity: string; category: string; summary: string; action: string };
+        let rawParsed: Record<string, unknown> = {};
         try {
           const cleaned = visionResponse
             .replace(/```json\s*/gi, '')
             .replace(/```\s*/g, '')
             .trim();
-          parsed = JSON.parse(cleaned);
+          rawParsed = JSON.parse(cleaned);
         } catch {
-          const summaryMatch = visionResponse.match(/"summary"\s*:\s*"([^"]+)"/);
-          const actionMatch = visionResponse.match(/"action"\s*:\s*"([^"]+)"/);
-          const severityMatch = visionResponse.match(/"severity"\s*:\s*"(LOW|MEDIUM|HIGH)"/);
-          const categoryMatch = visionResponse.match(/"category"\s*:\s*"([^"]+)"/);
-          parsed = {
-            severity: severityMatch?.[1] || 'MEDIUM',
-            category: categoryMatch?.[1] || area || 'Khác',
-            summary: summaryMatch?.[1] || 'Hệ thống đã nhận diện ảnh sự cố. Đội kỹ thuật sẽ sớm có mặt để khắc phục.',
-            action: actionMatch?.[1] || 'Khóa tạm van nước hoặc tắt aptomat nhánh nếu sự cố diễn biến xấu.',
+          const grab = (key: string) => visionResponse.match(new RegExp(`"${key}"\\s*:\\s*"([^"]+)"`))?.[1];
+          const boolMatch = visionResponse.match(/"isValidIssueImage"\s*:\s*(true|false)/i);
+          rawParsed = {
+            isValidIssueImage: boolMatch ? boolMatch[1].toLowerCase() === 'true' : true,
+            presetId: grab('presetId') || null,
+            category: grab('category') || 'Khác',
+            area: grab('area') || area || 'Phòng khách',
+            severity: grab('severity') || 'MEDIUM',
+            preferredTime: grab('preferredTime') || '',
+            suggestedDescription: grab('suggestedDescription') || grab('summary') || '',
+            summary: grab('summary') || '',
+            action: grab('action') || '',
           };
         }
 
+        const normalized = normalizeAnalyzedIssue(rawParsed, responseLang);
         return NextResponse.json({
           success: true,
-          severity: parsed.severity as 'LOW' | 'MEDIUM' | 'HIGH',
-          category: parsed.category,
-          summary: parsed.summary,
-          action: parsed.action,
+          ...normalized,
           source: 'GEMINI_VISION_AI',
         });
-      } catch (err) {
-        // Fallback tức thì sang rule engine - cư dân nhận phản hồi ngay lập tức
-        const fallback = getLocalImageAnalysis(area, content);
+      } catch {
+        const fallback = getLocalImageAnalysis(area, content, responseLang);
         return NextResponse.json({ success: true, ...fallback, source: 'LOCAL_RULE_ENGINE' });
       }
     }
