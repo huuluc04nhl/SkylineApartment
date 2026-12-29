@@ -60,7 +60,9 @@ export default function DebtReminderModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           bill_id: billId,
-          tone_override: tone
+          tone_override: tone,
+          ai_draft: true,
+          lang: isEn ? 'en' : 'vi',
         })
       });
 

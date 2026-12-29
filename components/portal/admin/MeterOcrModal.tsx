@@ -69,7 +69,11 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      setErrorMsg('Vui lòng chọn tệp định dạng hình ảnh (JPG, PNG).');
+      setErrorMsg(
+        isEn
+          ? 'Please select a valid image file (JPG, PNG).'
+          : 'Vui lòng chọn tệp định dạng hình ảnh (JPG, PNG).'
+      );
       return;
     }
 
@@ -85,7 +89,11 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
 
   const handleRunOcr = async () => {
     if (!imagePreview) {
-      setErrorMsg('Vui lòng tải lên ảnh chụp mặt đồng hồ trước.');
+      setErrorMsg(
+        isEn
+          ? 'Please upload a meter photo first.'
+          : 'Vui lòng tải lên ảnh chụp mặt đồng hồ trước.'
+      );
       return;
     }
 
@@ -107,14 +115,17 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Không thể trích xuất chỉ số từ ảnh');
+        throw new Error(
+          data.message ||
+            (isEn ? 'Unable to read digits from this image.' : 'Không thể đọc chỉ số từ ảnh này.')
+        );
       }
 
       setOcrResult(data.data);
       setEditReading(data.data.reading);
       setIsHumanConfirmed(false);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Lỗi kết nối máy chủ');
+      setErrorMsg(err.message || (isEn ? 'Server connection error.' : 'Lỗi kết nối máy chủ.'));
     } finally {
       setIsAnalyzing(false);
     }
@@ -124,7 +135,11 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
     if (!ocrResult || editReading === '') return;
 
     if (ocrResult.confidence < 0.85 && !isHumanConfirmed) {
-      setErrorMsg('Độ tin cậy dưới 85%. Bắt buộc bạn phải tích vào ô xác nhận đã đối chiếu số trên ảnh trước khi lưu!');
+      setErrorMsg(
+        isEn
+          ? 'Confidence is below 85%. Please check the verification box to confirm the digits match the photo before saving.'
+          : 'Độ tin cậy dưới 85%. Vui lòng tích xác nhận đã đối chiếu đúng số trên ảnh trước khi lưu.'
+      );
       return;
     }
 
@@ -150,16 +165,18 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Lỗi ghi nhận chỉ số vào cơ sở dữ liệu');
+        throw new Error(data.message || (isEn ? 'Unable to save meter reading.' : 'Không thể lưu chỉ số đồng hồ, vui lòng thử lại.'));
       }
 
-      setSuccessMsg(data.message || 'Đã lưu chỉ số thành công!');
+      setSuccessMsg(
+        data.message || (isEn ? 'Meter reading saved successfully!' : 'Đã lưu chỉ số thành công!')
+      );
       setTimeout(() => {
         if (onSuccess) onSuccess();
         onClose();
       }, 1500);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Lỗi khi lưu dữ liệu');
+      setErrorMsg(err.message || (isEn ? 'Unable to save reading.' : 'Lỗi khi lưu dữ liệu.'));
     } finally {
       setIsSaving(false);
     }
@@ -177,12 +194,12 @@ export default function MeterOcrModal({ isOpen, onClose, onSuccess }: MeterOcrMo
             </div>
             <div>
               <h2 className="text-base font-bold text-white font-serif uppercase tracking-wide">
-                {isEn ? 'AI Vision Utility Meter Scanner' : 'Nhập Chỉ Số Đồng Hồ Bằng AI Vision'}
+                {isEn ? 'AI Smart Utility Meter Reader' : 'Đọc Chỉ Số Đồng Hồ Bằng Hình Ảnh AI'}
               </h2>
               <p className="text-xs text-gray-400">
                 {isEn
-                  ? 'Upload electric/water meter photo • AI OCR extracts digits & verifies confidence'
-                  : 'Chụp hoặc upload ảnh đồng hồ điện/nước • AI OCR tự động trích xuất & kiểm định độ tin cậy'}
+                  ? 'Upload an electric/water meter photo • AI reads the digits and verifies accuracy automatically'
+                  : 'Chụp hoặc tải lên ảnh đồng hồ điện/nước • AI tự động đọc chỉ số và kiểm tra độ chính xác'}
               </p>
             </div>
           </div>

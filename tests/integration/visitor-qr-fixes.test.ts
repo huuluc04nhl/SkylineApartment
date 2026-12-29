@@ -98,7 +98,7 @@ describe('Visitor QR fixes', () => {
     );
     expect(resWrongPin.status).toBe(404);
 
-    // Valid id + pin -> 200 without hostPhone or visitor phoneNumber
+    // Valid id + pin -> 200 without hostPhone, visitor phoneNumber, or raw visitorIdCard (only masked CCCD)
     mockFindPass.mockResolvedValueOnce({
       id: 'SKY-PASS-ABCDEF23',
       pinCode: '123456',
@@ -106,11 +106,13 @@ describe('Visitor QR fixes', () => {
       apartmentCode: 'BS08-CH08',
       hostPhone: '0909999888',
       phoneNumber: '0911222333',
+      visitorIdCard: '079092005566',
+      idVerified: false,
       status: 'ACTIVE',
       validUntil: new Date(Date.now() + 3600_000).toISOString(),
       createdAt: new Date().toISOString(),
       validHours: 4,
-      entryType: 'MULTI',
+      entryType: 'SINGLE',
     });
     const resValid = await publicVisitorGet(
       new Request('http://localhost/api/visitor/public?id=SKY-PASS-ABCDEF23&pin=123456')
@@ -120,6 +122,8 @@ describe('Visitor QR fixes', () => {
     expect(jsonValid.pass.id).toBe('SKY-PASS-ABCDEF23');
     expect(jsonValid.pass.hostPhone).toBeUndefined();
     expect(jsonValid.pass.phoneNumber).toBeUndefined();
+    expect(jsonValid.pass.visitorIdCard).toBeUndefined();
+    expect(jsonValid.pass.visitorIdCardMasked).toBe('••••••••5566');
 
     // Rate limit exceeded -> 429
     mockCheckRateLimit.mockResolvedValueOnce(false);

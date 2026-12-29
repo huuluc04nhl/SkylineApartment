@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/guard';
+import { formatToIsoDate } from '@/lib/validationUtils';
 import {
   listApartmentsDb,
   getApartmentByCodeDb,
@@ -14,6 +15,27 @@ const BLOCK_ID_MAP: Record<string, number> = {
   'BS-09': 886,
   'BS-10': 889,
 };
+
+const REVERSE_BLOCK_ID_MAP: Record<number, string> = {
+  880: 'BS-07',
+  883: 'BS-08',
+  886: 'BS-09',
+  889: 'BS-10',
+};
+
+function resolveCanonicalTowerCode(body: Record<string, unknown>): string {
+  const rawTower = String(body.tower_code || body.tower || '').trim().toUpperCase();
+  if (BLOCK_ID_MAP[rawTower]) return rawTower;
+  if (!rawTower || rawTower === 'A' || rawTower === 'B') {
+    const towerName = String(body.towerName || body.tower_name || '').toUpperCase();
+    const match = towerName.match(/BS-(07|08|09|10)/);
+    if (match) return `BS-${match[1]}`;
+    const byBlockId = REVERSE_BLOCK_ID_MAP[Number(body.block_id)];
+    if (byBlockId) return byBlockId;
+    return 'BS-07';
+  }
+  return rawTower;
+}
 
 export async function GET(req: Request) {
   try {
@@ -60,7 +82,7 @@ export async function POST(req: Request) {
 
     const body = await req.json().catch(() => ({}));
     const aptCode = String(body.apt_code || body.code || '').trim().toUpperCase();
-    const towerCode = String(body.tower_code || body.tower || 'BS-07').trim().toUpperCase();
+    const towerCode = resolveCanonicalTowerCode(body);
     const floorNumber = Number(body.floor_number ?? body.floor ?? 0);
     const aptType = String(body.apt_type || body.type || '1PN').trim();
 
@@ -135,7 +157,7 @@ export async function POST(req: Request) {
       price_vnd: Number(body.price_vnd ?? body.priceVnd ?? priceBillion * 1_000_000_000),
       status: aptStatus,
       owner_id: body.owner_id ?? null,
-      handover_date: body.handover_date || body.handoverDate || null,
+      handover_date: formatToIsoDate(body.handover_date || body.handoverDate, null),
       handover_protocol: body.handover_protocol || null,
       description: body.description || null,
       vehicles: Array.isArray(body.vehicles) ? body.vehicles : [],
@@ -203,7 +225,8 @@ export async function PATCH(req: Request) {
     }
     if (body.description !== undefined) patch.description = body.description;
     if (body.handover_date !== undefined || body.handoverDate !== undefined) {
-      patch.handover_date = body.handover_date ?? body.handoverDate;
+      const rawHandoverDate = body.handover_date ?? body.handoverDate;
+      patch.handover_date = rawHandoverDate ? formatToIsoDate(String(rawHandoverDate), null) : null;
     }
     if (body.handover_protocol !== undefined) patch.handover_protocol = body.handover_protocol;
     if (body.owner_id !== undefined) patch.owner_id = body.owner_id;

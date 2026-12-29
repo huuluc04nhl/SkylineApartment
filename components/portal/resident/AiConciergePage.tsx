@@ -520,7 +520,7 @@ export default function AiConciergePage({ currentUser, onNavigateModule }: AiCon
         sender: 'ai',
         text: isEn ? proposal.replyTextEn : proposal.replyTextVi,
         timestamp: nowInfo.timeVi,
-        ragSource: isEn ? 'Skyline AI Agentic Booking • Real-Time' : 'Skyline AI Đặt Hộ Tự Động • Thời Gian Thực',
+        ragSource: isEn ? 'Skyline AI Auto-Booking • Real-Time' : 'Skyline AI Đặt Hộ • Thời Gian Thực',
         bookingProposal: proposal,
         suggestions: isEn
           ? ['🧖 Book Himalayan VIP Sauna', '🧺 Book laundry pickup', '🚗 Book B2 car care tomorrow morning']
@@ -593,13 +593,25 @@ export default function AiConciergePage({ currentUser, onNavigateModule }: AiCon
       const lower = (query + ' ' + aiReply).toLowerCase();
 
       if (lower.includes('hồ bơi') || lower.includes('pool') || lower.includes('gym') || lower.includes('tiện ích') || lower.includes('tennis') || lower.includes('pickleball')) {
-        actionButton = { label: 'Mở Thẻ & Đăng Ký Tiện Ích', moduleId: 'resident-facilities' };
-      } else if (lower.includes('hóa đơn') || lower.includes('tiền') || lower.includes('nước') || lower.includes('thanh toán') || lower.includes('phí')) {
-        actionButton = { label: 'Xem & Thanh Toán Hóa Đơn', moduleId: 'resident-finance' };
-      } else if (lower.includes('sửa') || lower.includes('hỏng') || lower.includes('kỹ thuật') || lower.includes('sự cố')) {
-        actionButton = { label: 'Yêu Cầu Hỗ Trợ Kỹ Thuật (Hỗ Trợ Trong 60 Phút)', moduleId: 'resident-tickets' };
-      } else if (lower.includes('faceid') || lower.includes('cửa') || lower.includes('thẻ') || lower.includes('người nhà') || lower.includes('khóa')) {
-        actionButton = { label: 'Quản Lý Khóa Cửa & Thẻ Cư Dân', moduleId: 'resident-smarthome' };
+        actionButton = {
+          label: isEn ? 'Open Resident Amenities & Pass' : 'Mở Thẻ & Đăng Ký Tiện Ích',
+          moduleId: 'resident-facilities',
+        };
+      } else if (lower.includes('hóa đơn') || lower.includes('tiền') || lower.includes('nước') || lower.includes('thanh toán') || lower.includes('phí') || lower.includes('bill') || lower.includes('invoice')) {
+        actionButton = {
+          label: isEn ? 'View & Pay Utility Bills' : 'Xem & Thanh Toán Hóa Đơn',
+          moduleId: 'resident-finance',
+        };
+      } else if (lower.includes('sửa') || lower.includes('hỏng') || lower.includes('kỹ thuật') || lower.includes('sự cố') || lower.includes('repair') || lower.includes('maintenance')) {
+        actionButton = {
+          label: isEn ? 'Request Technical Support (Within 60m)' : 'Yêu Cầu Hỗ Trợ Kỹ Thuật (Trong 60 Phút)',
+          moduleId: 'resident-tickets',
+        };
+      } else if (lower.includes('faceid') || lower.includes('cửa') || lower.includes('thẻ') || lower.includes('người nhà') || lower.includes('khóa') || lower.includes('door')) {
+        actionButton = {
+          label: isEn ? 'Manage Smart Lock & Resident Card' : 'Quản Lý Khóa Cửa & Thẻ Cư Dân',
+          moduleId: 'resident-smarthome',
+        };
       }
 
       // Automated Action Execution (Facility Booking & Cancellation)
@@ -651,7 +663,7 @@ export default function AiConciergePage({ currentUser, onNavigateModule }: AiCon
         sender: 'ai',
         text: aiReply,
         timestamp: new Date().toLocaleTimeString(isEn ? 'en-US' : 'vi-VN', { hour: '2-digit', minute: '2-digit' }),
-        ragSource: isEn ? 'Skyline Smart Residence Handbook & Live API' : 'Sổ tay hướng dẫn cư dân Skyline Smart Residence',
+        ragSource: isEn ? 'Skyline Resident Handbook & Live Data' : 'Sổ tay cư dân & Dữ liệu thời gian thực',
         actionButton,
         suggestions,
         facilityBooking,
@@ -873,7 +885,7 @@ export default function AiConciergePage({ currentUser, onNavigateModule }: AiCon
                       onClick={() => handleAction(m.actionButton!.moduleId)}
                       className="mt-2.5 w-full py-2.5 px-4 bg-gradient-to-r from-[#C5A880] to-[#B59569] hover:from-white hover:to-white text-[#0B0F15] font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all rounded-none shadow border-0"
                     >
-                      <Zap className="w-3.5 h-3.5" /> {isEn ? (m.actionButton.label.toLowerCase().includes('xem') ? 'View Feature' : m.actionButton.label) : m.actionButton.label} →
+                      <Zap className="w-3.5 h-3.5" /> {m.actionButton.label} →
                     </button>
                   )}
                 </div>

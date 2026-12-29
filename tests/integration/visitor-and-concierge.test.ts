@@ -174,7 +174,13 @@ describe('Visitor list isolation & Concierge real DB billing context', () => {
       new Request('http://localhost/api/visitor', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'GENERATE', visitorName: 'Nguyễn Văn Khách', validHours: 4 }),
+        body: JSON.stringify({
+          action: 'GENERATE',
+          visitorName: 'Nguyễn Văn Khách',
+          phoneNumber: '0912345611',
+          visitorIdCard: '079092005511',
+          validHours: 4,
+        }),
       })
     );
     expect(createRes.status).toBe(200);
@@ -255,7 +261,13 @@ describe('Visitor list isolation & Concierge real DB billing context', () => {
       new Request('http://localhost/api/visitor', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'GENERATE', visitorName: 'Khách Kiểm Thử', validHours: 4 }),
+        body: JSON.stringify({
+          action: 'GENERATE',
+          visitorName: 'Khách Kiểm Thử',
+          phoneNumber: '0912345622',
+          visitorIdCard: '079092005522',
+          validHours: 4,
+        }),
       })
     );
     expect(createRes.status).toBe(200);
@@ -300,7 +312,7 @@ describe('Visitor list isolation & Concierge real DB billing context', () => {
       new Request('http://localhost/api/visitor', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'CHECK_IN', passId: pass.id }),
+        body: JSON.stringify({ action: 'CHECK_IN', passId: pass.id, idVerified: true }),
       })
     );
     expect(checkInRes.status).toBe(200);
@@ -330,7 +342,13 @@ describe('Visitor list isolation & Concierge real DB billing context', () => {
       new Request('http://localhost/api/visitor', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'GENERATE', visitorName: 'Khách Hết Hạn', validHours: -2 }),
+        body: JSON.stringify({
+          action: 'GENERATE',
+          visitorName: 'Khách Hết Hạn',
+          phoneNumber: '0912345633',
+          visitorIdCard: '079092005533',
+          validHours: -2,
+        }),
       })
     );
     expect(negRes.status).toBe(400);
@@ -343,7 +361,13 @@ describe('Visitor list isolation & Concierge real DB billing context', () => {
       new Request('http://localhost/api/visitor', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'GENERATE', visitorName: 'Khách Hết Hạn', validHours: 2 }),
+        body: JSON.stringify({
+          action: 'GENERATE',
+          visitorName: 'Khách Hết Hạn',
+          phoneNumber: '0912345633',
+          visitorIdCard: '079092005533',
+          validHours: 2,
+        }),
       })
     );
     expect(expCreateRes.status).toBe(200);
@@ -371,7 +395,7 @@ describe('Visitor list isolation & Concierge real DB billing context', () => {
       new Request('http://localhost/api/visitor', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'CHECK_IN', passId: expPass.id }),
+        body: JSON.stringify({ action: 'CHECK_IN', passId: expPass.id, idVerified: true }),
       })
     );
     expect(expCheckInRes.status).toBe(400);

@@ -1,8 +1,15 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { requireAuth } from '@/lib/auth/guard';
 import { checkRateLimit } from '@/lib/server/rateLimit';
 import { getBillWithDetailsByIdDb, listBillsWithDetailsDb } from '@/lib/server/billingDb';
 import { InvoiceExplanationSchema } from '@/lib/billingAiService';
+import { generateJson } from '@/lib/server/ai/gemini';
+
+const AiExplainNarrativeSchema = z.object({
+  summary: z.string().min(10).max(500),
+  advice: z.string().min(10).max(400),
+});
 
 export const runtime = 'nodejs';
 
@@ -272,14 +279,50 @@ export async function POST(req: Request) {
             ? 'You can scan VietQR or pay via VNPAY directly on the billing screen for instant confirmation.'
             : 'Bạn có thể quét mã VietQR hoặc thanh toán VNPAY ngay trên màn hình hóa đơn để hệ thống tự động xác nhận trong vài giây.');
 
+    let finalSummary = summaryText;
+    let finalAdvice = adviceText;
+
+    // Gọi Gemini để viết lời giải thích tự nhiên, sát ngữ cảnh căn hộ (dựa hoàn toàn trên số liệu đã tính toán)
+    const aiNarrative = await generateJson({
+      system: [
+        isEn
+          ? 'You are a warm, clear resident billing assistant for Skyline Smart Residence.'
+          : 'Bạn là trợ lý giải thích hóa đơn thân thiện, dễ hiểu cho cư dân Chung cư Skyline Smart Residence.',
+        isEn
+          ? 'Write a natural, helpful 2-sentence summary and 1-2 sentence practical advice in English using ONLY the verified numbers provided. Never invent figures or use accounting/technical jargon. Return JSON {"summary": string, "advice": string}.'
+          : 'Viết lời tóm tắt tự nhiên (2 câu) và lời khuyên thiết thực (1–2 câu) bằng tiếng Việt dựa HOÀN TOÀN trên số liệu thực tế được cung cấp. Không lặp lại văn mẫu cứng nhắc, không bịa số, không dùng từ ngữ kỹ thuật. Chỉ trả về JSON {"summary": string, "advice": string}.',
+      ].join('\n'),
+      user: JSON.stringify({
+        apartment_code: currentBill.apartment_code,
+        current_month: currentBill.billing_month,
+        current_total: fmtVnd(currentBill.total_amount),
+        status: currentBill.status === 'Paid' ? 'Paid' : 'Unpaid',
+        previous_month: previousBill?.billing_month || null,
+        previous_total: previousBill ? fmtVnd(previousBill.total_amount) : null,
+        total_change_percent: totalChangePct,
+        electricity_kwh: curElec,
+        electricity_change_percent: elecChangePct,
+        water_m3: curWater,
+        water_change_percent: waterChangePct,
+        has_anomaly: Boolean(currentBill.has_ai_anomaly),
+      }),
+      schema: AiExplainNarrativeSchema,
+      temperature: 0.4,
+    });
+
+    if (aiNarrative.ok) {
+      finalSummary = aiNarrative.data.summary;
+      finalAdvice = aiNarrative.data.advice;
+    }
+
     const explanationResult = {
-      summary: summaryText,
+      summary: finalSummary,
       comparison3Periods,
       highlights,
-      advice: adviceText,
+      advice: finalAdvice,
       disclaimer: isEn
-        ? 'Automatically generated from your bill figures — please verify against your official statement when needed.'
-        : 'Phân tích tự động từ số liệu hóa đơn — vui lòng đối chiếu bảng kê gốc khi cần.',
+        ? 'AI-assisted summary based on your bill figures — please verify against your official statement when needed.'
+        : 'Phân tích AI từ số liệu hóa đơn thực tế — vui lòng đối chiếu bảng kê gốc khi cần.',
     };
 
     // Validate with Zod

@@ -150,6 +150,7 @@ export default function Sidebar({
           { id: 'admin-devices', label: 'Thiết Bị', shortLabel: 'Thiết Bị', icon: Activity },
           { id: 'admin-parking', label: 'Bãi Đỗ Xe', shortLabel: 'Bãi Đỗ Xe', icon: Car },
           { id: 'admin-community', label: 'Diễn Đàn', shortLabel: 'Diễn Đàn', icon: MessageSquareQuote },
+          { id: 'admin-ai-analytics', label: 'Phân Tích AI', shortLabel: 'Phân Tích AI', icon: Sparkles },
         ];
 
       case 'OWNER':

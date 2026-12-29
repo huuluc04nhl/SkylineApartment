@@ -48,6 +48,7 @@ const DeviceHealth = lazy(() => import('@/components/portal/admin/DeviceHealth')
 const SmartParking = lazy(() => import('@/components/portal/admin/SmartParking'));
 const SurveysVoting = lazy(() => import('@/components/portal/resident/SurveysVoting'));
 const AdminVisitorControl = lazy(() => import('@/components/portal/admin/AdminVisitorControl'));
+const AdminAiAnalytics = lazy(() => import('@/components/portal/admin/AdminAiAnalytics'));
 
 // Resident Core Modules
 const ResidentHome = lazy(() => import('@/components/portal/resident/ResidentHome'));
@@ -283,6 +284,7 @@ function PortalContent() {
                 {activeModule === 'admin-devices' && <DeviceHealth />}
                 {activeModule === 'admin-parking' && <SmartParking />}
                 {activeModule === 'admin-community' && <SurveysVoting currentUser={currentUser} />}
+                {activeModule === 'admin-ai-analytics' && <AdminAiAnalytics onNavigate={handleSelectModule} />}
               </>
             )}
 
@@ -465,8 +467,8 @@ function PortalContent() {
         </nav>
       )}
 
-      {/* Floating High-Tech AI Concierge Chatbot Widget (ẩn khi đang ở trang AI Concierge toàn màn hình) */}
-      {activeModule !== 'resident-ai-assistant' && (
+      {/* Floating AI Concierge Chatbot Widget — CHỈ hiển thị cho Cư Dân (OWNER / TENANT), không hiển thị bên BQL/Nhân sự */}
+      {(currentUser.role === 'OWNER' || currentUser.role === 'TENANT') && activeModule !== 'resident-ai-assistant' && (
         <AiConciergeFloating
           currentUser={currentUser}
           isOpen={isAiChatOpen}

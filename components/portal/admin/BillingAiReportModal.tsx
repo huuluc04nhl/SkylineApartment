@@ -19,6 +19,7 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
 
   const [reportResult, setReportResult] = useState<{
     tool_called: string;
+    report_label?: string;
     answer: string;
     table?: {
       headers: string[];
@@ -41,17 +42,20 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
       const res = await fetch('/api/billing/admin-report', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: q })
+        body: JSON.stringify({ query: q, lang: isEn ? 'en' : 'vi' })
       });
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Không thể tạo báo cáo cho câu hỏi này');
+        throw new Error(
+          data.message ||
+            (isEn ? 'Unable to generate a report for this question.' : 'Không thể tạo báo cáo cho câu hỏi này.')
+        );
       }
 
       setReportResult(data);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Lỗi kết nối máy chủ');
+      setErrorMsg(err.message || (isEn ? 'Unable to connect to the server.' : 'Không thể kết nối máy chủ.'));
     } finally {
       setIsLoading(false);
     }
@@ -83,12 +87,12 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
             </div>
             <div>
               <h2 className="text-base font-bold text-white font-serif uppercase tracking-wide">
-                {isEn ? 'Management Financial AI Assistant (SQL & Function Calling)' : 'Trợ Lý Báo Cáo Tài Chính BQL (AI SQL & Function Calling)'}
+                {isEn ? 'Management Financial AI Assistant' : 'Trợ Lý Báo Cáo Tài Chính BQL'}
               </h2>
               <p className="text-xs text-gray-400">
                 {isEn
-                  ? 'Ask naturally about receivables, revenue by tower BS-07...BS-10, or longest overdue units'
-                  : 'Hỏi đáp tự nhiên về công nợ, doanh thu từng tòa BS-07...BS-10, căn nợ lâu nhất bằng tiếng Việt'}
+                  ? 'Ask naturally about receivables, collection progress by tower (BS-07 to BS-10), or overdue units'
+                  : 'Hỏi đáp tự nhiên về công nợ, tiến độ thu phí từng tòa BS-07 đến BS-10 và các căn hộ quá hạn'}
               </p>
             </div>
           </div>
@@ -137,7 +141,7 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
             className="px-5 py-2.5 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow"
           >
             {isLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            <span>{isEn ? 'Query' : 'Truy Vấn'}</span>
+            <span>{isEn ? 'Analyze' : 'Phân Tích'}</span>
           </button>
         </div>
 
@@ -147,8 +151,8 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
             <RefreshCw className="w-6 h-6 animate-spin text-[#C5A880] mx-auto" />
             <p className="text-xs text-gray-300">
               {isEn
-                ? 'AI is querying ledger database & computing statistical metrics...'
-                : 'AI đang gọi hàm truy vấn cơ sở dữ liệu sổ cái và tính toán số liệu thống kê...'}
+                ? 'AI is reviewing live billing figures and preparing your financial summary...'
+                : 'AI đang tổng hợp số liệu thu phí thực tế và lập báo cáo phân tích...'}
             </p>
           </div>
         )}
@@ -168,7 +172,10 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
                 <FileText className="w-3.5 h-3.5" /> {isEn ? 'Automated Ledger Report' : 'Báo Cáo Số Liệu Tự Động'}
               </span>
               <span className="px-2 py-0.5 bg-[#1C2533] border border-[#2D3A4D] text-gray-300 inline-flex items-center whitespace-nowrap">
-                {isEn ? 'Tool:' : 'Hàm Gọi:'} {reportResult.tool_called}
+                {reportResult.report_label ||
+                  (reportResult.tool_called === 'getTopDebtors'
+                    ? (isEn ? 'Overdue Priority List' : 'Danh Sách Ưu Tiên Nhắc Nợ')
+                    : (isEn ? 'Tower Collection Summary' : 'Tổng Hợp Thu Phí Theo Tòa'))}
               </span>
             </div>
 
@@ -221,8 +228,8 @@ export default function BillingAiReportModal({ isOpen, onClose }: BillingAiRepor
         <div className="pt-3 border-t border-[#222B35] flex items-center justify-between text-[11px] text-gray-500">
           <span>
             {isEn
-              ? 'Security: No sensitive PII sent to prompt. Amounts computed deterministically.'
-              : 'Bảo mật: Không đưa thông tin nhạy cảm vào prompt. Số tiền do code tính toán chính xác.'}
+              ? 'Privacy: Resident personal details are automatically masked. All figures are verified from official billing records.'
+              : 'Bảo mật: Thông tin cá nhân cư dân được ẩn tự động. Toàn bộ số liệu được tổng hợp trực tiếp từ sổ thu phí chính thức.'}
           </span>
           <button
             onClick={onClose}

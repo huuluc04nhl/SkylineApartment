@@ -459,7 +459,9 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                       {new Date(currentBill.due_date).toLocaleDateString(isEn ? 'en-US' : 'vi-VN')}
                     </strong>
                   </div>
-                  <div className="text-[11px] text-gray-500 mt-0.5">Cập nhật lúc: {currentTime.toLocaleString('vi-VN')}</div>
+                  <div className="text-[11px] text-gray-500 mt-0.5">
+                    {isEn ? 'Updated:' : 'Cập nhật lúc:'} {currentTime.toLocaleString(isEn ? 'en-US' : 'vi-VN')}
+                  </div>
                   <div className="text-[11px] text-gray-400 mt-0.5">
                     {t('Đơn vị quản lý thu:')} <strong className="text-gray-200">{t('Ban Quản Lý Chung Cư Skyline Smart Residence')}</strong>
                   </div>
@@ -468,7 +470,7 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
                 <div className="text-left sm:text-right">
                   <div className="text-xs uppercase tracking-wider text-gray-400">{t('Tổng Số Tiền Cần Thanh Toán')}</div>
                   <div className="font-serif text-3xl font-bold text-[#C5A880]">
-                    {billAmountFormatted} đ
+                    {billAmountFormatted} {isEn ? 'VND' : 'đ'}
                   </div>
                   <div className="mt-1 flex items-center justify-start sm:justify-end gap-2 flex-wrap">
                     <span className={`px-2.5 py-0.5 text-[10px] uppercase font-bold font-mono ${currentBill.status === 'Paid'

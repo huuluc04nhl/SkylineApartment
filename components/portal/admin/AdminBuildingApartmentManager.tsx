@@ -502,11 +502,17 @@ export default function AdminBuildingApartmentManager() {
     return list;
   }, [currentTotalFloors]);
 
-  // Danh sách các căn hộ thuộc tầng đang chọn theo mặt bằng kiến trúc 21 căn The Tropical
+  // Danh sách các căn hộ thuộc tầng đang chọn theo mặt bằng kiến trúc 21 căn The Tropical + các căn hộ BQL tạo thêm
   const floorUnits = useMemo(() => {
-    return CAD_FLOOR_UNITS_CONFIG.map(cfg => {
+    const matchedCodes = new Set<string>();
+    const mapped = CAD_FLOOR_UNITS_CONFIG.map(cfg => {
       const chCode = cfg.code;
-      const targetCode = (selectedFloor === 30 && selectedBlock === 'BS-07') ? chCode : `${selectedFloor}-${chCode}`;
+      const targetCode =
+        selectedFloor === 30 && selectedBlock === 'BS-07'
+          ? chCode
+          : selectedBlock === 'BS-07'
+          ? `${selectedFloor}-${chCode}`
+          : `${selectedBlock.replace('-', '')}-${selectedFloor}-${chCode}`;
       const found = displayUnits.find(u => 
         u.floor === selectedFloor && (
           u.code.toUpperCase() === chCode ||
@@ -520,12 +526,13 @@ export default function AdminBuildingApartmentManager() {
       );
 
       if (found) {
+        matchedCodes.add(found.code.toUpperCase());
         return found;
       }
 
       return ({
         code: targetCode,
-        tower: (selectedBlock === 'BS-09' || selectedBlock === 'BS-10') ? 'B' : 'A',
+        tower: selectedBlock,
         towerName: currentBlockName,
         floor: selectedFloor,
         type: cfg.type,
@@ -540,6 +547,11 @@ export default function AdminBuildingApartmentManager() {
         priceBillion: cfg.defaultPrice,
       } as ApartmentUnit);
     });
+
+    const extraFloorUnits = displayUnits.filter(
+      u => u.floor === selectedFloor && !matchedCodes.has(u.code.toUpperCase())
+    );
+    return [...mapped, ...extraFloorUnits];
   }, [displayUnits, selectedFloor, selectedBlock, currentBlockName]);
 
   const floorOccupiedCount = useMemo(() => floorUnits.filter(u => u.status === 'OCCUPIED').length, [floorUnits]);
@@ -1286,8 +1298,9 @@ export default function AdminBuildingApartmentManager() {
           isOpen={isAssignModalOpen}
           onClose={() => { setIsAssignModalOpen(false); setAssigningApartment(null); }}
           unit={assigningApartment || activeUnit}
-          onSuccess={() => {
-            syncLiveApartmentsFromApi(selectedBlock);
+          currentBlock={selectedBlock}
+          onSuccess={async () => {
+            await syncLiveApartmentsFromApi(selectedBlock);
           }}
         />
       )}
@@ -1310,8 +1323,10 @@ export default function AdminBuildingApartmentManager() {
           isOpen={isAddModalOpen}
           onClose={() => setIsAddModalOpen(false)}
           currentBlock={selectedBlock}
-          onSuccess={(newUnit) => {
-            syncLiveApartmentsFromApi(selectedBlock);
+          initialFloor={selectedFloor}
+          onSuccess={async (newUnit) => {
+            await syncLiveApartmentsFromApi(selectedBlock);
+            if (newUnit.floor) setSelectedFloor(newUnit.floor);
             setSelectedAptCode(newUnit.code);
           }}
         />

@@ -44,13 +44,15 @@ import {
   VerificationScanResult,
   buildVisitorPassQrUrl,
   formatVisitorPassQrText,
+  maskIdCard,
 } from '@/lib/visitorStore';
 import { useAsyncResource } from '@/lib/hooks/useAsyncResource';
 import { User as UserType } from '@/lib/dataStore';
 import { useLanguage } from '@/lib/languageContext';
 import {
+  cleanCccdNumber,
   cleanPhoneNumber,
-  isValidPhoneNumber,
+  getCccdValidationError,
   getPhoneValidationError,
   getFullNameValidationError,
   cleanLicensePlate,
@@ -107,10 +109,12 @@ export default function VisitorQrModal({
 }: VisitorQrModalProps) {
   const { t, isEn } = useLanguage();
 
-  // Form State (Đã lược bỏ hoàn toàn hình thức mã theo yêu cầu)
+  // Form State
   const [visitorName, setVisitorName] = useState('');
   const [visitorPhone, setVisitorPhone] = useState('');
+  const [visitorIdCard, setVisitorIdCard] = useState('');
   const [licensePlate, setLicensePlate] = useState('');
+  const [entryType, setEntryType] = useState<PassEntryType>('SINGLE');
   const [validHours, setValidHours] = useState('4');
   const [activePass, setActivePass] = useState<GeneratedVisitorPass | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
@@ -141,6 +145,9 @@ export default function VisitorQrModal({
       towerName: pass.towerName || `The Tropical ${inferTowerFromAptCode(pass.apartmentCode)}`,
       hostName: pass.hostName,
       visitorName: pass.visitorName,
+      phoneNumber: pass.phoneNumber,
+      visitorIdCard: pass.visitorIdCard,
+      entryType: pass.entryType,
       licensePlate: pass.licensePlate,
       validHours: pass.validHours,
       validUntil: pass.validUntil,
@@ -151,7 +158,9 @@ export default function VisitorQrModal({
   const resetModalState = () => {
     setVisitorName('');
     setVisitorPhone('');
+    setVisitorIdCard('');
     setLicensePlate('');
+    setEntryType('SINGLE');
     setValidHours('4');
     setActivePass(null);
     setQrDataUrl('');
@@ -223,12 +232,15 @@ export default function VisitorQrModal({
 
   const normInputName = visitorName.trim().replace(/\s+/g, ' ').toLowerCase();
   const normInputPhone = visitorPhone.trim() ? cleanPhoneNumber(visitorPhone) : '';
+  const normInputIdCard = visitorIdCard.trim() ? cleanCccdNumber(visitorIdCard) : '';
   const normInputPlate = licensePlate.toUpperCase().replace(/[^A-Z0-9]/g, '');
   const duplicateLivePass = livePasses.find((p) => {
     const pPhone = p.phoneNumber ? cleanPhoneNumber(p.phoneNumber) : '';
+    const pIdCard = p.visitorIdCard ? cleanCccdNumber(p.visitorIdCard) : '';
     const pPlate = (p.licensePlate || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     const pName = (p.visitorName || '').trim().replace(/\s+/g, ' ').toLowerCase();
     if (normInputPhone.length === 10 && pPhone === normInputPhone) return true;
+    if (normInputIdCard.length === 12 && pIdCard === normInputIdCard) return true;
     if (normInputPlate.length >= 6 && pPlate === normInputPlate) return true;
     if (normInputName.length >= 4 && pName === normInputName) {
       return !normInputPhone || !pPhone || pPhone === normInputPhone;
@@ -239,8 +251,11 @@ export default function VisitorQrModal({
   const nameError = submittedAttempt || visitorName.trim().length > 0
     ? getFullNameValidationError(visitorName, isEn)
     : null;
-  const phoneError = visitorPhone.trim().length > 0
+  const phoneError = submittedAttempt || visitorPhone.trim().length > 0
     ? getPhoneValidationError(visitorPhone, isEn)
+    : null;
+  const idCardError = submittedAttempt || visitorIdCard.trim().length > 0
+    ? getCccdValidationError(visitorIdCard, isEn)
     : null;
   const plateError = licensePlate.trim().length > 0
     ? getLicensePlateValidationError(licensePlate, isEn)
@@ -295,13 +310,17 @@ export default function VisitorQrModal({
       showToast(errName, 'error');
       return;
     }
-    if (visitorPhone.trim()) {
-      const errPhone = getPhoneValidationError(visitorPhone, isEn);
-      if (errPhone) {
-        setFormError(errPhone);
-        showToast(errPhone, 'error');
-        return;
-      }
+    const errPhone = getPhoneValidationError(visitorPhone, isEn);
+    if (errPhone) {
+      setFormError(errPhone);
+      showToast(errPhone, 'error');
+      return;
+    }
+    const errIdCard = getCccdValidationError(visitorIdCard, isEn);
+    if (errIdCard) {
+      setFormError(errIdCard);
+      showToast(errIdCard, 'error');
+      return;
     }
     if (licensePlate.trim()) {
       const errPlate = getLicensePlateValidationError(licensePlate, isEn);
@@ -338,9 +357,10 @@ export default function VisitorQrModal({
           action: 'GENERATE',
           apartmentCode,
           visitorName: visitorName.trim().replace(/\s+/g, ' '),
-          phoneNumber: visitorPhone.trim() ? cleanPhoneNumber(visitorPhone) : '',
+          phoneNumber: cleanPhoneNumber(visitorPhone),
+          visitorIdCard: cleanCccdNumber(visitorIdCard),
           licensePlate: cleanLicensePlate(licensePlate).trim(),
-          entryType: 'MULTI',
+          entryType,
           validHours: parsedHours,
         }),
       });
@@ -776,32 +796,107 @@ export default function VisitorQrModal({
                   )}
                 </div>
 
-                {/* 2. Số điện thoại khách */}
+                {/* 2. Số điện thoại & Số CCCD khách (Bắt buộc đối chiếu tại sảnh) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-gray-300 font-medium block mb-1">
+                      {isEn ? 'Visitor Phone (10 digits)' : 'Số Điện Thoại Khách'} <span className="text-rose-400">*</span>:
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="tel"
+                        maxLength={10}
+                        required
+                        value={visitorPhone}
+                        onChange={(e) => {
+                          setVisitorPhone(cleanPhoneNumber(e.target.value));
+                          if (formError) setFormError(null);
+                        }}
+                        placeholder="0912345678"
+                        className={`w-full bg-[#161B22] border p-2.5 pl-8 text-white rounded-none focus:border-[#C5A880] outline-none font-mono ${
+                          phoneError ? 'border-rose-500/80' : 'border-[#2D3748]'
+                        }`}
+                      />
+                      <Phone className="w-3.5 h-3.5 text-gray-500 absolute left-2.5 top-3" />
+                    </div>
+                    {phoneError && (
+                      <span className="text-[10px] text-rose-400 font-mono mt-1 block leading-snug">
+                        {phoneError}
+                      </span>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="text-gray-300 font-medium block mb-1">
+                      {isEn ? 'Citizen ID / CCCD (12 digits)' : 'Số CCCD Khách (12 số)'} <span className="text-rose-400">*</span>:
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={12}
+                        required
+                        value={visitorIdCard}
+                        onChange={(e) => {
+                          setVisitorIdCard(cleanCccdNumber(e.target.value));
+                          if (formError) setFormError(null);
+                        }}
+                        placeholder="079092005566"
+                        className={`w-full bg-[#161B22] border p-2.5 pl-8 text-white rounded-none focus:border-[#C5A880] outline-none font-mono ${
+                          idCardError ? 'border-rose-500/80' : 'border-[#2D3748]'
+                        }`}
+                      />
+                      <ShieldCheck className="w-3.5 h-3.5 text-gray-500 absolute left-2.5 top-3" />
+                    </div>
+                    {idCardError && (
+                      <span className="text-[10px] text-rose-400 font-mono mt-1 block leading-snug">
+                        {idCardError}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* 3. Chế độ lượt ra vào (Mặc định 1 lượt chống chia sẻ QR) */}
                 <div>
                   <label className="text-gray-300 font-medium block mb-1">
-                    {isEn ? 'Visitor Phone (10 digits):' : 'Số Điện Thoại Khách (10 số):'}
+                    {isEn ? 'Entry Access Mode:' : 'Chế Độ Ra Vào An Ninh:'}
                   </label>
-                  <div className="relative">
-                    <input
-                      type="tel"
-                      maxLength={10}
-                      value={visitorPhone}
-                      onChange={(e) => {
-                        setVisitorPhone(cleanPhoneNumber(e.target.value));
-                        if (formError) setFormError(null);
-                      }}
-                      placeholder={isEn ? 'e.g. 0912345678 (Used for contact if needed)' : 'VD: 0912345678 (Dùng liên hệ khi cần)'}
-                      className={`w-full bg-[#161B22] border p-2.5 pl-8 text-white rounded-none focus:border-[#C5A880] outline-none font-mono ${
-                        phoneError ? 'border-rose-500/80' : 'border-[#2D3748]'
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEntryType('SINGLE')}
+                      className={`p-2 border text-left rounded-none transition-colors cursor-pointer ${
+                        entryType === 'SINGLE'
+                          ? 'bg-[#C5A880]/15 border-[#C5A880] text-white'
+                          : 'bg-[#161B22] border-[#2D3748] text-gray-400 hover:text-gray-200'
                       }`}
-                    />
-                    <Phone className="w-3.5 h-3.5 text-gray-500 absolute left-2.5 top-3" />
+                    >
+                      <div className="font-bold text-[11px] flex items-center gap-1">
+                        <Lock className="w-3 h-3 text-[#C5A880]" />
+                        {isEn ? 'Single Entry (Default)' : 'Vào 1 Lần (Mặc định)'}
+                      </div>
+                      <div className="text-[10px] text-gray-400 mt-0.5">
+                        {isEn ? 'Expires immediately after check-out' : 'Tự khóa sau khi khách ra về'}
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEntryType('MULTI')}
+                      className={`p-2 border text-left rounded-none transition-colors cursor-pointer ${
+                        entryType === 'MULTI'
+                          ? 'bg-[#C5A880]/15 border-[#C5A880] text-white'
+                          : 'bg-[#161B22] border-[#2D3748] text-gray-400 hover:text-gray-200'
+                      }`}
+                    >
+                      <div className="font-bold text-[11px] flex items-center gap-1">
+                        <Unlock className="w-3 h-3 text-amber-400" />
+                        {isEn ? 'Multi Entry' : 'Ra Vào Nhiều Lần'}
+                      </div>
+                      <div className="text-[10px] text-gray-400 mt-0.5">
+                        {isEn ? 'Reusable within validity hours' : 'Dùng lại trong khung giờ hiệu lực'}
+                      </div>
+                    </button>
                   </div>
-                  {phoneError && (
-                    <span className="text-[10.5px] text-rose-400 font-mono mt-1 block">
-                      {phoneError}
-                    </span>
-                  )}
                 </div>
 
                 {/* 3. Biển số xe & Thời gian hiệu lực */}
@@ -902,11 +997,17 @@ export default function VisitorQrModal({
                         {isEn ? 'Host:' : 'Chủ hộ:'} {activePass.hostName || (isEn ? 'Resident' : 'Chủ hộ')} {activePass.hostPhone ? `(${activePass.hostPhone})` : ''}
                       </div>
                     </div>
-                    <div className="flex flex-col items-end shrink-0 ml-2">
+                    <div className="flex flex-col items-end shrink-0 ml-2 gap-1">
                       <span className="px-2 py-0.5 text-[9.5px] font-bold uppercase rounded-none border bg-emerald-950/80 text-emerald-300 border-emerald-500/60 font-mono inline-flex items-center whitespace-nowrap">
-                        VIP PASS
+                        {activePass.entryType === 'MULTI'
+                          ? (isEn ? 'MULTI ENTRY' : 'NHIỀU LƯỢT')
+                          : (isEn ? '1-TIME PASS' : 'VÀO 1 LẦN')}
                       </span>
-                      <span className="text-[9px] text-emerald-400 font-mono mt-0.5">{isEn ? 'Active Now' : 'Hiệu Lực Ngay'}</span>
+                      {activePass.visitorIdCard && (
+                        <span className="text-[9.5px] text-[#C5A880] font-mono">
+                          CCCD: {maskIdCard(activePass.visitorIdCard)}
+                        </span>
+                      )}
                     </div>
                   </div>
 

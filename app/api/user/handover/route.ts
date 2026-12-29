@@ -2,17 +2,31 @@ import { getInitialsAvatar } from '@/lib/avatarHelper';
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/guard';
 import { registerOwnerUserDb } from '@/lib/server/userDb';
-import { assignApartmentResidentDb, getApartmentByCodeDb } from '@/lib/server/apartmentDb';
+import {
+  assignApartmentResidentDb,
+  createApartmentDb,
+  getApartmentByCodeDb,
+} from '@/lib/server/apartmentDb';
 import { checkDuplicateCccdDb } from '@/lib/server/cccdGuard';
 import { ApartmentHandoverProtocol } from '@/lib/apartmentStore';
 import {
   cleanCccdNumber,
   cleanPhoneNumber,
+  formatToIsoDate,
   getCccdValidationError,
   getEmailValidationError,
   getFullNameValidationError,
   getPhoneValidationError,
 } from '@/lib/validationUtils';
+
+const HANDOVER_BLOCK_ID_MAP: Record<string, number> = {
+  'BS-07': 880,
+  'BS-08': 883,
+  'BS-09': 886,
+  'BS-10': 889,
+};
+
+const ALLOWED_APT_TYPES = new Set(['STUDIO', '1PN', '2PN', '3PN', 'DUPLEX_PENTHOUSE']);
 
 /**
  * POST /api/user/handover
@@ -34,6 +48,7 @@ export async function POST(req: Request) {
       pob,
       avatarUrl,
       handoverProtocol,
+      unitMeta,
     } = body;
 
     // 1. Kiểm tra chặt tính hợp lệ của dữ liệu đầu vào
@@ -93,17 +108,59 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, message: 'Chỉ số đồng hồ nước bàn giao không được âm.' }, { status: 400 });
     }
 
-    // Kiểm tra căn hộ có tồn tại trong hệ thống
-    const existingApt = await getApartmentByCodeDb(cleanCode);
+    // Kiểm tra căn hộ có tồn tại trong hệ thống; nếu là căn trống hợp lệ trên mặt bằng tầng chưa có bản ghi DB -> tự khởi tạo trước khi bàn giao
+    let existingApt = await getApartmentByCodeDb(cleanCode);
+    let pendingCreateInput: Parameters<typeof createApartmentDb>[0] | null = null;
+
     if (!existingApt) {
-      return NextResponse.json(
-        { success: false, message: `Không tìm thấy căn hộ ${cleanCode} trong hệ thống.` },
-        { status: 404 }
-      );
+      const metaTower = typeof unitMeta?.towerCode === 'string'
+        ? unitMeta.towerCode.trim().toUpperCase()
+        : '';
+      const metaFloor = Number(unitMeta?.floorNumber ?? 0);
+
+      if (HANDOVER_BLOCK_ID_MAP[metaTower] && Number.isFinite(metaFloor) && metaFloor >= 1 && metaFloor <= 45) {
+        const rawType = String(unitMeta?.aptType || '2PN').trim().toUpperCase();
+        const aptType = ALLOWED_APT_TYPES.has(rawType) ? rawType : '2PN';
+        const clearArea = Math.max(15, Math.min(500, Number(unitMeta?.area) || 68));
+        const wallArea = Math.max(clearArea, Math.min(600, Number(unitMeta?.wallArea) || Math.round(clearArea * 1.08 * 10) / 10));
+        const priceBillion = Math.max(0.5, Math.min(200, Number(unitMeta?.priceBillion) || 4.2));
+        const bedrooms = Math.max(0, Math.min(10, Math.floor(Number(unitMeta?.bedrooms ?? 2))));
+        const bathrooms = Math.max(1, Math.min(10, Math.floor(Number(unitMeta?.bathrooms ?? 2))));
+
+        pendingCreateInput = {
+          id: `apt-${metaTower.toLowerCase()}-${cleanCode.toLowerCase()}`,
+          apt_code: cleanCode,
+          block_id: HANDOVER_BLOCK_ID_MAP[metaTower],
+          tower_code: metaTower,
+          floor_number: Math.floor(metaFloor),
+          wing: 'NORTH',
+          apt_type: aptType,
+          type_label: String(unitMeta?.typeLabel || aptType),
+          wall_area: wallArea,
+          clear_area: clearArea,
+          bedrooms,
+          bathrooms,
+          balcony_direction: String(unitMeta?.direction || 'Đông Nam'),
+          main_door_direction: String(unitMeta?.mainDoorDirection || 'Tây Bắc'),
+          price_billion: priceBillion,
+          price_vnd: Math.round(priceBillion * 1_000_000_000),
+          status: 'VACANT',
+          owner_id: null,
+          handover_date: null,
+          handover_protocol: null,
+          description: `Căn hộ ${cleanCode} tầng ${Math.floor(metaFloor)} tòa The Tropical ${metaTower}.`,
+          vehicles: [],
+        };
+      } else {
+        return NextResponse.json(
+          { success: false, message: `Không tìm thấy căn hộ ${cleanCode} trong hệ thống.` },
+          { status: 404 }
+        );
+      }
     }
 
-    // Bẫy lỗi trùng số CCCD với tài khoản/thành viên cư dân khác trên hệ thống
-    const cccdDup = await checkDuplicateCccdDb(cleanIdCard, [cleanPhone, cleanEmail, existingApt.owner_id]);
+    // Bẫy lỗi trùng số CCCD với tài khoản/thành viên cư dân khác trên hệ thống (chạy trước khi khởi tạo căn hộ để không để lại rác)
+    const cccdDup = await checkDuplicateCccdDb(cleanIdCard, [cleanPhone, cleanEmail, existingApt?.owner_id]);
     if (cccdDup.conflict) {
       return NextResponse.json(
         { success: false, code: 'DUPLICATE_CCCD', message: cccdDup.message },
@@ -111,7 +168,12 @@ export async function POST(req: Request) {
       );
     }
 
+    if (!existingApt && pendingCreateInput) {
+      existingApt = await createApartmentDb(pendingCreateInput);
+    }
+
     const cleanAvatar = avatarUrl || getInitialsAvatar('Skyline Resident');
+    const normalizedDob = formatToIsoDate(dob, '1992-06-15') || '1992-06-15';
 
     // 2. Cấp tài khoản Cư Dân chính thức trên Supabase Auth + profiles + users
     const provisionedUser = await registerOwnerUserDb({
@@ -120,15 +182,17 @@ export async function POST(req: Request) {
       email: cleanEmail,
       cccd: cleanIdCard,
       apartmentCode: cleanCode,
-      dob: dob?.trim() || '1992-06-15',
+      dob: normalizedDob,
       pob: pob?.trim() || 'TP. Hồ Chí Minh',
       avatarUrl: cleanAvatar,
     });
 
     // 3. Chuẩn hóa Biên bản bàn giao kỹ thuật (Handover Protocol)
     const todayStr = new Date().toLocaleDateString('vi-VN');
-    const dateCode = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const dateCode = todayIso.replace(/-/g, '');
     const protocolCode = handoverProtocol?.protocolCode || `BBBG-SKYLINE-${cleanCode}-${dateCode}`;
+    const handoverDateIso = formatToIsoDate(handoverProtocol?.handoverDate, todayIso) || todayIso;
 
     const finalProtocol: ApartmentHandoverProtocol = {
       protocolCode,
@@ -144,12 +208,15 @@ export async function POST(req: Request) {
     };
 
     // 4. Cập nhật hồ sơ căn hộ trong Supabase sang trạng thái OCCUPIED
-    await assignApartmentResidentDb({
+    const assignedApt = await assignApartmentResidentDb({
       aptCode: cleanCode,
       ownerId: provisionedUser.id,
-      handoverDate: new Date().toISOString().slice(0, 10),
+      handoverDate: handoverDateIso,
       protocolCode: finalProtocol.protocolCode,
     });
+    if (!assignedApt) {
+      throw new Error(`Không thể cập nhật trạng thái bàn giao cho căn hộ ${cleanCode}.`);
+    }
 
     return NextResponse.json({
       success: true,

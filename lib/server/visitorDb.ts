@@ -28,8 +28,10 @@ function rowToVisitorPass(r: VisitorPassRow): GeneratedVisitorPass {
     towerName: r.tower_name ?? undefined,
     visitorName: r.visitor_name,
     phoneNumber: r.visitor_phone ?? undefined,
+    visitorIdCard: r.visitor_id_card ?? undefined,
+    idVerified: Boolean(r.id_verified),
     licensePlate: r.license_plate ?? undefined,
-    entryType: (r.entry_type === 'SINGLE' ? 'SINGLE' : 'MULTI') as 'SINGLE' | 'MULTI',
+    entryType: (r.entry_type === 'MULTI' ? 'MULTI' : 'SINGLE') as 'SINGLE' | 'MULTI',
     purpose: r.purpose ?? undefined,
     purposeLabel: r.purpose_label || 'Khách Thăm Căn Hộ',
     validHours: r.valid_hours ?? 4,
@@ -50,8 +52,12 @@ async function insertGateLogDb(params: {
   result: 'VALID' | 'EXPIRED' | 'INVALID';
   checkpoint?: string;
   actorName?: string;
+  extraNote?: string;
   scannedAt: string;
 }) {
+  const noteParts: string[] = [];
+  if (params.actorName) noteParts.push(`Thực hiện bởi: ${params.actorName}`);
+  if (params.extraNote) noteParts.push(params.extraNote);
   const { error } = await supabaseAdmin.from('visitor_gate_logs').insert({
     id: `LOG-${Date.now()}-${crypto.randomUUID().slice(0, 6)}`,
     pass_id: params.pass.id,
@@ -63,7 +69,7 @@ async function insertGateLogDb(params: {
     action: params.action,
     result: params.result,
     scanned_at: params.scannedAt,
-    notes: params.actorName ? `Actor: ${params.actorName}` : null,
+    notes: noteParts.length > 0 ? noteParts.join(' | ') : null,
   });
   if (error) {
     console.warn('Không thể ghi visitor_gate_logs:', error.message);
@@ -106,6 +112,7 @@ export async function createVisitorPassDb(params: {
   towerName?: string;
   visitorName: string;
   phoneNumber?: string;
+  visitorIdCard?: string;
   licensePlate?: string;
   entryType: 'SINGLE' | 'MULTI';
   validHours: number;
@@ -134,6 +141,8 @@ export async function createVisitorPassDb(params: {
         tower_name: params.towerName ?? null,
         visitor_name: params.visitorName,
         visitor_phone: params.phoneNumber ?? null,
+        visitor_id_card: params.visitorIdCard ?? null,
+        id_verified: false,
         license_plate: params.licensePlate ?? null,
         entry_type: params.entryType,
         valid_hours: validHours,
@@ -199,7 +208,10 @@ export async function verifyVisitorQrDb(
     passId: dbPass.id,
     visitorName: dbPass.visitorName,
     phoneNumber: dbPass.phoneNumber,
+    visitorIdCard: dbPass.visitorIdCard,
+    idVerified: dbPass.idVerified,
     licensePlate: dbPass.licensePlate,
+    entryType: dbPass.entryType,
     validHours: dbPass.validHours,
     createdAt: dbPass.createdAt,
     validUntil: dbPass.validUntil,
@@ -257,7 +269,12 @@ export async function verifyVisitorQrDb(
 export async function checkInVisitorPassDb(
   passId: string,
   checkpoint: string = DEFAULT_CHECKPOINT,
-  actorName?: string
+  actorName?: string,
+  options?: {
+    idVerified?: boolean;
+    verifiedIdCard?: string;
+    verificationNote?: string;
+  }
 ): Promise<GeneratedVisitorPass | null> {
   const pass = await findVisitorPassByIdOrPinDb(passId);
   if (!pass) return null;
@@ -301,21 +318,61 @@ export async function checkInVisitorPassDb(
     throw new Error('Thẻ khách vào 1 lần (SINGLE) đã hoàn tất lượt thăm, không thể check-in lại.');
   }
 
+  const cleanedVerifiedId = (options?.verifiedIdCard || '').replace(/\D/g, '');
+  const registeredId = (pass.visitorIdCard || '').replace(/\D/g, '');
+  if (cleanedVerifiedId && registeredId) {
+    const matched =
+      cleanedVerifiedId.length === 4
+        ? registeredId.endsWith(cleanedVerifiedId)
+        : registeredId === cleanedVerifiedId;
+    if (!matched) {
+      await insertGateLogDb({
+        pass,
+        action: 'CHECK_IN',
+        result: 'INVALID',
+        checkpoint,
+        actorName,
+        extraNote: 'Từ chối: Số CCCD đối chiếu tại quầy không khớp hồ sơ chủ hộ đăng ký',
+        scannedAt: now,
+      });
+      throw new Error('ID_MISMATCH: Số CCCD đối chiếu tại quầy không khớp với số CCCD chủ hộ đã đăng ký!');
+    }
+  }
+
+  const updatePatch: Database['public']['Tables']['visitor_passes']['Update'] = {
+    status: 'CHECKED_IN',
+    checked_in_at: now,
+    id_verified: Boolean(options?.idVerified ?? true),
+  };
+  if (!registeredId && cleanedVerifiedId.length === 12) {
+    updatePatch.visitor_id_card = cleanedVerifiedId;
+  }
+
   const { data, error } = await supabaseAdmin
     .from('visitor_passes')
-    .update({ status: 'CHECKED_IN', checked_in_at: now })
+    .update(updatePatch)
     .eq('id', pass.id)
     .select('*')
     .single();
   if (error) throw new Error(`Supabase visitor_passes check-in error: ${error.message}`);
 
   const updated = rowToVisitorPass(data);
+  const displayId = updated.visitorIdCard || cleanedVerifiedId;
+  const maskedSuffix = displayId ? ` (****${displayId.slice(-4)})` : '';
+  const verifySummary = [
+    `Đã đối chiếu CCCD/VNeID${maskedSuffix}`,
+    options?.verificationNote?.trim() || '',
+  ]
+    .filter(Boolean)
+    .join(' — ');
+
   await insertGateLogDb({
     pass: updated,
     action: 'CHECK_IN',
     result: 'VALID',
     checkpoint,
     actorName,
+    extraNote: verifySummary,
     scannedAt: now,
   });
 

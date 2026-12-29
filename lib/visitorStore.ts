@@ -16,6 +16,9 @@ export interface GeneratedVisitorPass {
   towerName?: string;
   visitorName: string;
   phoneNumber?: string;
+  visitorIdCard?: string;
+  visitorIdCardMasked?: string;
+  idVerified?: boolean;
   licensePlate?: string;
   entryType: PassEntryType;
   purpose?: string;
@@ -48,7 +51,10 @@ export interface VerificationScanResult {
     passId: string;
     visitorName: string;
     phoneNumber?: string;
+    visitorIdCard?: string;
+    idVerified?: boolean;
     licensePlate?: string;
+    entryType?: PassEntryType;
     validHours: number;
     createdAt: string;
     validUntil: string;
@@ -75,6 +81,16 @@ export interface GateAuditLog {
 }
 
 /**
+ * Che bớt số CCCD chỉ giữ 4 số cuối để hiển thị an toàn (VD: ••••••••5566).
+ */
+export function maskIdCard(cccd?: string | null): string {
+  const digits = (cccd || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length <= 4) return digits;
+  return `${'•'.repeat(digits.length - 4)}${digits.slice(-4)}`;
+}
+
+/**
  * Tạo URL ngắn gọn để mã hóa vào QR (chỉ ~33x33 modules, camera điện thoại / Zalo / Lễ tân quét nhạy tức thì <0.2s,
  * và mở trực tiếp trang Thẻ Đón Khách Điện Tử đầy đủ giao diện).
  */
@@ -97,6 +113,8 @@ export function formatVisitorPassQrText(params: {
   hostPhone?: string;
   visitorName: string;
   phoneNumber?: string;
+  visitorIdCard?: string;
+  entryType?: PassEntryType;
   licensePlate?: string;
   validHours?: number;
   validUntil?: string;
@@ -124,9 +142,13 @@ export function formatVisitorPassQrText(params: {
   if (params.phoneNumber) {
     lines.push(`Số điện thoại: ${params.phoneNumber}`);
   }
+  if (params.visitorIdCard) {
+    lines.push(`CCCD đối chiếu: ${maskIdCard(params.visitorIdCard)}`);
+  }
   if (params.licensePlate) {
     lines.push(`Biển số xe: ${params.licensePlate}`);
   }
+  lines.push(`Loại thẻ: ${params.entryType === 'MULTI' ? 'Ra vào nhiều lần trong hạn' : 'Vào 1 lần'}`);
 
   lines.push(`Điểm đến: Căn hộ ${params.apartmentCode} (${tower})`);
   lines.push(`Chủ hộ bảo lãnh: ${params.hostName || 'Chủ hộ'}${params.hostPhone ? ` (${params.hostPhone})` : ''}`);

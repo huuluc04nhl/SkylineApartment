@@ -253,6 +253,7 @@ export default function Topbar({
         { query: 'thiết bị bms thang máy máy bơm bảo trì', action: 'admin-devices', label: t('Quản lý thiết bị & sức khỏe hạ tầng BMS', 'BMS Equipment Health & Maintenance') },
         { query: 'bãi đỗ xe hầm b1 b2 biển số rfid', action: 'admin-parking', label: t('Điều phối bãi đỗ xe thông minh B1/B2', 'Smart Parking Management B1/B2') },
         { query: 'cộng đồng thông báo biểu quyết khảo sát', action: 'admin-community', label: t('Bảng tin BQL & khảo sát biểu quyết cư dân', 'Announcements & Community Polls') },
+        { query: 'phân tích ai vận hành công nợ rủi ro báo cáo bql', action: 'admin-ai-analytics', label: t('Phân tích AI điều hành & rủi ro toàn khu BQL', 'Management AI Operations & Risk Analytics') },
       ]
     : currentUser.role === 'TECHNICIAN'
     ? [

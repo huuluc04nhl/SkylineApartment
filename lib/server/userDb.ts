@@ -1,6 +1,7 @@
 import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { sanitizePostgrestValue } from '@/lib/server/postgrestSafe';
+import { formatToIsoDate } from '@/lib/validationUtils';
 import type { Database } from '@/lib/supabase/database.types';
 import type { StoredUser, ApartmentMember } from '@/lib/userStore';
 
@@ -179,12 +180,12 @@ export async function updateUserProfileDb(
       if (updates.phone !== undefined) userPatch.phone = updates.phone;
       if (updates.email !== undefined) userPatch.email = updates.email;
       if (updates.gender !== undefined) userPatch.gender = updates.gender;
-      if (updates.dob !== undefined) userPatch.dob = updates.dob ? updates.dob : null;
+      if (updates.dob !== undefined) userPatch.dob = updates.dob ? formatToIsoDate(updates.dob, null) : null;
       if (updates.pob !== undefined) userPatch.pob = updates.pob;
       if (updates.id_number !== undefined || updates.id_card_no !== undefined) {
         userPatch.id_card_no = updates.id_number ?? updates.id_card_no;
       }
-      if (updates.id_date !== undefined) userPatch.id_date = updates.id_date ? updates.id_date : null;
+      if (updates.id_date !== undefined) userPatch.id_date = updates.id_date ? formatToIsoDate(updates.id_date, null) : null;
       if (updates.id_place !== undefined) userPatch.id_place = updates.id_place;
       if (updates.license_plate !== undefined) userPatch.license_plate = updates.license_plate;
       if (updates.avatar_url !== undefined) {
@@ -219,15 +220,24 @@ export async function registerOwnerUserDb(params: {
   const cleanEmail = sanitizePostgrestValue(params.email.trim().toLowerCase());
   const cleanPhone = sanitizePostgrestValue(params.phone.trim());
   const cleanApt = params.apartmentCode.trim().toUpperCase();
+  const normalizedDob = formatToIsoDate(params.dob, '1992-06-15') || '1992-06-15';
   const legacyId = `user-owner-${Date.now()}`;
 
-  // Tìm hoặc tạo user trong Supabase Auth
-  const { data: existingProf } = await supabaseAdmin
-    .from('profiles')
-    .select('id, legacy_user_id')
-    .or(`email.ilike.${cleanEmail},phone.eq.${cleanPhone}`)
-    .limit(1)
-    .maybeSingle();
+  // 1. Tìm hồ sơ đã có trong profiles và users (tránh đụng unique legacy_user_id / username)
+  const [{ data: existingProf }, { data: existingLegacyUser }] = await Promise.all([
+    supabaseAdmin
+      .from('profiles')
+      .select('id, legacy_user_id')
+      .or(`email.ilike.${cleanEmail},phone.eq.${cleanPhone}`)
+      .limit(1)
+      .maybeSingle(),
+    supabaseAdmin
+      .from('users')
+      .select('id, username, password_hash')
+      .or(`username.eq.${cleanPhone},phone.eq.${cleanPhone},email.ilike.${cleanEmail}`)
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
   let authUserId = existingProf?.id;
   if (!authUserId) {
@@ -236,14 +246,45 @@ export async function registerOwnerUserDb(params: {
       email_confirm: true,
       user_metadata: { full_name: params.name.trim() },
     });
-    if (authErr || !createdAuth.user) {
+    if (createdAuth?.user) {
+      authUserId = createdAuth.user.id;
+    } else if (authErr && /already|exists|registered/i.test(authErr.message || '')) {
+      const { data: listRes } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+      const matchedAuth = listRes?.users?.find(
+        (u) => (u.email || '').trim().toLowerCase() === cleanEmail
+      );
+      if (!matchedAuth) {
+        throw new Error(`Không thể tạo tài khoản Supabase Auth: ${authErr.message}`);
+      }
+      authUserId = matchedAuth.id;
+    } else {
       throw new Error(`Không thể tạo tài khoản Supabase Auth: ${authErr?.message || 'Unknown'}`);
     }
-    authUserId = createdAuth.user.id;
   }
 
-  const resolvedLegacyId = existingProf?.legacy_user_id || legacyId;
+  const resolvedLegacyId = existingLegacyUser?.id || existingProf?.legacy_user_id || legacyId;
+  const resolvedUsername = existingLegacyUser?.username || cleanPhone;
 
+  // 2. Upsert bảng public.users trước (để fk_apartment_owner tham chiếu được ngay)
+  const { error: userErr } = await supabaseAdmin.from('users').upsert({
+    id: resolvedLegacyId,
+    username: resolvedUsername,
+    role: 'OWNER',
+    full_name: params.name.trim(),
+    phone: cleanPhone,
+    email: cleanEmail,
+    password_hash: existingLegacyUser?.password_hash ?? '',
+    id_card_no: params.cccd,
+    dob: normalizedDob,
+    pob: params.pob || 'TP. Hồ Chí Minh',
+    apartment_code: cleanApt,
+    relationship: 'Owner',
+    avatar_url: params.avatarUrl || null,
+    ekyc_approved: true,
+  });
+  if (userErr) throw new Error(`Lỗi cập nhật users: ${userErr.message}`);
+
+  // 3. Upsert bảng public.profiles liên kết authUserId <-> resolvedLegacyId
   const { error: profErr } = await supabaseAdmin.from('profiles').upsert({
     id: authUserId,
     legacy_user_id: resolvedLegacyId,
@@ -258,24 +299,35 @@ export async function registerOwnerUserDb(params: {
   });
   if (profErr) throw new Error(`Lỗi cập nhật profiles: ${profErr.message}`);
 
-  const { error: userErr } = await supabaseAdmin.from('users').upsert({
+  const found = await findUserByIdentifierDb(authUserId);
+  if (found) {
+    return { ...found, id: resolvedLegacyId };
+  }
+  const { firstname, lastname } = splitName(params.name.trim());
+  return {
     id: resolvedLegacyId,
-    username: cleanPhone,
-    role: 'OWNER',
+    username: resolvedUsername,
+    firstname,
+    lastname,
+    fullname: params.name.trim(),
     full_name: params.name.trim(),
-    phone: cleanPhone,
+    intro: '',
     email: cleanEmail,
-    password_hash: '',
-    id_card_no: params.cccd,
-    dob: params.dob || '1992-06-15',
+    phone: cleanPhone,
+    gender: 1,
+    website: '',
+    dob: normalizedDob,
     pob: params.pob || 'TP. Hồ Chí Minh',
+    id_number: params.cccd,
+    id_card_no: params.cccd,
+    id_date: '',
+    id_place: '',
+    province: '',
+    role: 'OWNER',
     apartment_code: cleanApt,
     relationship: 'Owner',
-    avatar_url: params.avatarUrl || null,
-  });
-  if (userErr) throw new Error(`Lỗi cập nhật users: ${userErr.message}`);
-
-  return (await findUserByIdentifierDb(authUserId))!;
+    avatar_url: params.avatarUrl || '',
+  };
 }
 
 export async function listApartmentMembersDb(aptCode: string): Promise<ApartmentMember[]> {

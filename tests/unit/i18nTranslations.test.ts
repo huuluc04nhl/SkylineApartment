@@ -87,4 +87,38 @@ describe('i18n translation coverage for recent updates', () => {
     expect(srvProposal?.replyTextEn).toBeTruthy();
     expect(srvProposal?.replyTextEn).not.toMatch(VN_DIACRITIC_RE);
   });
+
+  it('translates newly added billing archive, visitor verification, apartment, and AI report strings cleanly to English', () => {
+    const recentUpdates = [
+      'Kho Hóa Đơn Cũ',
+      '3 Tháng Gần Nhất',
+      'Xem Kho Hóa Đơn Cũ',
+      'Thêm Căn Hộ Mới Vào Tòa Nhà',
+      'Số CCCD Khách (12 số)',
+      'Vào 1 Lần (Mặc định)',
+      'Đối Chiếu CCCD Trước Khi Check-In',
+      'Trợ Lý Báo Cáo Tài Chính BQL',
+      'Danh Sách Ưu Tiên Nhắc Phí',
+      'Tổng Hợp Thu Phí Theo Tòa',
+      'Điều Phối Sự Cố AI',
+      'Rà Soát Hóa Đơn Định Kỳ',
+      'Đọc Chỉ Số Đồng Hồ Bằng Hình Ảnh AI',
+      'Bắt buộc xác nhận đã đối chiếu CCCD/VNeID bản gốc của khách trước khi Check-In.',
+      'Số CCCD đối chiếu tại quầy không khớp với số CCCD chủ hộ đã đăng ký!',
+      'Phân Tích AI',
+      'Phân Tích AI Ban Quản Lý',
+      'Công Nợ Cần Thu',
+      'Phiếu Kỹ Thuật Đang Mở',
+      'An Ninh & Hồ Sơ Duyệt',
+      'Thiết Bị & Bãi Đỗ Xe',
+      'Không tìm thấy căn hộ BS08-12-CH-01 trong hệ thống.',
+      'Căn hộ BS08-12-CH-22 đã tồn tại.',
+      'Hợp lệ: Khách Nguyễn Văn An lên căn CH-06.',
+      'Thực hiện bởi: Ban Quản Lý Skyline | Đã đối chiếu CCCD/VNeID (****5566)',
+    ];
+    for (const sample of recentUpdates) {
+      const en = translateString(sample, 'en');
+      expect(stripAllowedForeign(en), `Failed to translate recent update: "${sample}" -> "${en}"`).not.toMatch(VN_DIACRITIC_RE);
+    }
+  });
 });

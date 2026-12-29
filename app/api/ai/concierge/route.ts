@@ -20,6 +20,30 @@ const ConciergeReplySchema = z.object({
   suggestions: z.array(z.string()).max(4).optional(),
 });
 
+function formatFriendlyBillStatus(status?: string): string {
+  const s = (status || '').toUpperCase();
+  if (s === 'PAID') return 'Đã thanh toán';
+  if (s === 'OVERDUE') return 'Quá hạn thanh toán';
+  if (s === 'PARTIAL') return 'Thanh toán một phần';
+  return 'Chưa thanh toán';
+}
+
+function formatFriendlyTicketStatus(status?: string): string {
+  const s = (status || '').toUpperCase();
+  if (s === 'RESOLVED' || s === 'CLOSED') return 'Đã xử lý xong';
+  if (s === 'IN_PROGRESS') return 'Kỹ thuật viên đang xử lý';
+  if (s === 'ASSIGNED') return 'Đã phân công kỹ thuật viên';
+  return 'Mới tiếp nhận';
+}
+
+function formatFriendlyVisitorStatus(status?: string): string {
+  const s = (status || '').toUpperCase();
+  if (s === 'CHECKED_IN') return 'Khách đang ở trong tòa nhà';
+  if (s === 'COMPLETED') return 'Khách đã ra về';
+  if (s === 'EXPIRED') return 'Thẻ đã hết hạn';
+  return 'Đang hiệu lực (chờ khách đến)';
+}
+
 function buildGroundedContext(params: {
   aptCode: string;
   bills: Awaited<ReturnType<typeof listBillsWithDetailsDb>>;
@@ -30,38 +54,51 @@ function buildGroundedContext(params: {
   const billsText = params.bills.length
     ? params.bills
         .slice(0, 5)
-        .map((b) => `- Kỳ ${b.billing_month}: ${b.total_amount.toLocaleString('vi-VN')} đ | Trạng thái: ${b.status} | Hạn: ${b.due_date}`)
+        .map((b) => {
+          const detailLines = Array.isArray(b.details) && b.details.length > 0
+            ? ' | Chi tiết: ' +
+              b.details
+                .map(
+                  (d) =>
+                    `${d.service_name || d.service_type}: ${Number(d.total_line_amount || 0).toLocaleString('vi-VN')} đ` +
+                    (d.usage ? ` (${d.usage} ${d.unit || ''})` : '') +
+                    (d.ai_anomaly && d.anomaly_reason ? ` [Lưu ý: ${d.anomaly_reason}]` : '')
+                )
+                .join('; ')
+            : '';
+          return `- Kỳ ${b.billing_month}: ${b.total_amount.toLocaleString('vi-VN')} đ | Trạng thái: ${formatFriendlyBillStatus(b.status)} | Hạn đóng: ${b.due_date}${detailLines}`;
+        })
         .join('\n')
-    : '(Không có dữ liệu hóa đơn)';
+    : '(Hiện chưa có hóa đơn nào)';
 
   const ticketsText = params.tickets.length
     ? params.tickets
         .slice(0, 5)
-        .map((t) => `- #${t.id} [${t.ai_category}] ${t.status}: ${maskPii(t.content).slice(0, 100)}`)
+        .map((t) => `- Phiếu #${t.id} (${t.ai_category || 'Kỹ thuật'}) — ${formatFriendlyTicketStatus(t.status)}: ${maskPii(t.content).slice(0, 120)}`)
         .join('\n')
-    : '(Không có phiếu sửa chữa)';
+    : '(Không có yêu cầu sửa chữa đang mở)';
 
   const bookingsText = params.bookings.length
     ? params.bookings
         .slice(0, 5)
-        .map((bk) => `- ${bk.facilityName} | ${bk.bookingDate} ${bk.timeSlot} | Trạng thái: ${bk.status}`)
+        .map((bk) => `- ${bk.facilityName} | Ngày ${bk.bookingDate} (${bk.timeSlot}) | ${bk.status === 'CONFIRMED' ? 'Đã xác nhận' : bk.status === 'CHECKED_IN' ? 'Đã sử dụng' : 'Đã hủy'}`)
         .join('\n')
-    : '(Không có lịch đặt tiện ích)';
+    : '(Chưa có lịch đặt tiện ích nào)';
 
   const visitorsText = params.visitors.length
     ? params.visitors
         .slice(0, 5)
-        .map((v) => `- ${maskPii(v.visitorName)} | Trạng thái: ${v.status} | Hiệu lực đến: ${v.validUntil}`)
+        .map((v) => `- ${maskPii(v.visitorName)} | ${formatFriendlyVisitorStatus(v.status)} | Hiệu lực đến: ${v.validUntil}`)
         .join('\n')
-    : '(Không có thẻ khách thăm)';
+    : '(Chưa có thẻ mời khách nào)';
 
   return maskPii(
     [
       `Căn hộ phiên hiện tại: ${params.aptCode || 'Chưa gắn căn hộ'}`,
-      `Hóa đơn:\n${billsText}`,
-      `Phiếu sửa chữa:\n${ticketsText}`,
-      `Lịch tiện ích:\n${bookingsText}`,
-      `Khách thăm:\n${visitorsText}`,
+      `Hóa đơn gần đây:\n${billsText}`,
+      `Yêu cầu sửa chữa:\n${ticketsText}`,
+      `Lịch đặt tiện ích:\n${bookingsText}`,
+      `Thẻ mời khách:\n${visitorsText}`,
     ].join('\n\n')
   );
 }
@@ -145,30 +182,40 @@ export async function POST(req: NextRequest) {
       });
 
       const realtimeBlock = buildAiRealtimeContextBlock();
+      const historyLines = Array.isArray(history)
+        ? history
+            .slice(-6)
+            .map((h: { role?: string; text?: unknown }) => {
+              const speaker = h.role === 'user' ? 'Cư dân' : 'Trợ lý';
+              return `${speaker}: ${maskPii(String(h.text || '')).slice(0, 220)}`;
+            })
+            .filter(Boolean)
+            .join('\n')
+        : '';
+
       const system = [
-        'Bạn là Skyline AI Concierge (CHẾ ĐỘ CHỈ ĐỌC) thân thiện của chung cư Skyline Smart Residence (The Tropical BS-07..BS-10, Beverly Solari).',
+        'Bạn là Trợ lý Cư dân Skyline (Skyline AI Concierge) — phong thái tận tâm, tự nhiên, lịch sự như quản gia chung cư 5 sao tại The Tropical (BS-07..BS-10, Beverly Solari).',
         realtimeBlock,
         'QUY TẮC BẮT BUỘC:',
-        '1. CHỈ trả lời dựa trên ngữ cảnh dữ liệu căn hộ của phiên đăng nhập và thời gian thực ở trên. Trả lời ngắn gọn, dễ hiểu, thân thiện.',
-        '2. Nếu thiếu dữ liệu hoặc cư dân hỏi về căn hộ khác, nói rõ không có dữ liệu / chỉ tra cứu được căn hộ của chính mình, TUYỆT ĐỐI không bịa số liệu.',
-        '3. KHÔNG thực hiện bất kỳ hành động thay đổi dữ liệu nào. Nếu cư dân muốn thao tác, hướng dẫn kèm liên kết phù hợp:',
-        '   - Hóa đơn & thanh toán VietQR/VNPAY: /portal?tab=resident-finance',
-        '   - Phiếu sửa chữa & báo hỏng: /portal?tab=resident-tickets',
-        '   - Đặt tiện ích & vé QR: /portal?tab=resident-facilities',
-        '   - Khách thăm & mã QR: /portal?tab=resident-visitors',
-        '   - Hotline Ban Quản Lý 24/7: 1900 8899.',
-        'Chỉ trả về JSON: {"reply": string, "suggestions": string[]}.',
+        '1. Trả lời đúng trọng tâm, giọng văn tự nhiên, gần gũi, dễ hiểu (không lặp lại kiểu văn mẫu cứng nhắc). Nếu cư dân hỏi bằng tiếng Anh hoặc ngôn ngữ đang là EN, trả lời hoàn toàn bằng tiếng Anh tự nhiên.',
+        '2. CHỈ sử dụng số liệu thực tế thuộc căn hộ của phiên đăng nhập ở bên dưới. Nếu thiếu thông tin hoặc cư dân hỏi về căn hộ khác, trả lời lịch sự rằng bạn chỉ tra cứu được thông tin căn hộ của chính mình — TUYỆT ĐỐI không bịa số liệu.',
+        '3. TUYỆT ĐỐI KHÔNG in ra đường dẫn kỹ thuật (như /portal?tab=...), không dùng từ ngữ lập trình hay hệ thống (như SQL, API, Database, JSON, UNPAID, ACTIVE, CHẾ ĐỘ CHỈ ĐỌC). Thay vào đó hãy gọi tên mục thân thiện (như mục Hóa Đơn, mục Báo Hỏng & Sửa Chữa, mục Tiện Ích Cư Dân, mục Mã QR Khách, Hotline Ban Quản Lý 1900 8899).',
+        '4. Chỉ trả về JSON: {"reply": string, "suggestions": string[]} với 2–3 gợi ý hỏi tiếp tự nhiên theo đúng ngữ cảnh câu chuyện.',
       ].join('\n');
 
       const userPrompt = [
-        `Ngữ cảnh căn hộ (đã ẩn PII):\n${groundedContext}`,
-        `Câu hỏi cư dân (${language === 'en' ? 'EN' : 'VI'}): ${maskPii(message)}`,
-      ].join('\n\n');
+        `Thông tin thực tế của căn hộ (đã ẩn thông tin nhạy cảm):\n${groundedContext}`,
+        historyLines ? `Hội thoại gần đây:\n${historyLines}` : '',
+        `Câu hỏi mới của cư dân (${language === 'en' ? 'EN' : 'VI'}): ${maskPii(message)}`,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
 
       const aiRes = await generateJson({
         system,
         user: userPrompt,
         schema: ConciergeReplySchema,
+        temperature: 0.45,
       });
 
       if (aiRes.ok) {
@@ -185,8 +232,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         success: true,
         reply: targetApt
-          ? `Hiện tại không thể kết nối AI để tổng hợp dữ liệu cho căn hộ ${targetApt}. Quý cư dân vui lòng kiểm tra trực tiếp tại Hóa đơn (/portal?tab=resident-finance), Phiếu sửa chữa (/portal?tab=resident-tickets), Tiện ích (/portal?tab=resident-facilities) hoặc Khách thăm (/portal?tab=resident-visitors).`
-          : 'Tài khoản hiện tại chưa gắn mã căn hộ nên chưa có dữ liệu để tra cứu.',
+          ? language === 'en'
+            ? `Skyline AI is briefly busy right now. You can view the latest details for Unit ${targetApt} directly in Bills, Repairs, Amenities, or Visitor QR on your portal, or call Management Hotline 1900 8899.`
+            : `Trợ lý AI hiện đang tạm bận đôi chút. Quý cư dân có thể xem thông tin mới nhất của căn hộ ${targetApt} ngay tại mục Hóa Đơn, Báo Hỏng, Tiện Ích hoặc Mã QR Khách trên cổng cư dân, hoặc gọi Hotline Ban Quản Lý 1900 8899 ạ.`
+          : language === 'en'
+          ? 'Your account is not linked to an apartment unit yet. Please contact Building Management (1900 8899) for assistance.'
+          : 'Tài khoản hiện tại chưa được gắn mã căn hộ nên chưa có thông tin để tra cứu. Quý cư dân vui lòng liên hệ Ban Quản Lý (1900 8899).',
         suggestions: [],
         action: undefined,
         grounded: true,

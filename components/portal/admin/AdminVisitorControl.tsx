@@ -22,13 +22,17 @@ import {
 } from 'lucide-react';
 import {
   buildVisitorPassQrUrl,
+  maskIdCard,
   type GeneratedVisitorPass,
   type GateAuditLog,
+  type PassEntryType,
   type VerificationScanResult,
 } from '@/lib/visitorStore';
 import { getApartmentUnits, syncApartmentsFromApi, type ApartmentUnit } from '@/lib/apartmentStore';
 import {
+  cleanCccdNumber,
   cleanPhoneNumber,
+  getCccdValidationError,
   getPhoneValidationError,
   getFullNameValidationError,
   cleanLicensePlate,
@@ -73,7 +77,9 @@ export default function AdminVisitorControl() {
   const [newPassApt, setNewPassApt] = useState('CH-06');
   const [newPassVisitorName, setNewPassVisitorName] = useState('');
   const [newPassVisitorPhone, setNewPassVisitorPhone] = useState('');
+  const [newPassIdCard, setNewPassIdCard] = useState('');
   const [newPassPlate, setNewPassPlate] = useState('');
+  const [newPassEntryType, setNewPassEntryType] = useState<PassEntryType>('SINGLE');
   const [newPassHours, setNewPassHours] = useState('4');
   const [newPassNote, setNewPassNote] = useState('');
   const [confirmVacantApt, setConfirmVacantApt] = useState(false);
@@ -81,6 +87,13 @@ export default function AdminVisitorControl() {
   const [quickPassError, setQuickPassError] = useState<string | null>(null);
   const [isSubmittingQuickPass, setIsSubmittingQuickPass] = useState(false);
   const [createdQuickPass, setCreatedQuickPass] = useState<GeneratedVisitorPass | null>(null);
+
+  // Security ID Verification Gate on Check-In
+  const [checkInVerifyTarget, setCheckInVerifyTarget] = useState<GeneratedVisitorPass | null>(null);
+  const [checkInIdConfirmed, setCheckInIdConfirmed] = useState(false);
+  const [checkInIdInput, setCheckInIdInput] = useState('');
+  const [checkInVerifyNote, setCheckInVerifyNote] = useState('');
+  const [checkInVerifyError, setCheckInVerifyError] = useState<string | null>(null);
 
   // Action & Verification Guards
   const [busyPassId, setBusyPassId] = useState<string | null>(null);
@@ -163,21 +176,65 @@ export default function AdminVisitorControl() {
     }
   };
 
-  const handleCheckIn = async (passId: string) => {
+  const openCheckInVerification = (passOrId: string | GeneratedVisitorPass) => {
     if (busyPassId) return;
-    const targetPass = passesList.find((p) => p.id === passId);
-    if (targetPass) {
-      const st = getEffectiveVisitorPassStatus(targetPass);
-      if (st === 'EXPIRED') {
-        toast.error(t('Thẻ khách đã quá hạn hiệu lực, không thể check-in.', 'Visitor pass has expired and cannot be checked in.'));
-        return;
-      }
-      if (st === 'CHECKED_IN') {
-        toast.warning(t('Khách này đã check-in và đang ở trong tòa nhà.', 'Visitor is already checked in.'));
-        return;
-      }
+    const targetPass =
+      typeof passOrId === 'string'
+        ? passesList.find((p) => p.id === passOrId) ||
+          (selectedPassForDetail?.id === passOrId ? selectedPassForDetail : null) ||
+          (createdQuickPass?.id === passOrId ? createdQuickPass : null)
+        : passOrId;
+
+    if (!targetPass) {
+      toast.error(t('Không tìm thấy thông tin thẻ khách để đối chiếu.', 'Visitor pass not found for verification.'));
+      return;
     }
+    const st = getEffectiveVisitorPassStatus(targetPass);
+    if (st === 'EXPIRED') {
+      toast.error(t('Thẻ khách đã quá hạn hiệu lực, không thể check-in.', 'Visitor pass has expired and cannot be checked in.'));
+      return;
+    }
+    if (st === 'CHECKED_IN') {
+      toast.warning(t('Khách này đã check-in và đang ở trong tòa nhà.', 'Visitor is already checked in.'));
+      return;
+    }
+    if (targetPass.entryType === 'SINGLE' && st === 'COMPLETED') {
+      toast.error(t('Thẻ vào 1 lần này đã hoàn tất lượt thăm trước đó.', 'This single-entry pass has already been used.'));
+      return;
+    }
+    setCheckInVerifyTarget(targetPass);
+    setCheckInIdConfirmed(false);
+    setCheckInIdInput('');
+    setCheckInVerifyNote('');
+    setCheckInVerifyError(null);
+  };
+
+  const handleConfirmCheckInWithVerification = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!checkInVerifyTarget || busyPassId) return;
+    if (!checkInIdConfirmed) {
+      setCheckInVerifyError(
+        t(
+          'Vui lòng tích xác nhận đã đối chiếu CCCD/VNeID bản gốc của khách.',
+          'Please confirm that you verified the guest original ID / VNeID.'
+        )
+      );
+      return;
+    }
+    const cleanedId = checkInIdInput.replace(/\D/g, '');
+    if (cleanedId && cleanedId.length !== 4 && cleanedId.length !== 12) {
+      setCheckInVerifyError(
+        t(
+          'Nếu nhập số CCCD đối khớp, vui lòng nhập đúng 4 số cuối hoặc đủ 12 chữ số.',
+          'Enter either the last 4 digits or full 12-digit ID number to cross-check.'
+        )
+      );
+      return;
+    }
+
+    const passId = checkInVerifyTarget.id;
     setBusyPassId(passId);
+    setCheckInVerifyError(null);
     try {
       const res = await fetch('/api/visitor', {
         method: 'POST',
@@ -186,25 +243,34 @@ export default function AdminVisitorControl() {
         body: JSON.stringify({
           action: 'CHECK_IN',
           passId,
+          idVerified: true,
+          verifiedIdCard: cleanedId || undefined,
+          verificationNote: checkInVerifyNote.trim() || undefined,
           checkpoint: 'Quầy Lễ Tân Sảnh Chính',
         }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.pass) {
-        toast.error(json?.message ? t(json.message) : t('Không thể xác nhận khách vào.', 'Cannot check in visitor.'));
+        const msg = json?.message ? t(json.message) : t('Không thể xác nhận khách vào.', 'Cannot check in visitor.');
+        setCheckInVerifyError(msg);
+        toast.error(msg);
         return;
       }
       const updated: GeneratedVisitorPass = json.pass;
       toast.success(
         isEn
-          ? `Checked in ${updated.visitorName} (Unit ${updated.apartmentCode})`
-          : `Đã xác nhận khách ${updated.visitorName} vào Căn ${updated.apartmentCode}`
+          ? `ID verified & checked in ${updated.visitorName} (Unit ${updated.apartmentCode})`
+          : `Đã đối chiếu CCCD & cho khách ${updated.visitorName} vào Căn ${updated.apartmentCode}`
       );
       if (selectedPassForDetail?.id === passId) setSelectedPassForDetail(updated);
       if (verifyBanner?.visitor?.passId === passId) setVerifyBanner(null);
+      if (createdQuickPass?.id === passId) resetQuickPassForm();
+      setCheckInVerifyTarget(null);
       refreshData();
     } catch {
-      toast.error(t('Lỗi kết nối máy chủ.', 'Server connection error.'));
+      const msg = t('Lỗi kết nối máy chủ.', 'Server connection error.');
+      setCheckInVerifyError(msg);
+      toast.error(msg);
     } finally {
       setBusyPassId(null);
     }
@@ -338,7 +404,9 @@ export default function AdminVisitorControl() {
   const resetQuickPassForm = () => {
     setNewPassVisitorName('');
     setNewPassVisitorPhone('');
+    setNewPassIdCard('');
     setNewPassPlate('');
+    setNewPassEntryType('SINGLE');
     setNewPassHours('4');
     setNewPassNote('');
     setConfirmVacantApt(false);
@@ -356,8 +424,11 @@ export default function AdminVisitorControl() {
   const quickNameError = quickPassSubmitted || newPassVisitorName.trim().length > 0
     ? getFullNameValidationError(newPassVisitorName, isEn)
     : null;
-  const quickPhoneError = newPassVisitorPhone.trim().length > 0
+  const quickPhoneError = quickPassSubmitted || newPassVisitorPhone.trim().length > 0
     ? getPhoneValidationError(newPassVisitorPhone, isEn)
+    : null;
+  const quickIdCardError = quickPassSubmitted || newPassIdCard.trim().length > 0
+    ? getCccdValidationError(newPassIdCard, isEn)
     : null;
   const quickPlateError = newPassPlate.trim().length > 0
     ? getLicensePlateValidationError(newPassPlate, isEn)
@@ -378,13 +449,17 @@ export default function AdminVisitorControl() {
       toast.warning(errName);
       return;
     }
-    if (newPassVisitorPhone.trim()) {
-      const errPhone = getPhoneValidationError(newPassVisitorPhone, isEn);
-      if (errPhone) {
-        setQuickPassError(errPhone);
-        toast.warning(errPhone);
-        return;
-      }
+    const errPhone = getPhoneValidationError(newPassVisitorPhone, isEn);
+    if (errPhone) {
+      setQuickPassError(errPhone);
+      toast.warning(errPhone);
+      return;
+    }
+    const errIdCard = getCccdValidationError(newPassIdCard, isEn);
+    if (errIdCard) {
+      setQuickPassError(errIdCard);
+      toast.warning(errIdCard);
+      return;
     }
     if (newPassPlate.trim()) {
       const errPlate = getLicensePlateValidationError(newPassPlate, isEn);
@@ -425,8 +500,10 @@ export default function AdminVisitorControl() {
           hostName,
           hostPhone,
           visitorName: newPassVisitorName.trim().replace(/\s+/g, ' '),
-          phoneNumber: newPassVisitorPhone.trim() ? cleanPhoneNumber(newPassVisitorPhone) : '',
+          phoneNumber: cleanPhoneNumber(newPassVisitorPhone),
+          visitorIdCard: cleanCccdNumber(newPassIdCard),
           licensePlate: cleanLicensePlate(newPassPlate).trim(),
+          entryType: newPassEntryType,
           validHours: parseInt(newPassHours, 10) || 4,
           note: newPassNote.trim() || 'Đăng ký trực tiếp tại quầy lễ tân',
         }),
@@ -739,10 +816,10 @@ export default function AdminVisitorControl() {
                 )}
                 <div className="min-w-0">
                   <div className="font-bold">
-                    {verifyBanner.title}
+                    {t(verifyBanner.title)}
                     {verifyBanner.host?.apartmentCode ? ` • ${t('Căn', 'Unit')} ${verifyBanner.host.apartmentCode}` : ''}
                   </div>
-                  <div className="text-[11px] opacity-90">{verifyBanner.message}</div>
+                  <div className="text-[11px] opacity-90">{t(verifyBanner.message)}</div>
                 </div>
               </div>
 
@@ -751,10 +828,10 @@ export default function AdminVisitorControl() {
                   <button
                     type="button"
                     disabled={busyPassId === verifyBanner.visitor.passId}
-                    onClick={() => handleCheckIn(verifyBanner.visitor!.passId)}
+                    onClick={() => openCheckInVerification(verifyBanner.visitor!.passId)}
                     className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer rounded-none disabled:opacity-50"
                   >
-                    <LogIn className="w-3.5 h-3.5" /> {t('Xác Nhận Vào', 'Check In')}
+                    <LogIn className="w-3.5 h-3.5" /> {t('Đối Chiếu & Vào', 'Verify & Check In')}
                   </button>
                 )}
                 {verifyBanner.visitor?.passId && verifyBanner.visitor.status === 'CHECKED_IN' && (
@@ -808,9 +885,20 @@ export default function AdminVisitorControl() {
                       </td>
 
                       <td className="py-3 px-3">
-                        <div className="font-bold text-white">{pass.visitorName}</div>
-                        <div className="text-[11px] text-gray-400">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-white">{pass.visitorName}</span>
+                          <span className="px-1.5 py-0.5 text-[9.5px] font-mono border border-[#2D3748] bg-[#0E131B] text-gray-300 whitespace-nowrap">
+                            {pass.entryType === 'MULTI' ? t('Nhiều lượt', 'Multi') : t('1 lượt', 'Single')}
+                          </span>
+                          {pass.idVerified && (
+                            <span className="px-1.5 py-0.5 text-[9.5px] font-mono border border-emerald-500/50 bg-emerald-950/60 text-emerald-300 whitespace-nowrap">
+                              {t('✓ Đã soi CCCD', '✓ ID Checked')}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-gray-400 font-mono">
                           {pass.phoneNumber || t('Không SĐT', 'No phone')}
+                          {pass.visitorIdCard ? ` • CCCD ${maskIdCard(pass.visitorIdCard)}` : ''}
                           {pass.licensePlate ? ` • ${pass.licensePlate}` : ''}
                         </div>
                       </td>
@@ -883,7 +971,7 @@ export default function AdminVisitorControl() {
                             <button
                               type="button"
                               disabled={busyPassId === pass.id}
-                              onClick={() => handleCheckIn(pass.id)}
+                              onClick={() => openCheckInVerification(pass)}
                               className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer disabled:opacity-50"
                             >
                               {busyPassId === pass.id ? (
@@ -1010,7 +1098,7 @@ export default function AdminVisitorControl() {
                             : t('TRA CỨU', 'VERIFIED')}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 text-gray-400 truncate max-w-xs">{log.note}</td>
+                      <td className="py-2.5 px-3 text-gray-400 truncate max-w-xs">{t(log.note)}</td>
                     </tr>
                   ))
                 )}
@@ -1058,7 +1146,15 @@ export default function AdminVisitorControl() {
                         <option key={u.code} value={u.code}>
                           {t('Căn', 'Unit')} {u.code} — {u.towerName} ({t('Tầng', 'Fl')} {u.floor})
                           {u.owner?.name ? ` • ${u.owner.name}` : ''}
-                          {u.status && u.status !== 'OCCUPIED' ? ` [${u.status}]` : ''}
+                          {u.status && u.status !== 'OCCUPIED'
+                            ? ` [${
+                                u.status === 'VACANT'
+                                  ? t('Căn trống', 'Vacant')
+                                  : u.status === 'MAINTENANCE'
+                                  ? t('Đang bảo trì', 'Maintenance')
+                                  : t('Chờ bàn giao', 'Pending Handover')
+                              }]`
+                            : ''}
                         </option>
                       ))
                     ) : (
@@ -1072,8 +1168,20 @@ export default function AdminVisitorControl() {
                         <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
                         <span>
                           {t(
-                            `Căn hộ ${newPassApt} hiện đang ở trạng thái ${selectedQuickPassUnit?.status} (chưa có cư dân ở). Vui lòng xác minh mục đích vào tòa nhà.`,
-                            `Unit ${newPassApt} is currently ${selectedQuickPassUnit?.status}. Please verify visitor purpose.`
+                            `Căn hộ ${newPassApt} hiện đang ${
+                              selectedQuickPassUnit?.status === 'MAINTENANCE'
+                                ? 'bảo trì kỹ thuật'
+                                : selectedQuickPassUnit?.status === 'HANDOVER_PENDING'
+                                ? 'chờ bàn giao'
+                                : 'trống'
+                            } (chưa có cư dân ở). Vui lòng xác minh mục đích vào tòa nhà.`,
+                            `Unit ${newPassApt} is currently ${
+                              selectedQuickPassUnit?.status === 'MAINTENANCE'
+                                ? 'under maintenance'
+                                : selectedQuickPassUnit?.status === 'HANDOVER_PENDING'
+                                ? 'pending handover'
+                                : 'vacant'
+                            }. Please verify visitor purpose.`
                           )}
                         </span>
                       </div>
@@ -1118,9 +1226,12 @@ export default function AdminVisitorControl() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-gray-300 font-medium block mb-1">{t('Số Điện Thoại:', 'Phone:')}</label>
+                    <label className="text-gray-300 font-medium block mb-1">
+                      {t('Số Điện Thoại', 'Phone')} <span className="text-rose-400">*</span>:
+                    </label>
                     <input
                       type="tel"
+                      required
                       maxLength={10}
                       value={newPassVisitorPhone}
                       onChange={(e) => {
@@ -1136,6 +1247,32 @@ export default function AdminVisitorControl() {
                       <span className="text-[10px] text-rose-400 mt-1 block leading-snug">{quickPhoneError}</span>
                     )}
                   </div>
+                  <div>
+                    <label className="text-gray-300 font-medium block mb-1">
+                      {t('Số CCCD (12 số)', 'Citizen ID (12 digits)')} <span className="text-rose-400">*</span>:
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      maxLength={12}
+                      value={newPassIdCard}
+                      onChange={(e) => {
+                        setNewPassIdCard(cleanCccdNumber(e.target.value));
+                        if (quickPassError) setQuickPassError(null);
+                      }}
+                      placeholder="079092005566"
+                      className={`w-full bg-[#161B22] border focus:border-[#C5A880] text-white p-2.5 outline-none font-mono rounded-none ${
+                        quickIdCardError ? 'border-rose-500/80' : 'border-[#2D3748]'
+                      }`}
+                    />
+                    {quickIdCardError && (
+                      <span className="text-[10px] text-rose-400 mt-1 block leading-snug">{quickIdCardError}</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-gray-300 font-medium block mb-1">{t('Biển Số Xe (nếu có):', 'License Plate:')}</label>
                     <input
@@ -1154,6 +1291,17 @@ export default function AdminVisitorControl() {
                     {quickPlateError && (
                       <span className="text-[10px] text-rose-400 mt-1 block leading-snug">{quickPlateError}</span>
                     )}
+                  </div>
+                  <div>
+                    <label className="text-gray-300 font-medium block mb-1">{t('Chế Độ Ra Vào:', 'Entry Mode:')}</label>
+                    <select
+                      value={newPassEntryType}
+                      onChange={(e) => setNewPassEntryType(e.target.value as PassEntryType)}
+                      className="w-full bg-[#161B22] border border-[#2D3748] text-white p-2.5 outline-none rounded-none"
+                    >
+                      <option value="SINGLE">{t('Vào 1 lần (Khuyến nghị)', 'Single Entry (Recommended)')}</option>
+                      <option value="MULTI">{t('Ra vào nhiều lần', 'Multi Entry')}</option>
+                    </select>
                   </div>
                 </div>
 
@@ -1231,13 +1379,10 @@ export default function AdminVisitorControl() {
                   <button
                     type="button"
                     disabled={busyPassId === createdQuickPass.id}
-                    onClick={async () => {
-                      await handleCheckIn(createdQuickPass.id);
-                      resetQuickPassForm();
-                    }}
+                    onClick={() => openCheckInVerification(createdQuickPass)}
                     className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
-                    <LogIn className="w-3.5 h-3.5" /> {t('Xác Nhận Khách Vào Luôn', 'Check In Now')}
+                    <LogIn className="w-3.5 h-3.5" /> {t('Đối Chiếu CCCD & Cho Vào', 'Verify ID & Check In')}
                   </button>
                   <button
                     type="button"
@@ -1306,6 +1451,18 @@ export default function AdminVisitorControl() {
                   {selectedPassForDetail.licensePlate ? ` • ${selectedPassForDetail.licensePlate}` : ''}
                 </span>
               </div>
+              <div className="flex justify-between">
+                <span className="text-gray-400">{t('Số CCCD đăng ký:', 'Registered ID:')}</span>
+                <span className="font-mono text-[#C5A880]">
+                  {selectedPassForDetail.visitorIdCard || t('Chưa có (thẻ cũ)', 'Not provided')}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-400">{t('Loại thẻ:', 'Entry Mode:')}</span>
+                <span className="font-mono text-gray-200">
+                  {selectedPassForDetail.entryType === 'MULTI' ? t('Ra vào nhiều lần', 'Multi Entry') : t('Vào 1 lần', 'Single Entry')}
+                </span>
+              </div>
             </div>
 
             <div className="flex justify-end gap-2 pt-1">
@@ -1313,10 +1470,10 @@ export default function AdminVisitorControl() {
                 <button
                   type="button"
                   disabled={busyPassId === selectedPassForDetail.id}
-                  onClick={() => handleCheckIn(selectedPassForDetail.id)}
+                  onClick={() => openCheckInVerification(selectedPassForDetail)}
                   className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                 >
-                  {t('Xác Nhận Vào', 'Check In')}
+                  {t('Đối Chiếu & Cho Vào', 'Verify & Check In')}
                 </button>
               )}
               {getEffectiveVisitorPassStatus(selectedPassForDetail) === 'CHECKED_IN' && (
@@ -1338,6 +1495,161 @@ export default function AdminVisitorControl() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* MODAL 3: ĐỐI CHIẾU AN NINH CCCD / VNeID KHI LỄ TÂN CHECK-IN */}
+      {checkInVerifyTarget && (
+        <div className="fixed inset-0 z-[60] bg-[#0A0E14]/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleConfirmCheckInWithVerification}
+            className="w-full max-w-md bg-[#0E131B] border border-[#C5A880] text-white p-5 space-y-4 shadow-2xl rounded-none"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[#222B35] pb-3">
+              <div>
+                <div className="text-[10px] font-mono uppercase tracking-widest text-[#C5A880] flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  {t('Kiểm Soát An Ninh Sảnh • Bước Bắt Buộc', 'Lobby Security Gate • Mandatory Step')}
+                </div>
+                <h3 className="font-serif text-lg font-bold text-white mt-0.5">
+                  {t('Đối Chiếu CCCD Trước Khi Check-In', 'Verify Visitor ID Before Check-In')}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCheckInVerifyTarget(null)}
+                className="text-gray-400 hover:text-white p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {checkInVerifyError && (
+              <div className="p-2.5 bg-rose-950/50 border border-rose-500/70 text-rose-200 text-xs flex items-start gap-2 rounded-none">
+                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <span>{checkInVerifyError}</span>
+              </div>
+            )}
+
+            <div className="p-3 bg-[#141B24] border border-[#222B35] space-y-1.5 text-xs">
+              <div className="flex justify-between gap-2">
+                <span className="text-gray-400">{t('Họ tên khách:', 'Guest Name:')}</span>
+                <strong className="text-white text-right">{checkInVerifyTarget.visitorName}</strong>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-gray-400">{t('SĐT khách:', 'Guest Phone:')}</span>
+                <span className="font-mono text-gray-200">{checkInVerifyTarget.phoneNumber || '---'}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-gray-400">{t('CCCD chủ hộ khai báo:', 'Registered ID:')}</span>
+                <strong className="font-mono text-[#C5A880]">
+                  {checkInVerifyTarget.visitorIdCard || t('Chưa có — cần ghi nhận tại quầy', 'Missing — record at desk')}
+                </strong>
+              </div>
+              <div className="flex justify-between gap-2 pt-1.5 mt-1 border-t border-[#222B35]">
+                <span className="text-gray-400">{t('Căn hộ / Chủ hộ:', 'Unit / Sponsor:')}</span>
+                <span className="text-right">
+                  <strong className="text-[#C5A880] font-mono">{checkInVerifyTarget.apartmentCode}</strong> •{' '}
+                  <span className="text-white">{checkInVerifyTarget.hostName}</span>
+                </span>
+              </div>
+              {checkInVerifyTarget.hostPhone && (
+                <div className="flex justify-between gap-2 items-center">
+                  <span className="text-gray-400">{t('Gọi xác minh chủ hộ:', 'Verify with Host:')}</span>
+                  <a
+                    href={`tel:${checkInVerifyTarget.hostPhone}`}
+                    className="font-mono text-emerald-400 hover:text-emerald-300 underline"
+                  >
+                    {checkInVerifyTarget.hostPhone}
+                  </a>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-gray-300 font-medium mb-1">
+                  {checkInVerifyTarget.visitorIdCard
+                    ? t('Nhập 4 số cuối (hoặc đủ 12 số) CCCD thực tế để đối khớp tự động:', 'Enter last 4 (or all 12) ID digits to auto-match:')
+                    : t('Nhập số CCCD 12 số của khách tại quầy (khuyến nghị):', 'Enter guest 12-digit ID at reception (recommended):')}
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={12}
+                  value={checkInIdInput}
+                  onChange={(e) => {
+                    setCheckInIdInput(e.target.value.replace(/\D/g, '').slice(0, 12));
+                    if (checkInVerifyError) setCheckInVerifyError(null);
+                  }}
+                  placeholder={
+                    checkInVerifyTarget.visitorIdCard
+                      ? isEn
+                        ? 'e.g. 5566 or 079092005566'
+                        : 'VD: 5566 hoặc 079092005566'
+                      : isEn
+                      ? 'e.g. 079092005566'
+                      : 'VD: 079092005566'
+                  }
+                  className="w-full bg-[#161B22] border border-[#2D3748] focus:border-[#C5A880] p-2.5 text-white font-mono outline-none rounded-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-gray-300 font-medium mb-1">
+                  {t('Ghi chú lễ tân (nếu có):', 'Reception Note (optional):')}
+                </label>
+                <input
+                  type="text"
+                  maxLength={200}
+                  value={checkInVerifyNote}
+                  onChange={(e) => setCheckInVerifyNote(e.target.value)}
+                  placeholder={t('VD: Đã soi VNeID mức 2, đã cấp thẻ thang máy tầng 12', 'e.g. Verified VNeID L2, issued lift card')}
+                  className="w-full bg-[#161B22] border border-[#2D3748] focus:border-[#C5A880] p-2.5 text-white outline-none rounded-none"
+                />
+              </div>
+
+              <label className="p-3 bg-emerald-950/30 border border-emerald-500/50 flex items-start gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={checkInIdConfirmed}
+                  onChange={(e) => {
+                    setCheckInIdConfirmed(e.target.checked);
+                    if (checkInVerifyError) setCheckInVerifyError(null);
+                  }}
+                  className="mt-0.5 w-4 h-4 accent-[#C5A880] cursor-pointer shrink-0"
+                />
+                <span className="text-emerald-100 leading-relaxed">
+                  {t(
+                    'Tôi xác nhận đã trực tiếp kiểm tra CCCD/VNeID bản gốc của khách trùng khớp với thông tin bảo lãnh của chủ hộ.',
+                    'I confirm I directly inspected the guest original ID / VNeID and verified it matches the host sponsorship.'
+                  )}
+                </span>
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#222B35]">
+              <button
+                type="button"
+                onClick={() => setCheckInVerifyTarget(null)}
+                className="px-4 py-2 bg-[#161B22] border border-[#2D3748] text-gray-300 text-xs cursor-pointer rounded-none"
+              >
+                {t('Hủy', 'Cancel')}
+              </button>
+              <button
+                type="submit"
+                disabled={!checkInIdConfirmed || busyPassId === checkInVerifyTarget.id}
+                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer rounded-none"
+              >
+                {busyPassId === checkInVerifyTarget.id ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                )}
+                <span>{t('Hoàn Tất Check-In', 'Complete Check-In')}</span>
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

@@ -2,12 +2,15 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAuth } from '@/lib/auth/guard';
 import { listBillsWithDetailsDb } from '@/lib/server/billingDb';
+import { generateText } from '@/lib/server/ai/gemini';
+import { buildAiRealtimeContextBlock } from '@/lib/realtimeClock';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const QuerySchema = z.object({
-  query: z.string().min(2, 'Câu hỏi quá ngắn')
+  query: z.string().min(2, 'Câu hỏi quá ngắn'),
+  lang: z.enum(['vi', 'en']).optional(),
 });
 
 // Tool implementations (Deterministic, pure code calculations)
@@ -123,85 +126,142 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, message: 'Câu hỏi không hợp lệ' }, { status: 400 });
     }
 
-    const { query } = parsed.data;
+    const { query, lang } = parsed.data;
+    const isEn = lang === 'en';
     const lowerQuery = query.toLowerCase();
+    const realtimeBlock = buildAiRealtimeContextBlock();
+    const aiDisclaimer = isEn
+      ? 'AI-assisted summary based on official building billing records; please cross-check with the main ledger.'
+      : 'Nội dung do AI hỗ trợ tổng hợp từ sổ thu phí chính thức, vui lòng đối chiếu bảng kê gốc khi cần.';
 
-    // Natural Language Tool Routing
-    if (lowerQuery.includes('top') || lowerQuery.includes('nợ lâu') || lowerQuery.includes('nợ nhiều') || lowerQuery.includes('con nợ') || lowerQuery.includes('chưa nộp')) {
-      const matchNum = lowerQuery.match(/\b([1-9]|10)\b/);
-      const limit = matchNum ? parseInt(matchNum[1], 10) : 5;
-      const debtors = await queryTopDebtors(limit);
+    const isDebtorFocus =
+      lowerQuery.includes('top') ||
+      lowerQuery.includes('nợ lâu') ||
+      lowerQuery.includes('nợ nhiều') ||
+      lowerQuery.includes('con nợ') ||
+      lowerQuery.includes('chưa nộp') ||
+      lowerQuery.includes('overdue') ||
+      lowerQuery.includes('unpaid') ||
+      lowerQuery.includes('nhắc');
 
-      const headers = ['Hạng', 'Căn Hộ', 'Chủ Hộ', 'Tổng Nợ (VNĐ)', 'Số Kỳ', 'Quá Hạn (Ngày)', 'Mức Độ'];
-      const rows = debtors.map(d => [
-        `#${d.rank}`,
-        d.apt_code,
-        d.owner_masked,
-        d.total_debt.toLocaleString('vi-VN') + ' đ',
-        `${d.unpaid_periods} kỳ`,
-        `${d.days_overdue} ngày`,
-        d.urgency
-      ]);
-
-      const totalDebtTop = debtors.reduce((s, d) => s + d.total_debt, 0);
-
-      const text = `Dưới đây là danh sách **Top ${debtors.length} căn hộ còn công nợ lớn nhất** tại Skyline Smart Residence (Dữ liệu chốt sổ thời gian thực):\n\n` +
-        `- Tổng số tiền công nợ nhóm này: **${totalDebtTop.toLocaleString('vi-VN')} đ**.\n` +
-        `- Đã che thông tin cá nhân nhạy cảm theo tiêu chuẩn bảo mật dữ liệu cư dân.\n` +
-        `- Khuyến nghị: Ban Quản lý nên phát lệnh nhắc nợ cấp độ tương ứng theo số ngày quá hạn.`;
-
-      return NextResponse.json({
-        success: true,
-        tool_called: 'getTopDebtors',
-        answer: text,
-        table: { headers, rows },
-        ai_disclaimer: 'Nội dung do AI hỗ trợ tổng hợp từ cơ sở dữ liệu hệ thống, vui lòng đối chiếu sổ kế toán gốc.'
-      });
-    }
-
-    // Default: Tower Debt Summary / Specific Tower
     let towerHint: string | undefined = undefined;
     if (lowerQuery.includes('bs-07') || lowerQuery.includes('bs07')) towerHint = 'BS-07';
     else if (lowerQuery.includes('bs-08') || lowerQuery.includes('bs08')) towerHint = 'BS-08';
     else if (lowerQuery.includes('bs-09') || lowerQuery.includes('bs09')) towerHint = 'BS-09';
     else if (lowerQuery.includes('bs-10') || lowerQuery.includes('bs10')) towerHint = 'BS-10';
 
-    const debtData = await queryTowerDebtSummary(towerHint);
+    const matchNum = lowerQuery.match(/\b([1-9]|10)\b/);
+    const debtorLimit = matchNum ? parseInt(matchNum[1], 10) : 5;
 
-    const headers = ['Tòa Tháp', 'Số Căn', 'Tổng Phải Thu', 'Đã Thu Được', 'Còn Nợ', 'Tỷ Lệ Thu Hồi', 'Số Căn Chưa Nộp'];
-    const rows = debtData.towers.map(t => [
-      t.tower,
-      `${t.total_units} căn`,
-      t.total_billed.toLocaleString('vi-VN') + ' đ',
-      t.total_collected.toLocaleString('vi-VN') + ' đ',
-      t.total_debt.toLocaleString('vi-VN') + ' đ',
-      t.collection_rate,
-      `${t.unpaid_count} căn`
+    const [debtData, debtors] = await Promise.all([
+      queryTowerDebtSummary(towerHint),
+      queryTopDebtors(debtorLimit),
     ]);
 
-    const targetDesc = towerHint ? `tòa **${towerHint}**` : `toàn bộ các tòa tháp **BS-07, BS-08, BS-09, BS-10**`;
-    const rateOverall = debtData.summary.total_billed > 0 
-      ? ((debtData.summary.total_collected / debtData.summary.total_billed) * 100).toFixed(1) + '%'
-      : '0%';
+    const fmtMoney = (n: number) =>
+      isEn ? `${Math.round(n).toLocaleString('en-US')} VND` : `${Math.round(n).toLocaleString('vi-VN')} đ`;
 
-    const text = `Báo cáo công nợ & tiến độ thu phí ${targetDesc}:\n\n` +
-      `- Tổng số tiền đã phát hành: **${debtData.summary.total_billed.toLocaleString('vi-VN')} đ**\n` +
-      `- Tổng số tiền đã thu hồi: **${debtData.summary.total_collected.toLocaleString('vi-VN')} đ** (${rateOverall})\n` +
-      `- Tổng công nợ còn tồn đọng: **${debtData.summary.total_debt.toLocaleString('vi-VN')} đ**\n\n` +
-      `Bảng thống kê chi tiết theo từng block căn hộ hiển thị bên dưới:`;
+    const rateOverall =
+      debtData.summary.total_billed > 0
+        ? ((debtData.summary.total_collected / debtData.summary.total_billed) * 100).toFixed(1) + '%'
+        : '0%';
+
+    const aiPromptSystem = [
+      isEn
+        ? 'You are a concise, sharp Financial Operations Assistant for Skyline Smart Residence (The Tropical BS-07..BS-10).'
+        : 'Bạn là Trợ lý Tài chính thông minh hỗ trợ Ban Quản Lý chung cư Skyline Smart Residence (The Tropical BS-07..BS-10).',
+      realtimeBlock,
+      isEn
+        ? 'RULES: Answer the manager question directly and naturally in English using ONLY the exact verified figures below. Give 1-2 practical operational observations/recommendations. NEVER invent numbers. NEVER mention SQL, database, code, tools, functions, prompts, or JSON.'
+        : 'QUY TẮC: Trả lời trực tiếp, tự nhiên, súc tích bằng tiếng Việt dựa HOÀN TOÀN vào số liệu thực tế dưới đây. Đưa thêm 1–2 nhận xét hoặc gợi ý hành động thiết thực cho Ban Quản Lý. TUYỆT ĐỐI không bịa số liệu, không nhắc tới SQL, cơ sở dữ liệu, hàm gọi, code hay thuật ngữ kỹ thuật.',
+    ].join('\n');
+
+    const aiPromptUser = [
+      `Câu hỏi của Ban Quản Lý: ${query}`,
+      `Tổng hợp theo tòa (${towerHint || 'BS-07..BS-10'}): ${JSON.stringify(debtData)}`,
+      `Top căn hộ chưa hoàn tất thanh toán (đã che thông tin cá nhân): ${JSON.stringify(debtors)}`,
+    ].join('\n\n');
+
+    const aiNarrative = await generateText({
+      system: aiPromptSystem,
+      user: aiPromptUser,
+      temperature: 0.35,
+      maxOutputTokens: 600,
+    });
+
+    if (isDebtorFocus) {
+      const headers = isEn
+        ? ['Rank', 'Unit', 'Owner', 'Balance', 'Periods', 'Overdue', 'Priority']
+        : ['Hạng', 'Căn Hộ', 'Chủ Hộ', 'Tổng Nợ (VNĐ)', 'Số Kỳ', 'Quá Hạn', 'Mức Độ'];
+      const rows = debtors.map((d) => [
+        `#${d.rank}`,
+        d.apt_code,
+        d.owner_masked,
+        fmtMoney(d.total_debt),
+        isEn ? `${d.unpaid_periods} mo` : `${d.unpaid_periods} kỳ`,
+        isEn ? `${d.days_overdue} days` : `${d.days_overdue} ngày`,
+        isEn
+          ? d.days_overdue > 15
+            ? 'HIGH'
+            : d.days_overdue > 5
+            ? 'MEDIUM'
+            : 'LOW'
+          : d.urgency,
+      ]);
+
+      const totalDebtTop = debtors.reduce((s, d) => s + d.total_debt, 0);
+      const fallbackText = isEn
+        ? `Here are the top ${debtors.length} apartments with the highest pending balances (total ${fmtMoney(totalDebtTop)}). Resident details are masked for privacy; please prioritize follow-up based on overdue duration.`
+        : `Hiện có ${debtors.length} căn hộ cần ưu tiên theo dõi với tổng công nợ **${fmtMoney(totalDebtTop)}**. Ban Quản Lý nên ưu tiên gửi nhắc phí trước cho nhóm quá hạn lâu ngày.`;
+
+      return NextResponse.json({
+        success: true,
+        tool_called: 'getTopDebtors',
+        report_label: isEn ? 'Overdue Priority List' : 'Danh Sách Ưu Tiên Nhắc Phí',
+        answer: aiNarrative.ok && aiNarrative.text.trim() ? aiNarrative.text.trim() : fallbackText,
+        table: { headers, rows },
+        ai_disclaimer: aiDisclaimer,
+      });
+    }
+
+    const headers = isEn
+      ? ['Tower', 'Units', 'Total Billed', 'Collected', 'Outstanding', 'Collection Rate', 'Unpaid Units']
+      : ['Tòa Nhà', 'Số Căn', 'Tổng Phải Thu', 'Đã Thu Được', 'Còn Chưa Thu', 'Tỷ Lệ Thu', 'Căn Chưa Nộp'];
+    const rows = debtData.towers.map((t) => [
+      t.tower,
+      isEn ? `${t.total_units} units` : `${t.total_units} căn`,
+      fmtMoney(t.total_billed),
+      fmtMoney(t.total_collected),
+      fmtMoney(t.total_debt),
+      t.collection_rate,
+      isEn ? `${t.unpaid_count} units` : `${t.unpaid_count} căn`,
+    ]);
+
+    const targetDesc = towerHint
+      ? isEn
+        ? `Tower **${towerHint}**`
+        : `tòa **${towerHint}**`
+      : isEn
+      ? 'all towers **BS-07 to BS-10**'
+      : 'toàn bộ 4 tòa **BS-07 đến BS-10**';
+
+    const fallbackText = isEn
+      ? `Collection progress for ${targetDesc}: **${fmtMoney(debtData.summary.total_collected)}** collected out of **${fmtMoney(debtData.summary.total_billed)}** (${rateOverall}), leaving **${fmtMoney(debtData.summary.total_debt)}** outstanding.`
+      : `Tiến độ thu phí ${targetDesc}: đã thu **${fmtMoney(debtData.summary.total_collected)}** / **${fmtMoney(debtData.summary.total_billed)}** (${rateOverall}), còn **${fmtMoney(debtData.summary.total_debt)}** chưa hoàn tất thanh toán.`;
 
     return NextResponse.json({
       success: true,
       tool_called: 'getTowerDebtSummary',
-      answer: text,
+      report_label: isEn ? 'Tower Collection Summary' : 'Tổng Hợp Thu Phí Theo Tòa',
+      answer: aiNarrative.ok && aiNarrative.text.trim() ? aiNarrative.text.trim() : fallbackText,
       table: { headers, rows },
-      ai_disclaimer: 'Nội dung do AI hỗ trợ tổng hợp từ cơ sở dữ liệu hệ thống, vui lòng đối chiếu sổ kế toán gốc.'
+      ai_disclaimer: aiDisclaimer,
     });
 
   } catch (err: unknown) {
     console.error('Admin Report API error:', err);
     return NextResponse.json(
-      { success: false, message: 'Lỗi truy vấn báo cáo: ' + ((err instanceof Error ? err.message : String(err)) || 'Lỗi không xác định') },
+      { success: false, message: 'Không thể tổng hợp báo cáo lúc này, vui lòng thử lại sau.' },
       { status: 500 }
     );
   }

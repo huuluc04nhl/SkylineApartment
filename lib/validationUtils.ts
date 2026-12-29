@@ -291,6 +291,20 @@ export function parseStrictDate(value?: string): Date | null {
   return dt;
 }
 
+/**
+ * Normalizes a YYYY-MM-DD or DD/MM/YYYY date string into Postgres ISO DATE (YYYY-MM-DD).
+ * Returns fallback when empty or invalid.
+ */
+export function formatToIsoDate(value?: string | null, fallback: string | null = null): string | null {
+  if (!value || !value.trim()) return fallback;
+  const dt = parseStrictDate(value);
+  if (!dt) return fallback;
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(dt.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function getTodayUtc(): Date {
   const now = new Date();
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));

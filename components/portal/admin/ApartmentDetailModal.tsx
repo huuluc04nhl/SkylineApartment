@@ -110,6 +110,7 @@ export default function ApartmentDetailModal({
   const [newMemPlate, setNewMemPlate] = useState('');
   const [newMemAutoApprove, setNewMemAutoApprove] = useState(true);
   const [addMemberError, setAddMemberError] = useState<string | null>(null);
+  const [isSavingMember, setIsSavingMember] = useState(false);
 
   // Modal từ chối / yêu cầu bổ sung
   const [rejectingMember, setRejectingMember] = useState<ApartmentMember | null>(null);
@@ -150,98 +151,189 @@ export default function ApartmentDetailModal({
     setTimeout(() => setSuccessToast(null), 3500);
   };
 
-  // 1. BQL Duyệt Người Nhà
-  const handleApproveMember = (memberId: string, memberName: string) => {
+  // 1. BQL Duyệt Người Nhà (lưu trực tiếp lên Supabase qua PUT /api/user/family)
+  const handleApproveMember = async (memberId: string, memberName: string) => {
+    try {
+      const res = await fetch('/api/user/family', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          apartmentCode: unit.code,
+          memberId,
+          faceStatus: 'Đã Kích Hoạt FaceID',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(data?.members)) {
+        setMembersList(data.members);
+      }
+    } catch (err) {
+      console.warn('PUT /api/user/family approve error:', err);
+    }
     approveFamilyMemberByBql(unit.code, memberId, 'Ban Quản Lý Skyline');
-    refreshMembers();
     onRefresh();
-    showToast(`✓ Đã phê duyệt và kích hoạt quyền FaceID cho "${memberName}" thành công!`);
+    showToast(
+      isEn
+        ? `✓ Approved and activated FaceID access for "${memberName}"!`
+        : `✓ Đã phê duyệt và kích hoạt quyền FaceID cho "${memberName}" thành công!`
+    );
   };
 
-  // 2. BQL Yêu Cầu Chụp Lại / Từ Chối
-  const handleConfirmRejectMember = () => {
+  // 2. BQL Yêu Cầu Chụp Lại / Từ Chối (lưu trực tiếp lên Supabase qua PUT /api/user/family)
+  const handleConfirmRejectMember = async () => {
     if (!rejectingMember) return;
+    try {
+      const res = await fetch('/api/user/family', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          apartmentCode: unit.code,
+          memberId: rejectingMember.id,
+          faceStatus: 'BQL Yêu Cầu Chụp Lại',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(data?.members)) {
+        setMembersList(data.members);
+      }
+    } catch (err) {
+      console.warn('PUT /api/user/family reject error:', err);
+    }
     rejectFamilyMemberByBql(unit.code, rejectingMember.id, rejectReasonInput, 'Ban Quản Lý Skyline');
-    showToast(`✓ Đã gửi yêu cầu bổ sung hồ sơ tới "${rejectingMember.fullName}".`);
+    showToast(
+      isEn
+        ? `✓ Sent update request to "${rejectingMember.fullName}".`
+        : `✓ Đã gửi yêu cầu bổ sung hồ sơ tới "${rejectingMember.fullName}".`
+    );
     setRejectingMember(null);
-    refreshMembers();
     onRefresh();
   };
 
-  // 3. BQL Thu hồi quyền cư trú / Xóa người nhà
+  // 3. BQL Thu hồi quyền cư trú / Xóa người nhà (xóa trực tiếp trên Supabase qua DELETE /api/user/family)
   const handleRemoveMember = (memberId: string, memberName: string) => {
     setDeleteMemberTarget({ id: memberId, name: memberName });
   };
 
-  const confirmDeleteMember = () => {
+  const confirmDeleteMember = async () => {
     if (!deleteMemberTarget) return;
+    try {
+      const res = await fetch('/api/user/family', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          apartmentCode: unit.code,
+          memberId: deleteMemberTarget.id,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(data?.members)) {
+        setMembersList(data.members);
+      }
+    } catch (err) {
+      console.warn('DELETE /api/user/family error:', err);
+    }
     removeFamilyMemberByBql(unit.code, deleteMemberTarget.id);
-    refreshMembers();
     onRefresh();
-    showToast(`✓ Đã xóa thành viên "${deleteMemberTarget.name}" khỏi căn hộ.`);
+    showToast(
+      isEn
+        ? `✓ Removed "${deleteMemberTarget.name}" from this apartment.`
+        : `✓ Đã xóa thành viên "${deleteMemberTarget.name}" khỏi căn hộ.`
+    );
     setDeleteMemberTarget(null);
   };
 
-  // 4. BQL Thêm Người Nhà Trực Tiếp
-  const handleAddMemberSubmit = (e: React.FormEvent) => {
+  // 4. BQL Thêm Người Nhà Trực Tiếp (lưu trực tiếp lên Supabase qua POST /api/user/family)
+  const handleAddMemberSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingMember) return;
+    setAddMemberError(null);
+
     if (!newMemName.trim()) {
-      setAddMemberError('Vui lòng nhập họ và tên thành viên.');
+      setAddMemberError(isEn ? 'Please enter the member full name.' : 'Vui lòng nhập họ và tên thành viên.');
       return;
     }
-    const phoneErr = getPhoneValidationError(newMemPhone);
+    const phoneErr = getPhoneValidationError(newMemPhone, isEn);
     if (phoneErr) {
       setAddMemberError(phoneErr);
       return;
     }
     if (newMemCccd.trim()) {
-      const cccdErr = getCccdValidationError(newMemCccd);
+      const cccdErr = getCccdValidationError(newMemCccd, isEn);
       if (cccdErr) {
         setAddMemberError(cccdErr);
         return;
       }
     }
 
-    const newMemberItem: ApartmentMember = {
-      id: `mem-${Date.now()}`,
-      username: newMemPhone.trim(),
-      fullName: newMemName.trim(),
-      role: 'Family',
-      relationship: newMemRel,
-      phone: newMemPhone.trim(),
-      idCard: newMemCccd.trim(),
-      licensePlate: newMemPlate.trim(),
-      avatarUrl: `https://ui-avatars.com/api/?name=${encodeURIComponent(newMemName.trim())}&background=1C2533&color=C5A880`,
-      faceStatus: newMemAutoApprove ? 'Đã Kích Hoạt FaceID' : 'Đang Chờ BQL Phê Duyệt',
-      addedDate: new Date().toLocaleDateString('vi-VN'),
+    setIsSavingMember(true);
+    try {
+      const res = await fetch('/api/user/family', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          apartmentCode: unit.code,
+          fullName: newMemName.trim(),
+          phone: newMemPhone.trim(),
+          idCard: newMemCccd.trim() || undefined,
+          relationship: newMemRel,
+          licensePlate: newMemPlate.trim() || undefined,
+          autoApprove: newMemAutoApprove,
+          residenceType: 'Thường trú cùng chủ hộ',
+          relationshipProof: 'Văn bản bảo lãnh chủ hộ tiếp nhận tại quầy BQL',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setAddMemberError(
+          data?.message
+            ? t(data.message)
+            : isEn
+            ? 'Unable to add member to this apartment. Please check details.'
+            : 'Không thể thêm thành viên vào căn hộ. Vui lòng kiểm tra lại thông tin.'
+        );
+        return;
+      }
 
-      // Thông tin đồng bộ chuẩn phù hợp với Chủ Hộ bảo lãnh:
-      apartmentCode: unit.code,
-      tower: unit.tower,
-      sponsorName: unit.owner?.name || 'Chủ Hộ',
-      sponsorPhone: unit.owner?.phone || '',
-      residenceType: 'Thường trú cùng chủ hộ',
-      temporaryResidenceStatus: newMemAutoApprove ? 'Đã Đăng Ký Tạm Trú' : 'Đang Làm Thủ Tục',
-      relationshipProof: 'Văn bản bảo lãnh chủ hộ tiếp nhận tại quầy BQL',
-      accessLevel: 'Toàn quyền (Căn hộ + Thang máy + Tiện ích VIP)',
-      startDate: new Date().toLocaleDateString('vi-VN'),
-    };
+      if (Array.isArray(data.members)) {
+        setMembersList(data.members);
+      }
+      if (data.member) {
+        addFamilyMemberByBql(unit.code, data.member, newMemAutoApprove);
+      }
 
-    addFamilyMemberByBql(unit.code, newMemberItem, newMemAutoApprove);
-    setShowAddMemberModal(false);
-    setNewMemName('');
-    setNewMemPhone('');
-    setNewMemCccd('');
-    setNewMemRel('Vợ / Chồng');
-    setNewMemPlate('');
-    setAddMemberError(null);
-    refreshMembers();
-    onRefresh();
-    showToast(
-      newMemAutoApprove 
-        ? `✓ Đã thêm "${newMemberItem.fullName}" & cấp quyền FaceID thành công!`
-        : `✓ Đã tiếp nhận hồ sơ "${newMemberItem.fullName}" vào danh sách chờ duyệt.`
-    );
+      const addedName = newMemName.trim();
+      setShowAddMemberModal(false);
+      setNewMemName('');
+      setNewMemPhone('');
+      setNewMemCccd('');
+      setNewMemRel('Vợ / Chồng');
+      setNewMemPlate('');
+      setAddMemberError(null);
+      onRefresh();
+      showToast(
+        newMemAutoApprove
+          ? isEn
+            ? `✓ Added "${addedName}" & activated FaceID access!`
+            : `✓ Đã thêm "${addedName}" & cấp quyền FaceID thành công!`
+          : isEn
+            ? `✓ Added "${addedName}" to pending approval list.`
+            : `✓ Đã tiếp nhận hồ sơ "${addedName}" vào danh sách chờ duyệt.`
+      );
+    } catch (err: unknown) {
+      setAddMemberError(
+        err instanceof Error && err.message
+          ? t(err.message)
+          : isEn
+          ? 'Connection error while adding member.'
+          : 'Lỗi kết nối máy chủ khi thêm người nhà.'
+      );
+    } finally {
+      setIsSavingMember(false);
+    }
   };
 
   const handleToggleBilling = () => {
@@ -1105,9 +1197,10 @@ export default function ApartmentDetailModal({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#C5A880] hover:bg-white text-[#0A0E14] text-xs font-bold uppercase tracking-wider rounded-none transition-all cursor-pointer shadow active:scale-95"
+                  disabled={isSavingMember}
+                  className="px-4 py-2 bg-[#C5A880] hover:bg-white disabled:opacity-60 disabled:cursor-not-allowed text-[#0A0E14] text-xs font-bold uppercase tracking-wider rounded-none transition-all cursor-pointer shadow active:scale-95"
                 >
-                  {t('Xác Nhận Thêm Người Nhà', 'Confirm Add Member')}
+                  {isSavingMember ? t('Đang lưu...', 'Saving...') : t('Xác Nhận Thêm Người Nhà', 'Confirm Add Member')}
                 </button>
               </div>
             </form>

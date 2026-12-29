@@ -50,6 +50,8 @@ function VisitorPassViewer() {
   const [copiedPin, setCopiedPin] = useState(false);
   const [isCheckingIn, setIsCheckingIn] = useState(false);
   const [checkInSuccess, setCheckInSuccess] = useState(false);
+  const [staffIdVerified, setStaffIdVerified] = useState(false);
+  const [checkInError, setCheckInError] = useState<string | null>(null);
 
   // Countdown timer state
   const [timeLeft, setTimeLeft] = useState<{ hours: number; minutes: number; seconds: number; isExpired: boolean }>({
@@ -82,13 +84,22 @@ function VisitorPassViewer() {
           setPass(staffData.pass);
           return;
         }
-        setErrorMsg(staffData.message || 'Không tìm thấy thẻ khách khớp mã PIN này.');
+        setErrorMsg(
+          staffData.message
+            ? t(staffData.message)
+            : t('Không tìm thấy thẻ khách khớp mã PIN này.', 'No visitor pass found matching this PIN.')
+        );
         setPass(null);
         return;
       }
 
       if (!cleanId || !cleanPin) {
-        setErrorMsg('Quý khách vui lòng nhập đầy đủ Mã thẻ vé (VD: SKY-PASS-...) và Mã PIN 6 số.');
+        setErrorMsg(
+          t(
+            'Quý khách vui lòng nhập đầy đủ Mã thẻ vé (VD: SKY-PASS-...) và Mã PIN 6 số.',
+            'Please enter both the Pass ID (e.g. SKY-PASS-...) and the 6-digit PIN.'
+          )
+        );
         setPass(null);
         return;
       }
@@ -100,12 +111,16 @@ function VisitorPassViewer() {
       if (data.success && data.pass) {
         setPass(data.pass);
       } else {
-        setErrorMsg(data.message || 'Không tìm thấy thông tin thẻ khách thăm.');
+        setErrorMsg(
+          data.message
+            ? t(data.message)
+            : t('Không tìm thấy thông tin thẻ khách thăm.', 'Visitor pass details not found.')
+        );
         setPass(null);
       }
     } catch (err: any) {
       console.error('Fetch visitor pass error:', err);
-      setErrorMsg('Lỗi kết nối máy chủ. Vui lòng thử lại sau.');
+      setErrorMsg(t('Lỗi kết nối máy chủ. Vui lòng thử lại sau.', 'Server connection error. Please try again later.'));
     } finally {
       setLoading(false);
     }
@@ -161,23 +176,31 @@ function VisitorPassViewer() {
 
   // Receptionist / Security check-in
   const handleConfirmCheckIn = async () => {
-    if (!pass) return;
+    if (!pass || !staffIdVerified) return;
     try {
       setIsCheckingIn(true);
+      setCheckInError(null);
       const res = await fetch('/api/visitor', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ action: 'CHECK_IN', passId: pass.id }),
+        body: JSON.stringify({
+          action: 'CHECK_IN',
+          passId: pass.id,
+          idVerified: true,
+        }),
       });
       const data = await res.json();
-      if (data.success && data.pass) {
+      if (res.ok && data.success && data.pass) {
         setPass(data.pass);
         setCheckInSuccess(true);
         setTimeout(() => setCheckInSuccess(false), 4000);
+      } else {
+        setCheckInError(data?.message || t('Không thể xác nhận Check-In.', 'Unable to confirm Check-In.'));
       }
     } catch (err) {
       console.error('Check-in error:', err);
+      setCheckInError(t('Lỗi kết nối máy chủ.', 'Server connection error.'));
     } finally {
       setIsCheckingIn(false);
     }
@@ -473,12 +496,39 @@ function VisitorPassViewer() {
               </ol>
             </div>
 
-            {/* Check-in Success Banner */}
+            {/* Check-in Success / Error Banner */}
             {checkInSuccess && (
               <div className="p-3 bg-emerald-950/80 border border-emerald-500 text-emerald-300 text-xs flex items-center gap-2 animate-fadeIn font-semibold">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>{t('Xác nhận check-in thành công! Khách đã được ghi nhận vào tòa nhà.', 'Check-in confirmed! Visitor entry recorded.')}</span>
+                <span>{t('Xác nhận đối chiếu CCCD & check-in thành công! Khách đã được ghi nhận vào tòa nhà.', 'ID verified & Check-in confirmed! Visitor entry recorded.')}</span>
               </div>
+            )}
+            {checkInError && (
+              <div className="p-3 bg-rose-950/80 border border-rose-500 text-rose-200 text-xs flex items-center gap-2 font-semibold">
+                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>{checkInError}</span>
+              </div>
+            )}
+
+            {canStaffCheckIn && !isCheckedIn && !isExpired && (
+              <label className="p-3 bg-[#141B24] border border-[#C5A880]/50 flex items-start gap-2.5 text-xs text-gray-200 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={staffIdVerified}
+                  onChange={(e) => {
+                    setStaffIdVerified(e.target.checked);
+                    if (checkInError) setCheckInError(null);
+                  }}
+                  className="mt-0.5 w-4 h-4 accent-[#C5A880] cursor-pointer shrink-0"
+                />
+                <span>
+                  {t(
+                    'Lễ tân xác nhận đã đối chiếu CCCD/VNeID bản gốc của khách khớp với thẻ bảo lãnh',
+                    'Reception confirms inspection of guest original ID / VNeID matching host pass'
+                  )}
+                  {pass.visitorIdCardMasked ? ` (${pass.visitorIdCardMasked})` : ''}.
+                </span>
+              </label>
             )}
 
             {/* Action Buttons: Hotline & Receptionist Check-in */}
@@ -495,8 +545,8 @@ function VisitorPassViewer() {
                 <button
                   type="button"
                   onClick={handleConfirmCheckIn}
-                  disabled={isCheckingIn}
-                  className="py-3 px-3 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all shadow cursor-pointer disabled:opacity-60"
+                  disabled={isCheckingIn || !staffIdVerified}
+                  className="py-3 px-3 bg-[#C5A880] hover:bg-white text-[#0D1117] text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all shadow cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isCheckingIn ? (
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -536,11 +586,14 @@ function VisitorPassViewer() {
 }
 
 export default function VisitorPassPage() {
+  const { t } = useLanguage();
   return (
     <Suspense fallback={
       <div className="portal-shell min-h-screen bg-[#070A0E] flex flex-col items-center justify-center p-4 text-[#C5A880] space-y-3">
         <RefreshCw className="w-8 h-8 animate-spin" />
-        <p className="text-xs font-mono uppercase tracking-widest text-gray-300">Đang khởi tạo thẻ mời khách...</p>
+        <p className="text-xs font-mono uppercase tracking-widest text-gray-300">
+          {t('Đang khởi tạo thẻ mời khách...', 'Loading visitor e-Pass...')}
+        </p>
       </div>
     }>
       <VisitorPassViewer />

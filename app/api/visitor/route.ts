@@ -12,8 +12,10 @@ import {
   listGateLogsDb,
 } from '@/lib/server/visitorDb';
 import {
+  cleanCccdNumber,
   cleanLicensePlate,
   cleanPhoneNumber,
+  getCccdValidationError,
   getEffectiveVisitorPassStatus,
   getFullNameValidationError,
   getLicensePlateValidationError,
@@ -130,6 +132,8 @@ export async function POST(request: Request) {
         towerName,
         visitorName,
         phoneNumber,
+        visitorIdCard,
+        idCard,
         licensePlate,
         entryType,
         validHours,
@@ -152,14 +156,21 @@ export async function POST(request: Request) {
       }
 
       const rawPhone = typeof phoneNumber === 'string' ? phoneNumber.trim() : '';
-      let cleanedPhone: string | undefined;
-      if (rawPhone) {
-        const phoneError = getPhoneValidationError(rawPhone, false);
-        if (phoneError) {
-          return NextResponse.json({ success: false, message: phoneError }, { status: 400 });
-        }
-        cleanedPhone = cleanPhoneNumber(rawPhone);
+      const phoneError = getPhoneValidationError(rawPhone, false);
+      if (phoneError) {
+        return NextResponse.json({ success: false, message: phoneError }, { status: 400 });
       }
+      const cleanedPhone = cleanPhoneNumber(rawPhone);
+
+      const rawIdCard = typeof (visitorIdCard ?? idCard) === 'string' ? String(visitorIdCard ?? idCard).trim() : '';
+      const cccdError = getCccdValidationError(rawIdCard, false);
+      if (cccdError) {
+        return NextResponse.json(
+          { success: false, message: `Số CCCD khách không hợp lệ: ${cccdError}` },
+          { status: 400 }
+        );
+      }
+      const cleanedIdCard = cleanCccdNumber(rawIdCard);
 
       const rawPlate = typeof licensePlate === 'string' ? cleanLicensePlate(licensePlate).trim() : '';
       if (rawPlate) {
@@ -217,6 +228,10 @@ export async function POST(request: Request) {
         if (cleanedPhone && existingPhone && existingPhone === cleanedPhone) {
           return true;
         }
+        const existingIdCard = p.visitorIdCard ? cleanCccdNumber(p.visitorIdCard) : '';
+        if (cleanedIdCard && existingIdCard && existingIdCard === cleanedIdCard) {
+          return true;
+        }
         if (normPlate && normalizeComparePlate(p.licensePlate) === normPlate) {
           return true;
         }
@@ -248,7 +263,7 @@ export async function POST(request: Request) {
           ? guard.session.profile.phone.trim()
           : undefined;
 
-      const safeEntryType = entryType === 'SINGLE' ? 'SINGLE' : 'MULTI';
+      const safeEntryType = entryType === 'MULTI' ? 'MULTI' : 'SINGLE';
 
       const reqOrigin = (() => {
         try {
@@ -265,6 +280,7 @@ export async function POST(request: Request) {
         towerName: typeof towerName === 'string' ? towerName : undefined,
         visitorName: rawVisitorName,
         phoneNumber: cleanedPhone,
+        visitorIdCard: cleanedIdCard,
         licensePlate: rawPlate || undefined,
         entryType: safeEntryType,
         validHours: safeHours,
@@ -379,23 +395,52 @@ export async function POST(request: Request) {
     }
 
     if (action === 'CHECK_IN') {
-      const { passId } = body;
+      const { passId, idVerified, verifiedIdCard, verificationNote } = body;
       if (typeof passId !== 'string' || !passId.trim()) {
         return NextResponse.json({ success: false, message: 'Thiếu mã thẻ khách.' }, { status: 400 });
       }
+      if (idVerified !== true) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'ID_VERIFICATION_REQUIRED',
+            message: 'Bắt buộc xác nhận đã đối chiếu CCCD/VNeID bản gốc của khách trước khi Check-In.',
+          },
+          { status: 400 }
+        );
+      }
+      const rawVerifiedId = typeof verifiedIdCard === 'string' ? verifiedIdCard.replace(/\D/g, '') : '';
+      if (rawVerifiedId && rawVerifiedId.length !== 4 && rawVerifiedId.length !== 12) {
+        return NextResponse.json(
+          { success: false, message: 'Số CCCD đối chiếu phải nhập đúng 4 số cuối hoặc đủ 12 chữ số.' },
+          { status: 400 }
+        );
+      }
       try {
-        const updated = await checkInVisitorPassDb(passId, checkpoint, actorName);
+        const updated = await checkInVisitorPassDb(passId, checkpoint, actorName, {
+          idVerified: true,
+          verifiedIdCard: rawVerifiedId || undefined,
+          verificationNote: typeof verificationNote === 'string' ? verificationNote.slice(0, 200) : undefined,
+        });
         if (updated) {
           return NextResponse.json({
             success: true,
-            message: 'Đã check-in đón khách thành công.',
+            message: 'Đã đối chiếu CCCD và check-in đón khách thành công.',
             pass: updated,
           });
         }
         return NextResponse.json({ success: false, message: 'Không tìm thấy mã thẻ khách' }, { status: 404 });
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Không thể check-in thẻ khách.';
-        return NextResponse.json({ success: false, message: msg }, { status: 400 });
+        const isMismatch = msg.startsWith('ID_MISMATCH:');
+        return NextResponse.json(
+          {
+            success: false,
+            code: isMismatch ? 'ID_MISMATCH' : undefined,
+            message: isMismatch ? msg.replace(/^ID_MISMATCH:\s*/, '') : msg,
+          },
+          { status: isMismatch ? 409 : 400 }
+        );
       }
     }
 

@@ -32,9 +32,7 @@ import {
 } from 'lucide-react';
 import { 
   ApartmentUnit, 
-  ApartmentResidentOwner, 
-  ApartmentHandoverProtocol,
-  assignApartmentResident 
+  ApartmentHandoverProtocol
 } from '@/lib/apartmentStore';
 import { skylineHandoverProvisionAccount } from '@/lib/skylineApiClient';
 import { 
@@ -52,13 +50,15 @@ interface AssignResidentModalProps {
   isOpen: boolean;
   onClose: () => void;
   unit: ApartmentUnit | null;
-  onSuccess: () => void;
+  currentBlock?: 'BS-07' | 'BS-08' | 'BS-09' | 'BS-10';
+  onSuccess: () => void | Promise<void>;
 }
 
 export default function AssignResidentModal({
   isOpen,
   onClose,
   unit,
+  currentBlock,
   onSuccess
 }: AssignResidentModalProps) {
   useEscapeKey(isOpen, onClose);
@@ -209,7 +209,13 @@ export default function AssignResidentModal({
 
     setIsSubmitting(true);
     try {
-      // 1. GỌI API CẤP TÀI KHOẢN CƯ DÂN & LƯU THÔNG TIN (KHÔNG giả thành công khi server báo lỗi 400/409!)
+      const resolvedTowerCode =
+        currentBlock ||
+        (typeof unit.tower === 'string' && /^BS-(07|08|09|10)$/i.test(unit.tower) ? unit.tower.toUpperCase() : null) ||
+        unit.towerName?.match(/BS-(07|08|09|10)/i)?.[0]?.toUpperCase() ||
+        'BS-07';
+
+      // 1. GỌI API CẤP TÀI KHOẢN CƯ DÂN & LƯU THÔNG TIN VÀO SUPABASE (KHÔNG giả thành công khi server báo lỗi!)
       const apiRes = await skylineHandoverProvisionAccount({
         apartmentCode: unit.code,
         fullName: name.trim().replace(/\s+/g, ' '),
@@ -219,7 +225,20 @@ export default function AssignResidentModal({
         dob: dob.trim(),
         pob: pob.trim(),
         avatarUrl: avatar,
-        handoverProtocol: protocol
+        handoverProtocol: protocol,
+        unitMeta: {
+          towerCode: resolvedTowerCode,
+          floorNumber: Number(unit.floor) || 12,
+          aptType: unit.type,
+          typeLabel: unit.typeLabel,
+          area: unit.area,
+          wallArea: unit.wallArea,
+          bedrooms: unit.bedrooms,
+          bathrooms: unit.bathrooms,
+          priceBillion: unit.priceBillion,
+          direction: unit.direction,
+          mainDoorDirection: unit.mainDoorDirection,
+        },
       });
       if (!apiRes?.success) {
         setError(
@@ -231,25 +250,10 @@ export default function AssignResidentModal({
         return;
       }
 
-      const blockCodeMatch = unit.towerName?.match(/BS-\d+/)?.[0] || 'BS-07';
-      const newOwner: ApartmentResidentOwner = {
-        name: name.trim().replace(/\s+/g, ' '),
-        phone: cleanPhoneNumber(phone),
-        email: email.trim() || `${cleanPhoneNumber(phone)}@skyline.residence.vn`,
-        cccd: cleanCccdNumber(cccd),
-        avatar,
-        eKycApproved: true,
-        handoverDate: handoverDate.trim() || todayStr,
-        dob: dob.trim(),
-        pob: pob.trim(),
-        handoverProtocol: protocol
-      };
-      assignApartmentResident(unit.code, newOwner, protocol, blockCodeMatch);
-
       setProvisionedAccount(apiRes.account || null);
       setCreatedProtocol(apiRes.protocol || protocol);
       setCurrentStep('CERTIFICATE');
-      onSuccess();
+      await onSuccess();
     } catch (err: any) {
       setError(
         err?.message
@@ -272,7 +276,7 @@ export default function AssignResidentModal({
     const portalOrigin = typeof window !== 'undefined' && window.location.origin
       ? window.location.origin
       : 'https://skyline-apartment-two.vercel.app';
-    const accText = `THÔNG TIN TÀI KHOẢN CƯ DÂN SKYLINE RESIDENCE\nCăn hộ: ${unit.code} (${unit.towerName})\nChủ hộ: ${name}\nSố điện thoại đăng nhập: ${phone}\nSố CCCD: ${cccd}\nMật khẩu: Do Supabase Auth cấp qua email kích hoạt / Quên mật khẩu\nCổng cư dân: ${portalOrigin}/portal`;
+    const accText = `THÔNG TIN TÀI KHOẢN CƯ DÂN SKYLINE RESIDENCE\nCăn hộ: ${unit.code} (${unit.towerName})\nChủ hộ: ${name}\nSố điện thoại đăng nhập: ${phone}\nSố CCCD: ${cccd}\nMật khẩu: Được cấp qua email kích hoạt tài khoản / Quên mật khẩu\nCổng cư dân: ${portalOrigin}/portal`;
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(accText);
       setCopied(true);

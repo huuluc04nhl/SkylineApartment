@@ -424,26 +424,32 @@ export function saveApartmentsList(units: ApartmentUnit[], blockCode?: string): 
   return true;
 }
 
-/**
- * Thêm một căn hộ mới vào Supabase qua /api/apartments
- */
-export function addApartmentUnit(unit: ApartmentUnit, blockCode?: string): boolean {
-  const bCode = blockCode || (unit.towerName?.includes('08') ? 'BS-08' : unit.towerName?.includes('09') ? 'BS-09' : unit.towerName?.includes('10') ? 'BS-10' : 'BS-07');
+function resolveBlockCode(unit: ApartmentUnit, blockCode?: string): TowerId {
+  const candidates = [blockCode, unit.tower, unit.towerName];
+  for (const cand of candidates) {
+    if (!cand) continue;
+    const upper = String(cand).toUpperCase();
+    const match = upper.match(/BS-(07|08|09|10)/);
+    if (match) return `BS-${match[1]}` as TowerId;
+  }
+  return 'BS-07';
+}
+
+function buildApartmentRecordPayload(unit: ApartmentUnit, blockCode?: string): { bCode: TowerId; record: ApartmentRecord } {
+  const bCode = resolveBlockCode(unit, blockCode);
   const bId = blockIdFromCode(bCode) || 880;
-
   const cleanCode = unit.code.toUpperCase().trim();
-  if (apartmentsByCode.has(cleanCode)) return false;
 
-  const newRec: ApartmentRecord = {
-    id: unit.id || `apt-${bCode.toLowerCase()}-${unit.code.toLowerCase()}`,
-    apt_code: unit.code,
+  const record: ApartmentRecord = {
+    id: unit.id || `apt-${bCode.toLowerCase()}-${cleanCode.toLowerCase()}`,
+    apt_code: cleanCode,
     block_id: bId,
-    tower_code: unit.tower || (bCode as TowerId),
+    tower_code: bCode,
     floor_number: unit.floor,
     wing: (unit.wing || 'NORTH') as any,
     apt_type: unit.type,
     type_label: unit.typeLabel,
-    wall_area: unit.wallArea || unit.area,
+    wall_area: Math.max(unit.wallArea || unit.area, unit.area),
     clear_area: unit.area,
     bedrooms: unit.bedrooms,
     bathrooms: unit.bathrooms,
@@ -452,8 +458,8 @@ export function addApartmentUnit(unit: ApartmentUnit, blockCode?: string): boole
     price_billion: unit.priceBillion,
     price_vnd: unit.priceVnd || (unit.priceBillion * 1000000000),
     status: unit.status,
-    owner_id: unit.owner ? `user-owner-${unit.code.toLowerCase()}` : null,
-    handover_date: unit.handoverDate || (unit.status === 'OCCUPIED' ? getVietnamNow().dateIso : null),
+    owner_id: null,
+    handover_date: unit.status === 'OCCUPIED' ? getVietnamNow().dateIso : null,
     handover_protocol: unit.handoverProtocol?.protocolCode || null,
     description: unit.description,
     vehicles: (unit.vehicles || []).map(v => ({
@@ -465,6 +471,62 @@ export function addApartmentUnit(unit: ApartmentUnit, blockCode?: string): boole
       slot: v.slot || ''
     }))
   };
+
+  return { bCode, record };
+}
+
+/**
+ * Thêm một căn hộ mới vào Supabase qua /api/apartments (bất đồng bộ, trả lỗi thực từ server)
+ */
+export async function addApartmentUnitAsync(
+  unit: ApartmentUnit,
+  blockCode?: string
+): Promise<{ success: boolean; message?: string; apartment?: ApartmentUnit }> {
+  const { bCode, record } = buildApartmentRecordPayload(unit, blockCode);
+  const cleanCode = record.apt_code.toUpperCase();
+
+  if (typeof window === 'undefined') {
+    apartmentsByCode.set(cleanCode, record);
+    return { success: true, apartment: recordToApartmentUnit(record) };
+  }
+
+  try {
+    const res = await fetch('/api/apartments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(record),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.success) {
+      return {
+        success: false,
+        message: data?.message || `Không thể tạo căn hộ mới (HTTP ${res.status}).`,
+      };
+    }
+
+    const savedRow: ApartmentRecord = data.apartment || record;
+    apartmentsByCode.set(savedRow.apt_code.toUpperCase(), savedRow);
+    window.dispatchEvent(new CustomEvent('skyline_apartments_updated', { detail: { blockCode: bCode } }));
+    return {
+      success: true,
+      apartment: recordToApartmentUnit(savedRow),
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      message: (err instanceof Error ? err.message : String(err)) || 'Lỗi kết nối máy chủ khi tạo căn hộ mới.',
+    };
+  }
+}
+
+/**
+ * Thêm một căn hộ mới vào Supabase qua /api/apartments
+ */
+export function addApartmentUnit(unit: ApartmentUnit, blockCode?: string): boolean {
+  const { bCode, record: newRec } = buildApartmentRecordPayload(unit, blockCode);
+  const cleanCode = newRec.apt_code.toUpperCase();
+  if (apartmentsByCode.has(cleanCode)) return false;
 
   apartmentsByCode.set(cleanCode, newRec);
   if (typeof window !== 'undefined') {

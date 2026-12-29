@@ -247,6 +247,38 @@ export function translateString(text: string, targetLang: Language): string {
     if (m) {
       return preserveWhitespace(text, `Guest count for ${translateString(m[1], 'en')} must be between 1 and ${m[2]} guests.`);
     }
+
+    m = trimmed.match(/^Không tìm thấy căn hộ\s+([A-Za-z0-9\.\-_]+)(?:\s+trong hệ thống)?\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Apartment ${m[1]} was not found in the system.`);
+    }
+
+    m = trimmed.match(/^Căn hộ\s+([A-Za-z0-9\.\-_]+)\s+đã tồn tại\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Apartment ${m[1]} already exists.`);
+    }
+
+    m = trimmed.match(/^Số CCCD khách không hợp lệ:\s*(.+)$/i);
+    if (m) {
+      return preserveWhitespace(text, `Invalid guest ID card: ${translateString(m[1], 'en')}`);
+    }
+
+    m = trimmed.match(/^Hợp lệ:\s*Khách\s+(.+?)\s+lên căn\s+([A-Za-z0-9\.\-_]+)\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Valid: Guest ${m[1]} authorized for Unit ${m[2]}.`);
+    }
+
+    m = trimmed.match(/^Thẻ\s+([A-Za-z0-9\-]+)\s+của khách\s+(.+?)\s+đã hết hạn hiệu lực\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Pass ${m[1]} for guest ${m[2]} has expired.`);
+    }
+
+    m = trimmed.match(/^Thực hiện bởi:\s*([^|]+)(?:\s*\|\s*(.+))?$/i);
+    if (m) {
+      const actorEn = translateString(m[1].trim(), 'en');
+      const extra = m[2] ? ` | ${m[2].replace(/Đã đối chiếu CCCD\/VNeID/gi, 'Verified ID/VNeID').replace(/Từ chối: Số CCCD đối chiếu tại quầy không khớp hồ sơ chủ hộ đăng ký/gi, 'Denied: Inspected ID did not match owner registration')}` : '';
+      return preserveWhitespace(text, `Handled by: ${actorEn}${extra}`);
+    }
   }
 
   // 1b. Multi-part Delimiters: " • ", " | ", " - ", " & ", " &amp; ", " và ", "\n"

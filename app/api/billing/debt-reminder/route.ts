@@ -12,6 +12,7 @@ const DraftReminderSchema = z.object({
   bill_id: z.string(),
   tone_override: z.enum(['LEVEL_1_GENTLE', 'LEVEL_2_STANDARD', 'LEVEL_3_STRICT']).optional(),
   ai_draft: z.boolean().optional(),
+  lang: z.enum(['vi', 'en']).optional(),
 });
 
 const AiDebtDraftSchema = z.object({
@@ -98,7 +99,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, message: 'Tham số không hợp lệ' }, { status: 400 });
     }
 
-    const { bill_id, tone_override, ai_draft } = parsedDraft.data;
+    const { bill_id, tone_override, ai_draft, lang } = parsedDraft.data;
+    const isEn = lang === 'en';
     const bill = await getBillWithDetailsByIdDb(bill_id);
     if (!bill) {
       return NextResponse.json({ success: false, message: 'Không tìm thấy hóa đơn' }, { status: 404 });
@@ -161,19 +163,23 @@ export async function POST(req: Request) {
     if (ai_draft) {
       const toneGuide =
         level === 'LEVEL_1_GENTLE'
-          ? 'Mức 1 (Nhẹ nhàng, lịch sự nhắc hạn)'
+          ? (isEn ? 'Level 1 (Friendly, polite reminder)' : 'Mức 1 (Nhẹ nhàng, lịch sự nhắc hạn)')
           : level === 'LEVEL_2_STANDARD'
-            ? 'Mức 2 (Chuẩn mực, nhấn mạnh quá hạn và đề nghị thanh toán trong 3 ngày)'
-            : 'Mức 3 (Nghiêm khắc, thông báo lần cuối trước khi áp dụng biện pháp hạn chế tiện ích theo nội quy)';
+            ? (isEn ? 'Level 2 (Standard formal notice requesting payment within 3 days)' : 'Mức 2 (Chuẩn mực, nhấn mạnh quá hạn và đề nghị thanh toán trong 3 ngày)')
+            : (isEn ? 'Level 3 (Final strict notice before temporary amenity restriction per building rules)' : 'Mức 3 (Nghiêm khắc, thông báo lần cuối trước khi áp dụng biện pháp hạn chế tiện ích theo nội quy)');
 
       const aiRes = await generateJson({
         system: [
-          'Bạn là trợ lý Ban Quản Lý chung cư Skyline Smart Residence.',
-          'Soạn thảo email nhắc phí dịch vụ bằng tiếng Việt theo đúng mức độ (tone_level), chuyên nghiệp, rõ ràng.',
-          'Không bịa thêm số liệu. Chỉ trả về JSON {"subject": string, "body": string}.',
+          isEn
+            ? 'You are a polite Building Management assistant for Skyline Smart Residence.'
+            : 'Bạn là trợ lý Ban Quản Lý chung cư Skyline Smart Residence.',
+          isEn
+            ? 'Draft a natural, concise utility payment reminder in English matching tone_level. Do not invent figures or use technical jargon. Return JSON {"subject": string, "body": string}.'
+            : 'Soạn thảo thư nhắc phí dịch vụ tự nhiên, lịch sự, rõ ràng bằng tiếng Việt theo đúng mức độ (tone_level). Không bịa thêm số liệu, không dùng từ kỹ thuật. Chỉ trả về JSON {"subject": string, "body": string}.',
         ].join('\n'),
         user: JSON.stringify({
           apartment_code: bill.apartment_code,
+          owner_name: bill.owner_name,
           billing_month: bill.billing_month,
           amount: formattedAmount,
           due_date: bill.due_date,
@@ -182,6 +188,7 @@ export async function POST(req: Request) {
           tone_guide: toneGuide,
         }),
         schema: AiDebtDraftSchema,
+        temperature: 0.4,
       });
 
       if (aiRes.ok) {

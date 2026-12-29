@@ -544,6 +544,19 @@ export async function skylineHandoverProvisionAccount(payload: {
   pob?: string;
   avatarUrl?: string;
   handoverProtocol?: ApartmentHandoverProtocol;
+  unitMeta?: {
+    towerCode: string;
+    floorNumber: number;
+    aptType?: string;
+    typeLabel?: string;
+    area?: number;
+    wallArea?: number;
+    bedrooms?: number;
+    bathrooms?: number;
+    priceBillion?: number;
+    direction?: string;
+    mainDoorDirection?: string;
+  };
 }): Promise<{
   success: boolean;
   message: string;

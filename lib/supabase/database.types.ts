@@ -2106,6 +2106,7 @@ export type Database = {
           host_phone: string
           host_user_id: string | null
           id: string
+          id_verified: boolean
           license_plate: string | null
           note: string | null
           pin_code: string
@@ -2116,6 +2117,7 @@ export type Database = {
           tower_name: string | null
           valid_hours: number | null
           valid_until: string
+          visitor_id_card: string | null
           visitor_name: string
           visitor_phone: string | null
         }
@@ -2130,6 +2132,7 @@ export type Database = {
           host_phone: string
           host_user_id?: string | null
           id: string
+          id_verified?: boolean
           license_plate?: string | null
           note?: string | null
           pin_code: string
@@ -2140,6 +2143,7 @@ export type Database = {
           tower_name?: string | null
           valid_hours?: number | null
           valid_until: string
+          visitor_id_card?: string | null
           visitor_name: string
           visitor_phone?: string | null
         }
@@ -2153,6 +2157,7 @@ export type Database = {
           host_phone?: string
           host_user_id?: string | null
           id?: string
+          id_verified?: boolean
           license_plate?: string | null
           note?: string | null
           pin_code?: string
@@ -2163,6 +2168,7 @@ export type Database = {
           tower_name?: string | null
           valid_hours?: number | null
           valid_until?: string
+          visitor_id_card?: string | null
           visitor_name?: string
           visitor_phone?: string | null
         }

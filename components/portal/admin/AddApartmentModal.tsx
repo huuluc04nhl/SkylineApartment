@@ -1,7 +1,7 @@
 'use client';
 import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   X, 
   Building, 
@@ -21,13 +21,14 @@ import {
   Home,
   Sun,
   Wind,
-  Sparkles
+  Sparkles,
+  Loader2
 } from 'lucide-react';
 import { 
   ApartmentUnit, 
   ApartmentType, 
   ApartmentStatus, 
-  addApartmentUnit 
+  addApartmentUnitAsync 
 } from '@/lib/apartmentStore';
 import { useLanguage } from '@/lib/languageContext';
 import { getVietnamNow } from '@/lib/realtimeClock';
@@ -37,15 +38,24 @@ interface AddApartmentModalProps {
   onClose: () => void;
   onSuccess: (newUnit: ApartmentUnit) => void;
   currentBlock?: 'BS-07' | 'BS-08' | 'BS-09' | 'BS-10';
+  initialFloor?: number;
 }
 
 type TabType = 'ARCHITECTURE' | 'IOT_TECHNICAL' | 'FINANCE_LEGAL';
+
+function buildSuggestedAptCode(block: 'BS-07' | 'BS-08' | 'BS-09' | 'BS-10', fl: number, slot: string): string {
+  const floorPrefix = fl < 10 ? `0${fl}` : `${fl}`;
+  return block === 'BS-07'
+    ? `${floorPrefix}-CH-${slot}`
+    : `${block.replace('-', '')}-${floorPrefix}-CH-${slot}`;
+}
 
 export default function AddApartmentModal({
   isOpen,
   onClose,
   onSuccess,
-  currentBlock = 'BS-07'
+  currentBlock = 'BS-07',
+  initialFloor = 12
 }: AddApartmentModalProps) {
   useEscapeKey(isOpen, onClose);
   const { t, isEn } = useLanguage();
@@ -53,9 +63,10 @@ export default function AddApartmentModal({
   const [activeTab, setActiveTab] = useState<TabType>('ARCHITECTURE');
 
   // 1. Kiến trúc & Vị trí
-  const [floor, setFloor] = useState<number>(12);
-  const [unitSlot, setUnitSlot] = useState<string>('06');
-  const [code, setCode] = useState<string>('12-CH-06');
+  const [floor, setFloor] = useState<number>(initialFloor);
+  const [unitSlot, setUnitSlot] = useState<string>('22');
+  const [code, setCode] = useState<string>(() => buildSuggestedAptCode(currentBlock, initialFloor, '22'));
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [towerSide, setTowerSide] = useState<'LEFT' | 'RIGHT'>('LEFT');
   const [type, setType] = useState<ApartmentType>('2PN');
   const [area, setArea] = useState<number>(78.5);
@@ -100,14 +111,27 @@ export default function AddApartmentModal({
     return (((estimatedRentPrice * 12) / (priceBillion * 1000000000)) * 100).toFixed(1);
   }, [estimatedRentPrice, priceBillion]);
 
+  // Đồng bộ tầng và mã gợi ý mỗi khi mở modal theo tòa/tầng đang chọn
+  useEffect(() => {
+    if (!isOpen) return;
+    const clampedFloor = Math.max(1, Math.min(maxFloors, initialFloor || 12));
+    const suggested = buildSuggestedAptCode(currentBlock, clampedFloor, '22');
+    setFloor(clampedFloor);
+    setUnitSlot('22');
+    setCode(suggested);
+    setElectricMeterId(`EM-${suggested}-IoT`);
+    setWaterMeterId(`WM-${suggested}-SKY`);
+    setError(null);
+    setActiveTab('ARCHITECTURE');
+  }, [isOpen, currentBlock, initialFloor, maxFloors]);
+
   if (!isOpen) return null;
 
   // Khi thay đổi Tầng hoặc Số căn -> Tự gợi ý mã căn & mã đồng hồ IoT
   const handleFloorChange = (newFloor: number, newSlot?: string) => {
     setFloor(newFloor);
     const slot = newSlot !== undefined ? newSlot : unitSlot;
-    const floorPrefix = newFloor < 10 ? `0${newFloor}` : `${newFloor}`;
-    const generatedCode = `${floorPrefix}-CH-${slot}`;
+    const generatedCode = buildSuggestedAptCode(currentBlock, newFloor, slot);
     setCode(generatedCode);
     setElectricMeterId(`EM-${generatedCode}-IoT`);
     setWaterMeterId(`WM-${generatedCode}-SKY`);
@@ -152,13 +176,18 @@ export default function AddApartmentModal({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setError(null);
 
     const cleanCode = code.trim().toUpperCase();
-    if (!cleanCode) {
-      setError('Vui lòng nhập mã căn hộ hợp lệ.');
+    if (!cleanCode || !/^[A-Z0-9-]{2,20}$/.test(cleanCode)) {
+      setError(
+        isEn
+          ? 'Invalid apartment code (use 2–20 letters, numbers, or hyphens).'
+          : 'Mã căn hộ không hợp lệ (chỉ gồm chữ cái, chữ số và dấu gạch ngang, 2–20 ký tự).'
+      );
       setActiveTab('ARCHITECTURE');
       return;
     }
@@ -173,15 +202,18 @@ export default function AddApartmentModal({
     if (status === 'MAINTENANCE') statusLabel = 'Đang Nghiệm Thu Kỹ Thuật';
     if (status === 'HANDOVER_PENDING') statusLabel = 'Chờ Bàn Giao Cư Dân';
 
+    const safeArea = Number(area);
+    const safeWallArea = Math.max(Number(wallArea) || safeArea, safeArea);
+
     const newUnit: ApartmentUnit = {
       code: cleanCode,
-      tower: (currentBlock === 'BS-09' || currentBlock === 'BS-10') ? 'B' : 'A',
+      tower: currentBlock,
       towerName: `The Tropical ${currentBlock}`,
       floor: Number(floor),
       type,
       typeLabel,
-      area: Number(area),
-      wallArea: Number(wallArea),
+      area: safeArea,
+      wallArea: safeWallArea,
       bedrooms: Number(bedrooms),
       bathrooms: Number(bathrooms),
       direction,
@@ -210,20 +242,31 @@ export default function AddApartmentModal({
         initialWaterMeter: Number(initialWater),
         notes: `Nghiệm thu căn hộ ${cleanCode}: ${finishingStandard}. Pháp lý: ${legalStatus}. PCCC: Đạt chuẩn QCVN 06.`
       },
-      description: description.trim() || `Căn hộ ${cleanCode} (${typeLabel} • ${area}m²) tầm view ${viewDescription} tại Chung Cư Skyline.`,
+      description: description.trim() || `Căn hộ ${cleanCode} (${typeLabel} • ${safeArea}m²) tầm view ${viewDescription} tại Chung Cư Skyline.`,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
 
-    const success = addApartmentUnit(newUnit);
-    if (!success) {
-      setError(`Mã căn hộ "${cleanCode}" đã tồn tại trong hệ thống. Vui lòng chọn mã khác.`);
-      setActiveTab('ARCHITECTURE');
-      return;
-    }
+    setIsSubmitting(true);
+    try {
+      const result = await addApartmentUnitAsync(newUnit, currentBlock);
+      if (!result.success) {
+        setError(
+          result.message
+            ? t(result.message)
+            : isEn
+            ? `Unable to add apartment "${cleanCode}". Please check the details.`
+            : `Không thể thêm căn hộ "${cleanCode}". Vui lòng kiểm tra lại thông tin.`
+        );
+        setActiveTab('ARCHITECTURE');
+        return;
+      }
 
-    onSuccess(newUnit);
-    onClose();
+      onSuccess(result.apartment || newUnit);
+      onClose();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -240,15 +283,15 @@ export default function AddApartmentModal({
             </div>
             <div>
               <div className="text-[10px] uppercase tracking-widest text-[#C5A880] font-mono font-semibold flex items-center gap-1.5">
-                <Building className="w-3 h-3" /> KHỞI TẠO KHÔNG GIAN BQL • CHUNG CƯ SKYLINE
+                <Building className="w-3 h-3" /> {isEn ? 'MANAGEMENT PORTAL • SKYLINE RESIDENCE' : 'KHỞI TẠO KHÔNG GIAN BQL • CHUNG CƯ SKYLINE'}
               </div>
               <h2 className="font-serif text-lg sm:text-xl font-bold text-white mt-0.5">
-                Thêm Căn Hộ Mới Vào Cơ Sở Dữ Liệu
+                {isEn ? 'Add New Apartment Unit' : 'Thêm Căn Hộ Mới Vào Tòa Nhà'}
               </h2>
             </div>
           </div>
 
-          <button aria-label="Đóng" 
+          <button aria-label={isEn ? 'Close' : 'Đóng'} 
             type="button" 
             onClick={onClose} 
             className="p-1.5 text-gray-400 hover:text-white hover:bg-rose-950/60 border border-transparent hover:border-rose-600 transition-colors"
@@ -337,7 +380,7 @@ export default function AddApartmentModal({
                   >
                     {floorOptions.map(f => (
                       <option key={f} value={f}>
-                        Tầng {f} {f === maxFloors ? '(Penthouse)' : ''}
+                        {isEn ? `Floor ${f}` : `Tầng ${f}`} {f === maxFloors ? '(Penthouse)' : ''}
                       </option>
                     ))}
                   </select>
@@ -358,7 +401,7 @@ export default function AddApartmentModal({
 
                 <div>
                   <label className="block text-gray-300 font-semibold mb-1">
-                    Mã Căn Hộ <span className="text-rose-400">*</span>:
+                    {isEn ? 'Apartment Code' : 'Mã Căn Hộ'} <span className="text-rose-400">*</span>:
                   </label>
                   <input
                     type="text"
@@ -369,7 +412,7 @@ export default function AddApartmentModal({
                       setElectricMeterId(`EM-${val}-IoT`);
                       setWaterMeterId(`WM-${val}-SKY`);
                     }}
-                    placeholder="VD: 12A06"
+                    placeholder={isEn ? 'e.g. 12-CH-22' : 'VD: 12-CH-22'}
                     className="w-full bg-[#161F2C] border border-[#C5A880] px-3 py-2 text-white font-bold tracking-wider outline-none focus:ring-1 focus:ring-[#C5A880]"
                     required
                   />
@@ -381,10 +424,10 @@ export default function AddApartmentModal({
                 <label className="block text-gray-300 font-semibold">{isEn ? 'Standard Layout Type:' : 'Loại Hình Căn Hộ Chuẩn:'}</label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
-                    { id: '1PN', label: '1PN - 1WC', area: '52 m²', price: '3.20 tỷ' },
-                    { id: '2PN', label: '2PN - 2WC', area: '78.5 m²', price: '4.85 tỷ' },
-                    { id: '3PN', label: '3PN - 3WC', area: '112 m²', price: '7.60 tỷ' },
-                    { id: 'DUPLEX_PENTHOUSE', label: 'Penthouse', area: '215 m²', price: '18.50 tỷ' }
+                    { id: '1PN', label: isEn ? '1BR - 1WC' : '1PN - 1WC', area: '52 m²', price: isEn ? '3.20B VND' : '3.20 tỷ' },
+                    { id: '2PN', label: isEn ? '2BR - 2WC' : '2PN - 2WC', area: '78.5 m²', price: isEn ? '4.85B VND' : '4.85 tỷ' },
+                    { id: '3PN', label: isEn ? '3BR - 3WC' : '3PN - 3WC', area: '112 m²', price: isEn ? '7.60B VND' : '7.60 tỷ' },
+                    { id: 'DUPLEX_PENTHOUSE', label: 'Penthouse', area: '215 m²', price: isEn ? '18.50B VND' : '18.50 tỷ' }
                   ].map(t => (
                     <button
                       key={t.id}
@@ -509,10 +552,12 @@ export default function AddApartmentModal({
             <div className="space-y-4">
               <div className="p-3 bg-gradient-to-r from-[#141F2D] to-[#0E1622] border border-[#2B394E] space-y-1">
                 <div className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
-                  <Zap className="w-4 h-4 text-amber-400" /> HỆ THỐNG ĐO LƯỜNG ĐIỆN & NƯỚC THÔNG MINH IOT
+                  <Zap className="w-4 h-4 text-amber-400" /> {isEn ? 'SMART ELECTRICITY & WATER METERING' : 'HỆ THỐNG ĐO LƯỜNG ĐIỆN & NƯỚC THÔNG MINH'}
                 </div>
                 <div className="text-[11px] text-gray-400">
-                  Mỗi căn hộ tại Chung Cư Skyline được tích hợp đồng hồ điện tử và công tơ nước thông minh tự động truyền số liệu về BQL.
+                  {isEn
+                    ? 'Each apartment at Skyline Residence is equipped with digital electric and water meters synced to Building Management.'
+                    : 'Mỗi căn hộ tại Chung Cư Skyline được tích hợp đồng hồ điện tử và công tơ nước thông minh đồng bộ số liệu về Ban Quản Lý.'}
                 </div>
               </div>
 
@@ -521,7 +566,7 @@ export default function AddApartmentModal({
                 {/* Điện IoT */}
                 <div className="p-3 bg-[#121822] border border-[#222B35] space-y-2">
                   <div className="text-amber-300 font-bold flex items-center gap-1.5 text-xs">
-                    <Zap className="w-3.5 h-3.5 text-amber-400" /> Đồng Hồ Điện Tử Thông Minh
+                    <Zap className="w-3.5 h-3.5 text-amber-400" /> {isEn ? 'Smart Electric Meter' : 'Đồng Hồ Điện Tử Thông Minh'}
                   </div>
                   <div>
                     <label className="block text-gray-400 text-[10.5px] mb-1">{isEn ? 'Electric Meter ID (IoT):' : 'Mã Thiết Bị IoT (Electric Meter ID):'}</label>
@@ -547,7 +592,7 @@ export default function AddApartmentModal({
                 {/* Nước IoT */}
                 <div className="p-3 bg-[#121822] border border-[#222B35] space-y-2">
                   <div className="text-cyan-300 font-bold flex items-center gap-1.5 text-xs">
-                    <Droplets className="w-3.5 h-3.5 text-cyan-400" /> Đồng Hồ Nước Sinh Hoạt IoT
+                    <Droplets className="w-3.5 h-3.5 text-cyan-400" /> {isEn ? 'Smart Water Meter' : 'Đồng Hồ Nước Sinh Hoạt Thông Minh'}
                   </div>
                   <div>
                     <label className="block text-gray-400 text-[10.5px] mb-1">{isEn ? 'Water Meter ID (IoT):' : 'Mã Thiết Bị IoT (Water Meter ID):'}</label>
@@ -574,7 +619,7 @@ export default function AddApartmentModal({
               {/* An toàn PCCC & Smart Living */}
               <div className="p-3 bg-[#121822] border border-[#222B35] space-y-2">
                 <div className="text-[#C5A880] font-bold flex items-center gap-1.5 text-xs">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" /> TIÊU CHUẨN AN TOÀN PCCC & THIẾT BỊ BÀN GIAO
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" /> {isEn ? 'FIRE SAFETY & HANDOVER EQUIPMENT' : 'TIÊU CHUẨN AN TOÀN PCCC & THIẾT BỊ BÀN GIAO'}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-xs">
@@ -641,14 +686,14 @@ export default function AddApartmentModal({
                     className="w-full bg-[#161F2C] border border-[#2D3748] px-3 py-2 text-emerald-400 font-bold outline-none focus:border-emerald-400"
                   />
                   <div className="text-[10px] text-gray-400 mt-1 flex items-center gap-1">
-                    <TrendingUp className="w-2.5 h-2.5 text-emerald-400" /> Yield: ~{calculatedRentalYield}%/năm
+                    <TrendingUp className="w-2.5 h-2.5 text-emerald-400" /> {isEn ? `Est. Yield: ~${calculatedRentalYield}%/yr` : `Tỷ suất cho thuê: ~${calculatedRentalYield}%/năm`}
                   </div>
                 </div>
 
                 <div>
                   <label className="block text-gray-300 font-semibold mb-1">{isEn ? 'Estimated Management Fee:' : 'Phí Quản Lý Chung Cư (Dự kiến):'}</label>
                   <div className="px-3 py-2 bg-[#161F2C] border border-[#2B394E] text-amber-300 font-bold text-xs">
-                    {new Intl.NumberFormat('vi-VN').format(calculatedMonthlyFee)} đ/tháng
+                    {new Intl.NumberFormat(isEn ? 'en-US' : 'vi-VN').format(calculatedMonthlyFee)} {isEn ? 'VND/month' : 'đ/tháng'}
                   </div>
                   <div className="text-[9.5px] text-gray-400 mt-1">{isEn ? 'Unit rate: 18,000 VND/m² carpet area' : 'Đơn giá: 18.000 đ/m² thông thủy'}</div>
                 </div>
@@ -741,8 +786,13 @@ export default function AddApartmentModal({
           {/* ============================================================= */}
           <div className="pt-3 border-t border-[#222B35] flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-gray-400 text-[11px] text-center sm:text-left">
-              Đang xem mục: <span className="text-[#C5A880] font-bold">
-                {activeTab === 'ARCHITECTURE' ? '1. Kiến Trúc & Vị Trí' : activeTab === 'IOT_TECHNICAL' ? '2. Hạ Tầng IoT & PCCC' : '3. Tài Chính & Pháp Lý'}
+              {isEn ? 'Current section:' : 'Đang xem mục:'}{' '}
+              <span className="text-[#C5A880] font-bold">
+                {activeTab === 'ARCHITECTURE'
+                  ? (isEn ? '1. Architecture & Location' : '1. Kiến Trúc & Vị Trí')
+                  : activeTab === 'IOT_TECHNICAL'
+                  ? (isEn ? '2. Utilities & Fire Safety' : '2. Hạ Tầng Kỹ Thuật & PCCC')
+                  : (isEn ? '3. Finance & Legal' : '3. Tài Chính & Pháp Lý')}
               </span>
             </div>
 
@@ -752,15 +802,16 @@ export default function AddApartmentModal({
                 onClick={onClose}
                 className="w-full sm:w-auto px-4 py-2.5 bg-[#161F2C] hover:bg-[#222E3E] text-gray-300 hover:text-white border border-[#2D3748] font-semibold transition-colors text-center"
               >
-                Hủy Bỏ
+                {isEn ? 'Cancel' : 'Hủy Bỏ'}
               </button>
 
               <button
                 type="submit"
-                className="w-full sm:w-auto px-6 py-2.5 bg-[#C5A880] hover:bg-white text-[#0D1117] font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-lg"
+                disabled={isSubmitting}
+                className="w-full sm:w-auto px-6 py-2.5 bg-[#C5A880] hover:bg-white disabled:opacity-60 disabled:cursor-not-allowed text-[#0D1117] font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-lg"
               >
-                <Plus className="w-4 h-4" />
-                <span>{isEn ? 'Save New Apartment' : 'Lưu Căn Hộ Mới'}</span>
+                {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                <span>{isSubmitting ? (isEn ? 'Saving...' : 'Đang lưu...') : (isEn ? 'Save New Apartment' : 'Lưu Căn Hộ Mới')}</span>
               </button>
             </div>
           </div>

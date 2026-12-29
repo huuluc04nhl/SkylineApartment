@@ -19,14 +19,15 @@ interface AiLogEntry {
 }
 
 const FEATURE_LABELS: Record<string, { vi: string; en: string }> = {
-  ticket_triage: { vi: 'Điều phối Ticket AI', en: 'AI Ticket Triage' },
-  bill_anomaly_scan: { vi: 'Kiểm toán Hóa đơn Cron', en: 'Cron Bill Audit' },
-  debt_reminder: { vi: 'Soạn Nhắc nợ AI', en: 'AI Debt Reminder' },
-  vietqr_reconcile: { vi: 'Đối soát VietQR AI', en: 'AI VietQR Reconcile' },
-  sepay_webhook: { vi: 'Gạch nợ SePay Tự Động', en: 'SePay Auto-Settle' },
+  ticket_triage: { vi: 'Điều Phối Sự Cố AI', en: 'AI Issue Dispatch' },
+  bill_anomaly_scan: { vi: 'Rà Soát Hóa Đơn Định Kỳ', en: 'Scheduled Bill Check' },
+  debt_reminder: { vi: 'Soạn Nhắc Phí AI', en: 'AI Payment Reminder' },
+  debt_reminder_sent: { vi: 'Đã Gửi Nhắc Phí', en: 'Payment Reminder Sent' },
+  vietqr_reconcile: { vi: 'Đối Soát Chuyển Khoản AI', en: 'AI Transfer Verification' },
+  sepay_webhook: { vi: 'Tự Động Xác Nhận Thanh Toán', en: 'Auto Payment Settlement' },
 };
 
-function formatOutputSummary(output: Record<string, unknown> | null | undefined): string {
+function formatOutputSummary(output: Record<string, unknown> | null | undefined, isEn = false): string {
   if (!output || typeof output !== 'object') return '—';
   if (typeof output.reason === 'string' && output.reason.trim()) return output.reason;
   if (typeof output.explanation === 'string' && output.explanation.trim()) return output.explanation;
@@ -36,9 +37,14 @@ function formatOutputSummary(output: Record<string, unknown> | null | undefined)
     return `${output.category}${urg}${tech}`;
   }
   if (typeof output.transactionRef === 'string') {
-    return `${String(output.gateway || 'BANK')} · ${output.transactionRef}`;
+    return `${String(output.gateway || (isEn ? 'Bank Transfer' : 'Chuyển khoản'))} · ${output.transactionRef}`;
   }
-  return JSON.stringify(output).slice(0, 110);
+  if (typeof output.apt_code === 'string' && typeof output.amount === 'number') {
+    return isEn
+      ? `Unit ${output.apt_code} · ${output.amount.toLocaleString('en-US')} VND`
+      : `Căn ${output.apt_code} · ${output.amount.toLocaleString('vi-VN')} đ`;
+  }
+  return isEn ? 'Automated task completed' : 'Đã hoàn tất xử lý tự động';
 }
 
 export default function AiAutomationLogsPanel() {
@@ -72,8 +78,8 @@ export default function AiAutomationLogsPanel() {
           </div>
           <p className="text-[11px] text-gray-400 mt-0.5">
             {t(
-              'Ghi nhận toàn bộ tác vụ AI tự động: điều phối sự cố, kiểm toán hóa đơn, nhắc nợ & gạch nợ SePay/VietQR.',
-              'Tracks all automated AI actions: ticket triage, cron bill audit, reminders & SePay/VietQR settlement.'
+              'Ghi nhận toàn bộ tác vụ tự động: điều phối kỹ thuật, rà soát hóa đơn, nhắc phí & xác nhận thanh toán.',
+              'Tracks all automated operations: technical dispatch, bill checks, reminders & payment confirmations.'
             )}
           </p>
         </div>
@@ -155,7 +161,7 @@ export default function AiAutomationLogsPanel() {
                     )}
                   </div>
                   <div className="text-[11px] text-gray-300 truncate">
-                    {formatOutputSummary(log.output)}
+                    {formatOutputSummary(log.output, isEn)}
                   </div>
                 </div>
 

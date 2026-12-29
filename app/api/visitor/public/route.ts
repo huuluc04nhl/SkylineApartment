@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { findVisitorPassByIdOrPinDb } from '@/lib/server/visitorDb';
 import { checkRateLimit, getClientIp } from '@/lib/server/rateLimit';
+import { maskIdCard } from '@/lib/visitorStore';
 
 /**
  * GET /api/visitor/public?id=SKY-PASS-...&pin=123456
@@ -51,6 +52,8 @@ export async function GET(request: Request) {
       validHours: pass.validHours,
       entryType: pass.entryType,
       pinCode: pass.pinCode,
+      visitorIdCardMasked: pass.visitorIdCard ? maskIdCard(pass.visitorIdCard) : undefined,
+      idVerified: Boolean(pass.idVerified),
       licensePlate: pass.licensePlate,
       note: pass.note,
       qrData: pass.qrData,

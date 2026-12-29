@@ -419,7 +419,9 @@ export async function POST(req: Request) {
       });
     }
 
-    // 4. Register in apartment member store (Initial status pending BQL approval)
+    const isBqlAutoApproved = session.role === 'ADMIN' && Boolean(body.autoApprove);
+
+    // 4. Register in apartment member store
     const newMember: ApartmentMember = {
       id: resolvedUser?.id || `mem-${Date.now()}`,
       userId: resolvedUser?.id || undefined,
@@ -437,7 +439,7 @@ export async function POST(req: Request) {
       pob: pob || resolvedUser?.pob || '',
       licensePlate: finalLicense,
       vehicleType: vehicleType || (finalLicense ? 'Xe máy' : 'Không có'),
-      faceStatus: 'Đang Chờ BQL Phê Duyệt',
+      faceStatus: isBqlAutoApproved ? 'Đã Kích Hoạt FaceID' : 'Đang Chờ BQL Phê Duyệt',
       avatarUrl: finalAvatar,
       addedDate: new Date().toLocaleDateString('vi-VN'),
 
@@ -447,7 +449,7 @@ export async function POST(req: Request) {
       sponsorName: ownerName,
       sponsorPhone: ownerPhone,
       residenceType: residenceType,
-      temporaryResidenceStatus: temporaryResidenceStatus,
+      temporaryResidenceStatus: isBqlAutoApproved ? 'Đã Đăng Ký Tạm Trú' : temporaryResidenceStatus,
       relationshipProof: relationshipProof,
       accessLevel: accessLevel,
       startDate: new Date().toLocaleDateString('vi-VN'),
@@ -458,28 +460,32 @@ export async function POST(req: Request) {
     const updated = await upsertApartmentMemberDb(aptCode, newMember);
 
     // 5. Automatically create/sync e-KYC dossier for BQL to review and approve
-    try {
-      await submitEkycRequestDb({
-        userId: newMember.id,
-        fullName: finalFullName,
-        roleLabel: `Người Nhà (${relationship} - Căn ${aptCode}) - Chủ Hộ ${ownerName} Bảo Lãnh`,
-        apartmentCode: aptCode,
-        phone: finalPhone,
-        idCardNo: finalIdCard,
-        avatarUrl: finalAvatar,
-        dob: newMember.dob,
-        pob: newMember.pob,
-        idDate: newMember.idDate,
-        idPlace: newMember.idPlace,
-        status: 'PENDING',
-      });
-    } catch (ekycErr) {
-      console.warn('Auto create eKYC request for new member error:', ekycErr);
+    if (!isBqlAutoApproved) {
+      try {
+        await submitEkycRequestDb({
+          userId: newMember.id,
+          fullName: finalFullName,
+          roleLabel: `Người Nhà (${relationship} - Căn ${aptCode}) - Chủ Hộ ${ownerName} Bảo Lãnh`,
+          apartmentCode: aptCode,
+          phone: finalPhone,
+          idCardNo: finalIdCard,
+          avatarUrl: finalAvatar,
+          dob: newMember.dob,
+          pob: newMember.pob,
+          idDate: newMember.idDate,
+          idPlace: newMember.idPlace,
+          status: 'PENDING',
+        });
+      } catch (ekycErr) {
+        console.warn('Auto create eKYC request for new member error:', ekycErr);
+      }
     }
 
     return NextResponse.json({
       success: true,
-      message: `Đã thêm thành viên "${finalFullName}" (${relationship}) vào Căn hộ ${aptCode} thành công. Hồ sơ đang chờ Ban Quản Lý phê duyệt quyền ra vào.`,
+      message: isBqlAutoApproved
+        ? `Đã thêm thành viên "${finalFullName}" (${relationship}) và kích hoạt FaceID tại Căn hộ ${aptCode} thành công.`
+        : `Đã thêm thành viên "${finalFullName}" (${relationship}) vào Căn hộ ${aptCode} thành công. Hồ sơ đang chờ Ban Quản Lý phê duyệt quyền ra vào.`,
       members: updated,
       member: newMember,
     });
@@ -660,6 +666,9 @@ export async function PUT(req: Request) {
         return NextResponse.json({ success: false, message: cccdDup.message }, { status: 409 });
       }
       updates.idCard = cleanId;
+    }
+    if (session.role === 'ADMIN' && body.faceStatus !== undefined && String(body.faceStatus).trim()) {
+      updates.faceStatus = String(body.faceStatus).trim() as ApartmentMember['faceStatus'];
     }
 
     // 1. Update apartment member in Supabase
