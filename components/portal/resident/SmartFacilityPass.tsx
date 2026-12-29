@@ -985,7 +985,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
 
           {/* Lưới hiển thị các tiện ích */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredAmenities.map((fac) => {
+            {filteredAmenities.map((fac, facIdx) => {
               const Icon = fac.icon;
               const isFreeEntry = fac.accessType === 'FREE_ENTRY';
 
@@ -995,11 +995,12 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
                   className="bg-[#121820] border border-[#222B35] hover:border-[#C5A880]/60 transition-all rounded-none overflow-hidden flex flex-col justify-between group shadow-lg"
                 >
                   {/* Image & Badges */}
-                  <div className="relative h-44 overflow-hidden">
+                  <div className="relative h-44 overflow-hidden bg-gradient-to-br from-[#161F2C] via-[#101620] to-[#0A0E14]">
                     <Image
                       src={fac.image}
                       alt={fac.name}
                       fill
+                      priority={facIdx < 3}
                       sizes="(max-width: 768px) 100vw, 33vw"
                       className="object-cover group-hover:scale-105 transition-transform duration-500"
                     />

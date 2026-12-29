@@ -94,6 +94,7 @@ export function useProfileEkyc(currentUser: User) {
 
   // e-KYC State
   const [ekycStatus, setEkycStatus] = useState<'VERIFIED' | 'PENDING' | 'REJECTED' | 'DRAFT' | 'PENDING_OWNER'>('DRAFT');
+  const [isLoadingEkyc, setIsLoadingEkyc] = useState(true);
   const [isEditingLegal, setIsEditingLegal] = useState(false);
   const [currentEkyc, setCurrentEkyc] = useState<EkycRequest | null>(null);
   const [isScanningOcr, setIsScanningOcr] = useState(false);
@@ -196,6 +197,8 @@ export function useProfileEkyc(currentUser: User) {
         }
       } catch (err) {
         console.warn('Sync ekyc status from server error:', err);
+      } finally {
+        setIsLoadingEkyc(false);
       }
     };
 
@@ -703,6 +706,7 @@ export function useProfileEkyc(currentUser: User) {
     setSaveError,
     isUploadingAvatar,
     ekycStatus,
+    isLoadingEkyc,
     isEditingLegal,
     setIsEditingLegal,
     currentEkyc,

@@ -1,5 +1,6 @@
 'use client';
 import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
+import { inferTowerFromAptCode } from '@/lib/hooks/useResidentApartment';
 
 import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
@@ -137,7 +138,7 @@ export default function VisitorQrModal({
     formatVisitorPassQrText({
       id: pass.id,
       apartmentCode: pass.apartmentCode,
-      towerName: pass.towerName || 'The Tropical BS-07',
+      towerName: pass.towerName || `The Tropical ${inferTowerFromAptCode(pass.apartmentCode)}`,
       hostName: pass.hostName,
       visitorName: pass.visitorName,
       licensePlate: pass.licensePlate,
@@ -367,7 +368,7 @@ export default function VisitorQrModal({
   const getShareText = (pass: GeneratedVisitorPass) => {
     const expTime = new Date(pass.validUntil).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
     const expDate = new Date(pass.validUntil).toLocaleDateString('vi-VN');
-    const towerName = pass.towerName || 'Tòa Tropical BS-07';
+    const towerName = pass.towerName || `Tòa Tropical ${inferTowerFromAptCode(pass.apartmentCode)}`;
     const passUrl = typeof window !== 'undefined' 
       ? `${window.location.origin}/visitor-pass?id=${pass.id}&pin=${pass.pinCode}`
       : `https://skyline.residence/visitor-pass?id=${pass.id}`;
@@ -579,7 +580,7 @@ export default function VisitorQrModal({
 
       ctx.fillStyle = '#9FB1C7';
       ctx.font = '14px sans-serif';
-      const towerText = activePass.towerName || 'The Tropical BS-07';
+      const towerText = activePass.towerName || `The Tropical ${inferTowerFromAptCode(activePass.apartmentCode)}`;
       ctx.fillText(`Điểm đến: Căn hộ ${activePass.apartmentCode} • ${towerText} • Chung cư Skyline`, 110, 304);
       ctx.fillStyle = '#C5A880';
       ctx.font = '13px sans-serif';

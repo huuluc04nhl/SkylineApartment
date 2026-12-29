@@ -6,6 +6,9 @@ import { ThemeProvider } from '@/lib/themeContext';
 import { LanguageProvider, type Language } from '@/lib/languageContext';
 import LanguageSwitcher from '@/components/shared/LanguageSwitcher';
 import { ToastProvider } from '@/components/ui/Toast';
+import { getAuthenticatedUser } from '@/lib/server/auth';
+import { formatSessionUser } from '@/lib/server/formatSessionUser';
+import type { User } from '@/lib/dataStore';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -23,7 +26,7 @@ export const metadata: Metadata = {
   description: 'Website Quản lý Chung cư Cao cấp Tích hợp AI Tự động hóa Vận hành & Trải nghiệm Cư dân Thượng lưu',
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
@@ -33,6 +36,16 @@ export default function RootLayout({
   const initialLanguage: Language = langCookie === 'en' ? 'en' : 'vi';
   const themeCookie = cookieStore.get('skyline_theme')?.value;
   const initialTheme = themeCookie === 'light' ? 'light' : 'dark';
+
+  let initialUser: User | null = null;
+  try {
+    const sessionUser = await getAuthenticatedUser();
+    if (sessionUser) {
+      initialUser = formatSessionUser(sessionUser);
+    }
+  } catch {
+    initialUser = null;
+  }
 
   return (
     <html lang={initialLanguage} className={`scroll-smooth ${initialTheme}`} suppressHydrationWarning>
@@ -49,7 +62,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-[#F6F4EF] dark:bg-[#0A0E17] text-[#1A202C] dark:text-[#FAFAFA] antialiased transition-colors duration-300" suppressHydrationWarning>
         <LanguageProvider initialLanguage={initialLanguage}>
           <ThemeProvider>
-            <AuthProvider>
+            <AuthProvider initialUser={initialUser}>
               <ToastProvider>
                 {children}
                 <LanguageSwitcher variant="floating" />

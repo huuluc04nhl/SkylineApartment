@@ -68,8 +68,10 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
     return () => clearInterval(timer);
   }, []);
   const [userFaceStatus, setUserFaceStatus] = useState<'NONE' | 'PENDING_OWNER' | 'PENDING' | 'ACTIVE'>('NONE');
+  const [ownerEkycStatus, setOwnerEkycStatus] = useState<'LOADING' | 'VERIFIED' | 'PENDING' | 'REJECTED' | 'DRAFT'>('LOADING');
   const [communityFeed, setCommunityFeed] = useState(() => getCommunityPosts());
-  const [latestBillTotal, setLatestBillTotal] = useState<number>(2193000);
+  const [latestBillTotal, setLatestBillTotal] = useState<number | null>(null);
+  const [allBillsPaid, setAllBillsPaid] = useState<boolean>(false);
 
   const checkFaceStatuses = useCallback(() => {
     const p = getEnrolledFaceProfile(currentUser.phone || currentUser.id || currentUser.username || '');
@@ -128,14 +130,40 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
       if (active) setCommunityFeed(list);
     });
 
+    if (isOwner) {
+      const userKey = currentUser.phone || currentUser.email || currentUser.username || currentUser.id;
+      fetch(`/api/ekyc?userId=${encodeURIComponent(userKey)}`, { credentials: 'include' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (!active) return;
+          const st = json?.ekyc?.status;
+          if (st === 'APPROVED' || st === 'VERIFIED') setOwnerEkycStatus('VERIFIED');
+          else if (st === 'PENDING') setOwnerEkycStatus('PENDING');
+          else if (st === 'REJECTED') setOwnerEkycStatus('REJECTED');
+          else setOwnerEkycStatus('DRAFT');
+        })
+        .catch(() => {
+          if (active) setOwnerEkycStatus('DRAFT');
+        });
+    }
+
     if (aptCode && isOwner) {
       fetch(`/api/billing?aptCode=${encodeURIComponent(aptCode)}`, { credentials: 'include' })
         .then((res) => (res.ok ? res.json() : null))
         .then((json) => {
-          if (!active || !Array.isArray(json?.bills) || json.bills.length === 0) return;
-          const unpaid = json.bills.find((b: any) => b.status === 'Unpaid' || b.status === 'Overdue') || json.bills[0];
-          if (typeof unpaid?.total_amount === 'number') {
+          if (!active || !Array.isArray(json?.bills)) return;
+          if (json.bills.length === 0) {
+            setLatestBillTotal(null);
+            setAllBillsPaid(false);
+            return;
+          }
+          const unpaid = json.bills.find((b: any) => b.status === 'Unpaid' || b.status === 'Overdue');
+          if (unpaid && typeof unpaid.total_amount === 'number') {
             setLatestBillTotal(unpaid.total_amount);
+            setAllBillsPaid(false);
+          } else {
+            setLatestBillTotal(0);
+            setAllBillsPaid(true);
           }
         })
         .catch(() => {});
@@ -214,12 +242,46 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
               <span>{t(currentUser.role)}</span>
             </div>
 
-            {/* Trạng Thái e-KYC (Chủ Hộ) */}
-            {isOwner && (
-              <div className="h-8 flex items-center gap-1.5 px-2.5 bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-[11px] font-mono font-medium shadow-sm">
+            {/* Trạng Thái e-KYC (Chủ Hộ) — Đồng bộ trực tiếp với /api/ekyc */}
+            {isOwner && ownerEkycStatus === 'VERIFIED' && (
+              <button
+                type="button"
+                onClick={() => onNavigate('resident-profile')}
+                className="h-8 flex items-center gap-1.5 px-2.5 bg-emerald-950/60 hover:bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 text-[11px] font-mono font-medium shadow-sm transition-colors cursor-pointer rounded-none"
+              >
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                 <span>{t('e-KYC Đã Xác Thực')}</span>
-              </div>
+              </button>
+            )}
+            {isOwner && ownerEkycStatus === 'PENDING' && (
+              <button
+                type="button"
+                onClick={() => onNavigate('resident-profile')}
+                className="h-8 flex items-center gap-1.5 px-2.5 bg-amber-950/60 hover:bg-amber-950/90 border border-amber-500/40 text-amber-300 text-[11px] font-mono font-medium shadow-sm transition-colors cursor-pointer rounded-none"
+              >
+                <Clock className="w-3.5 h-3.5 text-amber-400" />
+                <span>{isEn ? 'e-KYC Pending Review' : 'e-KYC Chờ BQL Duyệt'}</span>
+              </button>
+            )}
+            {isOwner && ownerEkycStatus === 'REJECTED' && (
+              <button
+                type="button"
+                onClick={() => onNavigate('resident-profile')}
+                className="h-8 flex items-center gap-1.5 px-2.5 bg-rose-950/60 hover:bg-rose-950/90 border border-rose-500/40 text-rose-300 text-[11px] font-mono font-medium shadow-sm transition-colors cursor-pointer rounded-none"
+              >
+                <AlertCircle className="w-3.5 h-3.5 text-rose-400" />
+                <span>{isEn ? 'e-KYC Resubmit Needed' : 'e-KYC Cần Chụp Lại'}</span>
+              </button>
+            )}
+            {isOwner && ownerEkycStatus === 'DRAFT' && (
+              <button
+                type="button"
+                onClick={() => onNavigate('resident-profile')}
+                className="h-8 flex items-center gap-1.5 px-2.5 bg-[#161B22] hover:bg-[#1C2533] border border-[#C5A880]/40 text-gray-300 hover:text-[#C5A880] text-[11px] font-mono font-medium shadow-sm transition-colors cursor-pointer rounded-none"
+              >
+                <AlertCircle className="w-3.5 h-3.5 text-[#C5A880]" />
+                <span>{isEn ? 'e-KYC Not Submitted' : 'Chưa Định Danh e-KYC'}</span>
+              </button>
             )}
 
             {/* Trạng Thái FaceID Cho Thành Viên Người Nhà */}
@@ -589,9 +651,17 @@ export default function ResidentHome({ currentUser, onNavigate, onOpenVisitorMod
                 </div>
                 <div className="font-serif text-sm font-bold text-white group-hover:text-emerald-400 flex items-center justify-between">
                   <span>{t('Hóa Đơn Dịch Vụ')}</span>
-                  <span className="text-[10px] font-mono bg-emerald-950 text-emerald-300 px-1.5 py-0.5 border border-emerald-500 inline-flex items-center whitespace-nowrap">
-                    {isEn ? `${latestBillTotal.toLocaleString('en-US')} VND` : `${latestBillTotal.toLocaleString('vi-VN')} đ`}
-                  </span>
+                  {latestBillTotal !== null && latestBillTotal > 0 ? (
+                    <span className="text-[10px] font-mono bg-emerald-950 text-emerald-300 px-1.5 py-0.5 border border-emerald-500 inline-flex items-center whitespace-nowrap">
+                      {isEn ? `${latestBillTotal.toLocaleString('en-US')} VND` : `${latestBillTotal.toLocaleString('vi-VN')} đ`}
+                    </span>
+                  ) : allBillsPaid ? (
+                    <span className="text-[10px] font-mono bg-emerald-950/60 text-emerald-300 px-1.5 py-0.5 border border-emerald-500/50 inline-flex items-center whitespace-nowrap">
+                      {isEn ? 'Paid ✓' : 'Đã thanh toán ✓'}
+                    </span>
+                  ) : (
+                    <ArrowRight className="w-3.5 h-3.5 text-gray-500 group-hover:text-emerald-400" />
+                  )}
                 </div>
                 <p className="text-[11px] text-gray-400">
                   {t('Thanh toán tiền điện, nước và phí quản lý.')}

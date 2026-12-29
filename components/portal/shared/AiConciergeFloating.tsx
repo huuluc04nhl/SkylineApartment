@@ -141,12 +141,12 @@ function getDynamicSuggestions(userQuestion: string, aiResponse: string, isEngli
   ) {
     return isEnglish ? [
       '🏢 How many floors do BS-07, BS-08, BS-09, BS-10 have?',
-      '🏠 Floor area of CH-06 and CH-01 in m²?',
+      '🏠 What are the typical apartment types and floor areas?',
       '🍽️ Restaurant opening hours on 1st floor?',
       '🏊 Does tropical resort pool need booking?'
     ] : [
       '🏢 Tòa BS-07, BS-08, BS-09, BS-10 có bao nhiêu tầng?',
-      '🏠 Căn hộ CH-06 và CH-01 diện tích bao nhiêu m²?',
+      '🏠 Các loại căn hộ và diện tích tiêu chuẩn tại The Tropical?',
       '🍽️ Dịch vụ nhà hàng tầng 1 mở cửa lúc mấy giờ?',
       '🏊 Cụm bể bơi nhiệt đới resort có cần đặt trước không?'
     ];

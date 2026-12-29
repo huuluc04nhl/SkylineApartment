@@ -383,7 +383,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
       {activeTab === 'CATALOG' && (
         <div className="space-y-6">
           {/* Category Filter Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap pb-1 text-xs">
             <button
               onClick={() => setSelectedCategory('ALL')}
               className={`px-3.5 py-1.5 font-semibold transition-all whitespace-nowrap border ${
@@ -475,19 +475,20 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
 
           {/* Grid of Services */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {filteredServices.map((service) => (
+            {filteredServices.map((service, svcIdx) => (
               <div 
                 key={service.id} 
                 className="bg-[#121820] border border-[#222B35] hover:border-[#C5A880]/70 transition-all flex flex-col justify-between overflow-hidden shadow-xl group"
               >
                 <div>
                   {/* Service Header Image & Badges */}
-                  <div className="relative h-48 sm:h-52 w-full overflow-hidden bg-[#0A0E14]">
+                  <div className="relative h-48 sm:h-52 w-full overflow-hidden bg-gradient-to-br from-[#161F2C] via-[#101620] to-[#0A0E14]">
                     <Image
                       src={service.imageUrl}
                       alt={service.name}
                       fill
-                      sizes="(max-width: 768px) 100vw, 33vw"
+                      priority={svcIdx < 2}
+                      sizes="(max-width: 768px) 100vw, 50vw"
                       className="object-cover object-center group-hover:scale-105 transition-transform duration-500"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#121820] via-[#121820]/40 to-transparent" />

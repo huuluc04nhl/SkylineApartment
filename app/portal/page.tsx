@@ -266,11 +266,11 @@ function PortalContent() {
         {/* Right Main Content Viewport with Dynamic Margin for Fixed Sidebar */}
         <main
           key={`${language}-${activeModule}`}
-          className={`flex-1 min-w-0 p-3 sm:p-5 lg:p-8 pb-24 md:pb-20 overflow-y-auto overflow-x-hidden bg-[#0A0E14] text-white transition-all duration-300 ease-in-out ${
+          className={`flex-1 min-w-0 px-3 sm:px-5 lg:px-6 pt-3 sm:pt-5 lg:pt-6 pb-20 md:pb-10 overflow-y-auto overflow-x-hidden bg-[#0A0E14] text-white transition-all duration-300 ease-in-out ${
             isSidebarCollapsed ? 'md:ml-20' : 'md:ml-64'
           }`}
         >
-          <div className="w-full max-w-7xl mx-auto space-y-4 sm:space-y-6">
+          <div className="w-full space-y-4 sm:space-y-6">
             {/* 1. ADMIN, TECHNICIAN & RECEPTIONIST ROLE MODULES */}
             {currentUser.role === 'ADMIN' && (
               <>

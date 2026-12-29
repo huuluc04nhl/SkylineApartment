@@ -25,6 +25,10 @@ section, aside, header, nav, main, dialog, table, th, td, img {
   border-radius: 0px !important;
 }
 
+html, body {
+  overflow-x: clip;
+}
+
 body {
   font-family: var(--font-sans);
   background-color: #FAFAFA;
@@ -137,6 +141,18 @@ h1, h2, h3, .font-editorial {
 ::-webkit-scrollbar-thumb {
   background: #CBD5E1;
   border-radius: 0px;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: #0A0E14;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #243040;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #C5A880;
 }
 
 ::-webkit-scrollbar-thumb:hover {

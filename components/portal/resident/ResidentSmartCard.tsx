@@ -192,7 +192,7 @@ export default function ResidentSmartCard({
             </div>
 
             {/* Card Number */}
-            <div className="font-mono text-xs sm:text-base font-bold tracking-[0.18em] sm:tracking-[0.25em] text-[#C5A880] relative z-10 drop-shadow truncate">
+            <div className="font-mono text-[11px] sm:text-sm font-bold tracking-[0.08em] sm:tracking-[0.14em] text-[#C5A880] relative z-10 drop-shadow whitespace-nowrap overflow-hidden text-ellipsis">
               {cardNumber}
             </div>
 

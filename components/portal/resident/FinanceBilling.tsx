@@ -92,8 +92,12 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
   const residentName = currentUser?.full_name || (currentUser as any)?.fullname || 'Cư Dân';
   const residentPhone = currentUser?.phone || '';
 
-  const [bills, setBills] = useState<ExtendedBill[]>([]);
-  const [isLoadingBills, setIsLoadingBills] = useState<boolean>(true);
+  const [bills, setBills] = useState<ExtendedBill[]>(() =>
+    aptCode ? getBills(aptCode, residentName) : []
+  );
+  const [isLoadingBills, setIsLoadingBills] = useState<boolean>(() =>
+    !(aptCode && getBills(aptCode, residentName).length > 0)
+  );
   const [billsLoadError, setBillsLoadError] = useState<string | null>(null);
   const [selectedBillId, setSelectedBillId] = useState<string>('');
   const [cycleMode, setCycleMode] = useState<'MONTH' | 'QUARTER'>('MONTH');
@@ -847,7 +851,19 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
   const financeCtx: FinanceContext = { t, isEn, currentUser, aptCode, SKYLINE_BANK_INFO, generateVietQrUrl, bills, setBills, selectedBillId, setSelectedBillId, cycleMode, setCycleMode, selectedQuarterId, setSelectedQuarterId, currentTime, showVietQrModal, setShowVietQrModal, showAiAssistant, setShowAiAssistant, showExplainModal, setShowExplainModal, explainData, setExplainData, isExplaining, setIsExplaining, isRedirectingVnpay, setIsRedirectingVnpay, copiedField, setCopiedField, redirectBanner, setRedirectBanner, paymentSuccessToast, setPaymentSuccessToast, isExportingInvoicePdf, setIsExportingInvoicePdf, activeTab, setActiveTab, analyticsCategory, setAnalyticsCategory, residentName, residentPhone, triggerPaymentSuccessToast, handleExportInvoicePdf, handleExplainBill, copyToClipboard, refreshBills, currentBill, billAmountFormatted, handleConfirmVietQrPaid, handleOpenVnpaySandbox, getItemIcon, getItemName, sortedBills, newestBillsFirst, quarters: quarters as FinanceQuarterSummary[], currentQuarter, totalSpendAll, avgMonthlySpend, paidCount, onTimeRate, allDetails, electricityDetails, waterDetails, mgmtDetails, parkingDetails, internetDetails, serviceDetails, facilityDetails, sumCategory, totalElec, totalWater, totalMgmt, totalParking, totalInternet, totalLivingServices, totalFacility, totalKwh, totalM3, categoryStats, highestCategory, maxBillAmount, handleExportExpenseCsv, billingResource };
   if (missingApartment) return <MissingApartmentNotice />;
   if (isLoadingBills && bills.length === 0) {
-    return <ResourceSkeleton label="Đang tải dữ liệu hóa đơn..." />;
+    return (
+      <div className="space-y-4 w-full animate-fadeIn">
+        <div className="border-b border-[#222B35] pb-3">
+          <div className="text-[10px] uppercase tracking-[0.25em] text-[#C5A880] font-semibold">
+            {isEn ? `FINANCE & BILLING • UNIT ${aptCode}` : `TÀI CHÍNH & HÓA ĐƠN • CĂN ${aptCode}`}
+          </div>
+          <h2 className="font-serif text-2xl text-white font-bold mt-1">
+            {isEn ? 'Monthly Utility Invoices' : 'Hóa Đơn & Phí Dịch Vụ Căn Hộ'}
+          </h2>
+        </div>
+        <ResourceSkeleton label={isEn ? 'Loading invoice data...' : 'Đang tải dữ liệu hóa đơn...'} />
+      </div>
+    );
   }
   if (billsLoadError && bills.length === 0) {
     return <ResourceError message={billsLoadError} onRetry={refreshBills} />;

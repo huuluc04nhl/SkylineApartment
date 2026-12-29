@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useResidentApartment } from '@/lib/hooks/useResidentApartment';
+import { useResidentApartment, inferTowerFromAptCode, inferFloorFromAptCode } from '@/lib/hooks/useResidentApartment';
 import MissingApartmentNotice from '@/components/portal/resident/MissingApartmentNotice';
 import { 
   BookOpen, 
@@ -52,14 +52,15 @@ interface HandbookSection {
   }[];
 }
 
-const HANDBOOK_SECTIONS: HandbookSection[] = [
+function buildHandbookSections(aptCode: string, towerCode: string, floorLabel: string): HandbookSection[] {
+  return [
   {
     id: 'parking',
     title: 'Đăng Ký & Gửi Xe Hầm B1/B2',
-    badge: 'Hầm B1 • BS-07',
+    badge: `Hầm B1 • ${towerCode}`,
     icon: Car,
     color: '#0284C7',
-    shortDesc: 'Quy trình cấp thẻ từ, biểu phí xe máy & ô tô, nhận diện biển số tự động AI tại ram dốc chung cư BS-07.',
+    shortDesc: `Quy trình cấp thẻ từ, biểu phí xe máy & ô tô, nhận diện biển số tự động AI tại ram dốc chung cư ${towerCode}.`,
     keyPoints: [
       'Xe máy: 120.000 đ/tháng (Tối đa 2 xe/căn hộ)',
       'Ô tô: 1.250.000 đ/tháng (Cần đăng ký lốt đỗ hầm B1/B2)',
@@ -73,7 +74,7 @@ const HANDBOOK_SECTIONS: HandbookSection[] = [
           'Xe ô tô: 1.250.000 VNĐ / xe / tháng (Định mức tối đa: 01 lốt đỗ cho căn hộ).',
           'Xe đạp / Xe điện cư dân: Miễn phí định kỳ có gắn chip quản lý.'
         ],
-        importantNotice: 'Cư dân xuất trình Căn cước công dân và Cà-vẹt xe chính chủ tại Văn phòng BQL tầng 1 chung cư BS-07 để kích hoạt chip từ và camera AI biển số xe.'
+        importantNotice: `Cư dân xuất trình Căn cước công dân và Cà-vẹt xe chính chủ tại Văn phòng BQL tầng 1 chung cư ${towerCode} để kích hoạt chip từ và camera AI biển số xe.`
       },
       {
         heading: 'Quy Chuẩn An Toàn & Đỗ Xe Hầm B1 - B2',
@@ -96,7 +97,7 @@ const HANDBOOK_SECTIONS: HandbookSection[] = [
     shortDesc: 'Khung giờ cho phép chuyển đồ nặng cồng kềnh, quy định bọc lót chống trầy và thủ tục đặt lịch thang máy hàng.',
     keyPoints: [
       'Khung giờ: 8:30 - 11:30 & 13:30 - 16:30 (T2 đến T7)',
-      'Sử dụng thang máy hàng PCCC chuyên dụng chung cư BS-07',
+      `Sử dụng thang máy hàng PCCC chuyên dụng chung cư ${towerCode}`,
       'Đăng ký với Đội An Ninh / BQL trước tối thiểu 02 tiếng'
     ],
     fullContent: [
@@ -112,7 +113,7 @@ const HANDBOOK_SECTIONS: HandbookSection[] = [
       {
         heading: 'Quy Trình Đăng Ký Vận Chuyển',
         details: [
-          'Bước 1: Báo trước với Lễ tân sảnh chung cư BS-07 hoặc qua hotline BQL 1900 8899 ít nhất 2 giờ trước khi xe tải đến.',
+          `Bước 1: Báo trước với Lễ tân sảnh chung cư ${towerCode} hoặc qua hotline BQL 1900 8899 ít nhất 2 giờ trước khi xe tải đến.`,
           'Bước 2: Xe tải bốc dỡ tại ram dốc giao hàng Hầm B1 (chiều cao tĩnh không tối đa 2.2m).',
           'Bước 3: Đơn vị vận chuyển trải thảm bọc lót hành lang từ cửa thang máy đến cửa căn hộ.'
         ]
@@ -145,7 +146,7 @@ const HANDBOOK_SECTIONS: HandbookSection[] = [
         heading: 'Nội Quy Tiếng Ồn Sinh Hoạt & Âm Thanh',
         details: [
           'Âm thanh TV, dàn loa nghe nhạc, karaoke tại gia phải giữ ở mức vừa phải, dưới 55 dB sau 21:00.',
-          'Sau 22:00 đêm, cư dân đóng cửa ban công khi có tiệc sinh hoạt gia đình để tránh ảnh hưởng đến các căn hộ lân cận tầng 30 chung cư BS-07.'
+          `Sau 22:00 đêm, cư dân đóng cửa ban công khi có tiệc sinh hoạt gia đình để tránh ảnh hưởng đến các căn hộ lân cận ${floorLabel ? `${floorLabel} ` : ''}chung cư ${towerCode}.`
         ]
       }
     ]
@@ -167,8 +168,8 @@ const HANDBOOK_SECTIONS: HandbookSection[] = [
         heading: 'Quy Định Vận Chuyển & Dắt Thú Cưng',
         details: [
           'Thú cưng khi ra khỏi căn hộ bắt buộc phải có dây xích ngắn và rọ mõm bảo hộ an toàn.',
-          'Chỉ sử dụng thang máy hàng PCCC chuyên dụng (Thang số 04) chung cư BS-07 để di chuyển cùng thú cưng.',
-          'Nghiêm cấm để thú cưng chạy tự do tại hành lang tầng 30, sảnh Grand Lobby và khu vực hồ bơi resort.'
+          `Chỉ sử dụng thang máy hàng PCCC chuyên dụng (Thang số 04) chung cư ${towerCode} để di chuyển cùng thú cưng.`,
+          `Nghiêm cấm để thú cưng chạy tự do tại hành lang${floorLabel ? ` ${floorLabel}` : ''}, sảnh Grand Lobby và khu vực hồ bơi resort.`
         ],
         importantNotice: 'Chủ nuôi có trách nhiệm mang theo túi vệ sinh và dọn dẹp ngay lập tức nếu thú cưng phóng uế tại các đường dạo bộ công viên nội khu The Tropical.'
       },
@@ -185,24 +186,24 @@ const HANDBOOK_SECTIONS: HandbookSection[] = [
   {
     id: 'safety',
     title: 'Kỹ Thuật An Toàn & PCCC Căn Hộ',
-    badge: 'Căn CH-06 • Tầng 30',
+    badge: floorLabel ? `Căn ${aptCode} • ${floorLabel}` : `Căn ${aptCode} • ${towerCode}`,
     icon: Flame,
     color: '#F97316',
     shortDesc: 'Vị trí tủ điện Aptomat tổng, van khóa nước sạch hành lang, kịch bản ứng phó khi có chuông báo cháy tòa nhà.',
     keyPoints: [
       'Tủ Aptomat RCBO chống giật: Phía sau tủ giày âm tường sảnh vào',
-      'Van cấp nước sạch tổng: Trong hộp kỹ thuật hành lang tầng 30',
+      `Van cấp nước sạch tổng: Trong hộp kỹ thuật hành lang${floorLabel ? ` ${floorLabel}` : ''} (cạnh cửa căn ${aptCode})`,
       'Khi chuông báo cháy reo: Dùng thang bộ thoát hiểm, TUYỆT ĐỐI KHÔNG DÙNG THANG MÁY'
     ],
     fullContent: [
       {
         heading: 'Vị Trí Kỹ Thuật Điện Nước Căn Hộ',
         details: [
-          'Tủ Aptomat Tổng (RCBO): Nằm ở sảnh đón cửa căn hộ CH-06. Được trang bị thiết bị đóng cắt tự động chống giật, chống sét lan truyền.',
-          'Van Khóa Nước Sạch Căn Hộ: Đặt trong hộp gen kỹ thuật bên ngoài hành lang tầng 30 (cạnh cửa chính căn CH-06). Khóa van theo chiều kim đồng hồ khi đi vắng dài ngày.',
+          `Tủ Aptomat Tổng (RCBO): Nằm ở sảnh đón cửa căn hộ ${aptCode}. Được trang bị thiết bị đóng cắt tự động chống giật, chống sét lan truyền.`,
+          `Van Khóa Nước Sạch Căn Hộ: Đặt trong hộp gen kỹ thuật bên ngoài hành lang${floorLabel ? ` ${floorLabel}` : ''} (cạnh cửa chính căn ${aptCode}). Khóa van theo chiều kim đồng hồ khi đi vắng dài ngày.`,
           'Cảm biến rò rỉ nước AI: Kết nối với van điện từ thông minh, tự động ngắt nguồn cấp nước trong 3 giây khi phát hiện tràn nước.'
         ],
-        importantNotice: 'Nếu gặp sự cố chập điện hoặc rò rỉ nước khẩn cấp, bấm gọi Kỹ sư trực tầng 30 qua số 028 7300 9988 để được hỗ trợ trong 5 - 10 phút.'
+        importantNotice: `Nếu gặp sự cố chập điện hoặc rò rỉ nước khẩn cấp, bấm gọi Hotline Kỹ thuật 24/7 của chung cư ${towerCode} qua số 1900 8899 để được hỗ trợ trong 5 - 10 phút.`
       },
       {
         heading: 'Kịch Bản Thoát Hiểm PCCC Khi Báo Động',
@@ -223,10 +224,10 @@ const HANDBOOK_SECTIONS: HandbookSection[] = [
     badge: '22+ Tiện Ích Nội Khu',
     icon: Waves,
     color: '#06B6D4',
-    shortDesc: 'Giờ mở cửa Hồ bơi nhiệt đới resort, phòng Gym công nghệ, Nhà hàng tầng 1 chung cư BS-07 và vườn nướng BBQ.',
+    shortDesc: `Giờ mở cửa Hồ bơi nhiệt đới resort, phòng Gym công nghệ, Nhà hàng tầng 1 chung cư ${towerCode} và vườn nướng BBQ.`,
     keyPoints: [
       'Hồ bơi nhiệt đới resort: Mở cửa 6:00 - 21:00 hàng ngày (Nhận diện FaceID)',
-      'Nhà hàng tầng 1 chung cư BS-07: Phục vụ 6:30 - 22:00 (Ưu đãi 15% cư dân)',
+      `Nhà hàng tầng 1 chung cư ${towerCode}: Phục vụ 6:30 - 22:00 (Ưu đãi 15% cư dân)`,
       'Phòng Gym & Yoga: 6:00 - 22:00 (Miễn phí cư dân)'
     ],
     fullContent: [
@@ -242,7 +243,7 @@ const HANDBOOK_SECTIONS: HandbookSection[] = [
       {
         heading: 'Nhà Hàng Tầng 1 & Vườn Nướng BBQ Nội Khu',
         details: [
-          'Nhà hàng ẩm thực tầng 1 chung cư BS-07: Mở cửa 06:30 - 22:00, nhận đặt món tận căn hộ miễn phí giao hàng.',
+          `Nhà hàng ẩm thực tầng 1 chung cư ${towerCode}: Mở cửa 06:30 - 22:00, nhận đặt món tận căn hộ miễn phí giao hàng.`,
           'Vườn nướng BBQ The Tropical: Cần đặt trước qua App Cư Dân ít nhất 06 tiếng để BQL chuẩn bị bàn nướng và công tác vệ sinh.',
           'Phòng Gym & Yoga công nghệ: Trang bị máy Technogym, mở cửa tự do cho cư dân đã e-KYC.'
         ],
@@ -252,10 +253,18 @@ const HANDBOOK_SECTIONS: HandbookSection[] = [
     ]
   }
 ];
+}
 
 export default function ResidentHandbook({ currentUser, onNavigate }: ResidentHandbookProps) {
   const { isEn } = useLanguage();
   const { aptCode, missing: missingApartment } = useResidentApartment(currentUser);
+  const towerCode = inferTowerFromAptCode(aptCode);
+  const floorNum = inferFloorFromAptCode(aptCode);
+  const floorLabel = floorNum ? `Tầng ${floorNum}` : '';
+  const handbookSections = React.useMemo(
+    () => buildHandbookSections(aptCode || 'CH-06', towerCode, floorLabel),
+    [aptCode, towerCode, floorLabel]
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSectionId, setSelectedSectionId] = useState<string>('noise');
   
@@ -264,10 +273,10 @@ export default function ResidentHandbook({ currentUser, onNavigate }: ResidentHa
   const [aiAnswer, setAiAnswer] = useState<string | null>(null);
   const [isAiLoading, setIsAiLoading] = useState(false);
 
-  const selectedSection = HANDBOOK_SECTIONS.find(s => s.id === selectedSectionId) || HANDBOOK_SECTIONS[0];
+  const selectedSection = handbookSections.find(s => s.id === selectedSectionId) || handbookSections[0];
 
   // Lọc theo từ khóa tìm kiếm
-  const filteredSections = HANDBOOK_SECTIONS.filter(s => {
+  const filteredSections = handbookSections.filter(s => {
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
     return (
@@ -292,7 +301,7 @@ export default function ResidentHandbook({ currentUser, onNavigate }: ResidentHa
         body: JSON.stringify({
           message: isEn
             ? `Resident inquiries regarding building regulations or resident handbook: "${q}". Please provide a concise, accurate, 5-star concierge-style answer in English based on The Tropical condominium regulations (Towers BS-07, BS-08, BS-09, BS-10) and apartment ${aptCode}. State specific hours or prohibitions.`
-            : `Cư dân hỏi về nội quy hoặc sổ tay chung cư: "${q}". Hãy giải đáp ngắn gọn, chuẩn xác, văn phong lễ tân 5 sao, dựa trên quy chế chung cư The Tropical (4 chung cư BS-07, BS-08, BS-09, BS-10) và căn hộ ${aptCode} tầng 30. Nêu rõ khung giờ hoặc điều cấm cụ thể nếu có.`,
+            : `Cư dân hỏi về nội quy hoặc sổ tay chung cư: "${q}". Hãy giải đáp ngắn gọn, chuẩn xác, văn phong lễ tân 5 sao, dựa trên quy chế chung cư The Tropical (4 chung cư BS-07, BS-08, BS-09, BS-10) và căn hộ ${aptCode} (${towerCode}${floorLabel ? `, ${floorLabel}` : ''}). Nêu rõ khung giờ hoặc điều cấm cụ thể nếu có.`,
           aptCode: aptCode,
           userName: currentUser.full_name || (currentUser as any)?.fullname || 'Cư Dân',
           language: isEn ? 'en' : 'vi',
@@ -323,10 +332,14 @@ export default function ResidentHandbook({ currentUser, onNavigate }: ResidentHa
           <h2 className="font-serif text-2xl sm:text-3xl text-white font-bold mt-1 tracking-wide">
             Cẩm Nang & Nội Quy Chung Cư
           </h2>
-          <p className="text-xs text-gray-300 mt-1.5 flex items-center gap-2 font-mono">
-            <span>{isEn ? 'Unit: CH-06' : 'Căn hộ: CH-06'}</span>
+          <p className="text-xs text-gray-300 mt-1.5 flex items-center gap-2 font-mono flex-wrap">
+            <span>{isEn ? `Unit: ${aptCode}` : `Căn hộ: ${aptCode}`}</span>
             <span className="text-gray-500">•</span>
-            <span className="text-[#C5A880]">{isEn ? 'Tower BS-07 (Floor 30)' : 'Chung cư BS-07 (Tầng 30)'}</span>
+            <span className="text-[#C5A880]">
+              {isEn
+                ? `Tower ${towerCode}${floorNum ? ` (Floor ${floorNum})` : ''}`
+                : `Chung cư ${towerCode}${floorLabel ? ` (${floorLabel})` : ''}`}
+            </span>
             <span className="text-gray-500">•</span>
             <span className="text-emerald-400">{isEn ? 'Management Policy 2026 ✓' : 'Hiệu lực BQL 2026 ✓'}</span>
           </p>
@@ -337,18 +350,10 @@ export default function ResidentHandbook({ currentUser, onNavigate }: ResidentHa
           <a
             href="tel:19008899"
             className="px-3.5 py-2 bg-[#0D1117] hover:bg-[#1C2533] border border-[#C5A880]/60 text-[#C5A880] text-xs font-bold font-mono transition-all flex items-center gap-2 shadow"
-            title={isEn ? 'Call Management Hotline' : 'Gọi ngay tổng đài Ban Quản Lý Skyline'}
+            title={isEn ? 'Call Management Hotline 24/7' : 'Gọi ngay tổng đài Ban Quản Lý & Kỹ Thuật 24/7'}
           >
             <PhoneCall className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-            <span>Ban Quản Lý Skyline: 1900 8899</span>
-          </a>
-          <a
-            href="tel:02873009988"
-            className="px-3.5 py-2 bg-[#0D1117] hover:bg-[#1C2533] border border-sky-500/40 text-sky-400 text-xs font-bold font-mono transition-all flex items-center gap-2 shadow"
-            title={isEn ? 'Call on-duty engineer Tower BS-07' : 'Gọi kỹ sư trực tầng 30 chung cư BS-07'}
-          >
-            <Zap className="w-3.5 h-3.5 text-sky-400" />
-            <span>{isEn ? 'Technical Support: 028 7300 9988' : 'Kỹ Thuật: 028 7300 9988'}</span>
+            <span>{isEn ? 'Hotline BQL & Tech 24/7: 1900 8899' : 'Hotline BQL & Kỹ Thuật 24/7: 1900 8899'}</span>
           </a>
         </div>
       </div>
@@ -531,14 +536,14 @@ export default function ResidentHandbook({ currentUser, onNavigate }: ResidentHa
           <span className="text-[10px] text-gray-400 font-mono">{isEn ? 'Suggested questions:' : 'Gợi ý câu hỏi:'}</span>
           {(isEn ? [
             'Is wall drilling allowed on Saturday?',
-            'Parking fees for cars in B1 BS-07 tower?',
+            `Parking fees for cars in B1 ${towerCode} tower?`,
             'Which elevator can pets use?',
-            'Where is main water shutoff valve in unit?'
+            `Where is the main water shutoff valve for unit ${aptCode}?`
           ] : [
             'Hôm nay thứ 7 có được khoan tường không?',
-            'Biểu phí gửi xe ô tô hầm B1 chung cư BS-07?',
+            `Biểu phí gửi xe ô tô hầm B1 chung cư ${towerCode}?`,
             'Thú cưng đi thang máy nào?',
-            'Vị trí van khóa nước căn CH-06 ở đâu?'
+            `Vị trí van khóa nước căn ${aptCode} ở đâu?`
           ]).map((promptText, pIdx) => (
             <button
               key={pIdx}

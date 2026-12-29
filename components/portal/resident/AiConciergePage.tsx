@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { useResidentApartment } from '@/lib/hooks/useResidentApartment';
+import { useResidentApartment, inferTowerFromAptCode } from '@/lib/hooks/useResidentApartment';
 import MissingApartmentNotice from '@/components/portal/resident/MissingApartmentNotice';
 import { 
   Bot, 
@@ -63,75 +63,94 @@ interface AiConciergePageProps {
   onNavigateModule?: (moduleId: string) => void;
 }
 
-const KNOWLEDGE_CATEGORIES_EN = [
-  {
-    category: '🏢 Building & Unit Scale',
-    prompts: [
-      'Scale of the 4 The Tropical & Beverly Solari buildings',
-      'What are the area and floors of units CH-06 and CH-01?',
-      'How many floors do towers BS-07, BS-08, BS-09, and BS-10 have?',
-    ]
-  },
-  {
-    category: '🏊 Amenities & Skyline Services',
-    prompts: [
-      'What time does the 1st-floor restaurant open?',
-      'Opening hours of the resort pool & sky pool',
-      'Pricing for VIP salt-stone sauna on the 3rd floor',
-    ]
-  },
-  {
-    category: '💳 Utility Bills & Living Expenses',
-    prompts: [
-      'View this month\'s utility bill for my apartment',
-      'Details of electricity, water and management fees',
-      'Skyline Management BIDV bank transfer account info',
-    ]
-  },
-  {
-    category: '🔧 Maintenance & Skyline Tech Services',
-    prompts: [
-      'Progress on my technical maintenance requests',
-      'Cleaning schedule & trash disposal for Block 07',
-      'How long does a technician take to arrive at the unit?',
-    ]
+function buildKnowledgeCategories(aptCode: string, towerCode: string, isEn: boolean) {
+  const unit = aptCode || 'CH-06';
+  const tower = towerCode || 'BS-07';
+  if (isEn) {
+    return [
+      {
+        category: '🏢 Building & Unit Scale',
+        prompts: [
+          'Scale of the 4 The Tropical & Beverly Solari buildings',
+          `What are the details and floor plan of unit ${unit}?`,
+          'How many floors do towers BS-07, BS-08, BS-09, and BS-10 have?',
+        ]
+      },
+      {
+        category: '🏊 Amenities & Skyline Services',
+        prompts: [
+          'What time does the 1st-floor restaurant open?',
+          'Opening hours of the resort pool & sky pool',
+          'Pricing for VIP salt-stone sauna on the 3rd floor',
+        ]
+      },
+      {
+        category: '💳 Utility Bills & Living Expenses',
+        prompts: [
+          `View this month's utility bill for unit ${unit}`,
+          'Details of electricity, water and management fees',
+          'Skyline Management BIDV bank transfer account info',
+        ]
+      },
+      {
+        category: '🔧 Maintenance & Skyline Tech Services',
+        prompts: [
+          'Progress on my technical maintenance requests',
+          `Cleaning schedule & trash disposal for tower ${tower}`,
+          'How long does a technician take to arrive at the unit?',
+        ]
+      }
+    ];
   }
-];
+  return [
+    {
+      category: '🏢 Quy Mô Chung Cư & Căn Hộ',
+      prompts: [
+        'Quy mô 4 chung cư The Tropical và Beverly Solari',
+        `Thông tin diện tích và quy chuẩn căn hộ ${unit} thuộc tòa ${tower}?`,
+        'Chung cư BS-07, BS-08, BS-09, BS-10 có bao nhiêu tầng?',
+      ]
+    },
+    {
+      category: '🏊 Tiện Ích & Dịch Vụ Skyline',
+      prompts: [
+        'Dịch vụ nhà hàng ẩm thực tầng 1 mở cửa lúc mấy giờ?',
+        'Giờ mở cửa cụm hồ bơi resort & hồ bơi chân mây',
+        'Biểu phí phòng xông hơi đá muối VIP tầng 3',
+      ]
+    },
+    {
+      category: '💳 Hóa Đơn & Tiền Điện Nước Sinh Hoạt',
+      prompts: [
+        `Xem hóa đơn sinh hoạt tháng này của căn hộ ${unit}`,
+        'Chi tiết tiền điện, nước và phí quản lý',
+        'Thông tin số tài khoản chuyển khoản ngân hàng BIDV BQL',
+      ]
+    },
+    {
+      category: '🔧 Báo Hỏng & Dịch Vụ Kỹ Thuật Skyline',
+      prompts: [
+        'Tiến độ các phiếu hỗ trợ kỹ thuật của căn hộ',
+        `Dịch vụ vệ sinh chung cư và tập kết rác tòa ${tower}`,
+        'Bao lâu thì kỹ thuật viên có mặt tại căn hộ?',
+      ]
+    }
+  ];
+}
 
-const KNOWLEDGE_CATEGORIES = [
-  {
-    category: '🏢 Quy Mô Chung Cư & Căn Hộ',
-    prompts: [
-      'Quy mô 4 chung cư The Tropical và Beverly Solari',
-      'Căn hộ CH-06 và CH-01 diện tích bao nhiêu, ở tầng mấy?',
-      'Chung cư BS-07, BS-08, BS-09, BS-10 có bao nhiêu tầng?',
-    ]
-  },
-  {
-    category: '🏊 Tiện Ích & Dịch Vụ Skyline',
-    prompts: [
-      'Dịch vụ nhà hàng ẩm thực tầng 1 mở cửa lúc mấy giờ?',
-      'Giờ mở cửa cụm hồ bơi resort & hồ bơi chân mây',
-      'Biểu phí phòng xông hơi đá muối VIP tầng 3',
-    ]
-  },
-  {
-    category: '💳 Hóa Đơn & Tiền Điện Nước Sinh Hoạt',
-    prompts: [
-      'Xem hóa đơn sinh hoạt tháng này của căn hộ',
-      'Chi tiết tiền điện, nước và phí quản lý',
-      'Thông tin số tài khoản chuyển khoản ngân hàng BIDV BQL',
-    ]
-  },
-  {
-    category: '🔧 Báo Hỏng & Dịch Vụ Kỹ Thuật Skyline',
-    prompts: [
-      'Tiến độ các phiếu hỗ trợ kỹ thuật của căn hộ',
-      'Dịch vụ vệ sinh chung cư và tập kết rác Block 07',
-      'Bao lâu thì kỹ thuật viên có mặt tại căn hộ?',
-    ]
+function getTypingStatusText(query: string, isEn: boolean): string {
+  const q = query.toLowerCase();
+  if (/hóa đơn|tiền|phí|điện|nước|thanh toán|bill|invoice|fee|payment/.test(q)) {
+    return isEn ? 'Skyline AI is checking your apartment invoices...' : 'Trợ lý Skyline đang tra cứu hóa đơn căn hộ...';
   }
-];
+  if (/báo hỏng|sửa|kỹ thuật|sự cố|ticket|repair|technician|leak/.test(q)) {
+    return isEn ? 'Skyline AI is checking maintenance requests...' : 'Trợ lý Skyline đang kiểm tra tiến độ kỹ thuật...';
+  }
+  if (/tiện ích|hồ bơi|bbq|gym|xông hơi|dọn dẹp|giặt|book|pool|sauna|service/.test(q)) {
+    return isEn ? 'Skyline AI is checking amenity & service schedules...' : 'Trợ lý Skyline đang tra cứu lịch tiện ích & dịch vụ...';
+  }
+  return isEn ? 'Skyline AI is searching apartment data...' : 'Trợ lý Skyline đang tra cứu dữ liệu căn hộ...';
+}
 
 function parseSuggestionsFromReply(rawReply: string): { cleanText: string; suggestions: string[] } {
   if (!rawReply) return { cleanText: '', suggestions: [] };
@@ -449,9 +468,16 @@ export default function AiConciergePage({ currentUser, onNavigateModule }: AiCon
 
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [lastQuery, setLastQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const chatStreamRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const towerCode = inferTowerFromAptCode(aptCode);
+  const knowledgeCategories = React.useMemo(
+    () => buildKnowledgeCategories(aptCode, towerCode, isEn),
+    [aptCode, towerCode, isEn]
+  );
 
   const handleCopy = (id: string, text: string) => {
     navigator.clipboard.writeText(text);
@@ -460,7 +486,9 @@ export default function AiConciergePage({ currentUser, onNavigateModule }: AiCon
   };
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (chatStreamRef.current) {
+      chatStreamRef.current.scrollTo({ top: chatStreamRef.current.scrollHeight, behavior: 'smooth' });
+    }
   };
 
   useEffect(() => {
@@ -470,6 +498,7 @@ export default function AiConciergePage({ currentUser, onNavigateModule }: AiCon
   const handleSendMessage = async (textToSend?: string) => {
     const query = (textToSend || inputText).trim();
     if (!query || isTyping) return;
+    setLastQuery(query);
 
     const userMsg: AiMessage = {
       id: `usr-${Date.now()}`,
@@ -694,7 +723,7 @@ export default function AiConciergePage({ currentUser, onNavigateModule }: AiCon
             </p>
 
             <div className="space-y-3 pt-1">
-              {(isEn ? KNOWLEDGE_CATEGORIES_EN : KNOWLEDGE_CATEGORIES).map((cat, catIdx) => (
+              {knowledgeCategories.map((cat, catIdx) => (
                 <div key={catIdx} className="space-y-1.5">
                   <div className="text-[11px] font-bold text-[#C5A880]">
                     {cat.category}
@@ -767,7 +796,7 @@ export default function AiConciergePage({ currentUser, onNavigateModule }: AiCon
           </div>
 
           {/* Messages Stream */}
-          <div className="flex-1 p-5 overflow-y-auto space-y-4 bg-[#0A0E14]">
+          <div ref={chatStreamRef} className="flex-1 p-5 overflow-y-auto space-y-4 bg-[#0A0E14]">
             {messages.map((m) => (
               <div
                 key={m.id}
@@ -888,7 +917,7 @@ export default function AiConciergePage({ currentUser, onNavigateModule }: AiCon
                   <span className="w-2 h-2 rounded-none bg-emerald-400 animate-typing-dot-3"></span>
                 </div>
                 <span className="text-xs text-gray-300 font-mono">
-                  {isEn ? 'Skyline AI is querying Resident Handbook...' : 'Trợ lý Skyline đang tra cứu Sổ tay Cư dân...'}
+                  {getTypingStatusText(lastQuery, isEn)}
                 </span>
               </div>
             )}

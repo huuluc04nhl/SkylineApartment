@@ -473,8 +473,7 @@ export default function SurveysVoting({ currentUser }: SurveysVotingProps) {
   }, []);
 
   return (
-    <div className="space-y-6 select-none animate-fadeIn pb-16">
-      {votingResource.loading && posts.length === 0 && <ResourceSkeleton label="Đang tải danh sách biểu quyết & cộng đồng..." />}
+    <div className="space-y-6 select-none animate-fadeIn">
       {!votingResource.loading && votingResource.error && posts.length === 0 && (
         <ResourceError message={votingResource.error} onRetry={votingResource.retry} />
       )}

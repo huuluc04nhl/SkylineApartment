@@ -616,7 +616,6 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
   if (missingApartment) return <MissingApartmentNotice />;
   return (
     <div className="space-y-8 w-full animate-fadeIn">
-      {isSyncing && tickets.length === 0 && <ResourceSkeleton label="Đang tải yêu cầu dịch vụ..." />}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#222B35] pb-4">
         <div>
@@ -1244,10 +1243,10 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#222B35] pb-3">
           <div>
             <div className="text-[10px] uppercase tracking-wider text-[#C5A880] font-semibold flex items-center gap-1.5">
-              <Sliders className="w-3.5 h-3.5" /> Nghiệm Thu Hình Ảnh Kỹ Thuật
+              <Sliders className="w-3.5 h-3.5" /> {isEn ? 'Technical Photo Verification' : 'Nghiệm Thu Hình Ảnh Kỹ Thuật'}
             </div>
             <h3 className="font-serif text-lg text-white font-bold mt-0.5">
-              Hình Ảnh Đối Chiếu Trước & Sau Khi Sửa Chữa
+              {isEn ? 'Before & After Repair Photo Comparison' : 'Hình Ảnh Đối Chiếu Trước & Sau Khi Sửa Chữa'}
             </h3>
           </div>
 
@@ -1262,7 +1261,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
               >
                 {comparisonTickets.map(t => (
                   <option key={t.id} value={t.id}>
-                    {t.id} - {t.ai_category} (Nghiệm thu {new Date(t.resolved_at || t.updated_at).toLocaleDateString('vi-VN')})
+                    {t.id} - {t.ai_category} ({isEn ? 'Accepted' : 'Nghiệm thu'} {new Date(t.resolved_at || t.updated_at).toLocaleDateString(isEn ? 'en-US' : 'vi-VN')})
                   </option>
                 ))}
               </select>
@@ -1281,7 +1280,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
                 className="absolute inset-0 w-full h-full object-cover"
               />
               <div className="absolute top-3 right-3 bg-emerald-950/90 border border-emerald-500 text-emerald-300 px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider z-10 shadow-lg">
-                Sau Khi Sửa Xong ✓
+                {isEn ? 'After Repair ✓' : 'Sau Khi Sửa Xong ✓'}
               </div>
 
               {/* Before Image (Clipped by sliderPos percentage) */}
@@ -1295,7 +1294,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
                   className="absolute inset-0 w-full h-full object-cover"
                 />
                 <div className="absolute top-3 left-3 bg-red-950/90 border border-red-500 text-red-300 px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider z-10 shadow-lg">
-                  Hiện Trạng Lúc Cư Dân Báo
+                  {isEn ? 'Initial Reported Condition' : 'Hiện Trạng Lúc Cư Dân Báo'}
                 </div>
               </div>
 
@@ -1343,7 +1342,9 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
             </div>
             <div className="text-xs text-gray-300 font-semibold">{isEn ? 'No completed repair tickets with verification photos yet' : 'Chưa có phiếu sửa chữa nào được nghiệm thu kèm hình ảnh'}</div>
             <p className="text-[11px] text-gray-500 max-w-md mx-auto leading-relaxed">
-              Công cụ đối chiếu hình ảnh Trước / Sau sẽ tự động kích hoạt ngay khi Kỹ thuật viên hoàn tất sửa chữa và tải lên ảnh nghiệm thu thực tế cho phiếu sự cố của căn hộ.
+              {isEn
+                ? 'The Before / After comparison slider will automatically activate once our technician completes a repair and uploads on-site verification photos.'
+                : 'Công cụ đối chiếu hình ảnh Trước / Sau sẽ tự động kích hoạt ngay khi Kỹ thuật viên hoàn tất sửa chữa và tải lên ảnh nghiệm thu thực tế cho phiếu sự cố của căn hộ.'}
             </p>
           </div>
         )}
@@ -1357,7 +1358,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
             <span>{isEn ? `Requests List ${aptCode ? `Unit ${aptCode}` : residentName} (${tickets.length})` : `Danh Sách Yêu Cầu ${aptCode ? `Căn Hộ ${aptCode}` : residentName} (${tickets.length})`}</span>
             <span className="px-2 py-0.5 bg-emerald-950/80 border border-emerald-500/40 text-emerald-400 text-[10px] font-medium flex items-center gap-1 whitespace-nowrap">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Kết Nối Trực Tuyến
+              {isEn ? 'Live Connected' : 'Kết Nối Trực Tuyến'}
             </span>
           </div>
           <button 
@@ -1366,7 +1367,7 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
             className="text-gray-400 hover:text-white flex items-center gap-1.5 text-[11px] disabled:opacity-50"
           >
             <RefreshCw className={`w-3 h-3 ${isSyncing ? 'animate-spin text-[#C5A880]' : ''}`} />
-            {isSyncing ? 'Đang cập nhật...' : 'Cập nhật'}
+            {isSyncing ? (isEn ? 'Updating...' : 'Đang cập nhật...') : (isEn ? 'Refresh' : 'Cập nhật')}
           </button>
         </div>
 
@@ -1407,10 +1408,26 @@ export default function TicketService({ currentUser }: TicketServiceProps) {
 
           if (filtered.length === 0) {
             return (
-              <div className="p-8 bg-[#121820] border border-[#222B35] text-center text-gray-400 text-xs">
-                {tickets.length === 0
-                  ? `Hiện ${aptCode ? `căn hộ ${aptCode}` : 'tài khoản của bạn'} chưa có yêu cầu nào.`
-                  : `Không có phiếu nào trong bộ lọc này.`}
+              <div className="p-8 bg-[#121820] border border-[#222B35] text-center space-y-3">
+                <p className="text-gray-400 text-xs">
+                  {tickets.length === 0
+                    ? (isEn
+                        ? `Unit ${aptCode || residentName} currently has no service requests.`
+                        : `Hiện ${aptCode ? `căn hộ ${aptCode}` : 'tài khoản của bạn'} chưa có yêu cầu nào.`)
+                    : (isEn
+                        ? 'No tickets match this filter.'
+                        : 'Không có phiếu nào trong bộ lọc này.')}
+                </p>
+                {tickets.length === 0 && !showCreateForm && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateForm(true)}
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0A0E14] text-xs font-bold uppercase tracking-wider transition-colors rounded-none shadow"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>{isEn ? 'Report Issue with AI Photo' : 'Báo Hỏng Bằng Ảnh AI Ngay'}</span>
+                  </button>
+                )}
               </div>
             );
           }

@@ -40,16 +40,23 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+export function AuthProvider({
+  children,
+  initialUser,
+}: {
+  children: React.ReactNode;
+  initialUser?: User | null;
+}) {
+  const hasServerBootstrap = initialUser !== undefined;
+  const [currentUser, setCurrentUser] = useState<User | null>(initialUser ?? null);
+  const [isLoading, setIsLoading] = useState<boolean>(!hasServerBootstrap);
 
   // Update local session state immediately after successful API call
   const updateUserInfo = (updatedFields: Partial<User>) => {
     setCurrentUser((prev) => (prev ? { ...prev, ...updatedFields } : null));
   };
 
-  // 1. Check Active Session via Server API on Mount (No localStorage used)
+  // 1. Check Active Session via Server API (only called on mount if server didn't hydrate initialUser)
   const refreshUser = async () => {
     try {
       const res = await fetch('/api/user', {
@@ -64,6 +71,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return;
         }
       }
+      if (res.status === 401) {
+        setCurrentUser(null);
+      }
     } catch (err) {
       console.warn('API Session check error', err);
     } finally {
@@ -72,7 +82,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    refreshUser();
+    if (!hasServerBootstrap) {
+      refreshUser();
+    }
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       if (url.searchParams.get('session_expired') === '1') {
@@ -81,7 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         window.history.replaceState(null, '', url.pathname + url.search + url.hash);
       }
     }
-  }, []);
+  }, [hasServerBootstrap]);
 
   // Tự động đăng xuất phía client khi không có tương tác quá thời gian quy định (mặc định 30 phút)
   const lastActivityRef = useRef<number>(Date.now());

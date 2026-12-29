@@ -67,6 +67,7 @@ export default function ProfileEkyc({ currentUser }: ProfileEkycProps) {
     setAvatarUrl,
     setSavedSuccess,
     ekycStatus,
+    isLoadingEkyc,
     setIsEditingLegal,
     cccdImage,
     setCccdImage,
@@ -80,12 +81,8 @@ export default function ProfileEkyc({ currentUser }: ProfileEkycProps) {
   if (missingApartment) return <MissingApartmentNotice />;
   return (
     <div className="space-y-6 w-full animate-fadeIn select-none">
-      {profileResource.loading && <ResourceSkeleton label="Đang tải hồ sơ cá nhân & e-KYC..." />}
       {!profileResource.loading && profileResource.error && (
         <ResourceError message={profileResource.error} onRetry={profileResource.retry} />
-      )}
-      {!profileResource.loading && !profileResource.error && !profileResource.data && !fullName && (
-        <ResourceEmpty message="Chưa có dữ liệu hồ sơ cư dân." />
       )}
       {/* Header */}
       {/* Top Header Section */}
@@ -126,7 +123,14 @@ export default function ProfileEkyc({ currentUser }: ProfileEkycProps) {
               </span>
             )}
 
-            {ekycStatus === 'DRAFT' && (
+            {isLoadingEkyc && ekycStatus === 'DRAFT' && (
+              <span className="px-2.5 sm:px-3 py-1 bg-[#161D26] border border-[#222B35] text-gray-400 text-[11px] sm:text-xs font-mono flex items-center gap-1.5 rounded-none whitespace-nowrap">
+                <RefreshCw className="w-3.5 h-3.5 text-[#C5A880] animate-spin shrink-0" />
+                <span>{isEn ? 'Checking e-KYC...' : 'Đang kiểm tra e-KYC...'}</span>
+              </span>
+            )}
+
+            {!isLoadingEkyc && ekycStatus === 'DRAFT' && (
               <span className="px-2.5 sm:px-3 py-1 bg-[#161D26] border border-gray-600 text-gray-300 text-[11px] sm:text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 rounded-none whitespace-nowrap">
                 <AlertCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#C5A880] shrink-0" />
                 <span>{t('Chưa Gửi Hồ Sơ')}</span>

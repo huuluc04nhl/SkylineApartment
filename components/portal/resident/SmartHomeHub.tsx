@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useResidentApartment } from '@/lib/hooks/useResidentApartment';
+import { useResidentApartment, inferTowerFromAptCode } from '@/lib/hooks/useResidentApartment';
 import MissingApartmentNotice from '@/components/portal/resident/MissingApartmentNotice';
 import { 
   Cpu, 
@@ -190,7 +190,7 @@ export default function SmartHomeHub({ currentUser }: SmartHomeHubProps) {
   const [liveApt, setLiveApt] = useState<LiveApt | null>(null);
   const aptArea = Number(liveApt?.clear_area ?? aptUnit?.area ?? 42);
   const aptType = liveApt?.type_label || aptUnit?.typeLabel || '1PN - 1WC';
-  const towerCode = liveApt?.tower_code || aptUnit?.tower || 'BS-07';
+  const towerCode = liveApt?.tower_code || aptUnit?.tower || inferTowerFromAptCode(aptCode);
   const floorNumber = liveApt?.floor_number ?? aptUnit?.floor;
   const archetype = resolveApartmentArchetype(liveApt?.apt_type || aptType, aptArea, liveApt?.bedrooms ?? aptUnit?.bedrooms);
   const residentName = currentUser.full_name || 'Cư Dân';
