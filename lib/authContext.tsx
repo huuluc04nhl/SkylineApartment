@@ -6,10 +6,41 @@ import { skylineLogin, skylineFaceLogin } from './skylineApiClient';
 import { toast } from '@/components/ui/Toast';
 
 const DEFAULT_CLIENT_IDLE_MINUTES = 30;
+const LAST_ACTIVITY_STORAGE_KEY = 'skyline_last_activity_ts';
+const ACTIVITY_THROTTLE_MS = 5000;
+
 function getClientIdleTimeoutMs(): number {
   const raw = Number.parseFloat(process.env.NEXT_PUBLIC_SESSION_IDLE_MINUTES || String(DEFAULT_CLIENT_IDLE_MINUTES));
   const mins = Number.isFinite(raw) && raw >= 5 ? raw : DEFAULT_CLIENT_IDLE_MINUTES;
   return mins * 60 * 1000;
+}
+
+function getHeartbeatIntervalMs(idleLimitMs: number): number {
+  // Gia hạn cookie phía server tối đa 1 lần mỗi 2 phút (hoặc 1/4 thời gian idle) KHI có thao tác thật
+  return Math.max(45_000, Math.min(120_000, Math.floor(idleLimitMs / 4)));
+}
+
+function readSharedLastActivity(fallback: number): number {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY);
+    const parsed = raw ? Number.parseInt(raw, 10) : NaN;
+    if (Number.isFinite(parsed) && parsed > fallback) {
+      return parsed;
+    }
+  } catch {
+    // ignore storage access issues
+  }
+  return fallback;
+}
+
+function writeSharedLastActivity(ts: number) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LAST_ACTIVITY_STORAGE_KEY, String(ts));
+  } catch {
+    // ignore storage access issues
+  }
 }
 
 interface AuthContextType {
@@ -95,31 +126,92 @@ export function AuthProvider({
     }
   }, [hasServerBootstrap]);
 
-  // Tự động đăng xuất phía client khi không có tương tác quá thời gian quy định (mặc định 30 phút)
+  // Tự động gia hạn phiên khi người dùng đang thao tác (sliding session)
+  // và chỉ tự động đăng xuất khi thực sự không có tương tác quá thời gian quy định (mặc định 30 phút)
   const lastActivityRef = useRef<number>(Date.now());
+  const lastServerSyncRef = useRef<number>(Date.now());
+  const heartbeatInFlightRef = useRef<boolean>(false);
   const idleLoggingOutRef = useRef<boolean>(false);
 
+  const currentUserId = currentUser?.id ?? null;
+
   useEffect(() => {
-    if (!currentUser || typeof window === 'undefined') return;
+    if (!currentUserId || typeof window === 'undefined') return;
 
     const idleLimitMs = getClientIdleTimeoutMs();
-    lastActivityRef.current = Date.now();
+    const heartbeatIntervalMs = getHeartbeatIntervalMs(idleLimitMs);
+    const bootNow = Date.now();
+    lastActivityRef.current = bootNow;
+    lastServerSyncRef.current = bootNow;
+    heartbeatInFlightRef.current = false;
     idleLoggingOutRef.current = false;
+    writeSharedLastActivity(bootNow);
+
+    const handleSessionExpiredRedirect = () => {
+      if (idleLoggingOutRef.current) return;
+      idleLoggingOutRef.current = true;
+      setCurrentUser(null);
+      toast.warning('Phiên đăng nhập đã tự động kết thúc sau thời gian không hoạt động. Vui lòng đăng nhập lại.');
+      const path = window.location.pathname;
+      if (path.startsWith('/portal') || path.startsWith('/admin')) {
+        window.location.href = '/?session_expired=1';
+      }
+    };
+
+    const syncServerHeartbeat = async (activityTs: number) => {
+      if (heartbeatInFlightRef.current || idleLoggingOutRef.current) return;
+      heartbeatInFlightRef.current = true;
+      try {
+        const res = await fetch('/api/user/heartbeat', {
+          method: 'POST',
+          credentials: 'include',
+          keepalive: true,
+        });
+        if (res.status === 401) {
+          handleSessionExpiredRedirect();
+          return;
+        }
+        if (res.ok) {
+          lastServerSyncRef.current = Math.max(Date.now(), activityTs);
+        }
+      } catch {
+        // Lỗi mạng tạm thời: không đá người dùng ra ngoài, sẽ thử đồng bộ lại ở lần tương tác kế tiếp
+      } finally {
+        heartbeatInFlightRef.current = false;
+      }
+    };
 
     const markActive = () => {
       const now = Date.now();
-      if (now - lastActivityRef.current > 5000) {
+      if (now - lastActivityRef.current >= ACTIVITY_THROTTLE_MS) {
         lastActivityRef.current = now;
+        writeSharedLastActivity(now);
+      }
+      if (now - lastServerSyncRef.current >= heartbeatIntervalMs) {
+        void syncServerHeartbeat(now);
       }
     };
 
     const enforceIdleExpiry = async () => {
       if (idleLoggingOutRef.current) return;
-      if (Date.now() - lastActivityRef.current < idleLimitMs) return;
+      const latestActivity = readSharedLastActivity(lastActivityRef.current);
+      lastActivityRef.current = latestActivity;
+
+      const now = Date.now();
+      if (now - latestActivity < idleLimitMs) {
+        // Nếu người dùng có hoạt động kể từ lần đồng bộ server trước đó -> gia hạn cookie trên server
+        if (
+          latestActivity > lastServerSyncRef.current &&
+          now - lastServerSyncRef.current >= heartbeatIntervalMs
+        ) {
+          void syncServerHeartbeat(latestActivity);
+        }
+        return;
+      }
 
       idleLoggingOutRef.current = true;
       try {
-        await fetch('/api/user/logout', { method: 'POST' });
+        await fetch('/api/user/logout', { method: 'POST', credentials: 'include' });
       } catch {
         // ignore network error during forced idle logout
       }
@@ -133,16 +225,43 @@ export function AuthProvider({
 
     const activityEvents: Array<keyof WindowEventMap> = [
       'pointerdown',
+      'click',
       'keydown',
-      'scroll',
       'touchstart',
       'mousemove',
+      'wheel',
+      'input',
+      'change',
     ];
     activityEvents.forEach((evt) => window.addEventListener(evt, markActive, { passive: true }));
+    // scroll không bubble lên window -> dùng capture: true để bắt cả thao tác cuộn trong các khung nội dung con
+    window.addEventListener('scroll', markActive, { passive: true, capture: true });
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === LAST_ACTIVITY_STORAGE_KEY && e.newValue) {
+        const parsed = Number.parseInt(e.newValue, 10);
+        if (Number.isFinite(parsed) && parsed > lastActivityRef.current) {
+          lastActivityRef.current = parsed;
+        }
+      }
+    };
+    window.addEventListener('storage', handleStorage);
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        void enforceIdleExpiry();
+        const latestActivity = readSharedLastActivity(lastActivityRef.current);
+        lastActivityRef.current = latestActivity;
+        const now = Date.now();
+        if (now - latestActivity >= idleLimitMs) {
+          void enforceIdleExpiry();
+        } else {
+          // Người dùng quay lại tab khi phiên còn hạn -> tính là 1 tương tác và gia hạn nếu cần
+          lastActivityRef.current = now;
+          writeSharedLastActivity(now);
+          if (now - lastServerSyncRef.current >= heartbeatIntervalMs) {
+            void syncServerHeartbeat(now);
+          }
+        }
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
@@ -153,10 +272,12 @@ export function AuthProvider({
 
     return () => {
       activityEvents.forEach((evt) => window.removeEventListener(evt, markActive));
+      window.removeEventListener('scroll', markActive, { capture: true });
+      window.removeEventListener('storage', handleStorage);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.clearInterval(timer);
     };
-  }, [currentUser]);
+  }, [currentUserId]);
 
   // 2. Login via Skyline Server API (Server sets HTTP-Only Cookie)
   const login = async (roleOrUsername: UserRole | string, password?: string): Promise<User | null> => {

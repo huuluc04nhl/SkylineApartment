@@ -7,6 +7,8 @@ import {
   encodeSessionMeta,
   evaluateSessionExpiry,
   getSessionIdleTimeoutSec,
+  isActiveUserRequest,
+  shouldSlideSessionActivity,
 } from '@/lib/server/sessionPolicy';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -47,15 +49,18 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
+  const updatedCookieNames = new Set<string>();
+
   const supabase = createServerClient<Database>(supabaseUrl, supabaseKey, {
     cookies: {
       getAll() {
         return request.cookies.getAll();
       },
       setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) =>
-          request.cookies.set(name, value)
-        );
+        cookiesToSet.forEach(({ name, value }) => {
+          request.cookies.set(name, value);
+          updatedCookieNames.add(name);
+        });
         supabaseResponse = NextResponse.next({
           request,
         });
@@ -83,26 +88,48 @@ export async function updateSession(request: NextRequest) {
         clearAllAuthCookies(request, redirectRes);
         return redirectRes;
       }
+      if (pathname === '/api/user/heartbeat') {
+        const expiredRes = NextResponse.json(
+          { success: false, expired: true, reason: expiry.reason },
+          { status: 401 }
+        );
+        clearAllAuthCookies(request, expiredRes);
+        return expiredRes;
+      }
       clearAllAuthCookies(request, supabaseResponse);
       return supabaseResponse;
     }
 
-    // Chỉ gia hạn mốc hoạt động gần nhất (sliding idle) cho thao tác thật (điều hướng trang hoặc POST/PUT/DELETE)
+    // Gia hạn mốc hoạt động gần nhất (sliding idle) cho thao tác thật (điều hướng trang, POST/PUT/DELETE, hoặc heartbeat hoạt động)
+    // Đồng thời gia hạn maxAge cho cả skyline_session_meta lẫn các cookie sb-* để trình duyệt không tự xóa phiên khi người dùng đang thao tác.
     // Không gia hạn trên các GET /api/* polling nền để tab mở quên vẫn tự hết hạn sau 30 phút.
-    const isRealUserActivity = !pathname.startsWith('/api/') || request.method !== 'GET';
-    if (isRealUserActivity && expiry.meta && nowSec - expiry.meta.lastActivitySec >= 30) {
+    const isRealUserActivity = isActiveUserRequest(pathname, request.method);
+    if (isRealUserActivity && expiry.meta && shouldSlideSessionActivity(expiry.meta.lastActivitySec, nowSec)) {
       const idleSec = getSessionIdleTimeoutSec();
+      const secureFlag = process.env.NODE_ENV === 'production';
+
       supabaseResponse.cookies.set(
         SESSION_META_COOKIE,
         encodeSessionMeta(expiry.meta.loginAtSec, nowSec),
         {
           httpOnly: true,
           sameSite: 'lax',
-          secure: process.env.NODE_ENV === 'production',
+          secure: secureFlag,
           path: '/',
           maxAge: idleSec,
         }
       );
+
+      for (const c of request.cookies.getAll()) {
+        if (c.name.startsWith('sb-') && c.value && !updatedCookieNames.has(c.name)) {
+          supabaseResponse.cookies.set(c.name, c.value, {
+            path: '/',
+            sameSite: 'lax',
+            secure: secureFlag,
+            maxAge: idleSec,
+          });
+        }
+      }
     }
   } else if (isProtectedRoute) {
     return NextResponse.redirect(new URL('/', request.url));

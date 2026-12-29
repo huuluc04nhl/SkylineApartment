@@ -14,10 +14,10 @@ import {
   Car,
   AlertTriangle,
   CheckCircle2,
+  Trash2,
 } from 'lucide-react';
 import { useLanguage } from '@/lib/languageContext';
 import AiMessageFormatter from '@/components/portal/shared/AiMessageFormatter';
-import AiAutomationLogsPanel from './AiAutomationLogsPanel';
 import type { AdminOperationalSnapshot } from '@/app/api/ai/admin-analytics/route';
 
 interface AdminAiAnalyticsProps {
@@ -301,18 +301,30 @@ export default function AdminAiAnalytics({ onNavigate }: AdminAiAnalyticsProps) 
       </div>
 
       {/* Main BQL AI Analyst Workspace */}
-      <div className="bg-[#0E131B] border border-[#C5A880]/40 p-5 space-y-4 rounded-none">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#222B35] pb-3">
+      <div className="bg-[#0E131B] border border-[#C5A880]/40 p-5 sm:p-6 space-y-5 min-h-[460px] flex flex-col rounded-none">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#222B35] pb-3.5">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-[#C5A880]" />
-            <h3 className="font-serif text-base font-bold text-white">
+            <h3 className="font-serif text-base sm:text-lg font-bold text-white">
               {t('Hỏi Đáp & Phân Tích Chuyên Sâu Cho Ban Quản Lý', 'Ask Management AI Analyst')}
             </h3>
           </div>
-          <span className="text-[10.5px] font-mono text-emerald-400 flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            {t('Dữ liệu thời gian thực toàn 4 tòa', 'Live 4-tower operational data')}
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-[10.5px] font-mono text-emerald-400 flex items-center gap-1">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              {t('Dữ liệu thời gian thực toàn 4 tòa', 'Live 4-tower operational data')}
+            </span>
+            {entries.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setEntries([])}
+                className="px-2.5 py-1 bg-[#141B24] hover:bg-[#1C2533] border border-[#2A3441] hover:border-rose-400/60 text-[10.5px] text-gray-300 hover:text-rose-300 flex items-center gap-1 transition-colors cursor-pointer rounded-none"
+              >
+                <Trash2 className="w-3 h-3" />
+                <span>{t('Xóa kết quả', 'Clear')}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Quick BQL Topics */}
@@ -422,12 +434,12 @@ export default function AdminAiAnalytics({ onNavigate }: AdminAiAnalyticsProps) 
             ))}
           </div>
         ) : (
-          <div className="p-6 bg-[#121820] border border-dashed border-[#2A3441] text-center space-y-1.5 rounded-none">
-            <Car className="w-5 h-5 text-[#C5A880]/70 mx-auto" />
-            <div className="text-xs font-semibold text-gray-200">
+          <div className="flex-1 flex flex-col items-center justify-center p-8 sm:p-12 bg-[#121820] border border-dashed border-[#2A3441] text-center space-y-2 rounded-none">
+            <Car className="w-6 h-6 text-[#C5A880]/70 mx-auto" />
+            <div className="text-sm font-semibold text-gray-200">
               {t('Chọn 1 chuyên đề phía trên hoặc đặt câu hỏi vận hành bất kỳ', 'Pick a topic above or ask any operational question')}
             </div>
-            <p className="text-[11px] text-gray-400 max-w-xl mx-auto">
+            <p className="text-xs text-gray-400 max-w-xl mx-auto">
               {t(
                 'Khu vực này tách biệt hoàn toàn với Trợ lý Cư dân — chỉ phân tích dữ liệu quản trị toàn khu dành riêng cho Ban Quản Lý.',
                 'Completely separate from the Resident Concierge — built exclusively for building-wide Management analytics.'
@@ -436,9 +448,6 @@ export default function AdminAiAnalytics({ onNavigate }: AdminAiAnalyticsProps) 
           </div>
         )}
       </div>
-
-      {/* Automated AI Activity Logs Panel */}
-      <AiAutomationLogsPanel />
     </div>
   );
 }

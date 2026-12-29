@@ -2,15 +2,16 @@
  * Skyline Smart Residence — Centralized Session Lifetime Policy
  * Edge-runtime compatible (no Node-only modules).
  *
- * Replaces @supabase/ssr's 400-day persistent cookies with strict:
+ * Replaces @supabase/ssr's 400-day persistent cookies with sliding idle + workday cap:
  *  - Idle timeout: 30 minutes by default (configurable via NEXT_PUBLIC_SESSION_IDLE_MINUTES)
- *  - Absolute max session age: 240 minutes (4 hours) by default (configurable via SESSION_MAX_AGE_MINUTES)
+ *    -> Resets automatically whenever the logged-in user performs real actions (sliding window).
+ *  - Absolute max session age: 720 minutes (12 hours) by default (configurable via SESSION_MAX_AGE_MINUTES)
  */
 
 export const SESSION_META_COOKIE = 'skyline_session_meta';
 
 const DEFAULT_IDLE_MINUTES = 30;
-const DEFAULT_MAX_AGE_MINUTES = 240;
+const DEFAULT_MAX_AGE_MINUTES = 720;
 
 export function getSessionIdleTimeoutSec(): number {
   const raw = Number.parseFloat(
@@ -116,4 +117,21 @@ export function buildSessionMetaCookieOptions(nowSec: number = Math.floor(Date.n
       maxAge: idleSec,
     },
   };
+}
+
+/**
+ * Determines whether an active request should slide (renew) the session cookies.
+ * Background GET /api/* polling does not renew idle time so forgotten tabs still expire.
+ */
+export function isActiveUserRequest(pathname: string, method: string): boolean {
+  if (!pathname.startsWith('/api/')) return true;
+  return method.toUpperCase() !== 'GET';
+}
+
+export function shouldSlideSessionActivity(
+  lastActivitySec: number,
+  nowSec: number = Math.floor(Date.now() / 1000),
+  minIntervalSec: number = 30
+): boolean {
+  return nowSec - lastActivitySec >= minIntervalSec;
 }
