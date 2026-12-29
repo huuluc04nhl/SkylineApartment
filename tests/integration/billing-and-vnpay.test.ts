@@ -28,6 +28,7 @@ vi.mock('@/lib/supabase/admin', () => ({
 
 vi.mock('@/lib/server/billingDb', () => ({
   listBillsWithDetailsDb: vi.fn(),
+  listBillsScopedWithDetailsDb: vi.fn(),
   getBillWithDetailsByIdDb: (...args: any[]) => mockGetBillWithDetailsByIdDb(...args),
   markBillPaidByIpnDb: (...args: any[]) => mockMarkBillPaidByIpnDb(...args),
   recordFailedBillIpnDb: (...args: any[]) => mockRecordFailedBillIpnDb(...args),

@@ -2,14 +2,16 @@ import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/guard';
 import { SKYLINE_BANK_INFO } from '@/lib/billingStore';
 import {
-  listBillsWithDetailsDb,
+  listBillsScopedWithDetailsDb,
   confirmBillPaidByAdminDb,
   rejectTransferClaimByAdminDb,
   publishAllDraftBillsDb,
   ensureCurrentBillingPeriodDb,
+  type BillingScope,
 } from '@/lib/server/billingDb';
 import { reconcileAllPendingBillsWithRealAi } from '@/lib/server/aiBillingReconcile';
 import { withSlotLock } from '@/lib/bookingValidation';
+import { DEFAULT_RECENT_BILLING_MONTHS, getRecentBillingWindow } from '@/lib/billingPeriod';
 
 export async function GET(req: Request) {
   try {
@@ -18,30 +20,43 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const requestedApt = searchParams.get('aptCode') || undefined;
+    const rawScope = (searchParams.get('scope') || 'recent').toLowerCase();
+    const scope: BillingScope =
+      rawScope === 'archive' ? 'archive' : rawScope === 'all' ? 'all' : 'recent';
+    const rawMonths = Number(searchParams.get('months') || DEFAULT_RECENT_BILLING_MONTHS);
+    const months = Number.isFinite(rawMonths)
+      ? Math.min(12, Math.max(1, Math.floor(rawMonths)))
+      : DEFAULT_RECENT_BILLING_MONTHS;
 
     if (guard.session.role !== 'ADMIN') {
       const residentApt = (guard.session.apartment_code || '').trim();
       if (!residentApt) {
+        const { recentMonthLabels } = getRecentBillingWindow(months);
         return NextResponse.json({
           success: true,
+          scope,
+          recentMonths: recentMonthLabels,
           bills: [],
+          archiveCount: 0,
           bankInfo: SKYLINE_BANK_INFO,
         });
       }
-      const bills = await listBillsWithDetailsDb(residentApt);
+      const result = await listBillsScopedWithDetailsDb(residentApt, { scope, months });
       return NextResponse.json({
         success: true,
-        bills,
+        ...result,
         bankInfo: SKYLINE_BANK_INFO,
       });
     }
 
-    await reconcileAllPendingBillsWithRealAi();
-    const bills = await listBillsWithDetailsDb(requestedApt);
+    if (scope === 'recent') {
+      await reconcileAllPendingBillsWithRealAi();
+    }
+    const result = await listBillsScopedWithDetailsDb(requestedApt, { scope, months });
 
     return NextResponse.json({
       success: true,
-      bills,
+      ...result,
       bankInfo: SKYLINE_BANK_INFO,
     });
   } catch (error: unknown) {

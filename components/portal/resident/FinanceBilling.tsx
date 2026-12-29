@@ -53,6 +53,7 @@ import {
 } from 'lucide-react';
 import { 
   getBills, 
+  saveBills,
   ExtendedBill,
   calculateBillFundAllocation,
   BillFundAllocation,
@@ -60,6 +61,7 @@ import {
   SKYLINE_BANK_INFO,
   SKYLINE_MOMO_INFO
 } from '@/lib/billingStore';
+import { compareBillsNewestFirst, isBillInRecentWindow } from '@/lib/billingPeriod';
 import { BILLING_REFRESH_INTERVAL_MS, BILLING_UPDATE_EVENT } from '@/lib/billingRealtime';
 import { exportInvoicePdf } from '@/lib/pdfExport';
 import { useLanguage } from '@/lib/languageContext';
@@ -93,10 +95,20 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
   const residentPhone = currentUser?.phone || '';
 
   const [bills, setBills] = useState<ExtendedBill[]>(() =>
-    aptCode ? getBills(aptCode, residentName) : []
+    aptCode
+      ? getBills(aptCode, residentName)
+          .filter((b) => isBillInRecentWindow(b, 3))
+          .sort(compareBillsNewestFirst)
+      : []
   );
+  const [archivedBills, setArchivedBills] = useState<ExtendedBill[]>([]);
+  const [archiveCount, setArchiveCount] = useState<number>(0);
+  const [archiveLoaded, setArchiveLoaded] = useState<boolean>(false);
+  const [isLoadingArchive, setIsLoadingArchive] = useState<boolean>(false);
+  const [billScopeView, setBillScopeView] = useState<'RECENT' | 'ARCHIVE'>('RECENT');
+  const [recentMonthLabels, setRecentMonthLabels] = useState<string[]>([]);
   const [isLoadingBills, setIsLoadingBills] = useState<boolean>(() =>
-    !(aptCode && getBills(aptCode, residentName).length > 0)
+    !(aptCode && getBills(aptCode, residentName).filter((b) => isBillInRecentWindow(b, 3)).length > 0)
   );
   const [billsLoadError, setBillsLoadError] = useState<string | null>(null);
   const [selectedBillId, setSelectedBillId] = useState<string>('');
@@ -210,15 +222,20 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
   };
 
   const fetchServerBills = useCallback(async (): Promise<ExtendedBill[]> => {
-    setIsLoadingBills(true);
+    setIsLoadingBills((prev) => prev || bills.length === 0);
     setBillsLoadError(null);
     try {
-      const res = await fetch('/api/billing', { credentials: 'include' });
+      const res = await fetch('/api/billing?scope=recent&months=3', { credentials: 'include' });
       if (res.ok) {
         const json = await res.json();
         if (Array.isArray(json?.bills)) {
-          const serverBills = json.bills as ExtendedBill[];
+          const serverBills = (json.bills as ExtendedBill[]).sort(compareBillsNewestFirst);
           setBills(serverBills);
+          saveBills(serverBills);
+          setArchiveCount(Number(json.archiveCount || 0));
+          if (Array.isArray(json.recentMonths)) {
+            setRecentMonthLabels(json.recentMonths);
+          }
           setIsLoadingBills(false);
           return serverBills;
         }
@@ -228,11 +245,51 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
     } catch {
       setBillsLoadError('Không thể kết nối máy chủ hóa đơn.');
     }
-    const localList = getBills(aptCode, residentName);
+    const localList = getBills(aptCode, residentName)
+      .filter((b) => isBillInRecentWindow(b, 3))
+      .sort(compareBillsNewestFirst);
     setBills(localList);
     setIsLoadingBills(false);
     return localList;
-  }, [aptCode, residentName]);
+  }, [aptCode, residentName, bills.length]);
+
+  const fetchArchiveBills = useCallback(async (): Promise<ExtendedBill[]> => {
+    setIsLoadingArchive(true);
+    try {
+      const res = await fetch('/api/billing?scope=archive&months=3', { credentials: 'include' });
+      if (res.ok) {
+        const json = await res.json();
+        if (Array.isArray(json?.bills)) {
+          const list = (json.bills as ExtendedBill[]).sort(compareBillsNewestFirst);
+          setArchivedBills(list);
+          setArchiveCount(list.length);
+          setArchiveLoaded(true);
+          return list;
+        }
+      }
+    } catch {
+      toast.error(isEn ? 'Unable to load old invoice archive.' : 'Không thể tải kho hóa đơn cũ.');
+    } finally {
+      setIsLoadingArchive(false);
+    }
+    return [];
+  }, [isEn]);
+
+  const handleSwitchBillScope = useCallback(
+    async (scope: 'RECENT' | 'ARCHIVE') => {
+      setBillScopeView(scope);
+      if (scope === 'ARCHIVE') {
+        const list = archiveLoaded ? archivedBills : await fetchArchiveBills();
+        if (list.length > 0) {
+          setSelectedBillId(list[0].id);
+        }
+      } else if (bills.length > 0) {
+        const unpaid = bills.find((b) => b.status === 'Overdue' || b.status === 'Unpaid' || b.status === 'Partial');
+        setSelectedBillId((unpaid || bills[0]).id);
+      }
+    },
+    [archiveLoaded, archivedBills, bills, fetchArchiveBills]
+  );
 
   const refreshBills = useCallback(() => {
     void fetchServerBills();
@@ -376,10 +433,16 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
     };
   }, [aptCode, fetchServerBills, refreshBills, triggerPaymentSuccessToast]);
 
-  // Hóa đơn hiện tại đang xem (ưu tiên hóa đơn chưa hoàn tất thanh toán: Overdue -> Unpaid -> Partial)
-  const currentBill = bills.find(b => b.id === selectedBillId) 
-    || bills.find(b => b.status === 'Overdue' || b.status === 'Unpaid' || b.status === 'Partial') 
-    || bills[0];
+  // Danh sách hóa đơn theo phạm vi đang xem (3 tháng gần nhất hoặc Kho Hóa Đơn Cũ)
+  const visibleScopeBills = billScopeView === 'ARCHIVE' ? archivedBills : bills;
+
+  // Hóa đơn hiện tại đang xem (ưu tiên hóa đơn chưa hoàn tất thanh toán ở chế độ 3 tháng gần nhất)
+  const currentBill =
+    visibleScopeBills.find(b => b.id === selectedBillId)
+    || (billScopeView === 'RECENT'
+      ? visibleScopeBills.find(b => b.status === 'Overdue' || b.status === 'Unpaid' || b.status === 'Partial')
+      : undefined)
+    || visibleScopeBills[0];
 
   const billAmountFormatted = currentBill ? currentBill.total_amount.toLocaleString('vi-VN') : '0';
 
@@ -547,15 +610,11 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
     }
   };
 
-  // Sắp xếp các kỳ hóa đơn theo thứ tự thời gian
-  const sortedBills = [...bills].sort((a, b) => {
-    return new Date(a.created_at || a.due_date || '').getTime() - new Date(b.created_at || b.due_date || '').getTime();
-  });
+  // Sắp xếp các kỳ hóa đơn theo tháng phát hành (cũ -> mới cho biểu đồ)
+  const sortedBills = [...visibleScopeBills].sort((a, b) => -compareBillsNewestFirst(a, b));
 
-  // Hóa đơn sắp xếp mới nhất lên trước
-  const newestBillsFirst = [...bills].sort((a, b) => {
-    return new Date(b.created_at || b.due_date || '').getTime() - new Date(a.created_at || a.due_date || '').getTime();
-  });
+  // Hóa đơn sắp xếp mới nhất lên trước (Tháng 12 -> Tháng 11 -> Tháng 10)
+  const newestBillsFirst = [...visibleScopeBills].sort(compareBillsNewestFirst);
 
   // Dựng lịch sử & tổng hợp theo quý trực tiếp từ danh sách hóa đơn thật của căn hộ
   const quarters: FinanceQuarterSummary[] = (() => {
@@ -848,7 +907,7 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
     retry: refreshBills,
   };
 
-  const financeCtx: FinanceContext = { t, isEn, currentUser, aptCode, SKYLINE_BANK_INFO, generateVietQrUrl, bills, setBills, selectedBillId, setSelectedBillId, cycleMode, setCycleMode, selectedQuarterId, setSelectedQuarterId, currentTime, showVietQrModal, setShowVietQrModal, showAiAssistant, setShowAiAssistant, showExplainModal, setShowExplainModal, explainData, setExplainData, isExplaining, setIsExplaining, isRedirectingVnpay, setIsRedirectingVnpay, copiedField, setCopiedField, redirectBanner, setRedirectBanner, paymentSuccessToast, setPaymentSuccessToast, isExportingInvoicePdf, setIsExportingInvoicePdf, activeTab, setActiveTab, analyticsCategory, setAnalyticsCategory, residentName, residentPhone, triggerPaymentSuccessToast, handleExportInvoicePdf, handleExplainBill, copyToClipboard, refreshBills, currentBill, billAmountFormatted, handleConfirmVietQrPaid, handleOpenVnpaySandbox, getItemIcon, getItemName, sortedBills, newestBillsFirst, quarters: quarters as FinanceQuarterSummary[], currentQuarter, totalSpendAll, avgMonthlySpend, paidCount, onTimeRate, allDetails, electricityDetails, waterDetails, mgmtDetails, parkingDetails, internetDetails, serviceDetails, facilityDetails, sumCategory, totalElec, totalWater, totalMgmt, totalParking, totalInternet, totalLivingServices, totalFacility, totalKwh, totalM3, categoryStats, highestCategory, maxBillAmount, handleExportExpenseCsv, billingResource };
+  const financeCtx: FinanceContext = { t, isEn, currentUser, aptCode, SKYLINE_BANK_INFO, generateVietQrUrl, bills: visibleScopeBills, setBills, billScopeView, archiveCount, archivedBills, isLoadingArchive, recentMonthLabels, handleSwitchBillScope, selectedBillId, setSelectedBillId, cycleMode, setCycleMode, selectedQuarterId, setSelectedQuarterId, currentTime, showVietQrModal, setShowVietQrModal, showAiAssistant, setShowAiAssistant, showExplainModal, setShowExplainModal, explainData, setExplainData, isExplaining, setIsExplaining, isRedirectingVnpay, setIsRedirectingVnpay, copiedField, setCopiedField, redirectBanner, setRedirectBanner, paymentSuccessToast, setPaymentSuccessToast, isExportingInvoicePdf, setIsExportingInvoicePdf, activeTab, setActiveTab, analyticsCategory, setAnalyticsCategory, residentName, residentPhone, triggerPaymentSuccessToast, handleExportInvoicePdf, handleExplainBill, copyToClipboard, refreshBills, currentBill, billAmountFormatted, handleConfirmVietQrPaid, handleOpenVnpaySandbox, getItemIcon, getItemName, sortedBills, newestBillsFirst, quarters: quarters as FinanceQuarterSummary[], currentQuarter, totalSpendAll, avgMonthlySpend, paidCount, onTimeRate, allDetails, electricityDetails, waterDetails, mgmtDetails, parkingDetails, internetDetails, serviceDetails, facilityDetails, sumCategory, totalElec, totalWater, totalMgmt, totalParking, totalInternet, totalLivingServices, totalFacility, totalKwh, totalM3, categoryStats, highestCategory, maxBillAmount, handleExportExpenseCsv, billingResource };
   if (missingApartment) return <MissingApartmentNotice />;
   if (isLoadingBills && bills.length === 0) {
     return (
@@ -868,7 +927,7 @@ export default function FinanceBilling({ currentUser }: FinanceBillingProps) {
   if (billsLoadError && bills.length === 0) {
     return <ResourceError message={billsLoadError} onRetry={refreshBills} />;
   }
-  if (bills.length === 0) {
+  if (bills.length === 0 && archiveCount === 0) {
     return <ResourceEmpty message="Căn hộ hiện chưa có hóa đơn phí dịch vụ nào được phát hành." />;
   }
   return (

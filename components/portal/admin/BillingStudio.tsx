@@ -45,7 +45,13 @@ import { notifyBillingRefresh } from '@/lib/billingRealtime';
 
 export default function BillingStudio() {
   const { t, isEn, language } = useLanguage();
-  const [bills, setBills] = useState<ExtendedBill[]>([]);
+  const [recentBills, setRecentBills] = useState<ExtendedBill[]>([]);
+  const [archiveBills, setArchiveBills] = useState<ExtendedBill[]>([]);
+  const [archiveCount, setArchiveCount] = useState<number>(0);
+  const [archiveLoaded, setArchiveLoaded] = useState<boolean>(false);
+  const [isLoadingArchive, setIsLoadingArchive] = useState<boolean>(false);
+  const [ledgerScope, setLedgerScope] = useState<'RECENT' | 'ARCHIVE'>('RECENT');
+  const bills = ledgerScope === 'ARCHIVE' ? archiveBills : recentBills;
   const [filterType, setFilterType] = useState<'ALL' | 'UNPAID' | 'PENDING_VERIFICATION' | 'PAID' | 'ANOMALY'>('ALL');
   const [searchApt, setSearchApt] = useState('');
   const [isPublishedAll, setIsPublishedAll] = useState(false);
@@ -70,11 +76,12 @@ export default function BillingStudio() {
 
   const refreshBills = async () => {
     try {
-      const res = await fetch('/api/billing', { credentials: 'include' });
+      const res = await fetch('/api/billing?scope=recent&months=3', { credentials: 'include' });
       if (res.ok) {
         const json = await res.json();
         if (Array.isArray(json?.bills)) {
-          setBills(sortAdminBills(json.bills));
+          setRecentBills(sortAdminBills(json.bills));
+          setArchiveCount(Number(json.archiveCount || 0));
           setBillingLoadError(null);
           return;
         }
@@ -85,7 +92,31 @@ export default function BillingStudio() {
     } catch {
       setBillingLoadError('Không thể kết nối máy chủ để tải dữ liệu hóa đơn.');
     }
-    setBills(sortAdminBills(getBills()));
+    setRecentBills(sortAdminBills(getBills()));
+  };
+
+  const handleSwitchLedgerScope = async (scope: 'RECENT' | 'ARCHIVE') => {
+    setLedgerScope(scope);
+    setFilterType('ALL');
+    if (scope === 'ARCHIVE' && !archiveLoaded) {
+      setIsLoadingArchive(true);
+      try {
+        const res = await fetch('/api/billing?scope=archive&months=3', { credentials: 'include' });
+        if (res.ok) {
+          const json = await res.json();
+          if (Array.isArray(json?.bills)) {
+            const sorted = sortAdminBills(json.bills as ExtendedBill[]);
+            setArchiveBills(sorted);
+            setArchiveCount(sorted.length);
+            setArchiveLoaded(true);
+          }
+        }
+      } catch {
+        setBillingLoadError('Không thể tải kho hóa đơn cũ.');
+      } finally {
+        setIsLoadingArchive(false);
+      }
+    }
   };
 
   useEffect(() => {
@@ -383,11 +414,10 @@ export default function BillingStudio() {
                 <div>
                   <div className="text-[11px] font-bold uppercase tracking-wider text-white flex flex-wrap items-center gap-2">
                     <span>{t('Kế Hoạch Thu – Chi Duy Trì Chung Cư', 'Monthly & Annual Condo Upkeep Budget')}</span>
-                    <span className={`px-2 py-0.5 text-[10px] font-mono border rounded-none inline-flex items-center whitespace-nowrap ${
-                      plan.isHealthy
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                        : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                    }`}>
+                    <span className={`px-2 py-0.5 text-[10px] font-mono border rounded-none inline-flex items-center whitespace-nowrap ${plan.isHealthy
+                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                      : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                      }`}>
                       {t('Mức đáp ứng:', 'Budget Coverage:')} {plan.coveragePercent}%
                     </span>
                   </div>
@@ -409,22 +439,20 @@ export default function BillingStudio() {
                   <button
                     type="button"
                     onClick={() => setBudgetCycle('MONTHLY')}
-                    className={`px-3 py-1 text-[11px] font-bold uppercase cursor-pointer transition-colors ${
-                      budgetCycle === 'MONTHLY'
-                        ? 'bg-[#C5A880] text-[#0A0E14]'
-                        : 'text-gray-400 hover:text-white'
-                    }`}
+                    className={`px-3 py-1 text-[11px] font-bold uppercase cursor-pointer transition-colors ${budgetCycle === 'MONTHLY'
+                      ? 'bg-[#C5A880] text-[#0A0E14]'
+                      : 'text-gray-400 hover:text-white'
+                      }`}
                   >
                     {t('Theo Tháng', 'Monthly')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setBudgetCycle('ANNUAL')}
-                    className={`px-3 py-1 text-[11px] font-bold uppercase cursor-pointer transition-colors ${
-                      budgetCycle === 'ANNUAL'
-                        ? 'bg-[#C5A880] text-[#0A0E14]'
-                        : 'text-gray-400 hover:text-white'
-                    }`}
+                    className={`px-3 py-1 text-[11px] font-bold uppercase cursor-pointer transition-colors ${budgetCycle === 'ANNUAL'
+                      ? 'bg-[#C5A880] text-[#0A0E14]'
+                      : 'text-gray-400 hover:text-white'
+                      }`}
                   >
                     {t('Dự Toán Năm (×12)', 'Annual (×12)')}
                   </button>
@@ -627,6 +655,41 @@ export default function BillingStudio() {
           </div>
         );
       })()}
+
+      {/* Scope Switcher: 3 Tháng Gần Nhất vs Kho Hóa Đơn Cũ */}
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0E131B] border border-[#222B35] px-3 py-2 rounded-none">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => void handleSwitchLedgerScope('RECENT')}
+            className={`px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap rounded-none cursor-pointer ${ledgerScope === 'RECENT'
+              ? 'bg-[#C5A880] text-[#0D1117]'
+              : 'bg-[#161B22] border border-[#2D3748] text-gray-300 hover:text-white'
+              }`}
+          >
+            {t('3 Tháng Gần Nhất', 'Last 3 Months')} ({recentBills.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleSwitchLedgerScope('ARCHIVE')}
+            className={`px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap rounded-none cursor-pointer ${ledgerScope === 'ARCHIVE'
+              ? 'bg-[#C5A880] text-[#0D1117]'
+              : 'bg-[#161B22] border border-[#2D3748] text-gray-300 hover:text-white'
+              }`}
+          >
+            {t('Kho Hóa Đơn Cũ', 'Old Invoice Archive')} ({archiveCount})
+          </button>
+        </div>
+
+        <span className="text-[11px] font-mono text-gray-400">
+          {ledgerScope === 'ARCHIVE'
+            ? (isLoadingArchive
+              ? t('Đang tải kho hóa đơn cũ...', 'Loading archived invoices...')
+              : t('Các kỳ hóa đơn cũ hơn 3 tháng gần nhất (chỉ đọc & tra cứu)', 'Invoices older than the last 3 months (archive lookup)'))
+            : t('Tối ưu tải nhanh: chỉ nạp 3 kỳ gần nhất tính từ tháng hiện tại', 'Fast load: scoped to the 3 most recent billing months')}
+        </span>
+      </div>
 
       {/* Filter Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

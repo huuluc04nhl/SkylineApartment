@@ -16,6 +16,7 @@ vi.mock('@/lib/auth/guard', () => ({
 
 vi.mock('@/lib/server/billingDb', () => ({
   listBillsWithDetailsDb: (...args: unknown[]) => mockListBillsWithDetailsDb(...args),
+  listBillsScopedWithDetailsDb: (...args: unknown[]) => mockListBillsWithDetailsDb(...args),
   confirmBillPaidByAdminDb: vi.fn(),
   rejectTransferClaimByAdminDb: vi.fn(),
   publishAllDraftBillsDb: vi.fn(),
@@ -103,7 +104,12 @@ describe('Security Audit Hardening — Billing, Family, Card Verification & Inpu
     expect(emptyJson.bills).toEqual([]);
     expect(mockListBillsWithDetailsDb).not.toHaveBeenCalled();
 
-    mockListBillsWithDetailsDb.mockResolvedValueOnce([{ id: 'bill-ch06', apartment_code: 'CH-06' }]);
+    mockListBillsWithDetailsDb.mockResolvedValueOnce({
+      bills: [{ id: 'bill-ch06', apartment_code: 'CH-06' }],
+      archiveCount: 2,
+      recentMonths: ['Tháng 12/2026', 'Tháng 11/2026', 'Tháng 10/2026'],
+      scope: 'recent',
+    });
     mockRequireAuth.mockResolvedValueOnce({
       ok: true,
       session: {
@@ -116,7 +122,7 @@ describe('Security Audit Hardening — Billing, Family, Card Verification & Inpu
 
     const tenantRes = await billingGet(new Request('http://localhost/api/billing?aptCode=BS08-CH08'));
     expect(tenantRes.status).toBe(200);
-    expect(mockListBillsWithDetailsDb).toHaveBeenCalledWith('CH-06');
+    expect(mockListBillsWithDetailsDb).toHaveBeenCalledWith('CH-06', { scope: 'recent', months: 3 });
   });
 
   it('blocks TENANT from /api/user/family (403), strips bqlAccounts dump, and blocks cross-apartment hijacking (409)', async () => {

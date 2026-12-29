@@ -79,7 +79,7 @@ export const VNPAY_NCB_TEST_CARD = {
 
 
 export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) {
-  const { t, isEn, currentUser, aptCode, SKYLINE_BANK_INFO, generateVietQrUrl, bills, setBills, selectedBillId, setSelectedBillId, cycleMode, setCycleMode, selectedQuarterId, setSelectedQuarterId, currentTime, showVietQrModal, setShowVietQrModal, showAiAssistant, setShowAiAssistant, showExplainModal, setShowExplainModal, explainData, setExplainData, isExplaining, setIsExplaining, isRedirectingVnpay, setIsRedirectingVnpay, copiedField, setCopiedField, redirectBanner, setRedirectBanner, paymentSuccessToast, setPaymentSuccessToast, isExportingInvoicePdf, setIsExportingInvoicePdf, activeTab, setActiveTab, analyticsCategory, setAnalyticsCategory, residentName, residentPhone, triggerPaymentSuccessToast, handleExportInvoicePdf, handleExplainBill, copyToClipboard, refreshBills, currentBill, billAmountFormatted, handleConfirmVietQrPaid, handleOpenVnpaySandbox, getItemIcon, getItemName, sortedBills, newestBillsFirst, quarters, currentQuarter, totalSpendAll, avgMonthlySpend, paidCount, onTimeRate, allDetails, electricityDetails, waterDetails, mgmtDetails, parkingDetails, internetDetails, serviceDetails, facilityDetails, sumCategory, totalElec, totalWater, totalMgmt, totalParking, totalInternet, totalLivingServices, totalFacility, totalKwh, totalM3, categoryStats, highestCategory, maxBillAmount, handleExportExpenseCsv, billingResource } = ctx;
+  const { t, isEn, currentUser, aptCode, SKYLINE_BANK_INFO, generateVietQrUrl, bills, setBills, billScopeView, archiveCount, archivedBills, isLoadingArchive, recentMonthLabels, handleSwitchBillScope, selectedBillId, setSelectedBillId, cycleMode, setCycleMode, selectedQuarterId, setSelectedQuarterId, currentTime, showVietQrModal, setShowVietQrModal, showAiAssistant, setShowAiAssistant, showExplainModal, setShowExplainModal, explainData, setExplainData, isExplaining, setIsExplaining, isRedirectingVnpay, setIsRedirectingVnpay, copiedField, setCopiedField, redirectBanner, setRedirectBanner, paymentSuccessToast, setPaymentSuccessToast, isExportingInvoicePdf, setIsExportingInvoicePdf, activeTab, setActiveTab, analyticsCategory, setAnalyticsCategory, residentName, residentPhone, triggerPaymentSuccessToast, handleExportInvoicePdf, handleExplainBill, copyToClipboard, refreshBills, currentBill, billAmountFormatted, handleConfirmVietQrPaid, handleOpenVnpaySandbox, getItemIcon, getItemName, sortedBills, newestBillsFirst, quarters, currentQuarter, totalSpendAll, avgMonthlySpend, paidCount, onTimeRate, allDetails, electricityDetails, waterDetails, mgmtDetails, parkingDetails, internetDetails, serviceDetails, facilityDetails, sumCategory, totalElec, totalWater, totalMgmt, totalParking, totalInternet, totalLivingServices, totalFacility, totalKwh, totalM3, categoryStats, highestCategory, maxBillAmount, handleExportExpenseCsv, billingResource } = ctx;
   return (
     <>
       {activeTab === 'BILLING' && (
@@ -115,60 +115,111 @@ export default function FinanceBillingTabView({ ctx }: { ctx: FinanceContext }) 
             );
           })()}
 
-          {/* Segmented Cycle Selector: Theo Tháng vs Theo Quý */}
+          {/* Segmented Scope Selector: 3 Tháng Gần Nhất vs Kho Hóa Đơn Cũ */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#222B35] pb-3">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <div className="flex items-center bg-[#0D1117] p-1 border border-[#222B35]">
                 <button
                   type="button"
-                  onClick={() => setCycleMode('MONTH')}
-                  className={`px-3 py-1.5 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all ${cycleMode === 'MONTH'
-                    ? 'bg-[#C5A880] text-[#0D1117] shadow-sm'
-                    : 'text-gray-400 hover:text-white'
-                    }`}
+                  onClick={() => {
+                    setCycleMode('MONTH');
+                    void handleSwitchBillScope('RECENT');
+                  }}
+                  className={`px-3 py-1.5 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all whitespace-nowrap ${
+                    billScopeView === 'RECENT'
+                      ? 'bg-[#C5A880] text-[#0D1117] shadow-sm'
+                      : 'text-gray-400 hover:text-white'
+                  }`}
                 >
                   <Calendar className="w-3.5 h-3.5" />
-                  <span>{t('Đóng Phí Theo Tháng')}</span>
+                  <span>{isEn ? 'Last 3 Months' : '3 Tháng Gần Nhất'}</span>
                 </button>
+
+                {(archiveCount > 0 || archivedBills.length > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCycleMode('MONTH');
+                      void handleSwitchBillScope('ARCHIVE');
+                    }}
+                    className={`px-3 py-1.5 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all whitespace-nowrap ${
+                      billScopeView === 'ARCHIVE'
+                        ? 'bg-[#C5A880] text-[#0D1117] shadow-sm'
+                        : 'text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>
+                      {isEn ? 'Old Invoice Archive' : 'Kho Hóa Đơn Cũ'} ({archiveCount || archivedBills.length})
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
 
-            {/* Dynamic Pills based on cycleMode */}
+            {/* Dynamic Pills based on selected scope */}
             {cycleMode === 'MONTH' ? (
               <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
-                {newestBillsFirst.map((b) => (
-                  <button
-                    key={b.id}
-                    onClick={() => setSelectedBillId(b.id)}
-                    className={`px-3 py-1.5 text-xs font-mono transition-all flex items-center gap-1.5 shrink-0 ${(currentBill?.id === b.id)
-                      ? 'bg-[#C5A880] text-[#0D1117] font-bold shadow'
-                      : 'bg-[#161B22] border border-[#2D3748] text-gray-300 hover:text-white'
-                      }`}
-                  >
-                    <span>{t(b.billing_month)}</span>
-                    <span className={`text-[10px] px-1.5 py-0.2 border ${b.status === 'Paid'
-                      ? (currentBill?.id === b.id ? 'border-[#0D1117] text-[#0D1117]' : 'border-emerald-500/50 text-emerald-400 bg-emerald-950/40')
-                      : b.payment_status === 'PENDING_VERIFICATION'
-                        ? (currentBill?.id === b.id ? 'border-[#0D1117] bg-[#0D1117] text-[#C5A880] font-bold' : 'border-[#C5A880]/60 text-[#C5A880] bg-[#1C2533]')
-                        : b.status === 'Overdue'
-                          ? (currentBill?.id === b.id ? 'border-[#0D1117] bg-[#0D1117] text-rose-300 font-bold' : 'border-rose-500/60 text-rose-300 bg-rose-950/50')
-                          : (currentBill?.id === b.id ? 'border-[#0D1117] bg-[#0D1117] text-amber-300 font-bold' : 'border-amber-500/50 text-amber-300 bg-amber-950/40')
-                      } inline-flex items-center whitespace-nowrap`}>
-                      {b.status === 'Paid'
-                        ? t('Đã nộp ✓')
+                {billScopeView === 'ARCHIVE' && isLoadingArchive ? (
+                  <span className="text-xs font-mono text-[#C5A880] flex items-center gap-1.5 px-2 py-1">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    {isEn ? 'Loading archive...' : 'Đang tải kho hóa đơn cũ...'}
+                  </span>
+                ) : (
+                  newestBillsFirst.map((b) => (
+                    <button
+                      key={b.id}
+                      onClick={() => setSelectedBillId(b.id)}
+                      className={`px-3 py-1.5 text-xs font-mono transition-all flex items-center gap-1.5 shrink-0 ${(currentBill?.id === b.id)
+                        ? 'bg-[#C5A880] text-[#0D1117] font-bold shadow'
+                        : 'bg-[#161B22] border border-[#2D3748] text-gray-300 hover:text-white'
+                        }`}
+                    >
+                      <span>{t(b.billing_month)}</span>
+                      <span className={`text-[10px] px-1.5 py-0.2 border ${b.status === 'Paid'
+                        ? (currentBill?.id === b.id ? 'border-[#0D1117] text-[#0D1117]' : 'border-emerald-500/50 text-emerald-400 bg-emerald-950/40')
                         : b.payment_status === 'PENDING_VERIFICATION'
-                          ? t('Chờ đối soát', 'Verifying')
+                          ? (currentBill?.id === b.id ? 'border-[#0D1117] bg-[#0D1117] text-[#C5A880] font-bold' : 'border-[#C5A880]/60 text-[#C5A880] bg-[#1C2533]')
                           : b.status === 'Overdue'
-                            ? t('Quá hạn', 'Overdue')
-                            : b.status === 'Draft'
-                              ? t('Dự thảo', 'Draft')
-                              : t('Chờ nộp')}
-                    </span>
-                  </button>
-                ))}
+                            ? (currentBill?.id === b.id ? 'border-[#0D1117] bg-[#0D1117] text-rose-300 font-bold' : 'border-rose-500/60 text-rose-300 bg-rose-950/50')
+                            : (currentBill?.id === b.id ? 'border-[#0D1117] bg-[#0D1117] text-amber-300 font-bold' : 'border-amber-500/50 text-amber-300 bg-amber-950/40')
+                        } inline-flex items-center whitespace-nowrap`}>
+                        {b.status === 'Paid'
+                          ? t('Đã nộp ✓')
+                          : b.payment_status === 'PENDING_VERIFICATION'
+                            ? t('Chờ đối soát', 'Verifying')
+                            : b.status === 'Overdue'
+                              ? t('Quá hạn', 'Overdue')
+                              : b.status === 'Draft'
+                                ? t('Dự thảo', 'Draft')
+                                : t('Chờ nộp')}
+                      </span>
+                    </button>
+                  ))
+                )}
               </div>
             ) : null}
           </div>
+
+          {billScopeView === 'ARCHIVE' && (
+            <div className="px-3.5 py-2.5 bg-[#0E131B] border border-[#C5A880]/30 text-xs text-gray-300 flex flex-wrap items-center justify-between gap-2 rounded-none">
+              <div className="flex items-center gap-2">
+                <Layers className="w-4 h-4 text-[#C5A880] shrink-0" />
+                <span>
+                  {isEn
+                    ? 'Viewing Old Invoice Archive (periods older than the last 3 months). Loaded on demand for faster performance.'
+                    : 'Đang xem Kho Hóa Đơn Cũ (các kỳ trước 3 tháng gần nhất). Dữ liệu được tải riêng theo nhu cầu để trang chính luôn nhanh mượt.'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleSwitchBillScope('RECENT')}
+                className="text-[11px] font-bold uppercase tracking-wider text-[#C5A880] hover:text-white underline whitespace-nowrap"
+              >
+                {isEn ? '← Back to Last 3 Months' : '← Về 3 Tháng Gần Nhất'}
+              </button>
+            </div>
+          )}
 
           {cycleMode === 'QUARTER' ? (
             <div className="p-6 bg-[#121820] border border-[#222B35] space-y-6 shadow-xl animate-fadeIn">

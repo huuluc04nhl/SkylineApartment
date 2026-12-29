@@ -1,48 +1,39 @@
 import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import type { BillRecord, MeterReadingRecord } from '@/lib/db/schema';
+import {
+  DEFAULT_RECENT_BILLING_MONTHS,
+  compareBillsNewestFirst,
+  getRecentBillingWindow,
+  isBillInRecentWindow,
+} from '@/lib/billingPeriod';
 
-export async function listBillsWithDetailsDb(aptCode?: string): Promise<BillRecord[]> {
-  let billsQuery = supabaseAdmin
-    .from('bills')
-    .select('*')
-    .order('created_at', { ascending: false });
+export type BillingScope = 'recent' | 'archive' | 'all';
 
-  if (aptCode) {
-    billsQuery = billsQuery.ilike('apartment_code', aptCode.trim());
-  }
+interface JoinedBillDetailRow {
+  id: string;
+  bill_id: string;
+  service_type: string;
+  service_name: string;
+  usage: number | null;
+  unit: string | null;
+  unit_price: number | null;
+  total_line_amount: number;
+  ai_anomaly: boolean | null;
+  anomaly_reason: string | null;
+}
 
-  const { data: bills, error: billsErr } = await billsQuery;
-  if (billsErr) throw new Error(`Supabase bills select error: ${billsErr.message}`);
-  if (!bills || bills.length === 0) return [];
+function mapBillRowToRecord(
+  b: Record<string, any>,
+  detailsRows?: JoinedBillDetailRow[] | null
+): BillRecord {
+  const detailsList = Array.isArray(detailsRows)
+    ? detailsRows
+    : Array.isArray(b.bill_details)
+      ? (b.bill_details as JoinedBillDetailRow[])
+      : [];
 
-  const billIds = bills.map((b) => b.id);
-  const { data: details, error: detailsErr } = await supabaseAdmin
-    .from('bill_details')
-    .select('*')
-    .in('bill_id', billIds);
-
-  if (detailsErr) throw new Error(`Supabase bill_details select error: ${detailsErr.message}`);
-
-  const detailsByBill = new Map<string, BillRecord['details']>();
-  for (const d of details || []) {
-    const arr = detailsByBill.get(d.bill_id) || [];
-    arr.push({
-      id: d.id,
-      bill_id: d.bill_id,
-      service_type: d.service_type,
-      service_name: d.service_name,
-      usage: d.usage ?? undefined,
-      unit: d.unit ?? undefined,
-      unit_price: d.unit_price ?? undefined,
-      total_line_amount: d.total_line_amount,
-      ai_anomaly: d.ai_anomaly ?? false,
-      anomaly_reason: d.anomaly_reason ?? undefined,
-    });
-    detailsByBill.set(d.bill_id, arr);
-  }
-
-  return (bills || []).map((b) => ({
+  return {
     id: b.id,
     apt_code: b.apartment_code,
     apartment_code: b.apartment_code,
@@ -62,8 +53,122 @@ export async function listBillsWithDetailsDb(aptCode?: string): Promise<BillReco
     has_ai_anomaly: Boolean(b.has_ai_anomaly),
     created_at: b.created_at ?? undefined,
     paid_at: b.paid_at ?? null,
-    details: detailsByBill.get(b.id) || [],
-  }));
+    details: detailsList.map((d) => ({
+      id: d.id,
+      bill_id: d.bill_id,
+      service_type: d.service_type,
+      service_name: d.service_name,
+      usage: d.usage ?? undefined,
+      unit: d.unit ?? undefined,
+      unit_price: d.unit_price ?? undefined,
+      total_line_amount: d.total_line_amount,
+      ai_anomaly: d.ai_anomaly ?? false,
+      anomaly_reason: d.anomaly_reason ?? undefined,
+    })),
+  };
+}
+
+export interface ScopedBillsResult {
+  bills: BillRecord[];
+  archiveCount: number;
+  recentMonths: string[];
+  scope: BillingScope;
+}
+
+/**
+ * Tối ưu truy vấn hóa đơn bằng 1 lần join (`bills` + `bill_details`) kèm cửa sổ 3 tháng gần nhất
+ * và đếm song song số lượng hóa đơn trong Kho Hóa Đơn Cũ mà không tải payload thừa.
+ */
+export async function listBillsScopedWithDetailsDb(
+  aptCode?: string,
+  options?: { scope?: BillingScope; months?: number }
+): Promise<ScopedBillsResult> {
+  const scope: BillingScope = options?.scope || 'recent';
+  const monthsCount = Math.min(12, Math.max(1, options?.months ?? DEFAULT_RECENT_BILLING_MONTHS));
+  const { recentMonthLabels } = getRecentBillingWindow(monthsCount);
+  const cleanApt = aptCode ? aptCode.trim() : '';
+
+  const buildBaseSelect = () => {
+    let q = supabaseAdmin
+      .from('bills')
+      .select('*, bill_details(*)')
+      .order('created_at', { ascending: false });
+    if (cleanApt) {
+      q = q.ilike('apartment_code', cleanApt);
+    }
+    return q;
+  };
+
+  if (scope === 'recent') {
+    const inClause = `(${recentMonthLabels.map((m) => `"${m}"`).join(',')})`;
+    let recentQuery = buildBaseSelect().in('billing_month', recentMonthLabels);
+    let archiveCountQuery = supabaseAdmin
+      .from('bills')
+      .select('id', { count: 'exact', head: true })
+      .not('billing_month', 'in', inClause);
+
+    if (cleanApt) {
+      archiveCountQuery = archiveCountQuery.ilike('apartment_code', cleanApt);
+    }
+
+    const [recentRes, countRes] = await Promise.all([recentQuery, archiveCountQuery]);
+    if (recentRes.error) {
+      throw new Error(`Supabase recent bills select error: ${recentRes.error.message}`);
+    }
+
+    const mapped = (recentRes.data || [])
+      .map((row) => mapBillRowToRecord(row))
+      .sort(compareBillsNewestFirst);
+
+    return {
+      bills: mapped,
+      archiveCount: countRes.error ? 0 : (countRes.count ?? 0),
+      recentMonths: recentMonthLabels,
+      scope: 'recent',
+    };
+  }
+
+  if (scope === 'archive') {
+    const inClause = `(${recentMonthLabels.map((m) => `"${m}"`).join(',')})`;
+    const archiveQuery = buildBaseSelect().not('billing_month', 'in', inClause);
+    const { data, error } = await archiveQuery;
+    if (error) {
+      throw new Error(`Supabase archive bills select error: ${error.message}`);
+    }
+
+    const mapped = (data || [])
+      .map((row) => mapBillRowToRecord(row))
+      .filter((b) => !isBillInRecentWindow(b, monthsCount))
+      .sort(compareBillsNewestFirst);
+
+    return {
+      bills: mapped,
+      archiveCount: mapped.length,
+      recentMonths: recentMonthLabels,
+      scope: 'archive',
+    };
+  }
+
+  // scope === 'all'
+  const { data, error } = await buildBaseSelect();
+  if (error) throw new Error(`Supabase bills select error: ${error.message}`);
+
+  const mapped = (data || [])
+    .map((row) => mapBillRowToRecord(row))
+    .sort(compareBillsNewestFirst);
+  const archiveCount = mapped.filter((b) => !isBillInRecentWindow(b, monthsCount)).length;
+
+  return {
+    bills: mapped,
+    archiveCount,
+    recentMonths: recentMonthLabels,
+    scope: 'all',
+  };
+}
+
+export async function listBillsWithDetailsDb(aptCode?: string): Promise<BillRecord[]> {
+  const { bills } = await listBillsScopedWithDetailsDb(aptCode, { scope: 'all' });
+  return bills;
 }
 
 export async function getBillWithDetailsByIdDb(billId: string): Promise<BillRecord | null> {

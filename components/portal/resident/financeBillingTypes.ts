@@ -77,6 +77,12 @@ export interface FinanceContext {
   generateVietQrUrl: typeof generateVietQrUrl;
   bills: ExtendedBill[];
   setBills: React.Dispatch<React.SetStateAction<ExtendedBill[]>>;
+  billScopeView: 'RECENT' | 'ARCHIVE';
+  archiveCount: number;
+  archivedBills: ExtendedBill[];
+  isLoadingArchive: boolean;
+  recentMonthLabels: string[];
+  handleSwitchBillScope: (scope: 'RECENT' | 'ARCHIVE') => Promise<void>;
   selectedBillId: string;
   setSelectedBillId: React.Dispatch<React.SetStateAction<string>>;
   cycleMode: 'MONTH' | 'QUARTER';
