@@ -101,15 +101,20 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
   const [bookings, setBookings] = useState<ServiceBooking[]>([]);
   const [servicesCatalog, setServicesCatalog] = useState<ResidentServiceItem[]>(RESIDENT_SERVICES_CATALOG);
 
-  // Booking Modal State (dùng đồng hồ Việt Nam chuẩn)
-  const todayStr = getVietnamNow().dateIso;
-  const maxBookingDateStr = getMaxBookingDateISO(30);
+  // Booking Modal State (dùng đồng hồ Việt Nam thực cập nhật mỗi 30 giây)
+  const [nowTick, setNowTick] = useState<Date>(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowTick(new Date()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const vnNowInfo = getVietnamNow(nowTick);
+  const todayStr = vnNowInfo.dateIso;
+  const nowTimeVi = vnNowInfo.timeVi;
+  const maxBookingDateStr = getMaxBookingDateISO(30, nowTick);
   const [selectedService, setSelectedService] = useState<ResidentServiceItem | null>(null);
   const [selectedPackage, setSelectedPackage] = useState<ServicePackageOption | null>(null);
   const [quantity, setQuantity] = useState<number>(1);
-  const [scheduledDate, setScheduledDate] = useState<string>(() => {
-    return getVietnamNow(new Date(Date.now() + 24 * 60 * 60 * 1000)).dateIso;
-  });
+  const [scheduledDate, setScheduledDate] = useState<string>(() => getVietnamNow().dateIso);
   const [scheduledTimeSlot, setScheduledTimeSlot] = useState<string>('08:00 - 09:30');
   const [notes, setNotes] = useState<string>('');
   const [paymentChoice, setPaymentChoice] = useState<'ADD_TO_BILL' | 'PAY_NOW'>('ADD_TO_BILL');
@@ -185,6 +190,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
         timeSlot: slot,
         operatingHours: opRange,
         maxAdvanceDays: 30,
+        now: nowTick,
         isEn,
       });
       if (!check.ok) {
@@ -212,7 +218,7 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
       }
       return { locked: false, label: '' };
     },
-    [bookings, isEn]
+    [bookings, isEn, nowTick]
   );
 
   const handleOpenBooking = (service: ResidentServiceItem, pkg?: ServicePackageOption) => {
@@ -222,8 +228,16 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
     setNotes('');
     setPaymentChoice('ADD_TO_BILL');
     setBookingErrorMsg(null);
-    const firstUnlocked = SERVICE_TIME_SLOTS.find((s) => !getServiceSlotLockState(service, scheduledDate, s).locked);
-    if (firstUnlocked) setScheduledTimeSlot(firstUnlocked);
+    const openToday = SERVICE_TIME_SLOTS.find((s) => !getServiceSlotLockState(service, todayStr, s).locked);
+    if (openToday) {
+      setScheduledDate(todayStr);
+      setScheduledTimeSlot(openToday);
+    } else {
+      const tomorrowStr = getVietnamNow(new Date(nowTick.getTime() + 24 * 60 * 60 * 1000)).dateIso;
+      setScheduledDate(tomorrowStr);
+      const openTomorrow = SERVICE_TIME_SLOTS.find((s) => !getServiceSlotLockState(service, tomorrowStr, s).locked);
+      if (openTomorrow) setScheduledTimeSlot(openTomorrow);
+    }
   };
 
   const handleConfirmBooking = async () => {
@@ -844,10 +858,10 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
 
               {/* Time Slot Picker */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="text-gray-300 font-semibold block">{isEn ? 'Time slot' : 'Khung giờ'}</label>
                   <span className="text-[10px] text-[#C5A880] font-mono">
-                    {t(selectedService.operatingHours)}
+                    {isEn ? `Now: ${nowTimeVi}` : `Giờ hiện tại: ${nowTimeVi}`} • {t(selectedService.operatingHours)}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -858,21 +872,22 @@ export default function ResidentServices({ currentUser, onNavigateModule }: Resi
                         key={slot}
                         type="button"
                         disabled={lockInfo.locked}
+                        title={lockInfo.error}
                         onClick={() => {
                           setScheduledTimeSlot(slot);
                           setBookingErrorMsg(null);
                         }}
                         className={`p-2 border text-center text-xs font-mono transition-all rounded-none ${
                           lockInfo.locked
-                            ? 'bg-[#0A0E14] border-[#1F2937] text-gray-600 cursor-not-allowed line-through'
+                            ? 'bg-[#0A0E14] border-[#1F2937] text-gray-600 cursor-not-allowed opacity-70'
                             : scheduledTimeSlot === slot
                             ? 'bg-[#C5A880] text-[#0D1117] font-bold border-[#C5A880] cursor-pointer'
-                            : 'bg-[#0D1117] border-[#2D3748] text-gray-300 hover:text-white cursor-pointer'
+                            : 'bg-[#0D1117] border-[#2D3748] text-gray-300 hover:text-white hover:border-[#C5A880] cursor-pointer'
                         }`}
                       >
-                        <div>{slot}</div>
+                        <div className={lockInfo.locked ? 'line-through text-gray-500' : ''}>{slot}</div>
                         {lockInfo.locked && lockInfo.label && (
-                          <div className="text-[9px] not-italic no-underline text-rose-400/90 mt-0.5">
+                          <div className="text-[9px] font-sans text-rose-400/90 mt-0.5">
                             {lockInfo.label}
                           </div>
                         )}

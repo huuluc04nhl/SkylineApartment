@@ -65,7 +65,7 @@ import {
 import type { FacilityContext } from './smartFacilityTypes';
 
 export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityContext }) {
-  const { t, isEn, currentUser, onNavigateModule, aptCode, missingApartment, isOwner, userName, activeTab, setActiveTab, filterCategory, setFilterCategory, logFilter, setLogFilter, showSmartCardModal, setShowSmartCardModal, turnstileModalFac, setTurnstileModalFac, turnstileMethod, setTurnstileMethod, isTurnstileScanning, setIsTurnstileScanning, turnstileSuccessMsg, setTurnstileSuccessMsg, accessLogs, setAccessLogs, bookings, setBookings, quota, setQuota, bookingFacilityId, setBookingFacilityId, bookingDate, setBookingDate, bookingTimeSlot, setBookingTimeSlot, bookingGuestCount, setBookingGuestCount, bookingDurationHours, setBookingDurationHours, bookingPaymentMethod, setBookingPaymentMethod, bookingNotes, setBookingNotes, bookingSuccessMsg, setBookingSuccessMsg, bookingErrorMsg, setBookingErrorMsg, refundModalBooking, setRefundModalBooking, refundReason, setRefundReason, isProcessingRefund, setIsProcessingRefund, refundResultAlert, setRefundResultAlert, amenitiesList, todayStr, maxBookingDateStr, isSubmittingBooking, facilityTimeSlots, getLiveSlotStatus, currentSlotStatus, currentLimitRule, handleExecuteTurnstileCheckin, handleCheckinTicket, handleCreateBooking, handleOpenRefundModal, handleConfirmRefund, filteredAmenities, filteredLogs } = ctx;
+  const { t, isEn, currentUser, onNavigateModule, aptCode, missingApartment, isOwner, userName, activeTab, setActiveTab, filterCategory, setFilterCategory, logFilter, setLogFilter, showSmartCardModal, setShowSmartCardModal, turnstileModalFac, setTurnstileModalFac, turnstileMethod, setTurnstileMethod, isTurnstileScanning, setIsTurnstileScanning, turnstileSuccessMsg, setTurnstileSuccessMsg, accessLogs, setAccessLogs, bookings, setBookings, quota, setQuota, bookingFacilityId, setBookingFacilityId, bookingDate, setBookingDate, bookingTimeSlot, setBookingTimeSlot, bookingGuestCount, setBookingGuestCount, bookingDurationHours, setBookingDurationHours, bookingPaymentMethod, setBookingPaymentMethod, bookingNotes, setBookingNotes, bookingSuccessMsg, setBookingSuccessMsg, bookingErrorMsg, setBookingErrorMsg, refundModalBooking, setRefundModalBooking, refundReason, setRefundReason, isProcessingRefund, setIsProcessingRefund, refundResultAlert, setRefundResultAlert, amenitiesList, todayStr, nowTimeVi, maxBookingDateStr, isSubmittingBooking, facilityTimeSlots, getLiveSlotStatus, currentSlotStatus, currentLimitRule, handleExecuteTurnstileCheckin, handleCheckinTicket, handleCreateBooking, handleOpenRefundModal, handleConfirmRefund, filteredAmenities, filteredLogs } = ctx;
   return (
     <>
       {activeTab === 'BOOKING' && (
@@ -172,45 +172,90 @@ export default function SmartFacilityBookingTabView({ ctx }: { ctx: FacilityCont
                 </div>
               )}
 
-              {/* Bước 2: Ngày & Giờ */}
-              <div className="grid grid-cols-2 gap-2.5">
+              {/* Bước 2: Ngày & Các Tab Khung Giờ (tự gạch ngang & disable giờ đã qua so với giờ thực) */}
+              <div className="space-y-2.5">
                 <div className="space-y-1">
-                  <label className="text-[10.5px] text-gray-300 font-semibold uppercase block">
-                    {isEn ? '2. Date' : '2. Ngày'}
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[10.5px] text-gray-300 font-semibold uppercase block">
+                      {isEn ? '2. Date' : '2. Ngày'}
+                    </label>
+                    <span className="text-[10px] font-mono text-[#C5A880] flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      {isEn ? `Real time: ${nowTimeVi}` : `Giờ hiện tại: ${nowTimeVi}`}
+                    </span>
+                  </div>
                   <input
                     type="date"
                     min={todayStr}
                     max={maxBookingDateStr}
                     value={bookingDate}
-                    onChange={(e) => setBookingDate(e.target.value)}
-                    className="w-full bg-[#161D26] border border-[#2A374A] p-2 text-white text-xs rounded-none focus:outline-none focus:border-[#C5A880]"
+                    onChange={(e) => {
+                      setBookingDate(e.target.value);
+                      setBookingErrorMsg(null);
+                    }}
+                    className="w-full bg-[#161D26] border border-[#2A374A] p-2 text-white text-xs rounded-none focus:outline-none focus:border-[#C5A880] font-mono"
                     required
                   />
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <label className="text-[10.5px] text-gray-300 font-semibold uppercase block">
                     {isEn ? 'Time slot' : 'Khung giờ'}
                   </label>
-                  <select
-                    value={bookingTimeSlot}
-                    onChange={(e) => setBookingTimeSlot(e.target.value)}
-                    className="w-full bg-[#161D26] border border-[#2A374A] p-2 text-white text-xs rounded-none focus:outline-none focus:border-[#C5A880]"
-                  >
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {facilityTimeSlots.map((slot: string) => {
                       const st = getLiveSlotStatus(slot);
+                      const disabled = st.isPast || st.isFull || st.isUserBooked;
+                      const isSelected = bookingTimeSlot === slot;
+                      const timeRangeLabel = slot.split(' (')[0];
+                      const shortSubLabel = st.isPast
+                        ? (isEn ? 'Passed' : 'Đã qua giờ')
+                        : st.isUserBooked
+                        ? (isEn ? 'Booked' : 'Bạn đã đặt')
+                        : st.isFull
+                        ? (isEn ? 'Full' : 'Hết chỗ')
+                        : (isEn ? `${st.remainingSlots}/${st.maxSlots} left` : `Còn ${st.remainingSlots}/${st.maxSlots} chỗ`);
+
                       return (
-                        <option
+                        <button
                           key={slot}
-                          value={slot}
-                          disabled={st.isFull || st.isUserBooked || st.isPast}
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => {
+                            setBookingTimeSlot(slot);
+                            setBookingErrorMsg(null);
+                          }}
+                          title={slot}
+                          className={`p-2 border text-center transition-all rounded-none flex flex-col items-center justify-center gap-0.5 ${
+                            disabled
+                              ? 'bg-[#0A0E14] border-[#1F2937] text-gray-600 cursor-not-allowed opacity-70'
+                              : isSelected
+                              ? 'bg-[#C5A880] text-[#0D1117] border-[#C5A880] font-bold shadow cursor-pointer'
+                              : 'bg-[#161D26] border-[#2A374A] text-gray-200 hover:border-[#C5A880] cursor-pointer'
+                          }`}
                         >
-                          {slot} • [{st.statusBadge}]
-                        </option>
+                          <span className={`font-mono text-xs ${disabled ? 'line-through text-gray-500' : ''}`}>
+                            {timeRangeLabel}
+                          </span>
+                          <span
+                            className={`text-[9.5px] leading-tight ${
+                              st.isPast
+                                ? 'text-gray-500'
+                                : st.isUserBooked
+                                ? 'text-amber-400/90'
+                                : st.isFull
+                                ? 'text-rose-400/90'
+                                : isSelected
+                                ? 'text-[#0D1117]/80 font-semibold'
+                                : 'text-emerald-400/90'
+                            }`}
+                          >
+                            {shortSubLabel}
+                          </span>
+                        </button>
                       );
                     })}
-                  </select>
+                  </div>
                 </div>
               </div>
 

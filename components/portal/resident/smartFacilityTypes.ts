@@ -93,6 +93,7 @@ export interface FacilityContext {
   setRefundResultAlert: React.Dispatch<React.SetStateAction<RefundResultAlert | null>>;
   amenitiesList: FacilityAmenityItem[];
   todayStr: string;
+  nowTimeVi: string;
   maxBookingDateStr: string;
   isSubmittingBooking: boolean;
   facilityTimeSlots: string[];

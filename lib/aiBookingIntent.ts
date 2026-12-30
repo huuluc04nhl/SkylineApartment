@@ -1,6 +1,12 @@
 import { getVietnamNow } from './realtimeClock';
 import { RESIDENT_SERVICES_CATALOG, type ResidentServiceItem, type ServicePackageOption } from './residentServiceStore';
 import { FACILITY_LIMIT_RULES } from './facilityStore';
+import {
+  FACILITY_OPERATING_HOURS,
+  parseOperatingHoursRange,
+  validateBookingDateAndSlot,
+  type OperatingHoursRange,
+} from './bookingValidation';
 
 export interface AiFacilityOption {
   id: string;
@@ -23,14 +29,14 @@ export const AI_BOOKABLE_FACILITIES: AiFacilityOption[] = [
     name: 'Vườn Tiệc Nướng BBQ Panoramic (Tầng 25)',
     nameEn: 'Panoramic Rooftop BBQ Garden (25F)',
     pricePerUnit: 600000,
-    unitLabelVi: 'ca (3 giờ)',
-    unitLabelEn: 'slot (3h)',
+    unitLabelVi: 'ca (2.5 giờ)',
+    unitLabelEn: 'slot (2.5h)',
     isPrivate: false,
     hasDuration: false,
     defaultGuests: 4,
     maxGuests: 20,
     guestPresets: [2, 4, 6, 8, 12],
-    slots: ['17:00 - 20:00', '20:00 - 23:00'],
+    slots: ['17:00 - 19:30', '19:30 - 22:00'],
   },
   {
     id: 'fac-sauna',
@@ -44,7 +50,7 @@ export const AI_BOOKABLE_FACILITIES: AiFacilityOption[] = [
     defaultGuests: 2,
     maxGuests: 6,
     guestPresets: [1, 2, 3, 4],
-    slots: ['09:00 - 11:00', '11:00 - 13:00', '14:00 - 16:00', '16:00 - 18:00', '18:00 - 20:00', '20:00 - 21:30'],
+    slots: ['09:00 - 11:00', '11:00 - 13:00', '14:00 - 16:00', '16:00 - 18:00', '18:00 - 20:00', '20:00 - 21:00'],
   },
   {
     id: 'fac-sports-malibu',
@@ -58,7 +64,7 @@ export const AI_BOOKABLE_FACILITIES: AiFacilityOption[] = [
     defaultGuests: 4,
     maxGuests: 12,
     guestPresets: [2, 4, 6, 8],
-    slots: ['06:00 - 08:00', '08:00 - 10:00', '14:00 - 16:00', '16:00 - 18:00', '18:00 - 20:00', '20:00 - 22:00'],
+    slots: ['06:00 - 08:00', '08:00 - 10:00', '14:00 - 16:00', '16:00 - 18:00', '18:00 - 20:00', '20:00 - 21:30'],
   },
   {
     id: 'fac-yoga',
@@ -72,7 +78,7 @@ export const AI_BOOKABLE_FACILITIES: AiFacilityOption[] = [
     defaultGuests: 2,
     maxGuests: 6,
     guestPresets: [1, 2, 4, 6],
-    slots: ['06:00 - 08:00', '08:00 - 10:00', '16:00 - 18:00', '18:00 - 20:00'],
+    slots: ['06:00 - 08:00', '08:00 - 10:00', '14:00 - 16:00', '16:00 - 18:00', '18:00 - 20:00'],
   },
   {
     id: 'fac-cabana',
@@ -86,7 +92,7 @@ export const AI_BOOKABLE_FACILITIES: AiFacilityOption[] = [
     defaultGuests: 4,
     maxGuests: 8,
     guestPresets: [2, 4, 6, 8],
-    slots: ['08:00 - 10:00', '10:00 - 12:00', '14:00 - 16:00', '16:00 - 18:00', '18:00 - 20:00'],
+    slots: ['08:00 - 10:00', '10:00 - 12:00', '14:00 - 16:00', '16:00 - 18:00', '18:00 - 20:00', '20:00 - 21:00'],
   },
   {
     id: 'fac-multipurpose-lawn',
@@ -100,7 +106,7 @@ export const AI_BOOKABLE_FACILITIES: AiFacilityOption[] = [
     defaultGuests: 8,
     maxGuests: 20,
     guestPresets: [4, 6, 8, 12, 16],
-    slots: ['06:00 - 08:00', '08:00 - 10:00', '14:00 - 16:00', '16:00 - 18:00', '18:00 - 20:00'],
+    slots: ['06:00 - 08:00', '08:00 - 10:00', '14:00 - 16:00', '16:00 - 18:00', '18:00 - 20:00', '20:00 - 21:30'],
   },
 ];
 
@@ -159,10 +165,10 @@ function pickBestSlot(
   slots: string[],
   dateIso: string,
   text: string,
-  nowDate: Date
+  nowDate: Date,
+  operatingHours?: OperatingHoursRange | null
 ): { dateIso: string; slot: string; explicitTimeFound: boolean } {
   const vnNow = getVietnamNow(nowDate);
-  const nowMinutes = vnNow.hour * 60 + vnNow.minute;
 
   // Detect explicit hour like "18h", "19:00", "9 giờ", "7h30"
   let targetMinutes: number | null = null;
@@ -192,18 +198,27 @@ function pickBestSlot(
     explicitTimeFound = true;
   }
 
-  let effectiveDateIso = dateIso;
-  let available = slots;
+  let effectiveDateIso = dateIso < vnNow.dateIso ? vnNow.dateIso : dateIso;
+  const filterValidForDate = (targetDate: string) =>
+    slots.filter(
+      (s) =>
+        validateBookingDateAndSlot({
+          bookingDate: targetDate,
+          timeSlot: s,
+          operatingHours: operatingHours ?? null,
+          maxAdvanceDays: 30,
+          now: nowDate,
+        }).ok
+    );
 
-  if (effectiveDateIso === vnNow.dateIso) {
-    const futureToday = slots.filter((s) => parseSlotStartMinutes(s) > nowMinutes + 15);
-    if (futureToday.length > 0) {
-      available = futureToday;
-    } else {
-      // Hôm nay đã hết khung giờ còn mở -> tự động gợi ý sang ngày mai
-      effectiveDateIso = addDaysIso(nowDate, 1);
-      available = slots;
-    }
+  let available = filterValidForDate(effectiveDateIso);
+  if (available.length === 0 && effectiveDateIso === vnNow.dateIso) {
+    // Hôm nay đã hết khung giờ còn mở -> tự động chuyển sang ngày mai
+    effectiveDateIso = addDaysIso(nowDate, 1);
+    available = filterValidForDate(effectiveDateIso);
+  }
+  if (available.length === 0) {
+    available = slots;
   }
 
   if (targetMinutes !== null) {
@@ -409,7 +424,13 @@ export function detectAiBookingIntent(rawMessage: string, nowDate: Date = new Da
   // 1. Đặt Tiện ích nội khu cụ thể
   if (matchedFacId) {
     const fac = AI_BOOKABLE_FACILITIES.find((f) => f.id === matchedFacId) || AI_BOOKABLE_FACILITIES[0];
-    const { dateIso: finalDate, slot, explicitTimeFound } = pickBestSlot(fac.slots, dateIso, text, nowDate);
+    const { dateIso: finalDate, slot, explicitTimeFound } = pickBestSlot(
+      fac.slots,
+      dateIso,
+      text,
+      nowDate,
+      FACILITY_OPERATING_HOURS[fac.id] || null
+    );
     const guestCount = guestMatch
       ? Math.min(fac.maxGuests, Math.max(1, Number(guestMatch[1])))
       : fac.defaultGuests;
@@ -441,7 +462,13 @@ export function detectAiBookingIntent(rawMessage: string, nowDate: Date = new Da
   // 2. Đặt Dịch vụ cư dân cụ thể
   if (matchedSrv) {
     const { service, pkg } = matchedSrv;
-    const { dateIso: finalDate, slot, explicitTimeFound } = pickBestSlot(AI_SERVICE_TIME_SLOTS, dateIso, text, nowDate);
+    const { dateIso: finalDate, slot, explicitTimeFound } = pickBestSlot(
+      AI_SERVICE_TIME_SLOTS,
+      dateIso,
+      text,
+      nowDate,
+      parseOperatingHoursRange(service.operatingHours)
+    );
     const quantity = qtyMatch ? Math.min(20, Math.max(1, Number(qtyMatch[1]))) : 1;
     const autoExecute = Boolean(isAutoConfirmPhrase && (explicitDateFound || explicitTimeFound));
     const serviceNameEnMap: Record<string, string> = {
@@ -480,7 +507,13 @@ export function detectAiBookingIntent(rawMessage: string, nowDate: Date = new Da
   // 3. Yêu cầu chung chung ("đặt tiện ích" / "đặt dịch vụ") -> mở thẻ chọn nhanh ngay trong chat
   if (text.includes('tiện ích') || text.includes('amenity') || text.includes('facility')) {
     const fac = AI_BOOKABLE_FACILITIES[0];
-    const { dateIso: finalDate, slot } = pickBestSlot(fac.slots, dateIso, text, nowDate);
+    const { dateIso: finalDate, slot } = pickBestSlot(
+      fac.slots,
+      dateIso,
+      text,
+      nowDate,
+      FACILITY_OPERATING_HOURS[fac.id] || null
+    );
     return {
       kind: 'FACILITY',
       facilityId: fac.id,
@@ -500,7 +533,13 @@ export function detectAiBookingIntent(rawMessage: string, nowDate: Date = new Da
 
   if (text.includes('dịch vụ') || text.includes('service')) {
     const srv = RESIDENT_SERVICES_CATALOG[1]; // Giúp việc & Dọn dẹp (được đặt nhiều nhất)
-    const { dateIso: finalDate, slot } = pickBestSlot(AI_SERVICE_TIME_SLOTS, dateIso, text, nowDate);
+    const { dateIso: finalDate, slot } = pickBestSlot(
+      AI_SERVICE_TIME_SLOTS,
+      dateIso,
+      text,
+      nowDate,
+      parseOperatingHoursRange(srv.operatingHours)
+    );
     return {
       kind: 'SERVICE',
       serviceId: srv.id,

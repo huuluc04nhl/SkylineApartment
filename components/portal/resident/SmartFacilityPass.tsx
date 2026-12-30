@@ -349,9 +349,16 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
   const [bookings, setBookings] = useState<FacilityBooking[]>(() => getFacilityBookings(aptCode));
   const [quota, setQuota] = useState(() => getFacilityMonthlyQuota(aptCode));
 
-  // State Form đặt chỗ (dùng giờ Việt Nam chuẩn)
-  const todayStr = getVietnamNow().dateIso;
-  const maxBookingDateStr = getMaxBookingDateISO(30);
+  // State Form đặt chỗ (dùng giờ Việt Nam thực cập nhật mỗi 30 giây)
+  const [nowTick, setNowTick] = useState<Date>(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowTick(new Date()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const vnNowInfo = getVietnamNow(nowTick);
+  const todayStr = vnNowInfo.dateIso;
+  const nowTimeVi = vnNowInfo.timeVi;
+  const maxBookingDateStr = getMaxBookingDateISO(30, nowTick);
   const [bookingFacilityId, setBookingFacilityId] = useState('fac-sauna');
   const [bookingDate, setBookingDate] = useState(todayStr);
   const [bookingTimeSlot, setBookingTimeSlot] = useState('18:00 - 20:00 (Buổi tối VIP - Giờ đẹp)');
@@ -476,7 +483,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
     descriptionEn: 'Apartment facility (Max 2 slots / time slot)'
   };
 
-  // Tính trạng thái LOCK giờ kết hợp giờ VN + dữ liệu thật toàn tòa từ Supabase
+  // Tính trạng thái LOCK giờ kết hợp giờ VN thực + dữ liệu thật toàn tòa từ Supabase
   const getLiveSlotStatus = React.useCallback((slot: string) => {
     const base = getFacilitySlotStatus(bookingFacilityId, bookingDate, slot, aptCode, isEn);
     const check = validateBookingDateAndSlot({
@@ -484,6 +491,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       timeSlot: slot,
       operatingHours: FACILITY_OPERATING_HOURS[bookingFacilityId] || null,
       maxAdvanceDays: 30,
+      now: nowTick,
       isEn,
     });
     const isPastOrInvalid = !check.ok && (check.reason === 'PAST_SLOT' || check.reason === 'PAST_DATE' || check.reason === 'OUTSIDE_HOURS');
@@ -509,22 +517,29 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
       ...base,
       bookedCount,
       maxSlots,
-      remaining,
+      remainingSlots: remaining,
       isFull,
       isUserBooked,
       isPast: isPastOrInvalid,
       statusBadge,
     };
-  }, [bookingFacilityId, bookingDate, aptCode, isEn, serverDaySlots, currentLimitRule.maxSlotsPerTime]);
+  }, [bookingFacilityId, bookingDate, aptCode, isEn, serverDaySlots, currentLimitRule.maxSlotsPerTime, nowTick]);
 
-  // Tự động chọn khung giờ khả dụng đầu tiên khi đổi tiện ích / ngày
+  // Tự động chuyển sang khung giờ khả dụng đầu tiên khi đổi tiện ích/ngày hoặc khung giờ hiện tại đã trôi qua/hết chỗ
   useEffect(() => {
-    if (!facilityTimeSlots.includes(bookingTimeSlot)) {
+    const inList = facilityTimeSlots.includes(bookingTimeSlot);
+    const curStatus = inList ? getLiveSlotStatus(bookingTimeSlot) : null;
+    const curBlocked = !inList || Boolean(curStatus && (curStatus.isPast || curStatus.isFull || curStatus.isUserBooked));
+    if (curBlocked) {
       const firstOpen = facilityTimeSlots.find((s) => {
         const st = getLiveSlotStatus(s);
         return !st.isPast && !st.isFull && !st.isUserBooked;
       });
-      setBookingTimeSlot(firstOpen || facilityTimeSlots[0] || '18:00 - 20:00');
+      if (firstOpen && firstOpen !== bookingTimeSlot) {
+        setBookingTimeSlot(firstOpen);
+      } else if (!inList && facilityTimeSlots[0]) {
+        setBookingTimeSlot(facilityTimeSlots[0]);
+      }
     }
   }, [facilityTimeSlots, bookingTimeSlot, getLiveSlotStatus]);
 
@@ -838,7 +853,7 @@ export default function SmartFacilityPass({ currentUser, onNavigateModule }: Sma
     bookingSuccessMsg, setBookingSuccessMsg, bookingErrorMsg, setBookingErrorMsg,
     refundModalBooking, setRefundModalBooking, refundReason, setRefundReason,
     isProcessingRefund, setIsProcessingRefund, refundResultAlert, setRefundResultAlert,
-    amenitiesList, todayStr, maxBookingDateStr, isSubmittingBooking, facilityTimeSlots, getLiveSlotStatus, currentSlotStatus, currentLimitRule,
+    amenitiesList, todayStr, nowTimeVi, maxBookingDateStr, isSubmittingBooking, facilityTimeSlots, getLiveSlotStatus, currentSlotStatus, currentLimitRule,
     handleExecuteTurnstileCheckin, handleCheckinTicket, handleCreateBooking,
     handleOpenRefundModal, handleConfirmRefund, filteredAmenities, filteredLogs,
   };
