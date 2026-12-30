@@ -25,6 +25,8 @@ const FEATURE_LABELS: Record<string, { vi: string; en: string }> = {
   debt_reminder_sent: { vi: 'Đã Gửi Nhắc Phí', en: 'Payment Reminder Sent' },
   vietqr_reconcile: { vi: 'Đối Soát Chuyển Khoản AI', en: 'AI Transfer Verification' },
   sepay_webhook: { vi: 'Tự Động Xác Nhận Thanh Toán', en: 'Auto Payment Settlement' },
+  visitor_anomaly_scan: { vi: 'Quét Bất Thường Khách Thăm AI', en: 'AI Visitor Security Scan' },
+  visitor_overstay_reminder_sent: { vi: 'Đã Gửi Nhắc Khách Quá Giờ AI', en: 'AI Overstay Reminder Sent' },
 };
 
 function formatOutputSummary(output: Record<string, unknown> | null | undefined, isEn = false): string {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAsyncResource } from '@/lib/hooks/useAsyncResource';
 import { ResourceSkeleton, ResourceError } from '@/components/ui/ResourceState';
 import { toast } from '@/components/ui/Toast';
@@ -19,7 +19,12 @@ import {
   CheckCircle2,
   AlertTriangle,
   Scan,
+  Sparkles,
+  BellRing,
+  ShieldAlert,
 } from 'lucide-react';
+import AiMessageFormatter from '@/components/portal/shared/AiMessageFormatter';
+import type { VisitorSecurityAnomaly } from '@/lib/server/visitorAnomalyEngine';
 import {
   buildVisitorPassQrUrl,
   maskIdCard,
@@ -100,6 +105,21 @@ export default function AdminVisitorControl() {
   const [isVerifyingPin, setIsVerifyingPin] = useState(false);
   const [verifyBanner, setVerifyBanner] = useState<VerificationScanResult | null>(null);
 
+  // AI Security Anomaly Detection & Auto Overstay Reminder
+  const [isScanningAi, setIsScanningAi] = useState(false);
+  const [aiScanResult, setAiScanResult] = useState<{
+    riskScore: number;
+    riskLevel: 'LOW' | 'MEDIUM' | 'HIGH';
+    aiBriefing: string;
+    aiUsed: boolean;
+    anomalies: VisitorSecurityAnomaly[];
+    scannedAt: string;
+  } | null>(null);
+  const [remindingPassId, setRemindingPassId] = useState<string | null>(null);
+  const [isAutoRemindingAll, setIsAutoRemindingAll] = useState(false);
+  const [remindedPassIds, setRemindedPassIds] = useState<Record<string, boolean>>({});
+  const autoDispatchedKeyRef = useRef<string>('');
+
   const [apartments, setApartments] = useState<ApartmentUnit[]>(() => {
     try {
       return getApartmentUnits('');
@@ -137,6 +157,167 @@ export default function AdminVisitorControl() {
   }, [visitorResource.data]);
 
   const refreshData = () => visitorResource.retry();
+
+  const handleAutoSendOverstaySingle = async (pass: GeneratedVisitorPass) => {
+    if (remindingPassId === pass.id) return;
+    setRemindingPassId(pass.id);
+    try {
+      const res = await fetch('/api/visitor/overstay-reminder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'auto_send',
+          passId: pass.id,
+          lang: isEn ? 'en' : 'vi',
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        toast.error(
+          json?.message
+            ? t(json.message)
+            : t('Không thể gửi thông báo nhắc khách quá giờ.', 'Unable to send overstay reminder.')
+        );
+        return;
+      }
+      setRemindedPassIds((prev) => ({ ...prev, [pass.id]: true }));
+      if (json.alreadyReminded) {
+        toast.warning(
+          json.message
+            ? t(json.message)
+            : t('Chủ hộ này vừa được gửi nhắc quá giờ trong 30 phút gần đây.', 'Host was already reminded within the last 30 minutes.')
+        );
+      } else {
+        toast.success(
+          json.message
+            ? t(json.message)
+            : t('Đã tự động gửi nhắc khách quá giờ theo văn phong chuẩn Skyline.', 'Sent standardized Skyline overstay reminder.')
+        );
+        refreshData();
+      }
+    } catch {
+      toast.error(t('Lỗi kết nối máy chủ khi gửi nhắc quá giờ.', 'Server connection error sending overstay reminder.'));
+    } finally {
+      setRemindingPassId(null);
+    }
+  };
+
+  const handleAutoSendOverstayAll = async (silent = false) => {
+    if (isAutoRemindingAll) return;
+    setIsAutoRemindingAll(true);
+    try {
+      const res = await fetch('/api/visitor/overstay-reminder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'auto_send_all',
+          lang: isEn ? 'en' : 'vi',
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        if (!silent) {
+          toast.error(
+            json?.message
+              ? t(json.message)
+              : t('Không thể tự động gửi nhắc khách quá giờ.', 'Unable to auto-send overstay reminders.')
+          );
+        }
+        return;
+      }
+      if (Array.isArray(json.items) && json.items.length > 0) {
+        setRemindedPassIds((prev) => {
+          const next = { ...prev };
+          for (const item of json.items) {
+            if (item?.passId) next[item.passId] = true;
+          }
+          return next;
+        });
+        toast.success(
+          json.message
+            ? t(json.message)
+            : t(
+                `Đã tự động gửi ${json.sentCount} thông báo nhắc khách quá giờ theo văn phong chuẩn Skyline.`,
+                `Auto-sent ${json.sentCount} standardized Skyline overstay reminder(s).`
+              )
+        );
+        refreshData();
+      } else if (!silent) {
+        toast.warning(
+          json.message
+            ? t(json.message)
+            : t('Tất cả khách quá giờ đều đã được gửi nhắc trong 30 phút gần đây.', 'All overdue guests were already reminded within 30 minutes.')
+        );
+      }
+    } catch {
+      if (!silent) {
+        toast.error(t('Lỗi kết nối máy chủ khi gửi nhắc quá giờ.', 'Server connection error sending overstay reminders.'));
+      }
+    } finally {
+      setIsAutoRemindingAll(false);
+    }
+  };
+
+  // Tự động gửi nhắc cho khách quá giờ ngay khi phát hiện (có chống trùng 30 phút trên server, không cần bấm soạn)
+  useEffect(() => {
+    const overdueIds = passesList
+      .filter((p) => isVisitorPassOverstay(p))
+      .map((p) => p.id)
+      .sort()
+      .join(',');
+    if (!overdueIds || overdueIds === autoDispatchedKeyRef.current) return;
+    autoDispatchedKeyRef.current = overdueIds;
+    void handleAutoSendOverstayAll(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [passesList]);
+
+  const handleRunAiSecurityScan = async () => {
+    if (isScanningAi) return;
+    setIsScanningAi(true);
+    try {
+      const res = await fetch('/api/visitor/ai-security', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ lang: isEn ? 'en' : 'vi' }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        toast.error(
+          json?.message
+            ? t(json.message)
+            : t('Không thể quét bất thường an ninh AI.', 'Unable to run AI security scan.')
+        );
+        return;
+      }
+      setAiScanResult({
+        riskScore: json.riskScore ?? 0,
+        riskLevel: json.riskLevel || 'LOW',
+        aiBriefing: json.aiBriefing || '',
+        aiUsed: Boolean(json.aiUsed),
+        anomalies: Array.isArray(json.anomalies) ? json.anomalies : [],
+        scannedAt: json.scannedAt || new Date().toISOString(),
+      });
+      if ((json.anomalies?.length ?? 0) > 0) {
+        toast.warning(
+          t(
+            `AI phát hiện ${json.anomalies.length} dấu hiệu bất thường an ninh khách thăm.`,
+            `AI detected ${json.anomalies.length} visitor security finding(s).`
+          )
+        );
+      } else {
+        toast.success(
+          t('Quét AI hoàn tất: An ninh khách thăm hiện ổn định.', 'AI scan complete: Visitor security looks normal.')
+        );
+      }
+    } catch {
+      toast.error(t('Lỗi kết nối máy chủ khi quét an ninh AI.', 'Connection error during AI security scan.'));
+    } finally {
+      setIsScanningAi(false);
+    }
+  };
 
   const handleVerifySearchCode = async () => {
     const code = tableSearch.trim();
@@ -583,14 +764,24 @@ export default function AdminVisitorControl() {
           </h2>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            disabled={isScanningAi}
+            onClick={handleRunAiSecurityScan}
+            className="px-3.5 py-2 bg-[#141B24] hover:bg-[#1C2533] text-[#C5A880] hover:text-white border border-[#C5A880]/60 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer rounded-none disabled:opacity-50"
+          >
+            {isScanningAi ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+            <span>{isScanningAi ? t('AI Đang Quét...', 'AI Scanning...') : t('Quét Bất Thường AI', 'AI Security Scan')}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
               setCreatedQuickPass(null);
               setIsQuickPassModalOpen(true);
             }}
-            className="px-4 py-2 bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0A0E14] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-4 py-2 bg-[#C5A880] hover:bg-[#E2C9A5] text-[#0A0E14] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer rounded-none"
           >
             <Plus className="w-4 h-4" />
             <span>{t('Đăng Ký Khách Tại Quầy', 'Register Walk-in Guest')}</span>
@@ -599,7 +790,7 @@ export default function AdminVisitorControl() {
           <button
             type="button"
             onClick={refreshData}
-            className="p-2 bg-[#121820] hover:bg-[#1C2533] text-gray-300 hover:text-[#C5A880] border border-[#2D3748] transition-colors cursor-pointer"
+            className="p-2 bg-[#121820] hover:bg-[#1C2533] text-gray-300 hover:text-[#C5A880] border border-[#2D3748] transition-colors cursor-pointer rounded-none"
             title={t('Làm mới', 'Refresh')}
           >
             <RefreshCw className="w-4 h-4" />
@@ -715,16 +906,140 @@ export default function AdminVisitorControl() {
                 : `Cảnh báo an ninh: Hiện có ${overstayCount} khách đang ở trong tòa nhà đã quá thời hạn lưu trú.`}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setFilterStatus('CHECKED_IN');
-              setActiveTab('LIST');
-            }}
-            className="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer rounded-none"
-          >
-            {t('Kiểm Tra Ngay', 'Inspect Now')}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isAutoRemindingAll}
+              onClick={() => void handleAutoSendOverstayAll(false)}
+              className="px-2.5 py-1 bg-[#C5A880] hover:bg-white text-[#0A0E14] text-[11px] font-bold flex items-center gap-1 cursor-pointer rounded-none disabled:opacity-50"
+            >
+              {isAutoRemindingAll ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <BellRing className="w-3.5 h-3.5" />
+              )}
+              <span>{t('Gửi Nhắc Tự Động', 'Auto-Send Reminders')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFilterStatus('CHECKED_IN');
+                setActiveTab('LIST');
+              }}
+              className="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer rounded-none"
+            >
+              {t('Kiểm Tra Ngay', 'Inspect Now')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Bảng kết quả AI Phát Hiện Bất Thường An Ninh Khách Thăm */}
+      {aiScanResult && (
+        <div className="bg-[#0E131B] border border-[#C5A880]/60 p-4 space-y-3.5 rounded-none">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222B35] pb-2.5">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-[#C5A880]" />
+              <span className="font-serif text-sm font-bold text-white">
+                {t('Báo Cáo AI Phát Hiện Bất Thường An Ninh Khách Thăm', 'AI Visitor Security Anomaly Report')}
+              </span>
+              <span
+                className={`px-2 py-0.5 text-[10px] font-mono font-bold border ${
+                  aiScanResult.riskLevel === 'HIGH'
+                    ? 'bg-rose-950/70 border-rose-500 text-rose-300'
+                    : aiScanResult.riskLevel === 'MEDIUM'
+                      ? 'bg-amber-950/70 border-amber-500 text-amber-300'
+                      : 'bg-emerald-950/70 border-emerald-500 text-emerald-300'
+                }`}
+              >
+                {t('Mức rủi ro:', 'Risk:')}{' '}
+                {aiScanResult.riskLevel === 'HIGH'
+                  ? t('CAO', 'HIGH')
+                  : aiScanResult.riskLevel === 'MEDIUM'
+                    ? t('TRUNG BÌNH', 'MEDIUM')
+                    : t('AN TOÀN', 'LOW')}{' '}
+                ({aiScanResult.riskScore}/100)
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAiScanResult(null)}
+              className="p-1 text-gray-400 hover:text-white cursor-pointer"
+              aria-label={t('Đóng', 'Close')}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-3 bg-[#141B24] border border-[#222B35] text-xs text-gray-200 leading-relaxed">
+            <AiMessageFormatter content={aiScanResult.aiBriefing} isUser={false} />
+          </div>
+
+          {aiScanResult.anomalies.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {aiScanResult.anomalies.map((item) => {
+                const matchedPass = item.passId ? passesList.find((p) => p.id === item.passId) : undefined;
+                return (
+                  <div
+                    key={item.id}
+                    className={`p-3 border space-y-1.5 rounded-none ${
+                      item.severity === 'HIGH'
+                        ? 'bg-rose-950/25 border-rose-500/60'
+                        : 'bg-amber-950/20 border-amber-500/50'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="text-xs font-bold text-white">{item.title}</div>
+                      <span
+                        className={`px-1.5 py-0.5 text-[9.5px] font-mono font-bold shrink-0 ${
+                          item.severity === 'HIGH'
+                            ? 'bg-rose-600/30 text-rose-200 border border-rose-500/60'
+                            : 'bg-amber-600/30 text-amber-200 border border-amber-500/60'
+                        }`}
+                      >
+                        {item.severity === 'HIGH' ? t('Mức cao', 'High') : t('Cần lưu ý', 'Medium')}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-gray-300 leading-relaxed">{item.detail}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#222B35]/70">
+                      <span className="text-[10.5px] text-[#C5A880]">{item.recommendedAction}</span>
+                      <div className="flex items-center gap-1.5">
+                        {item.type === 'OVERSTAY_GUEST' && matchedPass && (
+                          <button
+                            type="button"
+                            disabled={remindingPassId === matchedPass.id}
+                            onClick={() => void handleAutoSendOverstaySingle(matchedPass)}
+                            className="px-2 py-0.5 bg-[#C5A880] hover:bg-white text-[#0A0E14] text-[10.5px] font-bold flex items-center gap-1 cursor-pointer rounded-none disabled:opacity-50"
+                          >
+                            {remindingPassId === matchedPass.id ? (
+                              <RefreshCw className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <BellRing className="w-3 h-3" />
+                            )}{' '}
+                            {remindedPassIds[matchedPass.id]
+                              ? t('Đã Gửi Nhắc', 'Reminded')
+                              : t('Gửi Nhắc Ngay', 'Send Now')}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTableSearch(item.apartmentCode);
+                            setFilterStatus('ALL');
+                            setActiveTab('LIST');
+                          }}
+                          className="px-2 py-0.5 bg-[#141B24] hover:bg-[#1E2735] border border-[#2D3748] text-[10.5px] text-gray-200 cursor-pointer rounded-none"
+                        >
+                          {t('Lọc căn', 'Filter')} {item.apartmentCode}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -980,6 +1295,33 @@ export default function AdminVisitorControl() {
                                 <LogIn className="w-3.5 h-3.5" />
                               )}{' '}
                               {t('Xác Nhận Vào', 'Check In')}
+                            </button>
+                          )}
+
+                          {effectiveStatus === 'CHECKED_IN' && overstay && (
+                            <button
+                              type="button"
+                              disabled={remindingPassId === pass.id}
+                              onClick={() => void handleAutoSendOverstaySingle(pass)}
+                              className={`px-2.5 py-1 font-bold text-xs flex items-center gap-1 cursor-pointer rounded-none whitespace-nowrap disabled:opacity-50 ${
+                                remindedPassIds[pass.id]
+                                  ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/60'
+                                  : 'bg-[#C5A880] hover:bg-white text-[#0A0E14]'
+                              }`}
+                              title={t('Tự động gửi nhắc quá giờ theo văn phong chuẩn Skyline tới chủ hộ', 'Auto-send standardized Skyline overstay reminder to host')}
+                            >
+                              {remindingPassId === pass.id ? (
+                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              ) : remindedPassIds[pass.id] ? (
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                              ) : (
+                                <BellRing className="w-3.5 h-3.5" />
+                              )}
+                              <span>
+                                {remindedPassIds[pass.id]
+                                  ? t('Đã Gửi Nhắc', 'Reminded')
+                                  : t('Gửi Nhắc Ngay', 'Send Now')}
+                              </span>
                             </button>
                           )}
 

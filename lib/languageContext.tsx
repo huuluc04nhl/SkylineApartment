@@ -273,10 +273,30 @@ export function translateString(text: string, targetLang: Language): string {
       return preserveWhitespace(text, `Pass ${m[1]} for guest ${m[2]} has expired.`);
     }
 
+    m = trimmed.match(/^Đã tự động gửi\s+(\d+)\s+thông báo nhắc khách quá giờ theo văn phong chuẩn Skyline\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Auto-sent ${m[1]} standardized Skyline overstay reminder(s).`);
+    }
+
+    m = trimmed.match(/^Chủ hộ căn\s+([A-Za-z0-9\.\-_]+)\s+vừa được gửi nhắc quá giờ trong 30 phút gần đây\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Unit ${m[1]} host was already reminded within the last 30 minutes.`);
+    }
+
+    m = trimmed.match(/^Đã gửi thông báo nhắc khách quá giờ tới chủ hộ căn\s+([A-Za-z0-9\.\-_]+)\s*\((.+)\)\.?$/i);
+    if (m) {
+      return preserveWhitespace(text, `Sent overstay reminder to Unit ${m[1]} host (${m[2]}).`);
+    }
+
     m = trimmed.match(/^Thực hiện bởi:\s*([^|]+)(?:\s*\|\s*(.+))?$/i);
     if (m) {
       const actorEn = translateString(m[1].trim(), 'en');
-      const extra = m[2] ? ` | ${m[2].replace(/Đã đối chiếu CCCD\/VNeID/gi, 'Verified ID/VNeID').replace(/Từ chối: Số CCCD đối chiếu tại quầy không khớp hồ sơ chủ hộ đăng ký/gi, 'Denied: Inspected ID did not match owner registration')}` : '';
+      const extra = m[2]
+        ? ` | ${m[2]
+            .replace(/Đã đối chiếu CCCD\/VNeID/gi, 'Verified ID/VNeID')
+            .replace(/Từ chối: Số CCCD đối chiếu tại quầy không khớp hồ sơ chủ hộ đăng ký/gi, 'Denied: Inspected ID did not match owner registration')
+            .replace(/Đã gửi thông báo nhắc khách quá giờ\s*\((\d+)\s*phút\)\s*tới chủ hộ\s*/gi, 'Sent overstay reminder ($1 min) to host ')}`
+        : '';
       return preserveWhitespace(text, `Handled by: ${actorEn}${extra}`);
     }
   }
